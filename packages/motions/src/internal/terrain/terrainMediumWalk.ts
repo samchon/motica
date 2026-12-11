@@ -10,6 +10,8 @@ import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanStep";
 import type { AutoMovieMotionHumanTerrain } from "../../terrain/AutoMovieMotionHumanTerrain";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { MEDIUM_WALK_CUTS } from "./MEDIUM_WALK_CUTS";
 
 /**
@@ -19,37 +21,37 @@ export function terrainMediumWalk(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanTerrain.IMediumWalk>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { to, via, medium }: AutoMovieMotionHumanTerrain.IMediumWalk = context.params;
-  const walk = AutoMovieMotionHumanStep.prepareLocomote(context, {
+  const walk: ReturnType<typeof AutoMovieMotionHumanStep.prepareLocomote> = AutoMovieMotionHumanStep.prepareLocomote(context, {
     mode: "walk",
     path: [...(via ?? []), to],
     turn: "step",
     ...(medium === undefined ? {} : { medium }),
   });
-  if (!walk.success && walk.value === null) return { ...walk, value: null };
-  const travel: NonNullable<typeof walk.value> = walk.value!;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "travel" | "arrived" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [{ name: "travel", length: travel.end, fixed: true, event: false }],
-    names: walk.success ? { end: "arrived" } : {},
-  });
+  if (walk.value === null) return noHumanMotionValue(walk);
+  const travel: typeof walk.value = walk.value;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"travel", "arrived">> =
+    AutoMovieMotionHumanPhases.sequenceResult<"travel", "arrived">(context, {
+      phases: [{ name: "travel", length: travel.end, fixed: true, event: false }],
+      names: walk.success ? { end: "arrived" } : {},
+    });
+  if (!clock.success) return withContactWarnings({
+    ...clock,
+    errors: walk.success ? clock.errors : [...walk.errors, ...clock.errors],
+  }, walk);
+  const phases: IAutoMovieMotionHumanPhases<"start" | "travel" | "arrived" | "end"> = clock.value;
   const base: ReturnType<typeof travel.place> = travel.place({ phases, start: "travel", end: "end" });
-  const warnings = [...new Set([...(walk.warnings ?? []), ...(base.warnings ?? [])])];
-  if (!base.success)
-    return {
-      success: false,
-      value: null,
-      errors: [...new Set([...(walk.success ? [] : walk.errors), ...base.errors])],
-      warnings,
-    };
-  const value: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(context, {
+  const placed: typeof base = walk.success ? base : {
+    ...base,
+    success: false,
+    errors: base.success ? walk.errors : [...walk.errors, ...base.errors],
+  };
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: base.value,
+    base: placed,
     parts: [],
     family: "mediumWalk",
     ...(walk.success ? { decisive: "arrived" } : {}),
     interrupts: MEDIUM_WALK_CUTS,
     yields: ["head", "leftArm", "rightArm", "leftHand", "rightHand"],
-  });
-  return { ...walk, value, warnings };
+  }), walk, clock);
 }
