@@ -9,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
+import { motionActionContext } from "../test/motions/motionActionContext";
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
 import { testAffordance } from "../test/motions/testAffordance";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
@@ -115,6 +116,8 @@ test("places a declared prop site and names missing targets precisely", async ()
   function aim(target: Parameters<typeof prepareHumanAimTarget>[1]): ReturnType<ReturnType<typeof prepareHumanAimTarget>> {
     return prepareHumanAimTarget(state, target, own)(0.5, context.entry.posture);
   }
+  const fixture: ReturnType<typeof motionActionContext> =
+    motionActionContext(context.body, {}, { props: [prop] });
   for (const [target, axis] of [
     [{ kind: "prop", subject: "missing", point: "top" }, "prop"],
     [{ kind: "prop", subject: "rack", point: "shelf" }, "target"],
@@ -125,6 +128,11 @@ test("places a declared prop site and names missing targets precisely", async ()
     assert.equal(missing.value, null);
     assert.equal(missing.errors[0]?.axis, axis);
     assert.equal(missing.errors[0]?.location?.filmTime, 0.5);
+    const observed: ReturnType<typeof aim> = fixture.prepareAim(target)(0.5);
+    assert.ok(!observed.success);
+    assert.equal(observed.value, null);
+    assert.equal(observed.errors[0]?.axis, axis);
+    assert.equal(observed.errors[0]?.location?.filmTime, 0.5);
   }
   const actual: IAutoMovieMotionHumanPerformanceAim.IResult = requireMotionValue(
     aim({ kind: "prop", subject: "rack", point: "top" }),
