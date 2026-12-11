@@ -15,6 +15,20 @@ import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
 
 describe("AutoMovieMotionHumanBase.seatedRide", () => {
+  test("locates a missing named rider support at the entry second", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const params: IAutoMovieMotionHumanRide.IParams = { on: "absent", duration: 2 };
+    const result: ReturnType<typeof AutoMovieMotionHumanBase.seatedRide> =
+      AutoMovieMotionHumanBase.seatedRide(motionActionContext(body, params, {
+        base: { kind: "seated" }, offset: 4,
+      }), params);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]!.axis, "prop");
+    assert.equal(result.errors[0]!.value, "absent");
+    assert.equal(result.errors[0]!.location?.filmTime, 4);
+  });
+
   /**
    * Lay a seated ride on its own clock and refuse what it cannot ride.
    *
