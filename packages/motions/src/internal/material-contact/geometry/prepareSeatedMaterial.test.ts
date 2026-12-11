@@ -2,7 +2,12 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanProp } from "@automovie/interface";
+import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanPropReader,
+} from "@automovie/interface";
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
@@ -49,6 +54,35 @@ describe("prepareSeatedMaterial", () => {
       },
     ],
   };
+
+  test("shares the opening articulation and its warning across seat and backrest", async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext =
+      motionActionContext(await humanFixtureBody("m-average"), {}, { offset: 4 });
+    const issue: IAutoMovieArchetypeError = {
+      domain: "archetype", archetype: "chair", kind: "articulation", severity: "warning",
+      path: "tilt", axis: "tilt", value: 8, feasible: null, expected: "less tilt",
+      reason: "The chair is near its tilt limit.", fix: "Use a smaller inclination.",
+    };
+    const reads: number[] = [];
+    const reader: IAutoMovieMotionHumanPropReader = {
+      prop: chair,
+      frame: (): IAutoMovieMotionHumanProp["frame"] => chair.frame,
+      snapshot(t: number): IAutoMovieMotionHumanPropReader.ISnapshot {
+        reads.push(t);
+        return { frame: chair.frame, posed: { affordances: chair.affordances! }, diagnostics: [issue] };
+      },
+    };
+    const result: ReturnType<typeof prepareSeatedMaterial> = prepareSeatedMaterial({
+      ...context,
+      prop: (): IAutoMovieMotionHumanPropReader => reader,
+    }, {
+      at: { x: 0, y: 0.45, z: 0 }, yaw: 0, carrier: "chair", point: "seat", back: 8, backrest: "back",
+    });
+    assert.ok(result.success && result.value?.back !== undefined);
+    assert.deepEqual(reads, [4]);
+    assert.equal(result.warnings?.length, 1);
+    assert.equal(result.warnings[0]?.source, issue);
+  });
 
   test("distinguishes a missing named carrier from an uncarried seat", async (): Promise<void> => {
     const context: IAutoMovieMotionHumanActionContext =

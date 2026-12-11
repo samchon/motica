@@ -38,6 +38,34 @@ describe("prepareHumanMaterialContact", () => {
     ],
   };
 
+  test("distinguishes a declared face missing at opening from an optional unknown site", (): void => {
+    const issue: IAutoMovieArchetypeError = {
+      domain: "archetype", archetype: "bench", kind: "articulation", severity: "error",
+      path: "slide", axis: "slide", value: 1, feasible: null, expected: "the seat on the rail",
+      reason: "The seat left the rail.", fix: "Reduce the seat travel.",
+    };
+    const reader: IAutoMovieMotionHumanPropReader = {
+      prop: bench,
+      frame: (): IAutoMovieRigidTransform => bench.frame,
+      snapshot: (t: number): IAutoMovieMotionHumanPropReader.ISnapshot => ({
+        frame: bench.frame,
+        posed: { affordances: t === 1 ? [] : bench.affordances! },
+        diagnostics: t === 1 ? [issue] : [],
+      }),
+    };
+    const material: ReturnType<ReturnType<typeof prepareHumanMaterialContact>> =
+      prepareHumanMaterialContact(reader, "seat")(1);
+    assert.ok(material !== undefined);
+    const opening: ReturnType<typeof material.opening> = material.opening();
+    assert.ok(!opening.success);
+    assert.equal(opening.value, null);
+    assert.equal(opening.errors[0]?.source, issue);
+    assert.equal(opening.errors[1]?.value, "seat");
+    assert.equal(opening.errors[1]?.location?.filmTime, 1);
+    assert.ok(material.at(2).success);
+    assert.equal(prepareHumanMaterialContact(reader, "unknown")(1), undefined);
+  });
+
   test("follows snapshot-only articulation with its warnings and retained contact", (): void => {
     const warning: IAutoMovieArchetypeError = {
       domain: "archetype", archetype: "bench", kind: "articulation", severity: "warning",
