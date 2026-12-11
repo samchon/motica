@@ -27,28 +27,35 @@ export function capture(
   station: number,
   sign: 1 | -1 = 1,
 ): IAutoMovieResult<IAutoMovieFamily, IAutoMovieGeometryError, null> {
-  const admitted = admitLayerStation(chain, station);
-  if (!admitted.success) return admitted;
+  const admitted: ReturnType<typeof admitLayerStation> = admitLayerStation(chain, station);
+  if (!admitted.success)
+    return {
+      ...admitted,
+      errors: admitted.errors.map((error: IAutoMovieGeometryError): IAutoMovieGeometryError => ({
+        ...error,
+        reason: `Boundary of ${chain.name} at ${station} mm: ${error.reason}`,
+      })),
+    };
   try {
     const [lo, hi]: [number, number] = readLoftChainLayerBracket(
       chain,
       station,
     );
-    const source = validate(chain, lo, hi);
+    const source: ReturnType<typeof validate> = validate(chain, lo, hi);
     if (!source.success) return source;
     const layer: Layer | undefined = chain.layers.find(
       (value: IAutoMovieLoftChain.ILayer): boolean => value.y === station,
     );
-    const endpoint =
+    const endpoint: ReturnType<typeof readEndpoint> | null =
       layer === undefined ? null : readEndpoint(layer);
     if (endpoint !== null && !endpoint.success) return endpoint;
     let field: IAutoMovieFamily;
     let warnings: readonly IAutoMovieGeometryError[] | undefined;
     if (endpoint?.value) field = endpoint.value.field;
     else {
-      const readSpan = active(chain, station);
+      const readSpan: ReturnType<typeof active> = active(chain, station);
       if (!readSpan.success) return readSpan;
-      const span = readSpan.value;
+      const span: typeof readSpan.value = readSpan.value;
       if (span?.kind === "native") {
         const inputs: IAutoMovieResult<IAutoMovieLoftViewRead.IJets, IAutoMovieGeometryError, null> = read(
           span.law,

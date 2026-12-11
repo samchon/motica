@@ -20,16 +20,22 @@ export function humanBodyRootsNormal(
   s: number,
   t: number,
 ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
-  const above = humanBodyStripSurface(chain, s + HumanBodyRootsH, t);
-  if (!above.success) return above;
-  const below = humanBodyStripSurface(chain, s - HumanBodyRootsH, t);
-  if (!below.success) return below;
-  const after = humanBodyStripSurface(chain, s, t + 1e-3);
-  if (!after.success) return after;
-  const before = humanBodyStripSurface(chain, s, t - 1e-3);
-  if (!before.success) return before;
-  const sampled = humanBodyStripSurface(chain, s, t);
-  if (!sampled.success) return sampled;
+  const warnings: IAutoMovieGeometryError[] = [];
+  const above: ReturnType<typeof humanBodyStripSurface> = humanBodyStripSurface(chain, s + HumanBodyRootsH, t);
+  if (above.warnings !== undefined) warnings.push(...above.warnings);
+  if (!above.success) return { ...above, warnings };
+  const below: ReturnType<typeof humanBodyStripSurface> = humanBodyStripSurface(chain, s - HumanBodyRootsH, t);
+  if (below.warnings !== undefined) warnings.push(...below.warnings);
+  if (!below.success) return { ...below, warnings };
+  const after: ReturnType<typeof humanBodyStripSurface> = humanBodyStripSurface(chain, s, t + 1e-3);
+  if (after.warnings !== undefined) warnings.push(...after.warnings);
+  if (!after.success) return { ...after, warnings };
+  const before: ReturnType<typeof humanBodyStripSurface> = humanBodyStripSurface(chain, s, t - 1e-3);
+  if (before.warnings !== undefined) warnings.push(...before.warnings);
+  if (!before.success) return { ...before, warnings };
+  const sampled: ReturnType<typeof humanBodyStripSurface> = humanBodyStripSurface(chain, s, t);
+  if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+  if (!sampled.success) return { ...sampled, warnings };
   const ds: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(
     above.value,
     below.value,
@@ -44,7 +50,7 @@ export function humanBodyRootsNormal(
     dt[0] * ds[1] - dt[1] * ds[0],
   ];
   const l: number = Math.hypot(...n) || 1;
-  const p = sampled.value;
+  const p: AutoMovieVector3Tuple = sampled.value;
   const y0: number = chain.layers[0]!.y;
   const y1: number = chain.layers[chain.layers.length - 1]!.y;
   const c: AutoMovieVector3Tuple = AutoMovieEngineLoftChain.axis(
@@ -57,6 +63,7 @@ export function humanBodyRootsNormal(
       : 1;
   return {
     success: true,
+    warnings,
     value: [(sign * n[0]) / l, (sign * n[1]) / l, (sign * n[2]) / l],
   };
 }

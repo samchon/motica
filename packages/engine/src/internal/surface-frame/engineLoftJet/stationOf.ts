@@ -25,20 +25,20 @@ export function stationOf(
   chain: IAutoMovieLoftChain,
   s: number,
 ): IAutoMovieResult<IStation, IAutoMovieGeometryError, null> {
-  const cap = readCapJet(chain, s);
+  const cap: ReturnType<typeof readCapJet> = readCapJet(chain, s);
   if (!cap.success) return cap;
   if (cap.value !== null)
-    return { success: true, value: { controls: null, ...cap.value } };
-  const admitted = admitLayerStation(chain, s);
+    return { ...cap, value: { controls: null, ...cap.value } };
+  const admitted: ReturnType<typeof admitLayerStation> = admitLayerStation(chain, s);
   if (!admitted.success) return admitted;
-  const [lo, hi] = readLoftChainLayerBracket(chain, s);
+  const [lo, hi]: ReturnType<typeof readLoftChainLayerBracket> = readLoftChainLayerBracket(chain, s);
   const a: IAutoMovieLoftChain.ILayer = chain.layers[lo]!;
   const b: IAutoMovieLoftChain.ILayer = chain.layers[hi]!;
   const H: number = b.y - a.y;
   const u: number = Math.min(1, Math.max(0, (s - a.y) / H));
-  const prepared = prepareSectionJet(chain, s);
+  const prepared: ReturnType<typeof prepareSectionJet> = prepareSectionJet(chain, s);
   if (!prepared.success) return prepared;
-  const native = prepared.value;
+  const native: IStation["native"] = prepared.value;
   const w: number[][] = [0, 1, 2].map((order: number): number[] =>
     AutoMovieEngineStationHermite.weights(u, H, order as 0 | 1 | 2, true),
   );
@@ -83,9 +83,12 @@ export function stationOf(
       ? new Array<number>(2 * n)
       : AutoMovieEngineStationHermite.combine(ca, cb, x),
   );
-  const frame = readActualFrame(a, b, s);
-  if (!frame.success) return frame;
-  const actual = frame.value;
+  const frame: ReturnType<typeof readActualFrame> = readActualFrame(a, b, s);
+  if (!frame.success)
+    return prepared.warnings === undefined ? frame : {
+      ...frame, warnings: [...prepared.warnings, ...(frame.warnings ?? [])],
+    };
+  const actual: typeof frame.value = frame.value;
   let f: number[][];
   if (actual !== null)
     f = [actual.value, actual.first, actual.second].map(
@@ -160,5 +163,7 @@ export function stationOf(
       ],
     };
   }
-  return { success: true, value: station };
+  return frame.warnings === undefined
+    ? { ...prepared, value: station }
+    : { success: true, value: station, warnings: [...(prepared.warnings ?? []), ...frame.warnings] };
 }

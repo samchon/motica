@@ -11,10 +11,18 @@ export function ring(
   const point: ReturnType<typeof sampler> = sampler(chain, s);
   if (!point.success) return point;
   const points: AutoMovieVector3Tuple[] = [];
+  let warnings: IAutoMovieGeometryError[] | undefined;
   for (const phase of phases) {
     const sampled: ReturnType<typeof point.value> = point.value(phase);
-    if (!sampled.success) return sampled;
+    if (sampled.warnings !== undefined) {
+      warnings ??= [...(point.warnings ?? [])];
+      warnings.push(...sampled.warnings);
+    }
+    if (!sampled.success) {
+      if (warnings !== undefined) return { ...sampled, warnings };
+      return point.warnings === undefined ? sampled : { ...sampled, warnings: point.warnings };
+    }
     points.push(sampled.value);
   }
-  return { ...point, value: points };
+  return warnings === undefined ? { ...point, value: points } : { success: true, value: points, warnings };
 }

@@ -15,6 +15,8 @@ import { humanLoftMeshGroup } from "../../loft-sampling/loft-mesh/humanLoftMeshG
 import { humanLoftMeshVertices } from "../../loft-sampling/loft-mesh/humanLoftMeshVertices";
 import { humanBodyRootsNormal } from "./humanBodyRootsNormal";
 import { humanBodyRootsOriented } from "./humanBodyRootsOriented";
+import { humanBodyRootsPhaseSeam } from "./humanBodyRootsPhaseSeam";
+import { humanBodyRootsPolygonArea } from "./humanBodyRootsPolygonArea";
 import { humanBodyRootsPoint } from "./humanBodyRootsPoint";
 import { humanBodyRootsPolygon } from "./humanBodyRootsPolygon";
 import { humanBodyRootsSeam } from "./humanBodyRootsSeam";
@@ -54,11 +56,13 @@ export function humanBodyRootsJoin(
   // normal is its tangent turned clockwise for a counter-clockwise loop.
   // A loop winding round the cap pole has its hole toward the pole, so
   // its outward side runs away from the pole's end.
+  // Rings of the strip between its edges, plus one.
+  const STEPS: number = 8;
   const winding: number = root.winding ?? 0;
   const sense: number =
     winding !== 0
       ? winding * (base.pole?.end === "bottom" ? -1 : 1)
-      : polygonArea(
+      : humanBodyRootsPolygonArea(
             humanBodyRootsPolygon(root.root, 64).map(
               (p: [number, number]): [number, number] => [p[1], p[0]],
             ),
@@ -68,10 +72,12 @@ export function humanBodyRootsJoin(
 
   // Columns: the strip's control rows at each end ring vertex's phase,
   // and the loop's chart point there.
+  const warnings: IAutoMovieGeometryError[] = [];
   const columns: AutoMovieVector3Tuple[][] = [];
   for (const u of phases) {
-    const column = humanBodyStripControls(base, appendage, root, u, sense);
-    if (!column.success) return column;
+    const column: ReturnType<typeof humanBodyStripControls> = humanBodyStripControls(base, appendage, root, u, sense);
+    if (column.warnings !== undefined) warnings.push(...column.warnings);
+    if (!column.success) return { ...column, warnings };
     columns.push(column.value);
   }
   const charts: [number, number][] = phases.map(
@@ -84,9 +90,10 @@ export function humanBodyRootsJoin(
       return [p[0], p[1]];
     },
   );
-  const normal = humanBodyRootsNormal(base, charts[0]![0], charts[0]![1]);
-  if (!normal.success) return normal;
-  const reference = normal.value;
+  const normal: ReturnType<typeof humanBodyRootsNormal> = humanBodyRootsNormal(base, charts[0]![0], charts[0]![1]);
+  if (normal.warnings !== undefined) warnings.push(...normal.warnings);
+  if (!normal.success) return { ...normal, warnings };
+  const reference: AutoMovieVector3Tuple = normal.value;
   if (group !== undefined) humanLoftMeshGroup(mesh, group);
 
   // Rings of the strip from the appendage (w = 0, its own end ring) to
@@ -110,7 +117,7 @@ export function humanBodyRootsJoin(
 
   // The base's hole edge to the loop, in phase order round a cap pole.
   humanBodyRootsOriented(mesh, reference, (): void =>
-    (winding !== 0 ? phaseSeam : humanBodyRootsSeam)(
+    (winding !== 0 ? humanBodyRootsPhaseSeam : humanBodyRootsSeam)(
       mesh,
       rings[STEPS]!,
       charts,
@@ -118,107 +125,5 @@ export function humanBodyRootsJoin(
       holeCharts,
     ),
   );
-  return { success: true, value: null };
-}
-
-/**
- * Rings of the strip between its edges, plus one.
- */
-const STEPS: number = 8;
-
-/**
- * Signed area of a closed polygon `[x, y]`, positive counter-clockwise.
- */
-function polygonArea(loop: readonly [number, number][]): number {
-  let a: number = 0;
-  for (let i: number = 0; i < loop.length; i++) {
-    const p: [number, number] = loop[i]!;
-    const q: [number, number] = loop[(i + 1) % loop.length]!;
-    a += p[0] * q[1] - q[0] * p[1];
-  }
-  return a / 2;
-}
-
-/**
- * Zipper between two loops winding once round a cap pole: both put in
- * rising phase, the outer started at the vertex nearest the inner's first
- * in phase, then merged by the phase each has turned since its start.
- */
-function phaseSeam(
-  mesh: IAutoMovieHumanLoftMesh.IContext,
-  inner: readonly number[],
-  innerCharts: readonly [number, number][],
-  outer: readonly number[],
-  outerCharts: readonly [number, number][],
-): void {
-  function rising(charts: readonly [number, number][]): boolean {
-    return (
-      charts.reduce((a: number, p: [number, number], i: number): number => {
-        const q: [number, number] = charts[(i + 1) % charts.length]!;
-        return a + Math.atan2(Math.sin(q[1] - p[1]), Math.cos(q[1] - p[1]));
-      }, 0) >= 0
-    );
-  }
-  let innerVertices: number[] = [...inner];
-  let I: [number, number][] = [...innerCharts];
-  if (!rising(I)) {
-    innerVertices = innerVertices.reverse();
-    I = I.reverse();
-  }
-  let outerVertices: number[] = [...outer];
-  let O: [number, number][] = [...outerCharts];
-  if (!rising(O)) {
-    outerVertices = outerVertices.reverse();
-    O = O.reverse();
-  }
-  function turn(a: number, b: number): number {
-    const d: number = (b - a) % (2 * Math.PI);
-    return d < 0 ? d + 2 * Math.PI : d;
-  }
-  let first: number = 0;
-  let best: number = Infinity;
-  O.forEach((p: [number, number], i: number): void => {
-    const d: number = Math.min(turn(I[0]![1], p[1]), turn(p[1], I[0]![1]));
-    if (d < best) {
-      best = d;
-      first = i;
-    }
-  });
-  O = [...O.slice(first), ...O.slice(0, first)];
-  outerVertices = [
-    ...outerVertices.slice(first),
-    ...outerVertices.slice(0, first),
-  ];
-  // Phase turned from each loop's start, closing at a whole turn.
-  function turned(loop: [number, number][]): number[] {
-    const out: number[] = [0];
-    for (let i: number = 1; i < loop.length; i++)
-      out.push(out[i - 1]! + turn(loop[i - 1]![1], loop[i]![1]));
-    out.push(2 * Math.PI);
-    return out;
-  }
-  const fi: number[] = turned(I);
-  const fo: number[] = turned(O);
-  let i: number = 0;
-  let j: number = 0;
-  const n: number = I.length;
-  const m: number = O.length;
-  while (i < n || j < m) {
-    const advanceInner: boolean = j >= m || (i < n && fi[i + 1]! <= fo[j + 1]!);
-    if (advanceInner) {
-      mesh.indices.push(
-        innerVertices[i % n]!,
-        outerVertices[j % m]!,
-        innerVertices[(i + 1) % n]!,
-      );
-      i++;
-    } else {
-      mesh.indices.push(
-        innerVertices[i % n]!,
-        outerVertices[j % m]!,
-        outerVertices[(j + 1) % m]!,
-      );
-      j++;
-    }
-  }
+  return { success: true, warnings, value: null };
 }

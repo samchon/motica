@@ -1,3 +1,4 @@
+import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import { humanSkeletonChainGirth } from "../../kinematics/skeleton-chain/humanSkeletonChainGirth";
 import type {
   IAutoMovieGeometryError,
@@ -40,14 +41,14 @@ export function humanJointCentresDerive(
     }
     const found: IAutoMovieLoftChain | undefined = find(name);
     if (found !== undefined) return found;
-    const [kind, side] = name.split(".");
+    const [kind, side]: string[] = name.split(".");
     const host: IAutoMovieLoftChain | undefined =
       HOSTS[kind!] !== undefined ? find(`${HOSTS[kind!]}.${side}`) : undefined;
     if (host === undefined)
       throw new Error(`Stickman skeleton needs the ${name} chain`);
     return host;
   }
-  const byBone = new Map<string, IAutoMovieHumanCalibrationBone>(
+  const byBone: Map<string, IAutoMovieHumanCalibrationBone> = new Map<string, IAutoMovieHumanCalibrationBone>(
     skeleton.map(
       (
         b: IAutoMovieHumanCalibrationBone,
