@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { admitRise } from "./admitRise";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import type { IAutoMovieMotionError } from "@automovie/interface";
 
 /** The closed bearing interval a level step admits, metres. */
 const BEARING = { kind: "range", minimum: -0.1, maximum: 0.1, unit: "m" } as const;

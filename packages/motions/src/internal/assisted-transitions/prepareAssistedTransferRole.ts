@@ -29,6 +29,7 @@ import { GET_UP_POSES } from "../../internal/floor-support/recovery/GET_UP_POSES
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 import { standQuietKey } from "../locomotion/standQuietKey";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { IDENTITY } from "../reference-frames/IDENTITY";
 import { SIDES } from "../reference-frames/SIDES";
 import { EVENTS } from "./prepare-assisted-transfer-role/EVENTS";
@@ -130,8 +131,11 @@ export function prepareAssistedTransferRole(
       ],
     });
 
-  const sourceSeat = seated(context, "from");
-  const destinationSeat = seated(context, "to");
+  const sourceSeat: ReturnType<typeof seated> = seated(context, "from");
+  const destinationSeat: ReturnType<typeof seated> = seated(context, "to");
+  const warnings: IAutoMovieMotionError[] = [
+    ...(sourceSeat.warnings ?? []), ...(destinationSeat.warnings ?? []),
+  ];
   if (!sourceSeat.success || !destinationSeat.success)
     return {
       success: false,
@@ -140,6 +144,7 @@ export function prepareAssistedTransferRole(
         ...(sourceSeat.success ? [] : sourceSeat.errors),
         ...(destinationSeat.success ? [] : destinationSeat.errors),
       ],
+      ...(warnings.length === 0 ? {} : { warnings }),
     };
   const from: ISeat = sourceSeat.value;
   const to: ISeat = destinationSeat.value;
@@ -150,10 +155,13 @@ export function prepareAssistedTransferRole(
       "the destination must be a distinct staged seat",
     );
   // The seat the helped person sits on, read where the pelvis already bears.
-  const sitting: IAutoMovieVector3 = at(context, {
-    type: "site",
-    site: "seat",
-  });
+  type Observation = ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>>;
+  const pelvis: Observation = AutoMovieMotionHumanFrame.prepareAt(context, {
+    target: { type: "site", site: "seat" },
+  })(0);
+  if (!pelvis.success) return withContactWarnings(pelvis, { warnings });
+  warnings.push(...(pelvis.warnings ?? []));
+  const sitting: IAutoMovieVector3 = pelvis.value.position;
   if (
     context.entry.base.kind !== "seated" ||
     context.entry.base.seat === undefined ||
@@ -165,13 +173,15 @@ export function prepareAssistedTransferRole(
       params.from.point,
       "the helped person must already be seated on the named source seat",
     );
-  const soles: readonly IAutoMovieVector3[] = SIDES.map(
-    (foot: AutoMovieHumanSide): IAutoMovieVector3 =>
-      at(context, {
-        type: "site",
-        site: foot === "left" ? "soleLeft" : "soleRight",
-      }),
-  );
+  const soles: IAutoMovieVector3[] = [];
+  for (const foot of SIDES) {
+    const sole: Observation = AutoMovieMotionHumanFrame.prepareAt(context, {
+      target: { type: "site", site: foot === "left" ? "soleLeft" : "soleRight" },
+    })(0);
+    if (!sole.success) return withContactWarnings(sole, { warnings });
+    warnings.push(...(sole.warnings ?? []));
+    soles.push(sole.value.position);
+  }
   const feet: readonly IAutoMovieMotionHumanBase.IHold[] = SIDES.map(
     (foot: AutoMovieHumanSide, i: number): IAutoMovieMotionHumanBase.IHold => ({
       effector: { type: "foot", side: foot },
@@ -187,12 +197,12 @@ export function prepareAssistedTransferRole(
       target: {
         type: "surface",
         under: at(
-          context,
-          offset(to.site, {
+          to.frame,
+          {
             x: to.along + (foot === "left" ? spacing : -spacing),
             y: 0,
             z: to.station,
-          }),
+          },
         ),
       },
     }),
@@ -220,10 +230,13 @@ export function prepareAssistedTransferRole(
   // it lies at the action's start, read live as an attached body rides its
   // link (moveit2 5399d2990c18, moveit_core/robot_state/src/attached_body.cpp),
   // so the clasp moves with the trunk and the helper's grip follows the palm.
-  const chest: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  const torso: Observation = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "link", link: "chest" } },
   )(0);
+  if (!torso.success) return withContactWarnings(torso, { warnings });
+  warnings.push(...(torso.warnings ?? []));
+  const chest: IAutoMovieRigidTransform = torso.value;
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     chest.rotation,
   );
@@ -250,9 +263,9 @@ export function prepareAssistedTransferRole(
       { time: "end", holds: [destination, ...landed], turn, prefer: sit },
     ],
   });
-  return prepareHumanSupportedAction(context, phases, support.success
+  return withContactWarnings(prepareHumanSupportedAction(context, phases, support.success
     ? { ...support, value: { ...support.value, ends: { kind: "seated", seat: to.seat } } }
-    : support, placeClasp);
+    : support, placeClasp), { warnings });
 
   function placeClasp(base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
     const arm: ReturnType<typeof AutoMovieMotionHumanReach.arm> = AutoMovieMotionHumanReach.arm(context, {
@@ -302,6 +315,7 @@ export function prepareAssistedTransferRole(
     return {
       success: false,
       value: null,
+      ...(warnings.length === 0 ? {} : { warnings }),
       errors: [toHumanMotionError({
         kind: "affordance",
         performer: context.subject,

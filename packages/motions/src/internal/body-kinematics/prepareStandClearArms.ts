@@ -60,12 +60,12 @@ export function prepareStandClearArms(
     sinks: (abduction: number) => boolean,
   ): IArmResult<number | undefined> {
     if (!sinks(start)) return { success: true, value: undefined };
-    if (range == null || range.max < start || sinks(range.max))
+    if (range === null || range === undefined || range.max < start || sinks(range.max))
       return refuseHumanMotion({
         kind: "reach",
         axis: `${side}UpperArm.abduction`,
         value: start,
-        feasible: range == null ? null : {
+        feasible: range === null || range === undefined ? null : {
           kind: "range", minimum: range.min, maximum: range.max, unit: "deg",
         },
         reason: `the ${side} arm cannot hang clear of the stance within its shoulder's abduction range`,

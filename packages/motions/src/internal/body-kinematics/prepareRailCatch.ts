@@ -36,7 +36,6 @@ import { humanHandOf } from "./humanHandOf";
 import { preparePoseBones } from "./preparePoseBones";
 
 type IRailResult = IAutoMovieResult<
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionError,
   (IAutoMovieMotionHumanPreparedPart & Pick<IAutoMovieMotionHumanPrepared, "end">) | null
