@@ -137,7 +137,14 @@ export function interceptGive<Instant extends string>(
     variations: props.intercept.variations,
   };
   for (const hand of held) {
-    const given: IGiven = prepareGiven(context, hand, shiftAt, times, end);
+    const measured: ReturnType<typeof prepareGiven> = prepareGiven(context, hand, shiftAt, times, end);
+    warnings.push(...(measured.warnings ?? []));
+    if (!measured.success) return {
+      ...measured,
+      value: tracks.length === 0 ? null : prepareHumanPart({ ...reads, tracks, inputs }),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+    const given: IGiven = measured.value;
     const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       start,
       end,

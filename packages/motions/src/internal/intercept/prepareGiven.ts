@@ -5,7 +5,9 @@ import {
   type AutoMovieEngineMotionKeyCurve,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -15,7 +17,8 @@ import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBe
 import { prepareHumanNaturalBend } from "../body-kinematics/prepareHumanNaturalBend";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { placeHumanKeys } from "../prepared-tracks/placeHumanKeys";
+import type { HumanFittedKeyProbe } from "../prepared-tracks/HumanFittedKeyProbe";
+import { placeHumanFittedKeys } from "../prepared-tracks/placeHumanFittedKeys";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import type { IHumanLimbBeneathGoal } from "../reach-placement/IHumanLimbBeneathGoal";
 import type { IGiveSample } from "./IGiveSample";
@@ -35,17 +38,22 @@ export function prepareGiven(
   shiftAt: (t: number) => IAutoMovieVector3,
   times: readonly number[],
   end: number,
-): IGiven {
+): IAutoMovieResult<IGiven, IAutoMovieMotionError, null> {
   const hanging: IAutoMovieVector3 = AutoMovieMotionHumanBend.prepareHang(
     context.body,
     hand.side,
   )(context.entry.posture);
   const natural: (wrist: IAutoMovieVector3) => IAutoMovieVector3 | null =
     prepareHumanNaturalBend(context, hand.side);
-  function sample(t: number): IGiveSample {
-    const held: IHumanLimbBeneathGoal = hand.beneath.goal(t);
+  const samples: Map<number, IGiveSample> = new Map();
+  function sample(t: number): IAutoMovieResult<IGiveSample, IAutoMovieMotionError, null> {
+    const cached: IGiveSample | undefined = samples.get(t);
+    if (cached !== undefined) return { success: true, value: cached };
+    const goal: ReturnType<typeof hand.beneath.goal> = hand.beneath.goal(t);
+    if (!goal.success) return goal;
+    const held: IHumanLimbBeneathGoal = goal.value;
     const shift: IAutoMovieVector3 = shiftAt(t);
-    return {
+    const value: IGiveSample = {
       held,
       shift,
       point: AutoMovieEngineVector3.add(
@@ -57,13 +65,18 @@ export function prepareGiven(
             ),
       ),
     };
+    samples.set(t, value);
+    return { ...goal, value };
   }
-  // The response keys' samples, read once: the keys and the refinement
-  // read them from this prepared table.
-  const prepared: readonly IGiveSample[] = times.map(sample);
-  return {
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const time of times) {
+    const fitted: ReturnType<typeof sample> = sample(time);
+    warnings.push(...(fitted.warnings ?? []));
+    if (!fitted.success) return { ...fitted, ...(warnings.length ? { warnings } : {}) };
+  }
+  const value: IGiven = {
     keys: times.map((t: number, index: number): IHumanLimbKey => {
-      const { held, point, shift }: IGiveSample = prepared[index]!;
+      const { held, point, shift }: IGiveSample = samples.get(t)!;
       const frame: IAutoMovieRigidTransform | undefined = held.frame;
       // A catch declares no pole of its own at a singular natural bend.
       const bend: IAutoMovieVector3 =
@@ -89,38 +102,38 @@ export function prepareGiven(
       // at the seconds it tests.
       const closed: boolean = times.at(-1) === end;
       const landmarks: readonly number[] = closed ? times : [...times, end];
-      const table: ReadonlyMap<number, IGiveSample> = new Map(
-        landmarks.map((t: number, index: number): [number, IGiveSample] => [
-          t,
-          prepared[index] ?? sample(t),
-        ]),
-      );
       const stops: ReadonlySet<number> = new Set(landmarks.slice(1));
-      function point(t: number): IAutoMovieVector3 {
-        return (table.get(t) ?? sample(t)).point;
-      }
       let curve!: IAutoMovieMotionHumanPreparedCurve;
-      const placement: ReturnType<typeof placeHumanKeys> = placeHumanKeys({
+      const placement: ReturnType<typeof placeHumanFittedKeys<IGiveSample>> = placeHumanFittedKeys<IGiveSample>({
+        type: "checked",
         times: landmarks,
-        error: (keys: readonly number[]): ((t: number) => number) => {
+        fitResult: sample,
+        error: (keys: readonly IGiveSample[], seconds: readonly number[]): HumanFittedKeyProbe => {
           curve = prepareHumanCurve({
             type: "vector",
             keys: keys.map(
-              (time: number): AutoMovieEngineMotionKeyCurve.IVectorKey => ({
-                type: stops.has(time) ? "stop" : "pass",
-                time,
-                value: point(time),
+              ({ point }: IGiveSample, index: number): AutoMovieEngineMotionKeyCurve.IVectorKey => ({
+                type: stops.has(seconds[index]!) ? "stop" : "pass",
+                time: seconds[index]!,
+                value: point,
               }),
             ),
           });
           const read: (t: number) => IAutoMovieVector3 =
             prepareReadPreparedVector(curve);
-          return (t: number): number =>
-            AutoMovieEngineVector3.distance(read(t), point(t)) /
-            AutoMovieEngineFilmTolerance.REFINEMENT;
+          return (t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+            const measured: ReturnType<typeof sample> = sample(t);
+            if (!measured.success) return measured;
+            return {
+              ...measured,
+              value: AutoMovieEngineVector3.distance(read(t), measured.value.point) /
+                AutoMovieEngineFilmTolerance.REFINEMENT,
+            };
+          };
         },
       });
       return placement.success ? { ...placement, value: curve } : { ...placement, value: null };
     },
   };
+  return { success: true, value, ...(warnings.length ? { warnings } : {}) };
 }
