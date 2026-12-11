@@ -1,13 +1,14 @@
+import assert from "node:assert/strict";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformance,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanTemplate,
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanStand,
@@ -60,10 +61,6 @@ export function test_sdk_motion_author(): void {
   function pressBell(
     context: IAutoMovieMotionHumanActionContext<IPressBell>,
   ): ReturnType<IAutoMovieMotionHumanTemplate<IPressBell>> {
-    const target: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.of(
-      context,
-      { target: context.params.bell, facing: "entry" },
-    );
     const hold: number = context.params.hold ?? 0.3;
     if (hold < 0.05 || hold > 2)
       return {
@@ -85,25 +82,39 @@ export function test_sdk_motion_author(): void {
           fix: "Set the hold to 0.05 to 2 s.",
         }],
       };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [
-        {
-          name: "reach",
-          length: { type: "transport", reach: 0.5 },
-          event: false,
-        },
-        { name: "press", length: hold, still: true },
-        { name: "release", length: { type: "transport", reach: 0.5 } },
-      ],
-    });
-    const gaze = AutoMovieMotionHumanLook.at(context, {
+    const focus: ReturnType<typeof AutoMovieMotionHumanFrame.ofResult> =
+      AutoMovieMotionHumanFrame.ofResult(context, {
+        target: context.params.bell,
+        facing: "entry",
+      });
+    if (!focus.success) return focus;
+    const target: IAutoMovieMotionFrameTarget = focus.value;
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"reach" | "press" | "release">> =
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [
+          {
+            name: "reach",
+            length: { type: "transport", reach: 0.5 },
+            event: false,
+          },
+          { name: "press", length: hold, still: true },
+          { name: "release", length: { type: "transport", reach: 0.5 } },
+        ],
+      });
+    const warnings: IAutoMovieMotionError[] = [
+      ...(focus.warnings ?? []),
+      ...(clock.warnings ?? []),
+    ];
+    if (!clock.success) return { ...clock, warnings };
+    const phases: typeof clock.value = clock.value;
+    const gaze: ReturnType<typeof AutoMovieMotionHumanLook.at> = AutoMovieMotionHumanLook.at(context, {
       phases,
       start: "start",
       end: "end",
       target,
       recruit: "head",
     });
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    const plan: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
@@ -138,13 +149,14 @@ export function test_sdk_motion_author(): void {
       ],
       decisive: "press",
     });
+    return warnings.length === 0 ? plan : { ...plan, warnings: [...warnings, ...(plan.warnings ?? [])] };
   }
 
   function quiet(
     context: IAutoMovieMotionHumanActionContext<
       Omit<IAutoMovieMotionHumanStand.IParams, "sway">
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof AutoMovieMotionHumanEveryday.stand> {
     return AutoMovieMotionHumanEveryday.stand({
       ...context,
       params: { ...context.params, sway: 0 },
@@ -169,44 +181,48 @@ export function test_sdk_motion_author(): void {
   };
 
   const body: IAutoMovieMotionHumanBody = sdkBody("a");
-  const input = (
+  function input(
     press: IPressBell = { bell: target },
     after: string = "after",
-  ): IAutoMovieMotionHumanPerformance.IInput => ({
-    seed: "sdk-author",
-    performers: [
-      {
-        subject: "a",
-        body,
-        at: { x: 0.4, y: 0, z: 0.2 },
-        yaw: 30,
-        proficiency: { type: "level", level: "trained" },
-      },
-    ],
-    composition: AutoMovieMotionHumanChain.subject("a")
-      .play({
-        name: "quiet",
-        template: quiet,
-        params: { hold: 0.6 },
-        anchor: "settle",
-      })
-      .play({
-        name: "pressBell",
-        template: pressBell,
-        params: press,
-        anchor: "ring",
-      })
-      .play({
-        name: "quiet",
-        template: quiet,
-        params: { hold: 0.4 },
-        anchor: after,
-      }).node,
-  });
+  ): IAutoMovieMotionHumanPerformance.IInput {
+    return {
+      seed: "sdk-author",
+      performers: [
+        {
+          subject: "a",
+          body,
+          at: { x: 0.4, y: 0, z: 0.2 },
+          yaw: 30,
+          proficiency: { type: "level", level: "trained" },
+        },
+      ],
+      composition: AutoMovieMotionHumanChain.subject("a")
+        .play({
+          name: "quiet",
+          template: quiet,
+          params: { hold: 0.6 },
+          anchor: "settle",
+        })
+        .play({
+          name: "pressBell",
+          template: pressBell,
+          params: press,
+          anchor: "ring",
+        })
+        .play({
+          name: "quiet",
+          template: quiet,
+          params: { hold: 0.4 },
+          anchor: after,
+        }).node,
+    };
+  }
 
   const started: number = performance.now();
-  const take: AutoMovieMotionHumanPerformance =
-    new AutoMovieMotionHumanPerformance(input());
+  const played: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> =
+    AutoMovieMotionHumanPerformance.prepare(input());
+  assert.ok(played.success, JSON.stringify(played.success ? [] : played.errors));
+  const take: AutoMovieMotionHumanPerformance = played.value;
   const prepared: number = performance.now() - started;
 
   const segments: readonly IAutoMovieMotionHumanSegment[] = take.segments("a");
@@ -222,8 +238,8 @@ export function test_sdk_motion_author(): void {
     segments[1]?.motion.decisive,
     "press",
   );
-  const pressed = take.time({ of: "ring", event: "press" });
-  if (!pressed.success) throw new Error(pressed.errors[0]?.reason);
+  const pressed: ReturnType<typeof take.time> = take.time({ of: "ring", event: "press" });
+  assert.ok(pressed.success, JSON.stringify(pressed.success ? [] : pressed.errors));
   const press: number = pressed.value;
   const fingertip: IAutoMovieVector3 = AutoMovieMotionHumanHandFrame.prepareAt(
     take,
@@ -238,10 +254,10 @@ export function test_sdk_motion_author(): void {
   );
   sdkAssertTake("an authored template and a specialized stand", take, prepared);
 
-  const repeated = AutoMovieMotionHumanPerformance.prepare(
+  const repeated: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> = AutoMovieMotionHumanPerformance.prepare(
     input({ bell: target }, "settle"),
   );
-  const collision = repeated.success ? undefined : repeated.errors[0];
+  const collision: IAutoMovieMotionError | undefined = repeated.success ? undefined : repeated.errors[0];
   TestValidator.predicate(
     "a repeated playing anchor is refused",
     collision !== undefined &&
@@ -250,10 +266,10 @@ export function test_sdk_motion_author(): void {
       collision.value === "settle",
   );
 
-  const outside = AutoMovieMotionHumanPerformance.prepare(
+  const outside: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> = AutoMovieMotionHumanPerformance.prepare(
     input({ bell: target, hold: 5 }),
   );
-  const bounded = outside.success ? undefined : outside.errors[0];
+  const bounded: IAutoMovieMotionError | undefined = outside.success ? undefined : outside.errors[0];
   TestValidator.predicate(
     "an authored law refuses its parameter as a shipped one does",
     bounded !== undefined &&
@@ -270,7 +286,7 @@ export function test_sdk_motion_author(): void {
   );
   TestValidator.equals(
     "the refused press does not add a motion before the subsequent stand",
-    outside.value.segments("a").map(({ name }) => name),
+    outside.value.segments("a").map(({ name }: IAutoMovieMotionHumanSegment): string => name),
     ["quiet", "quiet"],
   );
 }
