@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieMotionFrameTarget } from "@automovie/interface";
+import type { IAutoMovieMotionFrameTarget, IAutoMovieMotionHumanActionContext } from "@automovie/interface";
 
 import { supportOf } from "./supportOf";
 
@@ -9,7 +9,7 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 
 const IDENTITY = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 
-async function withPartner() {
+async function withPartner(): Promise<IAutoMovieMotionHumanActionContext> {
   const body = await humanFixtureBody("m-average");
   const posture = motionActionContext(body, {}).entry.posture;
   return motionActionContext(body, {}, {
@@ -58,4 +58,17 @@ test("bears on a performer's region, bone or hips", async () => {
 test("bears on the ground under any other target", async () => {
   const context = await withPartner();
   assert.deepEqual(supportOf(context, { type: "world", transform: IDENTITY }), { kind: "ground" });
+});
+
+test("does not mistake a damaged performer reader for a prop", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = await withPartner();
+  const broken: Error = new Error("The cast index is inconsistent");
+  const damaged: IAutoMovieMotionHumanActionContext = {
+    ...context,
+    performer: (): never => { throw broken; },
+  };
+  assert.throws(
+    (): unknown => supportOf(damaged, { type: "root", entity: "b" }),
+    (error: unknown): boolean => error === broken,
+  );
 });
