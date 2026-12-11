@@ -33,7 +33,7 @@ import { admitHumanMeetingLinkHand } from "./admitHumanMeetingLinkHand";
 import { fitHumanMeetingLinkHand } from "./fitHumanMeetingLinkHand";
 import { prepareHumanMeetingBearing } from "./prepareHumanMeetingBearing";
 import { prepareHumanMeetingLinkedFollow } from "./prepareHumanMeetingLinkedFollow";
-import { readHumanMeetingLinkPartner } from "./readHumanMeetingLinkPartner";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import { readHumanMeetingLinkTimes } from "./readHumanMeetingLinkTimes";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -90,7 +90,7 @@ export function prepareHumanMeetingLink<Instant extends string>(
       reason: "spring compliance needs a base that can replan both performers' foot plants",
       fix: "prepare both roles with AutoMovieMotionHumanMeeting.prepareLinkPair",
     });
-  const partnerRead: ReturnType<typeof readHumanMeetingLinkPartner> = readHumanMeetingLinkPartner(
+  const partnerRead: ReturnType<typeof readHumanPerformerBinding> = readHumanPerformerBinding(
     context,
     partner,
   );
