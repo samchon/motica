@@ -14,7 +14,7 @@ import {
 } from "../../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { readAdmittedHumanPosture } from "../../reference-frames/readAdmittedHumanPosture";
 
 interface ILeaderReader extends IAutoMovieMotionHumanPerformerReader {
   observe(film: number): ReturnType<ReturnType<typeof prepareHumanBeneathObservation>>;
@@ -29,8 +29,8 @@ export function prepareReader(
   end: number,
 ): ILeaderReader {
   const placed: IAutoMovieMotionHumanActionContext = { ...context, beneath: [part] };
-  const read: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(placed, end);
   const checked: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(placed, end);
+  const read: ReturnType<typeof readAdmittedHumanPosture> = readAdmittedHumanPosture(checked);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> = prepareAssembleHumanPosture(context.body);
   function observe(film: number): ReturnType<typeof checked> {
     return checked(film - context.offset);

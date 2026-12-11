@@ -16,7 +16,7 @@ import { planHumanAction } from "../action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareStageCatch } from "../prop-interception/prepareStageCatch";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { readAdmittedHumanPosture } from "../reference-frames/readAdmittedHumanPosture";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -30,8 +30,8 @@ export function interceptTakeGloved<Instant extends string>(
   const contact: number = phases.time(time);
   const free: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side, axis: "side" });
   if (!free.success) return free;
-  const beneath: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(context, phases.end);
   const observed: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context, phases.end);
+  const beneath: ReturnType<typeof readAdmittedHumanPosture> = readAdmittedHumanPosture(observed);
   const staged: ReturnType<typeof prepareStageCatch> = prepareStageCatch({
     ...context,
     params: { ball, partner, glove, hands: "one", hand: side },
