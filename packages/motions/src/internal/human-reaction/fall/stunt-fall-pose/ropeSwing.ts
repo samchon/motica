@@ -1,3 +1,4 @@
+import { prepareScalarProgress } from "../../../phase-clock/prepareScalarProgress";
 import {
   AutoMovieEngineAir,
   AutoMovieEngineGravity,
@@ -265,8 +266,8 @@ export function ropeSwing(
   const flying: (t: number) => number = phases.ratio("release", "touchdown");
   const righting: ReturnType<typeof AutoMovieEngineVector3.prepareLerp> =
     AutoMovieEngineVector3.prepareLerp(released, up);
-  const stepped: ReturnType<typeof AutoMovieMotionHumanPhases.prepareProgress> =
-    AutoMovieMotionHumanPhases.prepareProgress({ from: 0, to: STEP_OFF });
+  const stepped: ReturnType<typeof prepareScalarProgress> =
+    prepareScalarProgress({ from: 0, to: STEP_OFF });
   const stepOff: ReturnType<
     typeof prepareStuntFallLiveBlend<IAutoMovieMotionHumanPosture>
   > = prepareStuntFallLiveBlend<IAutoMovieMotionHumanPosture>(

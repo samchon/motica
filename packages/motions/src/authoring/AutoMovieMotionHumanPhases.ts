@@ -243,13 +243,11 @@ export namespace AutoMovieMotionHumanPhases {
    * `share`. Skill and seed change nothing.
    *
    * @param props The span's two ends and the profile.
-   * @returns The reader of a value: its progress, in [0, 1].
-   * @throws {Error} `parameter` (axis `to`) when the
-   *   span's ends are equal: give the span two different ends.
+   * @returns A reader of progress in [0, 1], or a finding on `to` when the ends coincide.
    */
   export function prepareProgress(
     props: Omit<IAutoMovieMotionHumanPhases.IProgress, "value">,
-  ): (value: number) => number {
+  ): ReturnType<typeof prepareHumanPhaseProgress> {
     return prepareHumanPhaseProgress(props);
   }
 

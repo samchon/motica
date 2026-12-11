@@ -10,7 +10,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
+import { prepareScalarProgress } from "../../phase-clock/prepareScalarProgress";
 import { prepareExerciseKeyBlend } from "../../exercise-keys/prepareExerciseKeyBlend";
 import { prepareExerciseKeyFrom } from "../../exercise-keys/prepareExerciseKeyFrom";
 import { prepareExerciseKeyPinned } from "../../exercise-keys/prepareExerciseKeyPinned";
@@ -91,7 +91,7 @@ export function plan(
     const span: number = stroke.keys[index]![1] * props.tempo;
     progress.push(
       span > 0
-        ? AutoMovieMotionHumanPhases.prepareProgress({ from: 0, to: span })
+        ? prepareScalarProgress({ from: 0, to: span })
         : () => 1,
     );
     end += span;

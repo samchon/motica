@@ -1,4 +1,4 @@
-import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
+import { prepareScalarProgress } from "../phase-clock/prepareScalarProgress";
 
 /**
  * A rock's angle at a second: risen to its peak, held, and fallen flat again.
@@ -8,23 +8,18 @@ export function prepareRocked(
   angle: number,
   stops: { start: number; peak: number; fall: number; end: number },
 ): (t: number) => number {
-  // A span of no length refuses where it is read, not before.
-  const span: (from: number, to: number) => (value: number) => number = (
-    from: number,
-    to: number,
-  ): ((value: number) => number) =>
-    from === to
-      ? (value: number): number =>
-          AutoMovieMotionHumanPhases.prepareProgress({ from, to })(value)
-      : AutoMovieMotionHumanPhases.prepareProgress({ from, to });
-  const rise: (value: number) => number = span(stops.start, stops.peak);
-  const fall: (value: number) => number = span(stops.fall, stops.end);
+  const rise: ((value: number) => number) | undefined = stops.start === stops.peak
+    ? undefined
+    : prepareScalarProgress({ from: stops.start, to: stops.peak });
+  const fall: ((value: number) => number) | undefined = stops.fall === stops.end
+    ? undefined
+    : prepareScalarProgress({ from: stops.fall, to: stops.end });
   return (t: number): number =>
     sign *
     angle *
     (t < stops.peak
-      ? rise(t)
-      : t < stops.fall || stops.fall === stops.end
+      ? rise?.(t) ?? 0
+      : t < stops.fall || fall === undefined
         ? 1
         : 1 - fall(t));
 }

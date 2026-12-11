@@ -17,7 +17,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
+import { prepareScalarProgress } from "../phase-clock/prepareScalarProgress";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareHumanMaterialContactFloor } from "../material-contact/posture/prepareHumanMaterialContactFloor";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
@@ -78,7 +78,7 @@ export function prepareBaseTumble<Instant extends string>(
     return refusePivot();
   const about: IAutoMovieVector3 = { ...material.point, y: height };
   const progress: (time: number) => number =
-    AutoMovieMotionHumanPhases.prepareProgress({ from: start, to: end });
+    prepareScalarProgress({ from: start, to: end });
   const rotation = AutoMovieEngineQuaternion.prepareAxisAngle({
     x: 0,
     y: 1,

@@ -20,7 +20,7 @@ import type {
 
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
-import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
+import { prepareScalarProgress } from "../phase-clock/prepareScalarProgress";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareFloat as humanWaterPrepareFloat } from "../aquatic-motion/human-water/prepareFloat";
 import { prepareStroke as humanWaterPrepareStroke } from "../aquatic-motion/human-water/prepareStroke";
@@ -106,7 +106,7 @@ export function prepareImmersedSwim(
 
   const direction: IAutoMovieVector3 = humanFrameForward(shape.yaw);
   const progress: (t: number) => number =
-    AutoMovieMotionHumanPhases.prepareProgress({
+    prepareScalarProgress({
       from: 0,
       to: duration,
       shape: "linear",

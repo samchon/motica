@@ -13,7 +13,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
+import { prepareScalarProgress } from "../phase-clock/prepareScalarProgress";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { turnHumanPosture } from "../body-kinematics/turnHumanPosture";
 import { exerciseKeyShown } from "../exercise-keys/exerciseKeyShown";
@@ -110,7 +110,7 @@ export function prepareSurfaceSwimTransfer(
     connect(plan) {
       const settle: number = SURFACE_SWIM_CHANGE * Math.min(plan.end, tempo);
       const progress: (t: number) => number =
-        AutoMovieMotionHumanPhases.prepareProgress({ from: 0, to: settle });
+        prepareScalarProgress({ from: 0, to: settle });
       function prepareTransfer(
         read: IAutoMovieMotionHumanActionPlan.Read,
       ): IAutoMovieMotionHumanActionPlan.Read {

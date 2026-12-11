@@ -7,7 +7,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
+import { prepareScalarProgress } from "../phase-clock/prepareScalarProgress";
 import { exerciseKeyMirror } from "../exercise-keys/exerciseKeyMirror";
 import { prepareExerciseKeyBlend } from "../exercise-keys/prepareExerciseKeyBlend";
 import { prepareExerciseKeyFrom } from "../exercise-keys/prepareExerciseKeyFrom";
@@ -81,7 +81,7 @@ export function planSwimSurfacePaddle(
         from,
         to,
         blend: prepareExerciseKeyBlend(from.key, to.key),
-        progress: AutoMovieMotionHumanPhases.prepareProgress({
+        progress: prepareScalarProgress({
           from: from.ratio,
           to: to.ratio,
         }),

@@ -987,15 +987,15 @@ describe("phases shape", () => {
         );
       }), "the spline stays within its keys, and a hold between equal keys stays put");
 
-    const progress = AutoMovieMotionHumanPhases.prepareProgress({
+    const progress: (value: number) => number = requireMotionValue(AutoMovieMotionHumanPhases.prepareProgress({
       from: 90,
       to: 30,
-    });
-    const linear = AutoMovieMotionHumanPhases.prepareProgress({
+    }));
+    const linear: (value: number) => number = requireMotionValue(AutoMovieMotionHumanPhases.prepareProgress({
       from: 90,
       to: 30,
       shape: "linear",
-    });
+    }));
     assert.ok(progress(90) === 0 && progress(30) === 1 &&
         progress(10) === 1 && progress(100) === 0 &&
         nclose(progress(60), 0.5) && linear(75) === 0.25 && progress(75) < 0.25, "scalar progress clamps outside a descending interval and distinguishes linear from eased progress");
