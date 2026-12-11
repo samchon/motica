@@ -8,7 +8,7 @@ import type {
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
@@ -57,7 +57,7 @@ export function prepareChestTrap(
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases, base, parts: ball === undefined ? [trunk] : [trunk, ball],
     family: "chestTrap", decisive: "trap",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [{ target: "stand", window: "fromRelax", blend: "deliberate" }],
     }),
   });

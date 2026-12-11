@@ -1,9 +1,9 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/index";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 export const INTERRUPTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       {
         target: "stand",

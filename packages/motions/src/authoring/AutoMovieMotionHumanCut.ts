@@ -1,7 +1,5 @@
 import type {
-  IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanCut,
-  IAutoMovieMotionHumanInterruptRow,
 } from "@automovie/interface";
 
 import { prepareHumanCutRow } from "../internal/action-cuts/prepareHumanCutRow";
@@ -59,8 +57,7 @@ export namespace AutoMovieMotionHumanCut {
    * @param props The target action and the row: its window, kind
    *   (`inertialize` when absent), entry (0 when absent), what it keeps and
    *   the blend (0.2 s for an inertialized cut when absent).
-   * @returns The interrupt row, without the target.
-   * @throws {Error} `parameter` on a window share or an
+   * @returns The interrupt row without its target or `parameter` findings on a window share or an
    *   entry share outside [0, 1] (axis `window.start`, `window.end` or
    *   `entry`; give a share from 0 to 1 or an event name), a window that
    *   closes before it opens (axis `window.end`; close it at or after its
@@ -68,7 +65,7 @@ export namespace AutoMovieMotionHumanCut {
    */
   export function row(
     props: IAutoMovieMotionHumanCut.IRow,
-  ): IAutoMovieMotionHumanInterruptRow {
+  ): ReturnType<typeof prepareHumanCutRow> {
     return prepareHumanCutRow(props);
   }
 
@@ -81,15 +78,14 @@ export namespace AutoMovieMotionHumanCut {
    * name the same two events.
    *
    * @param props The rows.
-   * @returns The table typed as `IAutoMovieMotionHumanActionLaw.interrupts`.
-   * @throws {Error} `cut` for two rows on one target
+   * @returns The admitted rows, or null if all failed, with a `cut` finding for two rows on one target
    *   over overlapping windows (axis `rows[i]`; give the target one row per
    *   window, or windows that do not overlap); and whatever {@link row}
    *   refuses for a row.
    */
   export function table(
     props: IAutoMovieMotionHumanCut.ITable,
-  ): IAutoMovieMotionHumanActionLaw["interrupts"] {
+  ): ReturnType<typeof prepareHumanCutTable> {
     return prepareHumanCutTable(props);
   }
 
@@ -108,15 +104,14 @@ export namespace AutoMovieMotionHumanCut {
    * supplies the synchronization setting for blend nodes.
    *
    * @param props The target, marker, window, blend and what it keeps.
-   * @returns The row, for `table`.
-   * @throws {Error} `parameter` on `window.start` or
+   * @returns The row for `table` or a `parameter` finding on `window.start` or
    *   `window.end` outside 0 to 1 or reversed: give shares in order; `parameter` on
    *   `blend` below 0: give 0 or more seconds. Placement refuses a source cut
    *   off the marker or a target without the marker.
    */
   export function phase(
     props: IAutoMovieMotionHumanCut.IPhase,
-  ): IAutoMovieMotionHumanCut.IRow {
+  ): ReturnType<typeof prepareHumanPhaseCut> {
     return prepareHumanPhaseCut(props);
   }
 }

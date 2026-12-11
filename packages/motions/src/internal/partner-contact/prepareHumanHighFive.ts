@@ -12,7 +12,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanMeeting } from "../../authoring/AutoMovieMotionHumanMeeting";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
@@ -149,7 +149,7 @@ export function prepareHumanHighFive(
   const held: IAutoMovieMotionHumanHeld.IHeld | undefined = glass?.value;
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "highFive",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "stand", window: "fromRelax", blend: "smooth" },
         { target: "touch", window: "fromRelax", blend: "smooth" },

@@ -1,3 +1,4 @@
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type {
   IAutoMovieMotionError,
@@ -12,7 +13,6 @@ import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanTrace,
 } from "../../authoring";
@@ -125,7 +125,7 @@ export function prepareHeldToolWritingAction(
     ],
     family: "write",
     decisive: "strokeStart",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "write", window: { start: 1, end: 1 }, keep: ["grip"] },
       ],

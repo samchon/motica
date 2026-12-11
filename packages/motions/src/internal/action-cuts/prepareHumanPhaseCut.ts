@@ -1,11 +1,11 @@
-import type { IAutoMovieMotionHumanCut } from "@automovie/interface";
+import type { IAutoMovieMotionHumanCut, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import { prepareHumanCutRow } from "./prepareHumanCutRow";
 
 /** Declare and validate the matched marker of a cycle change. */
 export function prepareHumanPhaseCut(
   props: IAutoMovieMotionHumanCut.IPhase,
-): IAutoMovieMotionHumanCut.IRow {
+): IAutoMovieResult<IAutoMovieMotionHumanCut.IRow, IAutoMovieMotionError, null> {
   const authored: IAutoMovieMotionHumanCut.IRow = {
     target: props.target,
     kind: "phase",
@@ -15,6 +15,6 @@ export function prepareHumanPhaseCut(
     blend: props.blend ?? "smooth",
     keep: props.keep ?? ["stanceFoot"],
   };
-  prepareHumanCutRow(authored);
-  return authored;
+  const row: ReturnType<typeof prepareHumanCutRow> = prepareHumanCutRow(authored);
+  return row.success ? { ...row, value: authored } : row;
 }

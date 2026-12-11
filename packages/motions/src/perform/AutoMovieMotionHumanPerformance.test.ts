@@ -804,9 +804,9 @@ test("a refused hand takeover preserves the preceding motion and its events", as
   const wait: IAutoMovieMotionHumanPrepared = {
     ...preparedMotion.of([]),
     events: [{ name: "kept", time: 0.8 }],
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
       rows: [{ target: "occupy", window: "anytime", blend: 0 }],
-    }),
+    })),
   };
   const occupy: IAutoMovieMotionHumanPrepared = {
     ...preparedMotion.of([]),
@@ -1139,9 +1139,9 @@ describe("perform composed cut entry", () => {
           ),
         },
       ],
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [{ target: "stop", window: "anytime", blend: 0 }],
-      }),
+      })),
     });
 
     function add(
@@ -3517,9 +3517,9 @@ describe("perform implicit cut cue", () => {
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: { ...base, events: context.params.events ?? [] },
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [{ target: "stop", window: "anytime", blend: 0 }],
-      }),
+      })),
       parts: [],
     });
   }
@@ -4176,9 +4176,9 @@ describe("perform played cue", () => {
                 ],
               }
             : base,
-        interrupts: AutoMovieMotionHumanCut.table({
+        interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
           rows: [{ target: "seat", window: "anytime", entry: 0.25, blend: 0 }],
-        }),
+        })),
         parts: [],
       });
     }

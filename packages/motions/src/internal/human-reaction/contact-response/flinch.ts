@@ -14,9 +14,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFrame,
 } from "../../../authoring/AutoMovieMotionHumanFrame";
@@ -161,7 +159,7 @@ export function flinch(
     });
   }
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "guard", window: "fromStroke", blend: "smooth" },
         { target: "defend", window: "fromStroke", blend: "quick" },
@@ -170,7 +168,7 @@ export function flinch(
         { target: "borne", window: "anytime", blend: "reflex" },
       ],
     }),
-    accepts: AutoMovieMotionHumanCut.table({
+    accepts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "reflex" }],
     }),
     phases,

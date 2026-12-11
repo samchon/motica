@@ -2630,11 +2630,11 @@ describe("step locomote turn", () => {
         end: "end",
       })),
       parts: [],
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [
           { target: "turn", window: "anytime", blend: 0.1, keep: ["stanceFoot"] },
         ],
-      }),
+      })),
     });
   }
 

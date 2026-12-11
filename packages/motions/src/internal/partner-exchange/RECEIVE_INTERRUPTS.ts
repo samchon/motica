@@ -1,6 +1,6 @@
 import type { IAutoMovieMotionHumanActionLaw } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /**
  * Cancel table of every receive outcome: only at the end, where a transfer's
@@ -8,7 +8,7 @@ import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut
  * while `taken` is published by a transfer alone.
  */
 export const RECEIVE_INTERRUPTS: IAutoMovieMotionHumanActionLaw["interrupts"] =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       { target: "stand", window: { start: 1, end: 1 }, blend: "deliberate" },
       { target: "walk", window: { start: 1, end: 1 }, blend: "deliberate" },

@@ -1,10 +1,10 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** Keep the final stance across a cut to the next action on foot. */
 export const MEDIUM_WALK_CUTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: ["stand", "walk", "mediumWalk"].map(
       (target) => ({
         target,

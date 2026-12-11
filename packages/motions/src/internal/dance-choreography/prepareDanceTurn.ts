@@ -12,7 +12,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
@@ -165,7 +165,7 @@ export function prepareDanceTurn(
           angles: ahead,
         }),
       ],
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: defineHumanCuts({
         rows: [{ target: "any", window: { start: "turned", end: 1 }, blend: "smooth" }],
       }),
     });
@@ -237,7 +237,7 @@ export function prepareDanceTurn(
         angles: ahead,
       }),
     ],
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [{ target: "any", window: { start: "retract", end: 1 }, blend: "smooth" }],
     }),
   });

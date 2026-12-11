@@ -1,6 +1,6 @@
 import type { IAutoMovieMotionHumanActionLaw } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /**
  * Cancel table of every handshake outcome: withdrawn before the hands meet,
@@ -8,7 +8,7 @@ import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut
  * a shake's `clasp` and `release` at the same instants.
  */
 export const HANDSHAKE_INTERRUPTS: IAutoMovieMotionHumanActionLaw["interrupts"] =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       {
         target: "stand",

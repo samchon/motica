@@ -3275,9 +3275,9 @@ describe("perform flight rotation", () => {
           velocity: LAUNCH,
         })),
       ],
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [{ target: "stop", window: "anytime", blend: 0.25 }],
-      }),
+      })),
     });
   }
 

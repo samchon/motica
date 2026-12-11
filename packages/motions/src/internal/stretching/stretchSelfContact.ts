@@ -12,7 +12,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanFoot } from "../../authoring/AutoMovieMotionHumanFoot";
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
@@ -125,7 +125,7 @@ export function stretchSelfContact(
         }));
       return AutoMovieMotionHumanAuthoring.prepareResult(context, {
         decisive: "reachEnd",
-        interrupts: AutoMovieMotionHumanCut.table({
+        interrupts: defineHumanCuts({
           rows: [{ target: "any", window: single ? { start: "settled", end: 1 } : "anytime", blend: "smooth" }],
         }),
         phases,

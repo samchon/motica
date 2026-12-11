@@ -1,3 +1,4 @@
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -10,7 +11,6 @@ import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanPhases,
 } from "../../authoring";
 import type { AutoMovieMotionHumanUtensilTasks } from "../../tasks/AutoMovieMotionHumanUtensilTasks";
@@ -94,7 +94,7 @@ export function prepareHumanScoop(
     parts: mount?.success === true ? [move, mount] : [move],
     ...(loadedFood ? { decisive: "scooped" } : {}),
     family: "scoop",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "handToFace", window: { start: 1, end: 1 }, keep: ["grip"] },
         { target: "scoop", window: { start: 1, end: 1 }, keep: ["grip"] },

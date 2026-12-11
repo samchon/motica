@@ -7,7 +7,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
 import { HumanMotionBound } from "../../human-refusal-diagnostics/HumanMotionBound";
 import { requireHumanValidation } from "../../human-refusal-diagnostics/requireHumanValidation";
@@ -83,7 +83,7 @@ export function knockdown(
     // A knocked-down performer stays down for the count.
     interrupts: {},
     // A reaction interrupts whatever the body was doing, at any instant.
-    accepts: AutoMovieMotionHumanCut.table({
+    accepts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "reflex" }],
     }),
     phases,

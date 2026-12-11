@@ -12,7 +12,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanFoot } from "../../authoring/AutoMovieMotionHumanFoot";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPose";
@@ -132,7 +132,7 @@ export function prepareTumblingCourse(
         parts: [],
         family: p.kind,
         decisive: p.kind === "cartwheel" ? "inverted" : "feetDown",
-        interrupts: AutoMovieMotionHumanCut.table({
+        interrupts: defineHumanCuts({
           rows: [
             { target: "stand", window: "fromRelax", blend: "smooth" },
             { target: "walk", window: "fromRelax", blend: "smooth" },

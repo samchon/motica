@@ -11,7 +11,7 @@ import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
@@ -187,7 +187,7 @@ export function prepareImplementAddress(
       family,
       decisive: "ready",
       yields: ["head"],
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: defineHumanCuts({
         rows: [
           { target: family, window: "fromRelax", blend: "deliberate" },
           { target: "stand", window: "fromRelax", blend: "deliberate" },

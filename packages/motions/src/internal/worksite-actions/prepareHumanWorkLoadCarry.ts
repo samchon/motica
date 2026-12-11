@@ -1,3 +1,4 @@
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -6,7 +7,6 @@ import type {
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanEntry,
   AutoMovieMotionHumanPhases,
 } from "../../authoring";
@@ -65,7 +65,7 @@ export function prepareHumanWorkLoadCarry(
     ],
     decisive: "carried",
     family: "carryWorkLoad",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         {
           target: "any",

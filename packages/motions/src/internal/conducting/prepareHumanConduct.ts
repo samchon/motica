@@ -1,3 +1,4 @@
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -9,7 +10,6 @@ import type {
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanInstrumentStroke,
   AutoMovieMotionHumanTrace,
 } from "../../authoring";
@@ -51,7 +51,7 @@ export function prepareHumanConduct(
       : [held],
     family: "conduct",
     ...(figure.success ? { decisive: "strokeStart",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         {
           target: "any",

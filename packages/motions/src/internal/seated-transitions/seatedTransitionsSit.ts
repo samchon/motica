@@ -1,3 +1,4 @@
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -10,7 +11,6 @@ import type {
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanPhases,
 } from "../../authoring/index";
 import { UPPER_BODY_YIELDS } from "../entry-support/UPPER_BODY_YIELDS";
@@ -34,7 +34,7 @@ export function seatedTransitionsSit(
     base: seating.part,
     parts: [],
     yields: UPPER_BODY_YIELDS,
-    ...(admitted.success ? { interrupts: AutoMovieMotionHumanCut.table({
+    ...(admitted.success ? { interrupts: defineHumanCuts({
       rows: [
         {
           target: "stand",

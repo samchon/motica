@@ -14,9 +14,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFrame,
 } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -85,7 +83,7 @@ export function prepareHumanStrikeGuard(
   }
   const stance: typeof prepared.value = prepared.value;
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "guard", window: "anytime", blend: 0.15 },
         { target: "punch", window: "anytime", blend: 0.1 },

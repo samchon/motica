@@ -12,9 +12,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanPhases,
 } from "../../../authoring/AutoMovieMotionHumanPhases";
@@ -100,7 +98,7 @@ export function collapse(
     decisive: "knees",
     physical: true,
     physicalWindow: { start: 0, end: phases.time("down") },
-    accepts: AutoMovieMotionHumanCut.table({
+    accepts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "reflex" }],
     }),
     parts: [

@@ -1,9 +1,9 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** Allow another act at the completed chore while keeping supports and grip. */
-export const HOUSEHOLD_END_CUT: IAutoMovieMotionHumanPreparedCuts = AutoMovieMotionHumanCut.table(
+export const HOUSEHOLD_END_CUT: IAutoMovieMotionHumanPreparedCuts = defineHumanCuts(
   {
     rows: [
       {

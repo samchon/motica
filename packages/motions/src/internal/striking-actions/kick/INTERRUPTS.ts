@@ -1,9 +1,7 @@
-import {
-  AutoMovieMotionHumanCut,
-} from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 
-export const INTERRUPTS: ReturnType<typeof AutoMovieMotionHumanCut.table> =
-  AutoMovieMotionHumanCut.table({
+export const INTERRUPTS: ReturnType<typeof defineHumanCuts> =
+  defineHumanCuts({
     rows: [
       {
         target: "kick",

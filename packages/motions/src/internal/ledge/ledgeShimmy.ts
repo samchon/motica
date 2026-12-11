@@ -1,3 +1,4 @@
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
@@ -8,7 +9,6 @@ import type {
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
-  AutoMovieMotionHumanCut,
 } from "../../authoring/index";
 import type { AutoMovieMotionHumanLedge } from "../../climbing/AutoMovieMotionHumanLedge";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
@@ -85,7 +85,7 @@ export function ledgeShimmy(
       parts: [],
       family: "ledgeShimmy",
       decisive: "arrived",
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: defineHumanCuts({
         rows: [
           { target: "ledgeHang", window: { start: "arrived", end: 1 } },
           { target: "ledgeShimmy", window: { start: "arrived", end: 1 } },

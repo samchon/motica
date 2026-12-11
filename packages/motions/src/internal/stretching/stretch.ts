@@ -13,7 +13,7 @@ import type {
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { baseStand } from "../base/baseStand";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
 import { AutoMovieMotionHumanLook } from "../../authoring/AutoMovieMotionHumanLook";
@@ -192,7 +192,7 @@ export function stretch(
     ];
   }
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "smooth" }],
     }),
     phases,

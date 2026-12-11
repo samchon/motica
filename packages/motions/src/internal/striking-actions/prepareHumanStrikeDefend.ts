@@ -22,9 +22,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFrame,
 } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -399,7 +397,7 @@ export function prepareHumanStrikeDefend(
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // Once the strike's contact has passed, the next defence of a combination
     // or a counter takes over from the hold or the return to the guard.
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: DEFEND_CUTS.map((target: string) => ({
         target,
         window: { start: "contact", end: 1 },

@@ -7,7 +7,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
@@ -97,7 +97,7 @@ export function everydayLeanOn(
         base,
         parts: [],
         decisive: "contact",
-        interrupts: AutoMovieMotionHumanCut.table({
+        interrupts: defineHumanCuts({
           rows: [
             {
               target: "stand",

@@ -1,10 +1,10 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** Stand or walk once the last contact has ended. */
 export function recoveredCuts(window: string): IAutoMovieMotionHumanPreparedCuts {
-  return AutoMovieMotionHumanCut.table({
+  return defineHumanCuts({
     rows: [
       {
         target: "stand",

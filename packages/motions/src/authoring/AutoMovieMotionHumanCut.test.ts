@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -62,16 +63,16 @@ describe("cut phase", () => {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [],
-        interrupts: AutoMovieMotionHumanCut.table({
+        interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
           rows: [
-            AutoMovieMotionHumanCut.phase({
+            requireMotionValue(AutoMovieMotionHumanCut.phase({
               target: "nextCycle",
               marker: "leftHeelStrike",
               blend: 0,
               ...(window === undefined ? {} : { window }),
-            }),
+            })),
           ],
-        }),
+        })),
       });
     }
 

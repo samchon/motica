@@ -9,7 +9,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../internal/action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
 import { prepareHumanSupportedAction } from "../internal/base/prepareHumanSupportedAction";
 import { prepareHandstand } from "../internal/gymnastics/prepareHandstand";
@@ -139,7 +139,7 @@ export namespace AutoMovieMotionHumanGymnastics {
           base,
           parts: [],
           decisive: "bottom1",
-          interrupts: AutoMovieMotionHumanCut.table({
+          interrupts: defineHumanCuts({
             rows: [{ target: "barSwing", window: "fromRelax", blend: "smooth" }],
           }),
         }),

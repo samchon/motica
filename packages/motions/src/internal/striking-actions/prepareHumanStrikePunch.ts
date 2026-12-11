@@ -20,9 +20,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFoot,
 } from "../../authoring/AutoMovieMotionHumanFoot";
@@ -305,7 +303,7 @@ export function prepareHumanStrikePunch(
   function complete(): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
     const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
       family: "punch",
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: defineHumanCuts({
         rows: [
           {
             target: "punch",

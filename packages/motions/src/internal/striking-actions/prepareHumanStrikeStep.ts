@@ -4,7 +4,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanGuard } from "../../authoring/AutoMovieMotionHumanGuard";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
@@ -25,7 +25,7 @@ export function prepareHumanStrikeStep(
   }
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     ...step.value,
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "step", window: "anytime", blend: 0.1 },
         { target: "guard", window: "anytime", blend: 0.15 },

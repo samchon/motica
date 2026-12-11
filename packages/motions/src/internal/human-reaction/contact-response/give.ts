@@ -12,9 +12,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFrame,
 } from "../../../authoring/AutoMovieMotionHumanFrame";
@@ -79,14 +77,14 @@ export function give(
       ? head(context, phases, window, contact, pull, intensity)
       : trunk(context, phases, window, contact, pull, intensity);
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "any", window: "fromStroke", blend: "smooth" },
         { target: "stagger", window: "anytime", blend: "reflex" },
         { target: "knockdown", window: "anytime", blend: "reflex" },
       ],
     }),
-    accepts: AutoMovieMotionHumanCut.table({
+    accepts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "reflex" }],
     }),
     phases,

@@ -18,9 +18,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFlight,
 } from "../../authoring/AutoMovieMotionHumanFlight";
@@ -129,7 +127,7 @@ export function prepareHumanFootStrike(
   if (travelled?.success === false)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [travelled] });
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "footStrike", window: { start: "impact", end: 1 }, blend: 0.12 },
         { target: "defend", window: { start: "impact", end: 1 }, blend: 0.1 },

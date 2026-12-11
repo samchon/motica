@@ -482,7 +482,7 @@ describe("everyday gesture standalone chin lift", () => {
         base: { ...base, holds: [{ side: "left", prop: cup.subject, start: 0 }] },
         parts: [],
         // Isolate the head's authored transport from the preceding cut's blend.
-        interrupts: AutoMovieMotionHumanCut.table({
+        interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
           rows: [
             {
               target: "gesture",
@@ -490,7 +490,7 @@ describe("everyday gesture standalone chin lift", () => {
               blend: 0,
             },
           ],
-        }),
+        })),
       });
     }
     return new AutoMovieMotionHumanPerformance({
@@ -528,9 +528,9 @@ describe("everyday gesture standalone chin lift", () => {
           angles: { head: [EXTENSION, 0, 0] },
         }),
       ],
-      interrupts: AutoMovieMotionHumanCut.table({
+      interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [{ target: "stand", window: "anytime", blend: 0 }],
-      }),
+      })),
     });
   }
 

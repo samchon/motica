@@ -16,9 +16,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanDefaults,
 } from "../../authoring/AutoMovieMotionHumanDefaults";
@@ -159,7 +157,7 @@ export function prepareHumanStrikeKnee(
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // The knee recoils while the opponent's next strike is read: a defence
     // takes over from the impact.
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [{ target: "defend", window: { start: "impact", end: 1 }, blend: 0.1 }],
     }),
     family: "knee",

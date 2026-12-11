@@ -4,7 +4,7 @@ import type {
   IAutoMovieMotionHumanPreparedCuts,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { preparePickUpAction } from "./preparePickUpAction";
 
 /** Keep the pickup grip available as soon as the carrier grasp closes. */
@@ -18,7 +18,7 @@ export function prepareTakeFromCarrierAction(
 }
 
 const CARRIER_PICKUP_CUTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       {
         target: "stand",

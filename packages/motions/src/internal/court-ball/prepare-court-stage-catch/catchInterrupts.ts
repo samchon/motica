@@ -1,14 +1,12 @@
 import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanCut,
-} from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 
 export function catchInterrupts(
   blend?: number,
 ): IAutoMovieMotionHumanPrepared["interrupts"] {
   const transition: { blend?: number } = blend === undefined ? {} : { blend };
-  return AutoMovieMotionHumanCut.table({
+  return defineHumanCuts({
     rows: [
       {
         target: "ballSport",

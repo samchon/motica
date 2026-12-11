@@ -7,7 +7,7 @@ import type {
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import type { AutoMovieMotionHumanJuggling } from "../../exercise/AutoMovieMotionHumanJuggling";
 
@@ -41,7 +41,7 @@ export function prepareAuthoredJuggling(
   });
 }
 
-const CUTS: IAutoMovieMotionHumanPreparedCuts = AutoMovieMotionHumanCut.table({
+const CUTS: IAutoMovieMotionHumanPreparedCuts = defineHumanCuts({
   rows: [
     { target: "stand", window: "fromRelax", blend: "smooth" },
     { target: "juggle", window: "fromRelax", blend: "smooth" },
