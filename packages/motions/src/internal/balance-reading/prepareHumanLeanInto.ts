@@ -136,11 +136,12 @@ export function prepareHumanLeanInto(
     ): ReturnType<IAutoMovieMotionHumanLeanInto.ILean["pitch"]> {
       const wrist: ReturnType<typeof props.wrist> = props.wrist(posture, ratio, t);
       if (!wrist.success) return wrist;
-      return withContactWarnings(solve(posture, wrist.value), wrist);
+      return withContactWarnings(solve(posture, wrist.value, t), wrist);
     }
     function solve(
       posture: IAutoMovieMotionHumanPosture,
       wrist: IAutoMovieVector3,
+      t?: number,
     ): ReturnType<IAutoMovieMotionHumanLeanInto.ILean["pitch"]> {
       function beyond(degrees: number): number {
         const reach: IAutoMovieMotionHumanReach.ICheck = check(
@@ -177,12 +178,13 @@ export function prepareHumanLeanInto(
       if (high === undefined)
         return refuseHumanMotion({
           kind: "reach",
+          ...(props.subject === undefined ? {} : { performer: props.subject }),
           axis: "target",
           value: nearest.beyond,
           feasible: { kind: "range", minimum: null, maximum: 0, unit: "m" },
           reason: refuse(nearest.beyond, nearest.pitch),
           fix: "come nearer first (approach the target), or aim at a region within the arm's reach",
-        });
+        }, t === undefined || props.offset === undefined ? undefined : props.offset + t, wrist);
       // The least reaching pitch, the upper end of the engine's bisection.
       return {
         success: true,

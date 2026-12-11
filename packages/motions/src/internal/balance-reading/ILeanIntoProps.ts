@@ -8,6 +8,9 @@ import type {
  * declares a posture-independent world translation and its borrowed inputs.
  */
 export interface ILeanIntoProps extends IAutoMovieMotionHumanLeanInto.IProps {
+  /** Performer and film origin of the operation, for located reach findings. */
+  subject?: string;
+  offset?: number;
   linearWrist?: {
     readonly origin: IAutoMovieVector3;
     readonly travel: number | undefined;
