@@ -1567,6 +1567,14 @@ describe("flight neutral", () => {
       context,
       props,
     ));
+    const launched: IAutoMovieMotionHumanFlight.IPreparedTakeoff = requireMotionValue(
+      AutoMovieMotionHumanFlight.prepareTakeoff(context, props),
+    );
+    const held: IAutoMovieMotionHumanPrepared = requireMotionValue(
+      launched.compose({ phases: { ...phases, end: 1 }, parts: [] }),
+    );
+    assert.equal(held.end, 1, "release holds until the final clock ends");
+    assert.equal(held.contacts[1]!.end, 0.5, "the pivot still ends at half a second");
     const arc: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.arc(
       AutoMovieMotionHumanAuthoring.over(context, [push]),
       { phases, start: "flight", end: "end", velocity },
@@ -2727,6 +2735,11 @@ describe("flight transitions", () => {
     const measured: IAutoMovieMotionHumanFlightRotated = requireHumanValidation(
       AutoMovieMotionHumanFlight.measureRotate(context, props),
     );
+    const turn: IAutoMovieMotionHumanFlight.IPreparedRotate = requireMotionValue(
+      AutoMovieMotionHumanFlight.prepareRotate(context, props),
+    );
+    assert.deepEqual(turn.measure, measured, "playback shares the measured flight");
+    assert.equal(turn.part.tracks[0]!.end, measured.duration, "the turn spans the flight");
     const g: number = AutoMovieEngineGravity.STANDARD;
     assert.ok(nclose(measured.duration, (2 * velocity.y) / g, 1e-12) &&
         nclose(measured.apex, velocity.y ** 2 / (2 * g), 1e-12) &&

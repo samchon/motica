@@ -14,6 +14,8 @@ import { flightFall } from "../internal/flight/flightFall";
 import { flightLandOnMat } from "../internal/flight/flightLandOnMat";
 import { flightMeasureFall } from "../internal/flight/flightMeasureFall";
 import { flightMeasureRotate } from "../internal/flight/flightMeasureRotate";
+import { flightPrepareRotate } from "../internal/flight/flightPrepareRotate";
+import { flightPrepareTakeoff } from "../internal/flight/flightPrepareTakeoff";
 import { flightMeasureTether } from "../internal/flight/flightMeasureTether";
 import { flightPrepareDive } from "../internal/flight/flightPrepareDive";
 import { flightPrepareFall } from "../internal/flight/flightPrepareFall";
@@ -399,6 +401,23 @@ export namespace AutoMovieMotionHumanFlight {
   }
 
   /**
+   * Prepare a push before the flight duration is known. Compose the flight
+   * over its release pose. Only the hold after release changes duration.
+   * Composition walks the prepared tracks and contacts to place them
+   * on the new clock. Sampling incurs no extra work.
+   *
+   * @param context Actor at the start of the push.
+   * @param props Push with a positive flight interval after release.
+   * @returns The push and its composer, or the takeoff findings.
+   */
+  export function prepareTakeoff<Instant extends string>(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanFlight.ITakeoff<Instant>,
+  ): ReturnType<typeof flightPrepareTakeoff<Instant>> {
+    return flightPrepareTakeoff(context, props);
+  }
+
+  /**
    * Absorb a touchdown and settle flat on its bearing feet.
    *
    * Read an airborne entry or a keyed incoming root tangent. The displayed
@@ -517,6 +536,21 @@ export namespace AutoMovieMotionHumanFlight {
     props: IAutoMovieMotionHumanFlight.IRotate<Instant>,
   ): ReturnType<typeof flightRotate<Instant>> {
     return flightRotate<Instant>(context, props);
+  }
+
+  /**
+   * Solve a turning flight and measure its duration in the same pass.
+   * Packaging the solved turn takes constant time and adds no playback work.
+   *
+   * @param context Actor with any push beneath the flight.
+   * @param props Rotation and release instant in action seconds.
+   * @returns The measure and part, or the integrated prefix with findings.
+   */
+  export function prepareRotate(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanFlight.IMeasureRotate,
+  ): ReturnType<typeof flightPrepareRotate> {
+    return flightPrepareRotate(context, props);
   }
 
   /**
