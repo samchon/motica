@@ -1,5 +1,3 @@
-import type { AutoMovieVector3Tuple } from "@automovie/interface";
-
 import type { AutoMovieHumanF1BreastProjection } from "../../../generation/AutoMovieHumanF1BreastProjection";
 import { readHumanBreastChords } from "../../trunk-connections/breast-projection/readHumanBreastChords";
 
@@ -7,6 +5,6 @@ import { readHumanBreastChords } from "../../trunk-connections/breast-projection
 export function humanF1BreastProjectionChords(
   attachment: AutoMovieHumanF1BreastProjection.IAttachment,
   count: number,
-): AutoMovieVector3Tuple[] | null {
+): ReturnType<typeof readHumanBreastChords> {
   return readHumanBreastChords(attachment, count);
 }
