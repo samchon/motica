@@ -14,14 +14,17 @@ describe("admitHumanEvents", () => {
       end: 1.5,
     };
 
-    admitHumanEvents("wave", {
+    const valid: IAutoMovieMotionHumanPrepared = {
       ...base,
       events: [
         { name: "startEdge", time: -5e-10 },
         { name: "mid", time: 0.75 },
         { name: "endEdge", time: 1.5 + 5e-10 },
       ],
-    });
+    };
+    const accepted: ReturnType<typeof admitHumanEvents> = admitHumanEvents("wave", valid);
+    assert.ok(accepted.success);
+    assert.equal(accepted.value, valid);
 
     {
       const finding: IAutoMovieMotionError = readMotionFinding(admitHumanEvents("wave", {

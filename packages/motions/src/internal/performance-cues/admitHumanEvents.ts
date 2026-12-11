@@ -12,7 +12,7 @@ export function admitHumanEvents(
   name: AutoMovieMotionHumanActionKey,
   motion: IAutoMovieMotionHumanPrepared,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
-  if (!Number.isFinite(motion.end) || motion.end < 0) return {
+  if (!(motion.end >= 0)) return {
     success: false,
     value: null,
     errors: [toHumanMotionError({
@@ -20,8 +20,8 @@ export function admitHumanEvents(
       axis: "duration",
       value: motion.end,
       feasible: { kind: "range", minimum: 0, maximum: null, unit: "s" },
-      reason: `the ${name}'s duration must be finite and nonnegative`,
-      fix: "give the action a finite duration at or above zero seconds",
+      reason: `the ${name}'s duration must be nonnegative`,
+      fix: "give the action a duration at or above zero seconds",
     })],
   };
   const errors: IAutoMovieMotionError[] = [];

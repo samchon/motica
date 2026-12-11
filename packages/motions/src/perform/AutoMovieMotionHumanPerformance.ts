@@ -416,7 +416,14 @@ export class AutoMovieMotionHumanPerformance
     return (t: number): IAutoMovieRigidTransform => requireHumanValidation(read(t));
   }
 
-  /** Read a prop site with its material findings and any retained world frame. */
+  /**
+   * Prepare a named prop point or staged offset for repeated film-time reads.
+   *
+   * @param subject The prop's name in this performance.
+   * @param point The point or staged offset on that prop.
+   * @returns A reader in film seconds. A missing prop or point leaves no frame.
+   *   An articulation failure retains the world frame when one was realized.
+   */
   public siteResult(
     subject: string,
     point: string,

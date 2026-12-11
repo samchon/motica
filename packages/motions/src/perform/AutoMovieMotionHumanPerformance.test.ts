@@ -2051,8 +2051,8 @@ describe("perform event share refusal", () => {
     }
 
     // 2. Outside it.
-    for (const time of [1.5, -0.25]) {
-      const result = play(time);
+    for (const time of [1.5, -0.25, Number.NaN]) {
+      const result: ReturnType<typeof play> = play(time);
       assert.equal(result.success, false);
       if (result.success) continue;
       const refused: IAutoMovieMotionError | undefined = result.errors[0];
@@ -2067,13 +2067,6 @@ describe("perform event share refusal", () => {
       assert.deepEqual(result.value.schedule.entries, []);
       assert.ok(Number.isFinite(result.value.pose(performer.subject)(0).root!.translation.y));
     }
-    assert.throws(
-      () => play(Number.NaN),
-      (error: unknown): boolean => isHumanMotionAbort(error) &&
-        error.structural && error.axis === "events" &&
-        error.performer === performer.subject && error.act === "eventShare" &&
-        error.instance === 1 && Number.isNaN(error.value) && error.reason.includes('"turn"'),
-    );
   });
 });
 

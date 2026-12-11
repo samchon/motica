@@ -20,8 +20,8 @@ import { prepareHumanPropSite } from "./prepareHumanPropSite";
  * once per call. MuJoCo's `mj_kinematics` (engine_core_smooth.c) composes
  * every body's frame in one pass over its tree, and Drake's `RigidTransform`
  * composes fixed frames. Any other site reads through its own site reader.
- * Element `i` equals `prepareHumanPropSite(state, frame, ids[i])(t)` bit for
- * bit: both compose through {@link composeHumanPropSite}.
+ * Element `i` equals the admitted frame from `prepareHumanPropSite` for the
+ * same id and time. Both compose through {@link composeHumanPropSite}.
  *
  * @param state The prop's performance state.
  * @param frame The prop's displayed frame reader.

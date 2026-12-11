@@ -19,7 +19,6 @@ import type {
 import {
   AutoMovieMotionHumanHeldTool,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { HeldToolPlan } from "../internal/test/motions/handling/HeldToolPlan";
@@ -28,7 +27,6 @@ import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { testAffordance } from "../internal/test/motions/testAffordance";
-import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 describe("handling held tool work plan", () => {
   type IHeldEntry = HeldToolPlan.IHeldEntry;
@@ -158,12 +156,13 @@ describe("handling held tool work plan", () => {
     expectGrip(immediate, "workHeld", clamp.subject);
     assert.ok(immediate.tracks.every((track) => track.type !== "limb"), "the entry-pose cycle needs no limb track");
 
-    assert.deepStrictEqual(captureRefusal(isHumanMotionAbort, () =>
-        AutoMovieMotionHumanHeldTool.workHeld({
-          ...context,
-          params: { ...params, position: { ...position, seconds: 0 } },
-        }),
-      )?.axis, "position.seconds", "an instantaneous move to the working pose refuses");
+    const instant: ReturnType<typeof AutoMovieMotionHumanHeldTool.workHeld> =
+      AutoMovieMotionHumanHeldTool.workHeld({
+        ...context,
+        params: { ...params, position: { ...position, seconds: 0 } },
+      });
+    assert.equal(readMotionFinding(instant).axis, "position.seconds", "an instantaneous move to the working pose refuses");
+    assert.equal(instant.value, null);
     assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHeldTool.workHeld({
           ...context,

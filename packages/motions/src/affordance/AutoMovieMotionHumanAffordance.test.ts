@@ -37,7 +37,7 @@ import {
 import { assertDeepClose } from "../internal/test/motions/assertDeepClose";
 import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("affordance operate lean", () => {
   const ZERO: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
@@ -81,7 +81,7 @@ describe("affordance operate lean", () => {
     };
     let motion: IAutoMovieMotionHumanPrepared;
     try {
-      motion = requireHumanValidation(AutoMovieMotionHumanAffordance.operate({
+      motion = requireMotionValue(AutoMovieMotionHumanAffordance.operate({
         ...context,
         prepareAim: () => () => ({ point, normal: OUTWARD }),
       }));
@@ -205,7 +205,7 @@ describe("affordance operate lean", () => {
       return { ...frame, position: { ...position, z: position.z + float(t) } };
     }
 
-    const motion: IAutoMovieMotionHumanPrepared = requireHumanValidation(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
       AutoMovieMotionHumanAffordance.operate(context),
     );
     const read: IAutoMovieMotionHumanActionPlan.Read = trunk(motion);
@@ -223,7 +223,7 @@ describe("affordance operate lean", () => {
 
     queried.length = 0;
     const over: IAutoMovieMotionHumanPrepared =
-      requireHumanValidation(AutoMovieMotionHumanAffordance.operate({
+      requireMotionValue(AutoMovieMotionHumanAffordance.operate({
         ...context,
         carrier: {
           name: "stand",
@@ -385,8 +385,8 @@ describe("affordance operate washer stop", () => {
           },
         }).node,
     });
-    const start = requireHumanValidation(film.time({ of: "close", event: "strokeStart" }));
-    const end = requireHumanValidation(film.time({ of: "close", event: "strokeEnd" }));
+    const start: number = requireMotionValue(film.time({ of: "close", event: "strokeStart" }));
+    const end: number = requireMotionValue(film.time({ of: "close", event: "strokeEnd" }));
     const travel = film.state("washer");
     const handle = film.site("washer", "doorHandle");
     const midway = travel((start + end) / 2).door!;

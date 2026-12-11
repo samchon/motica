@@ -18,6 +18,7 @@ import type {
 import { AutoMovieMotionHumanMeasure } from "../../body/AutoMovieMotionHumanMeasure";
 import { WALK_FROUDE } from "../gait-admission/WALK_FROUDE";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { FORWARD } from "../reference-frames/FORWARD";
 import { UP } from "../reference-frames/UP";
 import type { IMeasuredPush } from "./measure-custody-push/IMeasuredPush";
@@ -32,6 +33,7 @@ export function measureCustodyPush(
     props;
   const { body, entry: { feet, posture } } = context;
   const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   function refuse(finding: IHumanMotionAbortProps, point = posture.root): void {
     errors.push(...humanValidationFailure(context, [finding], 0, point).errors);
   }
@@ -78,8 +80,16 @@ export function measureCustodyPush(
       });
       continue;
     }
-    const point: IAutoMovieVector3 = reader.prepareSite?.(site)(context.offset).position ??
-      place(handle.frame.translation);
+    const sampled: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> | undefined =
+      reader.prepareSiteResult?.(site)(context.offset) ??
+      (reader.prepareSite === undefined ? undefined :
+        readHumanValidation(context, (): IAutoMovieRigidTransform => reader.prepareSite!(site)(context.offset)));
+    warnings.push(...(sampled?.warnings ?? []));
+    if (sampled?.success === false) {
+      errors.push(...sampled.errors);
+      continue;
+    }
+    const point: IAutoMovieVector3 = sampled?.value.position ?? place(handle.frame.translation);
     if (heading !== undefined && AutoMovieEngineVector3.dot(
       heading,
       AutoMovieEngineVector3.subtract(point, posture.root),
@@ -144,7 +154,8 @@ export function measureCustodyPush(
       reason: `the requested ${newtons} N falls outside the nominal traction range`,
       fix: "give a resistance from zero to the stated traction limit",
     });
-  if (errors.length !== 0) return { success: false, value: null, errors };
+  if (errors.length !== 0)
+    return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
   if (newtons === undefined) throw new Error("Admitted resistance needs an effort");
 
   const floor: number = AutoMovieMotionHumanMeasure.prepareFloor(body)(feet);
@@ -164,6 +175,7 @@ export function measureCustodyPush(
   );
   return {
     success: true,
+    ...(warnings.length === 0 ? {} : { warnings }),
     value: {
       reader,
       entry,

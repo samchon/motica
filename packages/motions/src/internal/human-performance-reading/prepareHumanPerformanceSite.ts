@@ -32,8 +32,9 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
  * Parameter self: The performance.
  * Parameter subject: The prop.
  * Parameter id: The point's name.
- * Returns: At film seconds, the point's world frame, metres.
- * When the prop or its point is unknown.
+ * Returns the point's world frame in metres at each film second. A missing
+ * prop or point yields a finding and null. A rejected articulation may
+ * still provide a world frame alongside its findings.
  */
 export function prepareHumanPerformanceSite(
   self: IHumanPerformanceState,

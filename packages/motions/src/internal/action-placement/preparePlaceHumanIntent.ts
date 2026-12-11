@@ -63,7 +63,7 @@ import { prepareHumanTransition } from "./prepareHumanTransition";
 import { prepareLocate } from "./prepareLocate";
 import { preparePaceHumanMotion } from "./preparePaceHumanMotion";
 import { previewHumanMotion } from "./previewHumanMotion";
-import { createHumanMotionAbort, isHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { isHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import type { IHumanMotionAbortPlace } from "../human-refusal-diagnostics/IHumanMotionAbortPlace";
 
 /**
@@ -473,17 +473,8 @@ export function preparePlaceHumanIntent(
       const failed: ReturnType<typeof noHumanMotionValue> = noHumanMotionValue(authored);
       return incomplete(context.entry.posture.root, failed.errors, failed.warnings);
     }
-    const admittedEvents = admitHumanEvents(name, proposed);
+    const admittedEvents: ReturnType<typeof admitHumanEvents> = admitHumanEvents(name, proposed);
     const where: IHumanMotionAbortPlace = readHumanPerformanceWhere(self, intent);
-    if (!admittedEvents.success) {
-      const malformed: IAutoMovieMotionError | undefined = admittedEvents.errors.find(
-        (finding: IAutoMovieMotionError): boolean =>
-          finding.axis === "events" &&
-          typeof finding.value === "number" && !Number.isFinite(finding.value),
-      );
-      if (malformed !== undefined)
-        throw createHumanMotionAbort({ ...malformed, structural: true }).locate(where);
-    }
     const findings: readonly IAutoMovieMotionError[] = [
       ...(authored.success ? [] : authored.errors),
       ...(admittedEvents.success ? [] : admittedEvents.errors),
@@ -514,7 +505,9 @@ export function preparePlaceHumanIntent(
       : {
           success: false,
           value: timing,
-          errors: findings.map((finding) => locatedNotice(finding, where, context.entry.posture.root)),
+          errors: findings.map((finding: IAutoMovieMotionError): IAutoMovieMotionError =>
+            locatedNotice(finding, where, context.entry.posture.root),
+          ),
         };
     if (trial) return realized;
     const accepted = attempted ? undefined : admitCut?.(timing);

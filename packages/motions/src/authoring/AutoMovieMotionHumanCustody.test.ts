@@ -2558,6 +2558,52 @@ describe("custody push", () => {
     await measurePush();
     await push();
   });
+
+  /**
+   * The carrier's handle stops at its joint limit. The negative load remains
+   * independently invalid even when the handle cannot be placed.
+   */
+  test("Retain the handle joint findings alongside an independent load error", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const prop: IAutoMovieMotionHumanProp = drivenCarrierFixture(body);
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { props: [prop] });
+    const carrier: IAutoMovieMotionHumanPropReader = context.prop(prop.subject);
+    const blocked: IAutoMovieMotionError = {
+      domain: "motion", performer: context.subject, act: "push", instance: 1,
+      kind: "affordance", severity: "error", axis: "handle.joint", path: "handle.joint",
+      value: "right", expected: "a movable joint", feasible: null,
+      reason: "the handle has reached its joint limit",
+      fix: "open the handle before applying the load",
+      location: { filmTime: context.offset },
+    };
+    const warning: IAutoMovieMotionError = {
+      ...blocked, severity: "warning", reason: "the handle is near its joint limit",
+    };
+    const checked: IAutoMovieMotionHumanPropReader = {
+      ...carrier,
+      prepareSiteResult: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>> =>
+        (film: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> => {
+          assert.equal(id, "right");
+          assert.equal(film, context.offset);
+          return { success: false, value: null, errors: [blocked], warnings: [warning] };
+        },
+    };
+    const joint: ReturnType<typeof AutoMovieMotionHumanCustody.measurePush> =
+      AutoMovieMotionHumanCustody.measurePush({
+        ...context, prop: (): IAutoMovieMotionHumanPropReader => checked,
+      }, {
+        carrier: prop.subject,
+        handles: [{ side: "right", site: "right" }],
+        direction: "push",
+        resistance: { type: "weight", load: -1, coefficient: 0.2 },
+      });
+    assert.ok(!joint.success);
+    assert.equal(joint.value, null);
+    assert.equal(joint.errors[0], blocked);
+    assert.equal(joint.errors[1]?.axis, "resistance.load");
+    assert.equal(joint.warnings?.length, 1);
+    assert.equal(joint.warnings?.[0], warning);
+  });
 });
 
 /**

@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -18,14 +17,8 @@ import { solveHumanForceBreakingLoad } from "./solveHumanForceBreakingLoad";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { normalizeHumanHorizontalPull } from "./normalizeHumanHorizontalPull";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-
-interface IPull<Instant extends string> extends IAutoMovieMotionHumanForce.IPull<Instant> {
-  type: "pull";
-}
-
-interface IUnbalance<Instant extends string> extends IAutoMovieMotionHumanForce.IUnbalance<Instant> {
-  type: "unbalance";
-}
+import type { IPull } from "./prepare-authored-human-pull/IPull";
+import type { IUnbalance } from "./prepare-authored-human-pull/IUnbalance";
 
 /** A pull through grips on a partner, with the puller's lean that meets it. */
 export function prepareAuthoredHumanPull<Instant extends string>(

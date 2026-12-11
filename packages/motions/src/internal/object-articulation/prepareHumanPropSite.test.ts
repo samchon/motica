@@ -8,6 +8,7 @@ import { HumanPerformanceState } from "../performance-state/HumanPerformanceStat
 import { prepareHumanPropSite } from "./prepareHumanPropSite";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { assertDeepClose } from "../test/motions/assertDeepClose";
 
 describe("prepareHumanPropSite", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -58,7 +59,8 @@ describe("prepareHumanPropSite", () => {
       ...snapshot, diagnostics: [warning, error],
     });
     assert.equal(partial.success, false);
-    assert.deepEqual(partial.value, advised.value);
+    assertDeepClose(partial.value, advised.value, "the retained site is stationary", 0);
+    assert.ok(partial.value !== null && vclose(partial.value.position, { x: 1, y: 0.9, z: 1.8 }, 1e-12));
     assert.equal(partial.warnings?.[0]?.source, warning);
     assert.equal(partial.errors[0]?.source, error);
     assert.equal(partial.errors[0]?.location?.filmTime, 3);

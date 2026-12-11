@@ -24,6 +24,7 @@ import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHa
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
 import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { custodyMeasurePush } from "./custodyMeasurePush";
 
@@ -35,18 +36,18 @@ export function custodyPress(
   const entered: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
   if (!entered.success) return entered;
   const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
-  if (!planted.success) return planted;
+  if (!planted.success) return withContactWarnings(planted, entered);
   const measured: ReturnType<typeof custodyMeasurePush> = custodyMeasurePush(context, load);
-  if (!measured.success) return { ...measured, value: null };
+  if (!measured.success) return withContactWarnings(measured, entered, planted);
   const effort: NonNullable<typeof measured.value> = measured.value;
   if (load.handles.length === 2 && load.handles[0]!.site === load.handles[1]!.site)
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "parameter",
       axis: "handles",
       value: load.handles,
       reason: "both open palms would bear at the same material point",
       fix: "give a separate material site for each palm",
-    }]);
+    }]), entered, planted, measured);
   const forward: IAutoMovieVector3 = AutoMovieMotionHumanFrame.floor(
     context.entry.posture.root,
     context.entry.posture.yaw,
