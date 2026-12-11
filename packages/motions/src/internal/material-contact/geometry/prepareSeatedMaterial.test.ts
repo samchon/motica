@@ -2,7 +2,7 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
+import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanProp } from "@automovie/interface";
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
@@ -49,6 +49,18 @@ describe("prepareSeatedMaterial", () => {
       },
     ],
   };
+
+  test("distinguishes a missing named carrier from an uncarried seat", async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext =
+      motionActionContext(await humanFixtureBody("m-average"), {}, { offset: 4 });
+    const seat: ReturnType<typeof prepareSeatedMaterial> =
+      prepareSeatedMaterial(context, { at: { x: 0, y: 0.45, z: 0 }, yaw: 0, carrier: "chair" });
+    assert.ok(!seat.success);
+    assert.equal(seat.value, null);
+    assert.equal(seat.errors[0]!.axis, "prop");
+    assert.equal(seat.errors[0]!.value, "chair");
+    assert.equal(seat.errors[0]!.location?.filmTime, 4);
+  });
 
   test("returns undefined without carrier/point, refuses downward seat normals, and binds seat + backrest bearings", async () => {
     const body = await humanFixtureBody("m-average");

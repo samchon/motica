@@ -1,5 +1,6 @@
 import type {
   IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
@@ -7,12 +8,44 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
+import { motionActionContext } from "../../test/motions/motionActionContext";
 import { requireMotionValue } from "../../test/motions/requireMotionValue";
+import { prepareHumanMountOffSupportsFeet } from "./prepareHumanMountOffSupportsFeet";
 import { prepareHumanMountOffSupportsFrame } from "./prepareHumanMountOffSupportsFrame";
 
 function frame(t: number): IAutoMovieRigidTransform {
   return { position: { x: t, y: 1, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 }
+
+test("reports both absent footrest carriers at the start of a dismount", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext =
+    motionActionContext(await humanFixtureBody("m-average"), {}, { offset: 4 });
+  const result: ReturnType<typeof prepareHumanMountOffSupportsFeet> =
+    prepareHumanMountOffSupportsFeet({
+      ...context,
+      entry: {
+        ...context.entry,
+        feet: {
+          left: { ...context.entry.feet.left, planted: true },
+          right: { ...context.entry.feet.right, planted: true },
+        },
+        supports: [
+          { part: "leftFoot", kind: "plant", socket: "ball",
+            support: { kind: "prop", subject: "left", point: "peg", carries: false } },
+          { part: "rightFoot", kind: "plant", socket: "ball",
+            support: { kind: "prop", subject: "right", point: "peg", carries: false } },
+        ],
+      },
+    }, (): number => 0.5);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): unknown => error.value), ["left", "right"]);
+  for (const issue of result.errors) {
+    assert.equal(issue.axis, "prop");
+    assert.equal(issue.location?.filmTime, 4);
+  }
+});
 
 test("retains the opening advice and refuses a missing stirrup on its release clock", (): void => {
   const warning: IAutoMovieMotionError = toHumanMotionError({
