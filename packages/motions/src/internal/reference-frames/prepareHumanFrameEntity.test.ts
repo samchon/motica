@@ -38,6 +38,39 @@ test("an absent rigid site reports the authored site and its requested film seco
   assert.ok(nclose(result.errors[0]!.location!.filmTime!, 2.25, 1e-12));
 });
 
+test("a supported instant retains both missing velocity neighbours in time order", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(
+    await humanFixtureBody("m-average"), {}, { offset: 2 },
+  );
+  const prop: IAutoMovieMotionHumanPropReader = {
+    prop: { subject: "carrier", frame: ORIGIN, points: {} },
+    frame: (): IAutoMovieRigidTransform => ORIGIN,
+    prepareSite: (): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+      (film: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> => {
+        if (film === 2.5) return { success: true, value: ORIGIN };
+        return {
+          success: false,
+          value: null,
+          errors: [toHumanMotionError({
+            kind: "affordance", axis: "platform", value: film,
+            reason: "the platform is only supported at contact", fix: "lengthen support",
+          }, film)],
+        };
+      },
+  };
+  const reader: ReturnType<ReturnType<typeof prepareHumanFrameReader>> =
+    prepareHumanFrameReader({ ...context, prop: (): IAutoMovieMotionHumanPropReader => prop }, {
+      type: "site", entity: "carrier", site: "platform",
+    })();
+  const sampled: ReturnType<typeof reader.sample> = reader.sample(0.5);
+  assert.equal(sampled.success, false);
+  assert.equal(sampled.value, null);
+  assert.equal(sampled.errors.length, 2);
+  const step: number = AutoMovieEngineMotionFrame.STEP;
+  assert.ok(nclose(sampled.errors[0]!.location!.filmTime!, 2.5 - step, 1e-12));
+  assert.ok(nclose(sampled.errors[1]!.location!.filmTime!, 2.5 + step, 1e-12));
+});
+
 test("a moving pair of sites retains both warnings and refuses a missing endpoint", async (): Promise<void> => {
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(
     await humanFixtureBody("m-average"), {}, { offset: 2 },
