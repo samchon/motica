@@ -9,6 +9,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionFrameSample,
+  IAutoMovieMotionHumanPreparedAim,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedRoot,
 } from "@automovie/interface";
@@ -19,7 +20,12 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { nclose } from "@automovie/config";
 import { preparedMotion } from "../test/motions/preparedMotion";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+function checkedAim(keys: IHumanAimTrackKeys): IAutoMovieMotionHumanPreparedAim {
+  const result: ReturnType<typeof prepareHumanAimTrack> = prepareHumanAimTrack(keys);
+  assert.ok(result.success);
+  return result.value;
+}
+
 const KEYS: IHumanAimTrackKeys = {
   start: 0,
   end: 2,
@@ -30,7 +36,7 @@ const KEYS: IHumanAimTrackKeys = {
 };
 
 test("pairs each bone with its weight, the aimed bone last at full weight", () => {
-  const aim = prepareHumanAimTrack(KEYS);
+  const aim: IAutoMovieMotionHumanPreparedAim = checkedAim(KEYS);
   assert.equal(aim.type, "aim");
   assert.equal(aim.input, "partner");
   assert.deepEqual(aim.chain, [
@@ -39,18 +45,22 @@ test("pairs each bone with its weight, the aimed bone last at full weight", () =
   ]);
   assert.deepEqual(aim.axis, { x: 0, y: 0, z: 1 });
   assert.equal("point" in aim, false);
-  assert.deepEqual(prepareHumanAimTrack({ ...KEYS, point: { x: 0, y: 0.1, z: 0 } }).point, { x: 0, y: 0.1, z: 0 });
+  assert.deepEqual(checkedAim({ ...KEYS, point: { x: 0, y: 0.1, z: 0 } }).point, { x: 0, y: 0.1, z: 0 });
 });
 
 test("refuses weights that miss a bone, end short of 1 or leave [0, 1]", () => {
   for (const weights of [[1], [0.4, 0.8], [-0.1, 1], [1.2, 1]])
-    assert.throws(
-      () => prepareHumanAimTrack({ ...KEYS, weights }),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) && error.axis === "weights",
-    );
+  {
+    const result: ReturnType<typeof prepareHumanAimTrack> =
+      prepareHumanAimTrack({ ...KEYS, weights }, { subject: "reader", offset: 7 });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]!.axis, "weights");
+    assert.equal(result.errors[0]!.performer, "reader");
+    assert.equal(result.errors[0]!.location?.filmTime, 7);
+  }
   // The ends of the range are admitted.
-  assert.equal(prepareHumanAimTrack({ ...KEYS, weights: [0, 1] }).chain[0]!.weight, 0);
+  assert.equal(checkedAim({ ...KEYS, weights: [0, 1] }).chain[0]!.weight, 0);
 });
 
 /**
@@ -97,7 +107,7 @@ describe("prepared track demand", () => {
       angles: [{ type: "stop", time: 0, value: { x: 16, y: 0, z: 0 } }],
     });
     const aim = {
-      ...prepareHumanAimTrack({
+      ...checkedAim({
         start: 0,
         end: 1,
         input: "aim",
@@ -108,7 +118,7 @@ describe("prepared track demand", () => {
       source: 0,
     };
     const later = {
-      ...prepareHumanAimTrack({
+      ...checkedAim({
         start: 0,
         end: 1,
         input: "look",

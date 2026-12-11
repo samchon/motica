@@ -20,6 +20,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
+import { locateHumanBend } from "../bend-search/locateHumanBend";
 import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
 import { HUMAN_ARM_TRAJECTORY_DEPTH } from "../body-kinematics/HUMAN_ARM_TRAJECTORY_DEPTH";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
@@ -98,9 +99,10 @@ export function prepareHumanHandTraceElbow(
     const hint: IAutoMovieVector3 | undefined =
       preset?.(posture) ?? placed?.value.position;
     const rank: ReturnType<NonNullable<typeof strain>> | undefined = strain?.({ posture });
-    function bend({ position, rotation }: IAutoMovieRigidTransform): IAutoMovieVector3 {
-      return hint ?? rank?.({ point: position, rotation }) ??
-        level!({ posture, point: position, rotation });
+    function bend({ position, rotation }: IAutoMovieRigidTransform): ReturnType<typeof locateHumanBend> {
+      if (hint !== undefined) return { success: true, value: hint };
+      return locateHumanBend(rank?.({ point: position, rotation }) ??
+        level!({ posture, point: position, rotation }), context, time, position);
     }
     return { success: true, ...(placed?.warnings === undefined ? {} : { warnings: placed.warnings }), value: {
       bend,
@@ -110,16 +112,16 @@ export function prepareHumanHandTraceElbow(
         branch: number | undefined,
         lay: (seed: IAutoMovieSwivelSeed) => IAutoMovieMotionHumanPosture,
       ): IAutoMovieResult<ITraceArmTrial, IAutoMovieMotionError, null> {
-        const desired: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieVector3 => bend(wrist), time);
+        const desired: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = bend(wrist);
         if (!desired.success) return desired;
         const trial: ReturnType<typeof at> = at(desired.value);
         if (!trial.success || hint !== undefined) return trial;
         // A projected hand can give way in rotation. Refit the elbow under
         // the attained turn before the caller measures the material point.
-        const reached: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieVector3 => bend({
+        const reached: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = bend({
           position: wrist.position,
           rotation: trial.value.shown.wrist.rotation,
-        }), time);
+        });
         if (!reached.success) return reached;
         return AutoMovieEngineVector3.distance(desired.value, reached.value) >
           AutoMovieEngineFilmTolerance.REFINEMENT / 2
@@ -167,7 +169,7 @@ export function prepareHumanHandTraceElbow(
         if (hint !== undefined)
           gap = poleGap(shoulder, wrist.position, elbow, hint);
         else {
-          const placed: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieVector3 => bend(wrist), time);
+          const placed: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = bend(wrist);
           if (!placed.success) {
             if (placed.errors.some(({ kind }: IAutoMovieMotionError): boolean => kind !== "reach")) return placed;
             // The caller can refine an intermediate pose before refusing the course.
@@ -191,7 +193,7 @@ interface ITraceArmRead {
 }
 
 interface ITraceElbowAt {
-  bend: (wrist: IAutoMovieRigidTransform) => IAutoMovieVector3;
+  bend: (wrist: IAutoMovieRigidTransform) => ReturnType<typeof locateHumanBend>;
   fit: (
     pose: IAutoMoviePose,
     wrist: IAutoMovieRigidTransform,

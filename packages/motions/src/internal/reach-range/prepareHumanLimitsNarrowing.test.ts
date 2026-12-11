@@ -8,7 +8,6 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { prepareHumanLimitsNarrowing } from "./prepareHumanLimitsNarrowing";
 import { readHumanLimits } from "./readHumanLimits";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 describe("prepareHumanLimitsNarrowing", async () => {
   const body = await humanFixtureBody("m-average");
@@ -34,12 +33,14 @@ describe("prepareHumanLimitsNarrowing", async () => {
       abduction: { ...kneeOwn.abduction },
       twist: { ...kneeOwn.twist },
     };
-    const part = prepareHumanLimitsNarrowing(context, {
+    const result: ReturnType<typeof prepareHumanLimitsNarrowing> = prepareHumanLimitsNarrowing(context, {
       phases,
       start: "open",
       end: "close",
       joints: { leftLowerLeg: narrowed },
     });
+    assert.ok(result.success);
+    const part: typeof result.value = result.value;
     assert.equal(part.limits.length, 1);
     assert.equal(part.limits[0]!.start, 0.25);
     assert.equal(part.limits[0]!.end, 1.5);
@@ -49,17 +50,16 @@ describe("prepareHumanLimitsNarrowing", async () => {
   test("refuses a closing instant earlier than the opening instant", async () => {
     const body = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    assert.throws(
-      () =>
-        prepareHumanLimitsNarrowing(context, {
+    const reversed: ReturnType<typeof prepareHumanLimitsNarrowing> =
+      prepareHumanLimitsNarrowing(context, {
           phases,
           start: "close",
           end: "open",
           joints: {},
-        }),
-      (err: unknown) =>
-        isHumanMotionAbort(err) && err.axis === "to",
-    );
+        });
+    assert.ok(!reversed.success);
+    assert.equal(reversed.value, null);
+    assert.equal(reversed.errors[0]!.axis, "to");
   });
 
   test("refuses an empty range or a range wider than the body's own constraint", async () => {
@@ -67,9 +67,8 @@ describe("prepareHumanLimitsNarrowing", async () => {
     const context = motionActionContext(body, {});
     const kneeOwn: IAutoMovieMotionHumanLimits.IJoint =
       readHumanLimits(context).joints.leftLowerLeg!;
-    assert.throws(
-      () =>
-        prepareHumanLimitsNarrowing(context, {
+    const empty: ReturnType<typeof prepareHumanLimitsNarrowing> =
+      prepareHumanLimitsNarrowing(context, {
           phases,
           start: "open",
           end: "close",
@@ -79,15 +78,13 @@ describe("prepareHumanLimitsNarrowing", async () => {
               flexion: { minimum: 45, maximum: 20 },
             },
           },
-        }),
-      (err: unknown) =>
-        isHumanMotionAbort(err) &&
-        err.axis === "joints.leftLowerLeg.flexion",
-    );
+        });
+    assert.ok(!empty.success);
+    assert.equal(empty.value, null);
+    assert.equal(empty.errors[0]!.axis, "joints.leftLowerLeg.flexion");
 
-    assert.throws(
-      () =>
-        prepareHumanLimitsNarrowing(context, {
+    const widened: ReturnType<typeof prepareHumanLimitsNarrowing> =
+      prepareHumanLimitsNarrowing(context, {
           phases,
           start: "open",
           end: "close",
@@ -100,10 +97,9 @@ describe("prepareHumanLimitsNarrowing", async () => {
               },
             },
           },
-        }),
-      (err: unknown) =>
-        isHumanMotionAbort(err) &&
-        err.axis === "joints.leftLowerLeg.flexion",
-    );
+        });
+    assert.ok(!widened.success);
+    assert.equal(widened.value, null);
+    assert.equal(widened.errors[0]!.axis, "joints.leftLowerLeg.flexion");
   });
 });

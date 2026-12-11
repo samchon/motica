@@ -6,6 +6,7 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieArchetypeError,
+  IAutoMovieMotionClock,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -99,12 +100,14 @@ function plan(
       fix: "give it a positive duration in seconds",
     }]);
   const at: IAutoMovieVector3 | undefined = params.at;
-  const clock: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
     prepare: 0.19 * duration,
     attack: 0.57 * duration,
     hold: 0.06 * duration,
     retract: 0.18 * duration,
-  });
+  }, context.offset);
+  if (!phrase.success) return phrase;
+  const clock: IAutoMovieMotionClock = phrase.value;
   const mark: string = params.mark ?? beat.mark;
   const prepared: ReturnType<typeof heldAtStroke> = heldAtStroke(
     context,
@@ -112,8 +115,8 @@ function plan(
     mark,
     clock.time("stroke"),
   );
-  if (!prepared.success) return prepared;
-  const warnings: IAutoMovieMotionError[] = [...(prepared.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(phrase.warnings ?? []), ...(prepared.warnings ?? [])];
+  if (!prepared.success) return { ...prepared, ...notices() };
   const held: IAutoMovieMotionHumanHeld.IHeld = prepared.value;
   const time: number = clock.time("stroke");
   const read: ReturnType<typeof readStrikingHeldFrame> = readStrikingHeldFrame(

@@ -16,6 +16,7 @@ import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { prepareHumanBendTrunk } from "../bend-search/prepareHumanBendTrunk";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { observeHumanReach } from "../reach-placement/observeHumanReach";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanReachTrajectoryArmResult } from "../reach-placement/prepareHumanReachTrajectoryArmResult";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
@@ -60,9 +61,7 @@ export function reachSide(
       },
     );
     if (!prepared.success) return prepared;
-    const placed: IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> = readHumanValidation(
-      context, (): IAutoMovieHumanLimbGoal => prepared.value(posture, time), time,
-    );
+    const placed: IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> = observeHumanReach(prepared.value, posture, time);
     if (!placed.success) return withContactWarnings(placed, prepared);
     const goal: IAutoMovieHumanLimbGoal = placed.value;
     const moment: Pick<
@@ -75,15 +74,19 @@ export function reachSide(
       ...(goal.rotation === undefined ? {} : { rotation: goal.rotation }),
     };
     const fixed: Parameters<typeof AutoMovieMotionHumanBend.prepareSolve>[0] = { body: context.body, side };
+    const solved: ReturnType<ReturnType<typeof AutoMovieMotionHumanBend.prepareSolve>> =
+      AutoMovieMotionHumanBend.prepareSolve(fixed)(moment);
+    if (!solved.success)
+      return withContactWarnings({ success: true, value: Infinity }, prepared, placed, solved);
     const measured: IAutoMovieResult<number, IAutoMovieMotionError, null> = readHumanValidation(
       context, (): number => AutoMovieMotionHumanBend.prepareStrain(fixed)(
-        moment, AutoMovieMotionHumanBend.prepareSolve(fixed)(moment),
+        moment, solved.value,
       ),
       time,
     );
     return withContactWarnings(!measured.success && measured.errors.every(({ kind }: IAutoMovieMotionError): boolean => kind === "reach")
       ? { success: true, value: Infinity }
-      : measured, prepared, placed);
+      : measured, prepared, placed, solved);
   }
   const left: ReturnType<typeof strain> = strain("left");
   const right: ReturnType<typeof strain> = strain("right");

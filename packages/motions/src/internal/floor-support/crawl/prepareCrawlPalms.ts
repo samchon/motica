@@ -63,7 +63,7 @@ export function prepareCrawlPalms(
     left: prepareHumanArmTargetFromWrist(contacts.left),
     right: prepareHumanArmTargetFromWrist(contacts.right),
   };
-  const solve = {
+  const solve: Record<AutoMovieHumanSide, AutoMovieMotionHumanBend.PresetReader> = {
     left: AutoMovieMotionHumanBend.prepareSolve({
       body,
       side: "left",
@@ -92,7 +92,7 @@ export function prepareCrawlPalms(
         trunk,
         point: wrist.point,
         rotation: frame.rotation,
-      });
+      }).value;
       out = {
         ...out,
         joints: { ...out.joints, ...flat[side] },

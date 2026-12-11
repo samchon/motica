@@ -100,13 +100,15 @@ export function prepareAuthoredHumanPhase<Alias extends string = never>(
           reason: "the phases have no length at all",
           fix: "give the approach a positive length in seconds or as a timed movement",
         });
-      return { success: true, value: motionMannerTime(
-        motionClockPhrase({
+      const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
           prepare: wait,
           attack: approach,
           follow: hold,
           retract: release,
-        }),
+        }, context.offset);
+      if (!phrase.success) return phrase;
+      return { ...phrase, value: motionMannerTime(
+        phrase.value,
         modifiers,
         spans(),
       ) };

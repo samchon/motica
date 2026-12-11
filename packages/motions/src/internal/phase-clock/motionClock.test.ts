@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { motionClock } from "./motionClock";
+import { motionClockResult } from "./motionClockResult";
 
 test("queries ordered instants with ordinary or prototype-like names", () => {
   const clock = motionClock(4, [
@@ -84,4 +85,21 @@ test("rises an envelope over one window and falls over a later one", () => {
   assert.equal(envelope(1), 1);
   assert.equal(envelope(1.75), 0.5);
   assert.equal(envelope(2), 0);
+});
+
+test("keeps every independent clock error in input order with the authored placement", () => {
+  const result: ReturnType<typeof motionClockResult> = motionClockResult(0, [
+    { name: "start", time: -1 },
+    { name: "beat", time: 0 },
+    { name: "beat", time: 0 },
+  ], 5);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map(({ axis, location }: typeof result.errors[number]): readonly [string, number | undefined] =>
+    [axis, location?.filmTime]), [
+    ["end", 5],
+    ["instants[0].name", 5],
+    ["instants[0].time", 5],
+    ["instants[2].name", 5],
+  ]);
 });

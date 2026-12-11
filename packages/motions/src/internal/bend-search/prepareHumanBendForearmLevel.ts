@@ -2,7 +2,7 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import type { IHumanBendArmPreset } from "./IHumanBendArmPreset";
@@ -20,7 +20,7 @@ import {
 export function prepareHumanBendForearmLevel(
   props: IFixed,
   preparePreset: IHumanBendArmPreset,
-): (moment: IMoment) => IAutoMovieVector3 {
+): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   const outward: IAutoMovieVector3 = {
     x: props.side === "left" ? 1 : -1,
     y: 0,

@@ -13,7 +13,7 @@ import type {
 
 import { AutoMovieMotionHumanBend } from "../../../authoring/AutoMovieMotionHumanBend";
 import { prepareLiveHumanFrame } from "../../reference-frames/prepareLiveHumanFrame";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { locateHumanBend } from "../../bend-search/locateHumanBend";
 import type { IToolTraceGoal } from "./IToolTraceGoal";
 
 /** Bind the chosen elbow rule to its fixed body, side and optional pole frame. */
@@ -93,11 +93,16 @@ export function prepareToolTraceElbow(
         position: goal.point,
         rotation: goal.rotation,
       });
-    return readHumanValidation(context, (): Pick<IAutoMovieHumanLimbGoal, "bend" | "elbow"> => ({
-      bend: AutoMovieEngineRigidTransform.prepareLocalPoint(frame)(
-        solve({ posture, point: world.position, rotation: world.rotation }),
-      ),
+    const solved: ReturnType<typeof locateHumanBend> = locateHumanBend(
+      solve({ posture, point: world.position, rotation: world.rotation }),
+      context,
+      time,
+      world.position,
+    );
+    if (!solved.success) return solved;
+    return { ...solved, value: {
+      bend: AutoMovieEngineRigidTransform.prepareLocalPoint(frame)(solved.value),
       elbow: "placed",
-    }), time);
+    } };
   };
 }

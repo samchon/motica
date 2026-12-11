@@ -30,6 +30,7 @@ import { placeHumanLeg } from "../../limb-chain-placement/placeHumanLeg";
 import { prepareHumanLegArc } from "../../limb-chain-placement/prepareHumanLegArc";
 import { prepareRangeSteppingFoot } from "../../locomotion/prepareRangeSteppingFoot";
 import { prepareRangeSteppingFootPitch } from "../../locomotion/prepareRangeSteppingFootPitch";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { composeMotionHumanAction } from "../../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../../phase-clock/motionClock";
 import { readMotionManner } from "../../phase-clock/readMotionManner";
@@ -156,15 +157,14 @@ export function plan(
   const step: number = p.kind === "taiChiPush" ? draw("taiChiStep") : 0.6;
   const middle: number =
     p.kind === "chokuZuki" ? count * 2 * punch + punch : hold;
-  const clock: IAutoMovieMotionClock = motionMannerTime(
-    motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
       prepare: step,
       attack: p.kind === "taiChiPush" ? push : middle,
       follow: p.kind === "taiChiPush" ? push : 0,
       retract: step,
-    }),
-    modifiers,
-  );
+    }, context.offset);
+  if (!phrase.success) return phrase;
+  const clock: IAutoMovieMotionClock = motionMannerTime(phrase.value, modifiers);
   const into: (t: number) => number = clock.envelope(
     ["start", "ready"],
     ["relax", "end"],
@@ -421,11 +421,11 @@ export function plan(
     );
   }
   const composition: ReturnType<typeof composeMotionHumanAction> =
-    composeMotionHumanAction({
+    withContactWarnings(composeMotionHumanAction({
       base: humanBaseStill(clock.end, entry, contacts),
       clock,
       primitives,
-    });
+    }), phrase);
   if (!composition.success)
     return {
       ...composition,

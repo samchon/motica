@@ -48,7 +48,7 @@ export function prepareCatchObjectFingers(
       shape: "relaxed",
     });
     const trunk: IAutoMovieMotionHumanBend.ITrunk = trunkOf(standing);
-    const solve = AutoMovieMotionHumanBend.prepareSolve({
+    const solve: AutoMovieMotionHumanBend.PresetReader = AutoMovieMotionHumanBend.prepareSolve({
       body,
       side,
       fallback: "hang",
@@ -97,7 +97,7 @@ export function prepareCatchObjectFingers(
           point: frame.place(point).point,
           rotation: frame.rotation,
         };
-        const strain: number = strainOf(moment, solve(moment));
+        const strain: number = strainOf(moment, solve(moment).value);
         if (strain < best.strain - 1e-9) best = { fingers, strain };
       }
       return best.fingers;

@@ -13,7 +13,7 @@ import type { IAgreeMotionJointTimingRole } from "../IAgreeMotionJointTimingRole
 import { agreeMotionJointTiming } from "../agreeMotionJointTiming";
 import type { IJointTimingRecord } from "./IJointTimingRecord";
 import type { IPartner } from "./IPartner";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * The action context's timing reader (`IAutoMovieMotionHumanActionContext.timing`):
@@ -50,7 +50,7 @@ export function reader(
     _role: string,
     partner: IPartner | readonly IPartner[],
     needs: readonly IAutoMovieMotionJointTiming.INeed[],
-  ): IAutoMovieMotionJointTiming => {
+  ): ReturnType<typeof agreeMotionJointTiming> => {
     const others: readonly IPartner[] =
       "subject" in partner ? [partner] : partner;
     const cast: string[] = [
@@ -90,7 +90,7 @@ export function reader(
     // least its need, from its own set-out second for a phase it starts in.
     function fits(
       record: IAutoMovieMotionJointTiming,
-    ): IAutoMovieMotionJointTiming {
+    ): ReturnType<typeof agreeMotionJointTiming> {
       for (const phase of record.phases) {
         const need: IAutoMovieMotionJointTiming.INeed | undefined =
           own.needs.find(
@@ -100,7 +100,9 @@ export function reader(
         if (need === undefined) continue;
         const given: number = phase.end - Math.max(phase.start, start);
         if (need.least > given + 1e-9)
-          throw createHumanMotionAbort({
+          return refuseHumanMotion({
+            performer: subject,
+            act,
             kind: "participant",
             axis: "roles",
             value: subject,
@@ -112,9 +114,9 @@ export function reader(
             },
             reason: `${subject} needs ${need.least.toFixed(3)} s for the ${act}'s phase "${phase.name}", and the timing its partner agreed gives it ${given.toFixed(3)} s, to ${phase.end.toFixed(3)} s`,
             fix: "place this performer's earlier actions before the partner's part of the act, so its needs are agreed, or shorten what it does in that phase",
-          });
+          }, Math.max(start, phase.start));
       }
-      return record;
+      return { success: true, value: record };
     }
     const early: IAutoMovieMotionJointTiming | undefined = agreed();
     if (early !== undefined) return fits(early);
@@ -145,7 +147,7 @@ export function reader(
     // Agree from every role stated; a partner that stated nothing yet sets
     // out where its placed actions end.
     const all: IJointTimingRecord["roles"] = latest()?.roles ?? stated;
-    const record: IAutoMovieMotionJointTiming = agreeMotionJointTiming(
+    const record: ReturnType<typeof agreeMotionJointTiming> = agreeMotionJointTiming(
       cast.map((of: string): IAgreeMotionJointTimingRole => {
         const needs:
           | IAutoMovieMotionHumanPerformanceState.IJointNeeds
@@ -159,7 +161,8 @@ export function reader(
           : { subject: of, ...needs };
       }),
     );
-    self.timings.push({ act, roles: all, agreed: record, by: subject });
+    if (!record.success) return record;
+    self.timings.push({ act, roles: all, agreed: record.value, by: subject });
     return record;
   };
 }

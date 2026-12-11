@@ -12,6 +12,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPreparedAim,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanReach,
@@ -195,26 +196,7 @@ export function reachPoint<Instant extends string>(
       ...(context.work === undefined ? {} : { work: context.work }),
   });
   if (!tracked.success) return withContactWarnings(tracked, placed);
-  const tracks: IAutoMovieMotionHumanPreparedTrack[] = [
-    tracked.value,
-    ...Object.entries(HumanHandShape(side, "point")).map(
-      ([bone, angles]): IAutoMovieMotionHumanPreparedTrack =>
-        prepareHumanJointTrack({
-          start: rise,
-          end,
-          weight,
-          bone: bone as AutoMovieHumanoidBone,
-          angles: [
-            {
-              type: "stop",
-              time,
-              value: { x: angles![0], y: angles![1], z: angles![2] },
-            },
-          ],
-          blend: "replace",
-        }),
-    ),
-    // Aim the posed phalanx after the hand shape places its joints.
+  const aim: IAutoMovieResult<IAutoMovieMotionHumanPreparedAim, IAutoMovieMotionError, null> =
     prepareHumanAimTrack({
       start: rise,
       end,
@@ -236,9 +218,31 @@ export function reachPoint<Instant extends string>(
           ),
         ),
       ),
-    }),
+    }, context);
+  if (!aim.success) return withContactWarnings(aim, placed, tracked);
+  const tracks: IAutoMovieMotionHumanPreparedTrack[] = [
+    tracked.value,
+    ...Object.entries(HumanHandShape(side, "point")).map(
+      ([bone, angles]): IAutoMovieMotionHumanPreparedTrack =>
+        prepareHumanJointTrack({
+          start: rise,
+          end,
+          weight,
+          bone: bone as AutoMovieHumanoidBone,
+          angles: [
+            {
+              type: "stop",
+              time,
+              value: { x: angles![0], y: angles![1], z: angles![2] },
+            },
+          ],
+          blend: "replace",
+        }),
+    ),
+    // Aim the posed phalanx after the hand shape places its joints.
+    aim.value,
   ];
-  return withContactWarnings({ ...tracked, value: prepareHumanPart({
+  return withContactWarnings({ ...aim, value: prepareHumanPart({
     tracks,
     inputs: [{ name: input, target: props.target }],
     events: [
@@ -248,5 +252,5 @@ export function reachPoint<Instant extends string>(
         : [{ name: "relax", time: relax }]),
     ],
     defaults: [margin.use],
-  }) }, placed);
+  }) }, placed, tracked);
 }

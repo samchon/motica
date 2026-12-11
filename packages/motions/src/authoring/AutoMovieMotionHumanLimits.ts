@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLimits,
   IAutoMovieMotionHumanPreparedPart,
@@ -87,8 +89,7 @@ export namespace AutoMovieMotionHumanLimits {
    *
    * @param context The action's context, whose body is narrowed.
    * @param props The phases, the narrowed ranges and the window.
-   * @returns The part.
-   * @throws {Error} `parameter`, when the window closes
+   * @returns The part or all parameter findings when the window closes
    *   before it opens (axis `to`), or an axis is narrowed to no range or past
    *   the body's own range (axis `joints.<bone>.<axis>`, `feasible` the
    *   body's range in degrees).
@@ -96,7 +97,7 @@ export namespace AutoMovieMotionHumanLimits {
   export function narrow<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanLimits.INarrow<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
     return prepareHumanLimitsNarrowing<Instant>(context, props);
   }
 }

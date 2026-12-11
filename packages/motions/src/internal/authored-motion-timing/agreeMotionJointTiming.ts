@@ -1,7 +1,7 @@
-import type { IAutoMovieMotionJointTiming } from "@automovie/interface";
+import type { IAutoMovieMotionJointTiming, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import type { IAgreeMotionJointTimingRole } from "./IAgreeMotionJointTimingRole";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * Agree a mutual act's phase timing from every role's needs
@@ -20,12 +20,13 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
  * Parameter roles: Each role's subject, set-out second and needs; at least
  * one.
  * Returns: The agreed timing.
- * A `parameter` refusal on `needs` for a need that is negative or not finite,
+ * A `parameter` refusal on `needs` for a negative need,
  * or for phases two roles list in different orders (or one role twice).
  */
 export function agreeMotionJointTiming(
   roles: readonly IAgreeMotionJointTimingRole[],
-): IAutoMovieMotionJointTiming {
+): IAutoMovieResult<IAutoMovieMotionJointTiming, IAutoMovieMotionError, null> {
+  const errors: IAutoMovieMotionError[] = [];
   const order: IPhaseNeed[] = [];
   for (let place: number = 0; place < roles.length; ++place) {
     const role: IAgreeMotionJointTimingRole = roles[place]!;
@@ -33,14 +34,15 @@ export function agreeMotionJointTiming(
     let last: number = -1;
     for (const need of role.needs) {
       if (need.least < 0)
-        throw createHumanMotionAbort({
+        errors.push(toHumanMotionError({
+          performer: role.subject,
           kind: "parameter",
           axis: "needs",
           value: need.least,
           feasible: { kind: "range", minimum: 0, maximum: null, unit: "s" },
           reason: `${role.subject} needs ${need.least} s for the phase "${need.name}", and a phase cannot take a negative or unbounded time`,
           fix: "state each phase's least length as a finite number of seconds, 0 or more",
-        });
+        }, role.start));
       // The need's phase in the act's order, resolved once by its name.
       const found: number = order.findIndex(
         (phase: IPhaseNeed): boolean => phase.name === need.name,
@@ -58,7 +60,8 @@ export function agreeMotionJointTiming(
         const names: string[] = order.map(
           (phase: IPhaseNeed): string => phase.name,
         );
-        throw createHumanMotionAbort({
+        errors.push(toHumanMotionError({
+          performer: role.subject,
           kind: "parameter",
           axis: "needs",
           value: role.needs.map(
@@ -67,17 +70,18 @@ export function agreeMotionJointTiming(
           feasible: { kind: "alternatives", values: names },
           reason: `${role.subject} lists the phase "${need.name}" out of the order its partners agree on (${names.join(", ")}), or twice`,
           fix: "list every role's phases in the act's one order, each once",
-        });
+        }, role.start));
       } else {
         order[found]!.least[place] = need.least;
         last = found;
       }
     }
   }
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const earliest: number = Math.min(
     ...roles.map((r: IAgreeMotionJointTimingRole): number => r.start),
   );
-  return {
+  const value: IAutoMovieMotionJointTiming = {
     phases: order.reduce(
       (
         phases: IAutoMovieMotionJointTiming.IPhase[],
@@ -105,6 +109,7 @@ export function agreeMotionJointTiming(
       ]),
     ),
   };
+  return { success: true, value };
 }
 
 /**

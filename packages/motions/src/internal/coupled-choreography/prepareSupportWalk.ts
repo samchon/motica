@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanCoupled,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanStep,
-  IAutoMovieMotionJointTiming,
   IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -79,14 +78,16 @@ export function prepareSupportWalk(
   const locomotion: ReturnType<typeof AutoMovieMotionHumanStep.prepareLocomote> = AutoMovieMotionHumanStep.prepareLocomote(context, route);
   if (!locomotion.success && locomotion.value === null) return withContactWarnings({ ...locomotion, value: null }, duration, aheadFrame, floorFrame);
   const planned: IAutoMovieMotionHumanStep.IPreparedLocomotion = locomotion.value!;
-  const agreed: IAutoMovieMotionJointTiming | undefined = locomotion.success ? context.timing?.(
+  const agreed: ReturnType<NonNullable<typeof context.timing>> | undefined = locomotion.success ? context.timing?.(
     "supportWalk",
     role,
     partners,
     [{ name: "drape", least: need }],
   ) : undefined;
+  if (agreed?.success === false)
+    return withContactWarnings(agreed, duration, aheadFrame, floorFrame, locomotion);
   const drape: number =
-    agreed === undefined ? need : agreed.phases[0]!.end - context.offset;
+    agreed === undefined ? need : agreed.value.phases[0]!.end - context.offset;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<SupportWalkInstant>> =
     AutoMovieMotionHumanPhases.sequenceResult<SupportWalkInstant>(context, {
       phases: [
@@ -96,14 +97,17 @@ export function prepareSupportWalk(
     });
   if (!clock.success) return withContactWarnings({
     ...clock, errors: [...(locomotion.success ? [] : locomotion.errors), ...clock.errors],
-  }, duration, aheadFrame, floorFrame, locomotion);
+  }, duration, aheadFrame, floorFrame, locomotion, agreed);
   const phases: IAutoMovieMotionHumanPhases<SupportWalkInstant> = clock.value;
   const walk: ReturnType<typeof planned.place<SupportWalkInstant>> = planned.place<SupportWalkInstant>({
     phases,
     start: "walk",
     end: "end",
   });
-  const warnings: readonly IAutoMovieMotionError[] = [...(duration.warnings ?? []), ...(aheadFrame.warnings ?? []), ...(floorFrame.warnings ?? []), ...(locomotion.warnings ?? []), ...(clock.warnings ?? []), ...(walk.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(duration.warnings ?? []), ...(aheadFrame.warnings ?? []), ...(floorFrame.warnings ?? []),
+    ...(locomotion.warnings ?? []), ...(agreed?.warnings ?? []), ...(clock.warnings ?? []), ...(walk.warnings ?? []),
+  ];
   const notes: Pick<ReturnType<typeof prepareSupportWalk>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (locomotion.success && walk.success)
     return { success: true, value: { phases, walk: walk.value }, ...notes };

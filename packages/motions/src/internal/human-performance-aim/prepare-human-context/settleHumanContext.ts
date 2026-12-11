@@ -57,10 +57,9 @@ export function settleHumanContext(
       : {
           timing: (
             ...[act, role, partner, needs]: Parameters<typeof timing>
-          ): IAutoMovieMotionJointTiming => {
+          ): ReturnType<typeof timing> => {
             const played: readonly string[] = cast(partner);
-            return (
-              self.timings.find(
+            const agreed: IAutoMovieMotionJointTiming | undefined = self.timings.find(
                 (
                   record: IAutoMovieMotionHumanPerformanceState.IJointTimingRecord,
                 ): boolean =>
@@ -75,8 +74,10 @@ export function settleHumanContext(
                     played,
                   ) &&
                   (record.agreed?.phases.at(-1)?.end ?? -Infinity) > start,
-              )?.agreed ?? timing(act, role, partner, needs)
-            );
+              )?.agreed;
+            return agreed === undefined
+              ? timing(act, role, partner, needs)
+              : { success: true, value: agreed };
           },
         }),
   };

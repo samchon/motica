@@ -14,6 +14,7 @@ import type {
   IAutoMovieMotionHumanLook,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedJoint,
+  IAutoMovieMotionHumanPreparedAim,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionInfluence,
   IAutoMovieResult,
@@ -160,10 +161,9 @@ export function prepareHumanLookAim<Instant extends string>(
   const input: string = `look.aim.${props.root}.${carrier}.${influence.start}`;
   // A live target is followed at every sample: each bone takes an even share
   // of the turn that remains to it, the last one all of it.
-  if (live)
-    return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: prepareHumanPart({
-      tracks: [
-        prepareHumanAimTrack({
+  if (live) {
+    const aim: IAutoMovieResult<IAutoMovieMotionHumanPreparedAim, IAutoMovieMotionError, null> =
+    prepareHumanAimTrack({
           ...window,
           input,
           bones,
@@ -176,8 +176,11 @@ export function prepareHumanLookAim<Instant extends string>(
             props.axis,
           ),
           ...(offset === undefined ? {} : { point: offset.position }),
-        }),
-      ],
+        }, context);
+    if (!aim.success) return withContactWarnings(aim, { warnings });
+    if (aim.warnings !== undefined) warnings.push(...aim.warnings);
+    return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: prepareHumanPart({
+      tracks: [aim.value],
       inputs: [
         {
           name: input,
@@ -187,6 +190,7 @@ export function prepareHumanLookAim<Instant extends string>(
       ],
       defaults: [tolerance.use],
     }) };
+  }
   return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: prepareHumanPart({
     tracks: bones.map(
       (bone: AutoMovieHumanoidBone): IAutoMovieMotionHumanPreparedJoint =>

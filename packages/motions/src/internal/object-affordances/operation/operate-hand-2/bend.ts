@@ -57,7 +57,7 @@ export function bend(
   const limb: AutoMovieHumanLimb = `${side}Arm`;
   const reach: ReturnType<typeof prepareCheckHumanReach> =
     prepareCheckHumanReach(body, limb);
-  const solve: ReturnType<typeof AutoMovieMotionHumanBend.prepareSolve> =
+  const solve: AutoMovieMotionHumanBend.PresetReader =
     AutoMovieMotionHumanBend.prepareSolve({
       body,
       side,
@@ -111,7 +111,7 @@ export function bend(
       posture: entry,
       point: asked.point,
       rotation: asked.rotation,
-    });
+    }).value;
     return {
       ratio,
       wrist: asked.point,

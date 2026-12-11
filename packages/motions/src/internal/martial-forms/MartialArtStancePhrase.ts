@@ -27,6 +27,7 @@ import { HumanFootRotation } from "../foot-support/HumanFootRotation";
 import { humanFootPitch } from "../foot-support/humanFootPitch";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { prepareHumanLegArc } from "../limb-chain-placement/prepareHumanLegArc";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
 import type { IHumanFramePrepared } from "../stair-contact/IHumanFramePrepared";
 import { humanBaseStill } from "../stance-preparation/humanBaseStill";
@@ -161,11 +162,14 @@ export function MartialArtStancePhrase(
     true,
     sole[rear],
   );
-  const clock: IAutoMovieMotionClock = martialArtStanceClock(
+  const phrase: ReturnType<typeof martialArtStanceClock> = martialArtStanceClock(
     form,
     hold,
     manner,
+    context.offset,
   );
+  if (!phrase.success) return phrase;
+  const clock: IAutoMovieMotionClock = phrase.value;
 
   const open: (t: number) => number = clock.envelope(
     ["start", "ready"],
@@ -262,11 +266,11 @@ export function MartialArtStancePhrase(
     },
   };
   const composition: ReturnType<typeof composeMotionHumanAction> =
-    composeMotionHumanAction({
+    withContactWarnings(composeMotionHumanAction({
       base: humanBaseStill(clock.end, start, contact),
       clock,
       primitives: [legs],
-    });
+    }), phrase);
   const variations: readonly IAutoMovieMotionHumanVariation.IUse[] = [
     depthQ.use,
     tempoQ.use,

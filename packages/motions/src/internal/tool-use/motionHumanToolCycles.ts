@@ -202,11 +202,14 @@ export function motionHumanToolCycles(
     posture,
   );
   // The candidate grips and quarter-phase keys all use the entry trunk.
-  const bendOf: ReturnType<ReturnType<typeof AutoMovieMotionHumanBend.prepareSolveAt>> =
+  const solve: AutoMovieMotionHumanBend.PlacedPresetReader =
     AutoMovieMotionHumanBend.prepareSolveAt({ body, side, fallback: "hang" })({
       posture,
       trunk,
     });
+  function bendOf(goal: Parameters<typeof solve>[0]): IAutoMovieVector3 {
+    return solve(goal).value;
+  }
   const strainOf: ReturnType<typeof AutoMovieMotionHumanBend.prepareStrain> =
     AutoMovieMotionHumanBend.prepareStrain({ body, side });
   function goalAt(

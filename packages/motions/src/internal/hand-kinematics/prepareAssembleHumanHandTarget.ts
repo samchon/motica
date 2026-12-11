@@ -44,13 +44,13 @@ export function prepareAssembleHumanHandTarget(
         );
         return (posture) => bend(posture);
       }
-      const bend = AutoMovieMotionHumanBend.prepareSolve({
+      const bend: AutoMovieMotionHumanBend.PresetReader = AutoMovieMotionHumanBend.prepareSolve({
         body,
         side,
         fallback: "hang",
       });
       return (posture, rotation, wrist) =>
-        bend({ posture, point: wrist(), rotation });
+        bend({ posture, point: wrist(), rotation }).value;
     } catch (error) {
       return (_posture, _rotation, wrist): never => {
         if (!authored) wrist();

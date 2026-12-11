@@ -19,12 +19,12 @@ import { prepareHumanAdaptiveKnots } from "./prepareHumanAdaptiveKnots";
 export function prepareHumanElbowPath(
   end: number,
   events: readonly number[],
-  arm: Pick<IAutoMovieMotionHumanBend.ISolve, "body" | "side" | "fallback">,
+  arm: Required<Pick<IAutoMovieMotionHumanBend.ISolve, "body" | "side" | "fallback">>,
   request: (
     t: number,
   ) => Omit<IAutoMovieMotionHumanBend.ISolve, "body" | "side" | "fallback">,
 ): (t: number) => IAutoMovieVector3 {
-  const solve: ReturnType<typeof AutoMovieMotionHumanBend.prepareSolve> =
+  const solve: AutoMovieMotionHumanBend.PresetReader =
     AutoMovieMotionHumanBend.prepareSolve(arm);
   const { trajectory }: IPrepareHumanAdaptiveKnotsKnots =
     prepareHumanAdaptiveKnots({
@@ -34,7 +34,7 @@ export function prepareHumanElbowPath(
       tolerance: { kind: "absolute", absolute: 0.002 },
       maxKnots: 64,
       evaluate: (t: number): readonly number[] => {
-        const elbow: IAutoMovieVector3 = solve(request(t));
+        const elbow: IAutoMovieVector3 = solve(request(t)).value;
         return [elbow.x, elbow.y, elbow.z];
       },
     });

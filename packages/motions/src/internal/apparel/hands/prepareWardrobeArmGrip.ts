@@ -39,7 +39,7 @@ export function prepareWardrobeArmGrip(
     side,
     site,
   );
-  const solve: ReturnType<typeof AutoMovieMotionHumanBend.prepareSolve> =
+  const solve: AutoMovieMotionHumanBend.PresetReader =
     AutoMovieMotionHumanBend.prepareSolve({
       body,
       side,
@@ -57,7 +57,7 @@ export function prepareWardrobeArmGrip(
       posture,
       point,
       rotation: target.rotation,
-    });
+    }).value;
     return goal(posture, point, target.rotation, bend);
   };
 }

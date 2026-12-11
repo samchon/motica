@@ -169,8 +169,11 @@ export function motionMeetingMet(
       ],
     });
   }
+  const agreement: ReturnType<typeof agreeMotionJointTiming> = agreeMotionJointTiming(timings);
+  warnings.push(...(agreement.warnings ?? []));
+  if (!agreement.success) return { ...agreement, warnings };
   const [readied, struck, relaxed]: readonly IAutoMovieMotionJointTiming.IPhase[] =
-    agreeMotionJointTiming(timings).phases;
+    agreement.value.phases;
 
   // A window moves the whole meeting later to its start and holds the
   // contact to its end.

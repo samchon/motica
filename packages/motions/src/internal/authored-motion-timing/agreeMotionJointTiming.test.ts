@@ -7,7 +7,7 @@ import type {
   IAgreeMotionJointTimingRole,
 } from "./IAgreeMotionJointTimingRole";
 import { agreeMotionJointTiming } from "./agreeMotionJointTiming";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 test(
   "agrees shared phase endings and refuses inconsistent or invalid role timing",
@@ -31,10 +31,10 @@ test(
       ],
     };
 
-    const agreed: IAutoMovieMotionJointTiming = agreeMotionJointTiming([
+    const agreed: IAutoMovieMotionJointTiming = requireMotionValue(agreeMotionJointTiming([
       helped,
       helper,
-    ]);
+    ]));
     const expected: IAutoMovieMotionJointTiming.IPhase[] = [
       { name: "clasped", start: 2.0, end: 3.1 },
       { name: "standing", start: 3.1, end: 3.65 },
@@ -59,7 +59,7 @@ test(
       "set-out seconds",
     );
 
-    const turned: IAutoMovieMotionJointTiming = agreeMotionJointTiming([
+    const turned: IAutoMovieMotionJointTiming = requireMotionValue(agreeMotionJointTiming([
       helped,
       {
         ...helper,
@@ -69,7 +69,7 @@ test(
           { name: "standing", least: 0.4 },
         ],
       },
-    ]);
+    ]));
     assert.deepEqual(
       turned.phases.map(
         (p: IAutoMovieMotionJointTiming.IPhase): string => p.name,
@@ -83,16 +83,12 @@ test(
     );
 
     function refusedOnNeeds(roles: IAgreeMotionJointTimingRole[]): boolean {
-      try {
-        agreeMotionJointTiming(roles);
-        return false;
-      } catch (error) {
-        return (
-          isHumanMotionAbort(error) &&
-          error.kind === "parameter" &&
-          error.axis === "needs"
-        );
-      }
+      const result: ReturnType<typeof agreeMotionJointTiming> = agreeMotionJointTiming(roles);
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.location?.subject, "helper");
+      assert.equal(result.errors[0]?.location?.filmTime, 2.2);
+      return result.errors[0]?.kind === "parameter" && result.errors[0]?.axis === "needs";
     }
     assert.ok(
       refusedOnNeeds([
