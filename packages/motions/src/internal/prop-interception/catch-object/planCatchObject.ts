@@ -378,19 +378,19 @@ export function planCatchObject(
   // own correction (`prepareCatchGlovePocket`).
   const supports: Partial<Record<AutoMovieHumanSide, number>> = {};
   for (const side of sides) {
-    const support = spherical
+    const support: number | undefined = spherical
       ? prepareCatchSphereHandSupport(body, side)(radius)
       : context.params.glove !== undefined
         ? 0
         : (prepareCatchSphereHandSupportIn(body, side, "relaxed")(radius) ?? 0);
     if (support === undefined)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "reach",
         axis: "ball",
         value: context.params.ball,
         reason: "the palm material has no measured tangent along its normal",
         fix: "use a catcher with an exterior palm surface for this ball",
-      }, context.offset + contact, meet);
+      }, context.offset + contact, meet), approached, timed, pocketRead);
     supports[side] = support;
   }
   // A spherical reception centers each hand's rolling band halfway between

@@ -798,10 +798,10 @@ describe("relay pass", async () => {
     ];
     for (const [role, target, effector] of roles) {
       const occurrence = context({ role });
-      const travel: number = AutoMovieMotionHumanReach.prepareMeasure(
+      const travel: number = requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(
         occurrence,
         { limb: "rightArm", side: "right", target, effector },
-      )(pass).travel;
+      )(pass)).travel;
       const reach: number = requireMotionValue(AutoMovieMotionHumanVariation.transport(
         occurrence,
         { distance: travel, target: 0 },
@@ -818,12 +818,12 @@ describe("relay pass", async () => {
 
   test("meets an explicitly opposite passing hand at the same film second", () => {
     const occurrence = context({ role: "incoming", hand: "left", partnerHand: "right" });
-    const travel: number = AutoMovieMotionHumanReach.prepareMeasure(occurrence, {
+    const travel: number = requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(occurrence, {
       limb: "leftArm",
       side: "left",
       target: { type: "site", entity: "b", site: "palmRight" },
       effector: { type: "hand", side: "left", surface: "fist" },
-    })(TIME - OFFSET).travel;
+    })(TIME - OFFSET)).travel;
     const duration: number = requireMotionValue(AutoMovieMotionHumanVariation.transport(occurrence, {
       distance: travel, target: 0,
     })).duration;

@@ -38,6 +38,7 @@ import {
   AutoMovieMotionHumanTrunk,
 } from "../../authoring/AutoMovieMotionHumanTrunk";
 import { BALL_SPORT_INTERRUPTS } from "../ball-sport/BALL_SPORT_INTERRUPTS";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { IDENTITY } from "../reference-frames/IDENTITY";
 import type { BallCourtInstant } from "./BallCourtInstant";
@@ -125,22 +126,26 @@ function prepare(
       fix: "give a world point for the flight or its first floor contact",
     }, context.entry.time);
   const admitted: ReturnType<typeof ballCourtSphere> = ballCourtSphere(context, prop, hands);
-  if (!admitted.success) return admitted;
+  if (!admitted.success) return withContactWarnings(admitted, clock);
   const ball: IBallCourtSphere = admitted.value;
   const radius: number = ball.sphere.radius;
   const arm: number = body.measure.upperArm + body.measure.forearm;
 
   // The body's own frame at the entry: the shoulders' midpoint, held from
   // the chest the crouch carries, and the heading turned about the vertical.
-  const at0 = (frame: IAutoMovieMotionFrameTarget): IAutoMovieVector3 =>
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: frame })(0).position;
   const chest: IAutoMovieMotionFrameTarget = { type: "link", link: "chest" };
+  const left: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "place", name: "shoulder", side: "left" } })(0);
+  if (!left.success) return withContactWarnings(left, clock, admitted);
+  const right: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "place", name: "shoulder", side: "right" } })(0);
+  if (!right.success) return withContactWarnings(right, clock, admitted, left);
+  const origin: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: chest })(0);
+  if (!origin.success) return withContactWarnings(origin, clock, admitted, left, right);
   const shoulders: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
-    AutoMovieEngineVector3.prepareLerp(
-      at0({ type: "place", name: "shoulder", side: "left" }),
-      at0({ type: "place", name: "shoulder", side: "right" }),
-    )(0.5),
-    at0(chest),
+    AutoMovieEngineVector3.prepareLerp(left.value.position, right.value.position)(0.5),
+    origin.value.position,
   );
   const heading: IAutoMovieQuaternion = headingTurn(context.entry.posture.yaw);
   // A key in the body's frame (+X left, +Y up, +Z ahead, from the shoulders'
@@ -315,8 +320,5 @@ function prepare(
     decisive: "stroke",
     interrupts: BALL_SPORT_INTERRUPTS,
   });
-  return clock.warnings === undefined ? prepared : {
-    ...prepared,
-    warnings: [...clock.warnings, ...(prepared.warnings ?? [])],
-  };
+  return withContactWarnings(prepared, clock, admitted, left, right, origin);
 }

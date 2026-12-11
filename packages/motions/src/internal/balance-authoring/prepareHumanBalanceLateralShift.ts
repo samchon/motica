@@ -33,7 +33,7 @@ export function prepareHumanBalanceLateralShift(
       reason: "a planted weight shift requires both feet planted on the ground",
       fix: "establish a standing pose on both feet before shifting",
     }, context.offset);
-  const margin: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () =>
+  const margin: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, (): number =>
     prepareAuthoredHumanBalanceMeasure(context)({
       posture: placeHumanRoot(context.entry.posture, {
         point: { x: by, y: 0, z: 0 },

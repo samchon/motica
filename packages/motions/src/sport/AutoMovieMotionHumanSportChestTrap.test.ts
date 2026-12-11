@@ -37,10 +37,10 @@ import { requireMotionValue } from "../internal/test/motions/requireMotionValue"
 test("hands an incoming ball off at the chest trap cue while the feet stay planted", async (): Promise<void> => {
   const body = await humanFixtureBody("m-average");
   const entry = motionActionContext(body, {});
-  const sternum: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  const sternum: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
     entry,
     { target: { type: "site", site: "sternum" } },
-  )(0);
+  )(0));
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     sternum.rotation,
     { x: 0, y: 1, z: 0 },

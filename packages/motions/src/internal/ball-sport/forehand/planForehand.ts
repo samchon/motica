@@ -10,7 +10,6 @@ import type {
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPropReader,
-  IAutoMovieMotionTarget,
   IAutoMoviePhysicalShape,
   IAutoMovieResult,
   IAutoMovieVector3,
@@ -20,13 +19,14 @@ import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
-  AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanWeapon,
 } from "../../../authoring/index";
 import { admitHumanEntryHeld } from "../../action-entry/requireHumanEntryHeld";
 import { FOREHAND_PEAK } from "./FOREHAND_PEAK";
 import { FOREHAND_TIMING } from "./FOREHAND_TIMING";
+import { readBallStrikeDirection } from "../readBallStrikeDirection";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -115,8 +115,8 @@ export function planForehand(
   if (!held.success) return held;
   const side: AutoMovieHumanSide = held.value;
   const read: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(p.ball));
-  if (!read.success) return read;
+    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(p.ball));
+  if (!read.success) return withContactWarnings(read, held);
   const reader: IAutoMovieMotionHumanPropReader = read.value;
   const shape: IAutoMoviePhysicalShape | undefined = reader.prop.shapes?.[0];
   if (shape?.kind !== "sphere")
@@ -138,45 +138,12 @@ export function planForehand(
       rotation: { x: 0, y: 0, z: 0, w: 1 },
     },
   };
-  const enteredBall: ReturnType<typeof readHumanValidation<IAutoMovieVector3>> = readHumanValidation(context, () =>
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: centre })(p.impact).position, p.impact);
-  if (!enteredBall.success) return enteredBall;
-  const ball: IAutoMovieVector3 = enteredBall.value;
-  let line: IAutoMovieVector3;
-  if (p.target === undefined) {
-    const heading: number =
-      (AutoMovieMotionHumanFrame.heading(
-        AutoMovieMotionHumanFrame.prepareAt(context, {
-          target: { type: "root" },
-        })(0).rotation,
-      ) *
-        Math.PI) /
-      180;
-    line = { x: Math.sin(heading), y: 0, z: Math.cos(heading) };
-  } else {
-    const target: IAutoMovieMotionTarget = p.target;
-    const measured: ReturnType<typeof readHumanValidation<IAutoMovieVector3>> = readHumanValidation(context, () =>
-      AutoMovieMotionHumanFrame.prepareAt(context, {
-        target: AutoMovieMotionHumanFrame.of(context, { target, facing: "entry" }),
-      })(p.impact).position, p.impact);
-    if (!measured.success) return measured;
-    const aim: IAutoMovieVector3 = measured.value;
-    const level: IAutoMovieVector3 = {
-      x: aim.x - ball.x,
-      y: 0,
-      z: aim.z - ball.z,
-    };
-    if (AutoMovieEngineVector3.length(level) < shape.radius)
-      return refuseHumanMotion({
-        kind: "parameter",
-        axis: "target",
-        value: p.target,
-        reason: "the target stands over the ball, so the return has no direction",
-        fix: "aim the return at a point away from the ball",
-      }, context.offset + p.impact, ball);
-    line = AutoMovieEngineVector3.normalize(level);
-  }
-  const behind = (distance: number): IAutoMovieMotionFrameTarget => ({
+  const direction: ReturnType<typeof readBallStrikeDirection> = readBallStrikeDirection(
+    context, centre, p.target, p.impact, shape.radius, "return",
+  );
+  if (!direction.success) return withContactWarnings(direction, held, read);
+  const line: IAutoMovieVector3 = direction.value;
+  const behind: (distance: number) => IAutoMovieMotionFrameTarget = (distance: number): IAutoMovieMotionFrameTarget => ({
     type: "offset",
     of: centre,
     transform: {
@@ -236,7 +203,7 @@ export function planForehand(
     ],
     names: { start: "ready", end: "relax" },
   });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, held, read, direction);
   const phases: typeof clock.value = clock.value;
   const base: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanBase.entered(context, { phases });
@@ -284,8 +251,5 @@ export function planForehand(
     decisive: "stroke",
     interrupts: {},
   });
-  return clock.warnings === undefined ? prepared : {
-    ...prepared,
-    warnings: [...clock.warnings, ...(prepared.warnings ?? [])],
-  };
+  return withContactWarnings(prepared, held, read, direction, clock);
 }

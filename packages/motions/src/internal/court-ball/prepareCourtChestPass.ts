@@ -55,7 +55,6 @@ import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
@@ -93,8 +92,8 @@ export function prepareCourtChestPass(
   });
   if (!aiming.success) return aiming;
   const lead: AutoMovieHumanSide = carrying[0] ?? held.value;
-  const rotation: ReturnType<typeof readHumanValidation<IChestPassGrip["rotation"]>> =
-    readHumanValidation(context, () => AutoMovieMotionHumanCustody.preparePalmGrip(context, prop, "grip", lead));
+  const rotation: ReturnType<typeof AutoMovieMotionHumanCustody.preparePalmGrip> =
+    AutoMovieMotionHumanCustody.preparePalmGrip(context, prop, "grip", lead);
   if (!rotation.success) return rotation;
   const heldGrip: IChestPassGrip = { prop, side: lead, rotation: rotation.value };
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"preparation" | "ready" | "strokeStart" | "stroke" | "strokeEnd" | "relax">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
@@ -108,7 +107,7 @@ export function prepareCourtChestPass(
     ],
     manner,
   });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, rotation);
   const phases: typeof clock.value = clock.value;
   const base: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanBase.entered(context, { phases });
@@ -124,7 +123,7 @@ export function prepareCourtChestPass(
     });
   if (!crouch.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases, base: { ...clock, value: base }, parts: [crouch],
+      phases, base: withContactWarnings({ ...clock, value: base }, rotation), parts: [crouch],
     });
   const crouched: IAutoMovieMotionHumanActionContext =
     AutoMovieMotionHumanAuthoring.over(context, [base, crouch.value]);
@@ -211,6 +210,6 @@ export function prepareCourtChestPass(
     interrupts: COURT_CONTEST_CUTS,
   });
   return watch.success
-    ? withContactWarnings(prepared, clock, crouch, watch)
-    : withContactWarnings(prepared, clock);
+    ? withContactWarnings(prepared, rotation, clock, crouch, watch)
+    : withContactWarnings(prepared, rotation, clock);
 }

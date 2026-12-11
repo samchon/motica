@@ -13,6 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanIntercept } from "../../authoring/AutoMovieMotionHumanIntercept";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
@@ -79,25 +80,29 @@ export function prepareBaseballPosition(
   // the standing pelvis along the root frame (the rig origin's frame, its
   // origin moved to where the pelvis stands over it at rest), fixed in the
   // world while the squat lowers the body beneath it.
-  const glove: IAutoMovieMotionHumanEffectorGoal = catcher
+  const presented: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined = catcher
+    ? AutoMovieMotionHumanFrame.prepareAt(context, {
+        target: {
+          type: "offset",
+          of: { type: "root" },
+          transform: {
+            position: AutoMovieEngineVector3.add(
+              context.body.rest[AutoMovieEngineBoneIndex.hips]!,
+              params.glove!,
+            ),
+            rotation: PRESENTED,
+          },
+        },
+      })(0)
+    : undefined;
+  if (presented?.success === false)
+    return withStanceWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases, base, parts: [crouched, presented], family: "baseball",
+    }));
+  const glove: IAutoMovieMotionHumanEffectorGoal = presented !== undefined
     ? {
         effector: { type: "hand", side: gloved, surface: "palm" },
-        target: {
-          type: "world",
-          transform: AutoMovieMotionHumanFrame.prepareAt(context, {
-            target: {
-              type: "offset",
-              of: { type: "root" },
-              transform: {
-                position: AutoMovieEngineVector3.add(
-                  context.body.rest[AutoMovieEngineBoneIndex.hips]!,
-                  params.glove!,
-                ),
-                rotation: PRESENTED,
-              },
-            },
-          })(0),
-        },
+        target: { type: "world", transform: presented.value },
         align: "frame",
       }
     : {
@@ -155,7 +160,7 @@ export function prepareBaseballPosition(
       ? { ...bareArm, value: joinHumanParts([...bareArm.value.base, bareArm.value.part]) }
       : bareArm);
   } else parts.push(gloveArm);
-  return withStanceWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "baseball",
     yields: ["head"],
     balance: { by: "trunk", from: { event: "ready" }, to: { event: "relax" } },
@@ -163,7 +168,7 @@ export function prepareBaseballPosition(
     base,
     decisive,
     parts,
-  }));
+  }), stance, presented);
 
   function bareGrounder(
     request: Extract<ReturnType<typeof planBaseballGrounder>, { type: "bare" }>,

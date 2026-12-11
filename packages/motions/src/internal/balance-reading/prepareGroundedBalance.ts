@@ -24,10 +24,10 @@ export function prepareGroundedBalance(
   body: IAutoMovieMotionHumanBody,
   window: IAutoMovieMotionHumanBalance.Window,
   bearing?: (t: number) => readonly AutoMovieHumanSide[],
+  weightAt: (t: number) => number = prepareWeightAt(window),
 ): IAutoMovieMotionHumanPrimitive["write"] {
   const trunk: ReturnType<typeof prepareHumanTrunkBalance> | undefined =
     window?.by === "trunk" ? prepareHumanTrunkBalance(body) : undefined;
-  const weightAt: (t: number) => number = prepareWeightAt(window);
   const hullOf: (points: readonly IAutoMovieVector3[]) => IAutoMovieVector3[] =
     AutoMovieEngineMath.prepareConvexHull2D();
   const supportOffset: ReturnType<typeof prepareSupportOffset> =

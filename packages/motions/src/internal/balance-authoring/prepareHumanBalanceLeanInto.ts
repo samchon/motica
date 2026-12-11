@@ -1,7 +1,4 @@
-import {
-  AutoMovieEngineMotionStack,
-  AutoMovieEngineVector3,
-} from "@automovie/engine";
+import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -21,6 +18,7 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanChangeKey } from "../prepared-tracks/IHumanChangeKey";
 import { prepareHumanChange } from "../prepared-tracks/prepareHumanChange";
 import type { IInfluenceKeyTime } from "../trunk-authoring/IInfluenceKeyTime";
+import { prepareInfluenceKeyWeight } from "../trunk-authoring/prepareInfluenceKeyWeight";
 import { influenceKeyTimes } from "../trunk-authoring/influenceKeyTimes";
 import { HUMAN_BALANCE_RANGE } from "./HUMAN_BALANCE_RANGE";
 import { prepareLeantHumanBalance } from "./prepareLeantHumanBalance";
@@ -41,7 +39,7 @@ export function prepareHumanBalanceLeanInto<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBalance.ILeanInto<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const timed: ReturnType<typeof readHumanValidation<IAutoMovieMotionInfluence>> = readHumanValidation(context, () => props.phases.influence({
+  const timed: ReturnType<typeof readHumanValidation<IAutoMovieMotionInfluence>> = readHumanValidation(context, (): IAutoMovieMotionInfluence => props.phases.influence({
     start: props.start,
     end: props.end,
   }));
@@ -77,7 +75,7 @@ export function prepareHumanBalanceLeanInto<Instant extends string>(
     }, context.offset + influence.start), { warnings });
   const tipped: ReturnType<typeof prepareTippedHumanBalance> = prepareTippedHumanBalance(context);
   const weigh: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   const keys: IHumanChangeKey[] = [];
   const times: readonly IInfluenceKeyTime[] = influenceKeyTimes(influence, true);
   for (const key of times) {
@@ -95,7 +93,7 @@ export function prepareHumanBalanceLeanInto<Instant extends string>(
       },
     });
   }
-  return withContactWarnings(readHumanValidation(context, () => prepareHumanPart({
+  return withContactWarnings(readHumanValidation(context, (): IAutoMovieMotionHumanPreparedPart => prepareHumanPart({
     tracks: prepareHumanChange(context, keys, influence.start, influence.end),
   }), influence.start), { warnings });
 }

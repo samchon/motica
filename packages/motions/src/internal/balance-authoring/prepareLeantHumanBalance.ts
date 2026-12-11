@@ -39,7 +39,7 @@ export function prepareLeantHumanBalance(
   if (!forces.success) return forces;
   const readForces: typeof forces.value = forces.value;
   function sample(t: number): IAutoMovieResult<ILeantBalance, IAutoMovieMotionError, null> {
-    const stood: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPosture>> = readHumanValidation(context, () => stance(t), t);
+    const stood: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPosture>> = readHumanValidation(context, (): IAutoMovieMotionHumanPosture => stance(t), t);
     if (!stood.success) return stood;
     const posture: IAutoMovieMotionHumanPosture = stood.value;
     const base: IAutoMovieVector3 = readHumanBalanceFeetCentre(posture);

@@ -25,7 +25,7 @@ export function prepareHumanBall(
     geometry: placed,
     read(time: number): ReturnType<IPreparedBall["read"]> {
       const frame: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
-        readHumanValidation(context, () => reader.frame(time), time - context.offset);
+        readHumanValidation(context, (): IAutoMovieRigidTransform => reader.frame(time), time - context.offset);
       return frame.success
         ? { ...frame, value: { ...placed.read(frame.value), position: frame.value.position } }
         : frame;

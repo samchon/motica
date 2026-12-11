@@ -108,17 +108,19 @@ export function prepareRelayPass(
       };
   // The hand's straight travel from where the run holds it at the pass to the
   // pass goal, and the free movement's time over it at the runner's skill.
-  const travel: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: `${side}Arm`,
     side,
     target,
     effector: goal.effector,
-  })(Math.max(at, 0)).travel;
+  })(Math.max(at, 0));
+  if (!measured.success) return measured;
+  const travel: number = measured.value.travel;
   const transported: ReturnType<typeof AutoMovieMotionHumanVariation.transport> = AutoMovieMotionHumanVariation.transport(context, {
     distance: travel,
     target: 0,
   });
-  if (!transported.success) return transported;
+  if (!transported.success) return { ...transported, ...notices() };
   const reach: number = transported.value.duration;
   if (at < reach)
     return { ...humanValidationFailure(context, [{
@@ -184,6 +186,7 @@ export function prepareRelayPass(
     ...results: readonly (Pick<ReturnType<typeof prepareRelayPass>, "warnings"> | undefined)[]
   ): Pick<ReturnType<typeof prepareRelayPass>, "warnings"> {
     const warnings: readonly IAutoMovieMotionError[] = [
+      ...(measured.warnings ?? []),
       ...(transported.warnings ?? []),
       ...results.flatMap((result: Pick<ReturnType<typeof prepareRelayPass>, "warnings"> | undefined): readonly IAutoMovieMotionError[] => result?.warnings ?? []),
     ];

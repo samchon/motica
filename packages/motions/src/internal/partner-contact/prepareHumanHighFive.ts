@@ -21,7 +21,6 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { humanHeldGrip } from "../held-prop/humanHeldGrip";
 import { humanHeldHold } from "../held-prop/humanHeldHold";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { HIGH_FIVE_KINDS } from "./HIGH_FIVE_KINDS";
 import { withContactWarnings } from "./withContactWarnings";
 
@@ -113,14 +112,13 @@ export function prepareHumanHighFive(
     track: "frozen",
     ...(clearance === undefined ? {} : { setback: clearance, retreat: clearance }),
   };
-  const travel: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () =>
+  const travel: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
     AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: `${side}Arm`,
       side,
       target,
       effector: goal.effector,
-    })(0).travel,
-  );
+    })(0);
   if (!travel.success) return withContactWarnings(travel, result);
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "meet" | "rebound">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
@@ -135,7 +133,7 @@ export function prepareHumanHighFive(
         name: "rebound",
         length: {
           type: "transport",
-          reach: travel.value,
+          reach: travel.value.travel,
         },
       },
     ],

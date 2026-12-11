@@ -29,7 +29,7 @@ export function prepareStyledSportBallThrow(
     context.params.side,
   );
   const found: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(ball));
+    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(ball));
   if (!found.success) return found;
   const prop: IAutoMovieMotionHumanPropReader = found.value;
   const sphere: IAutoMoviePhysicalShapeSphere | undefined =

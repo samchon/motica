@@ -85,7 +85,7 @@ export function prepareWindmillSportBallThrow(
   const held: ReturnType<typeof admitHumanEntryHeld> = admitHumanEntryHeld(context, { prop: ball, side, axis: "ball" });
   if (!held.success) return held;
   const found: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(ball));
+    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(ball));
   if (!found.success) return found;
   const { prop }: IAutoMovieMotionHumanPropReader = found.value;
   if (portableHumanPropSphere(prop) === undefined || prop.soft !== undefined ||
@@ -184,15 +184,32 @@ export function prepareWindmillSportBallThrow(
     return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk] });
 
   const chest: IAutoMovieMotionFrameTarget = { type: "link", link: "chest" };
-  const chestAtEntry: IAutoMovieRigidTransform = entry(chest);
+  const thorax: ReturnType<typeof entry> = entry(chest);
+  if (!thorax.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, thorax] });
+  const upperArm: ReturnType<typeof entry> = entry({ type: "link", link: `${side}UpperArm` });
+  if (!upperArm.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases, base, parts: [trunk, withContactWarnings(upperArm, thorax)],
+    });
+  const thigh: ReturnType<typeof entry> = entry({ type: "link", link: `${side}UpperLeg` });
+  if (!thigh.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases, base, parts: [trunk, withContactWarnings(thigh, thorax, upperArm)],
+    });
+  const hand: ReturnType<typeof entry> = entry({ type: "link", link: `${side}Hand` });
+  if (!hand.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases, base, parts: [trunk, withContactWarnings(hand, thorax, upperArm, thigh)],
+    });
   const shoulder: IAutoMovieRigidTransform = {
-    position: entry({ type: "link", link: `${side}UpperArm` }).position,
+    position: upperArm.value.position,
     rotation: floor.turn,
   };
   const course: IAutoMovieMotionFrameTarget = {
     type: "offset",
     of: chest,
-    transform: AutoMovieEngineRigidTransform.prepareRelative(chestAtEntry)(
+    transform: AutoMovieEngineRigidTransform.prepareRelative(thorax.value)(
       shoulder,
     ),
   };
@@ -200,14 +217,14 @@ export function prepareWindmillSportBallThrow(
     shoulder,
   );
   const hip: IAutoMovieVector3 = local(
-    entry({ type: "link", link: `${side}UpperLeg` }).position,
+    thigh.value.position,
   );
   const arm: number = context.body.measure.upperArm + context.body.measure.forearm;
   function point(outward: number, height: number, forward: number): IAutoMovieVector3 {
     return { x: mirror * outward * arm, y: height * arm, z: forward * arm };
   }
   const wrist: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(shoulder)(
-    entry({ type: "link", link: `${side}Hand` }),
+    hand.value,
   );
   // Release falls inside the forward reach from the low point, so the hand
   // keeps moving at release. The two outward keys clear the trunk on the
@@ -246,8 +263,9 @@ export function prepareWindmillSportBallThrow(
       ),
     },
   );
+  const delivered: typeof delivery = withContactWarnings(delivery, thorax, upperArm, thigh, hand);
   if (!delivery.success)
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, delivery] });
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, delivered] });
   // The free arm opens with the turn so the advancing thigh clears its hand.
   const balance: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.add(
     context,
@@ -279,7 +297,7 @@ export function prepareWindmillSportBallThrow(
     },
   );
   if (!launch.success)
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, delivery, balance, launch] });
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, delivered, balance, launch] });
   if (AutoMovieEngineVector3.dot(launch.value.launches[0]!.velocity, floor.forward) <= 0) {
     const refused: ReturnType<typeof humanValidationFailure> = humanValidationFailure(context, [{
       kind: "reach",
@@ -289,7 +307,7 @@ export function prepareWindmillSportBallThrow(
       fix: "place the aim farther ahead of the pitcher",
     }], phases.time("release"), target);
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases, base, parts: [trunk, delivery, balance, withContactWarnings(refused, launch)],
+      phases, base, parts: [trunk, delivered, balance, withContactWarnings(refused, launch)],
     });
   }
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
@@ -297,7 +315,7 @@ export function prepareWindmillSportBallThrow(
     base,
     parts: [
       trunk,
-      delivery,
+      delivered,
       balance,
       launch,
       AutoMovieMotionHumanHand.shape(context, {
@@ -312,7 +330,7 @@ export function prepareWindmillSportBallThrow(
 
   });
 
-  function entry(target: IAutoMovieMotionFrameTarget): IAutoMovieRigidTransform {
+  function entry(target: IAutoMovieMotionFrameTarget): ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> {
     return AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
   }
 

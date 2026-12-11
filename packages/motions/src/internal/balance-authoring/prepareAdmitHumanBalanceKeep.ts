@@ -28,7 +28,7 @@ export function prepareAdmitHumanBalanceKeep(
   );
   return (t: number): IAutoMovieResult<null, IAutoMovieMotionError> => {
     const measured: ReturnType<typeof readHumanValidation<ReturnType<typeof placedCentre>>> =
-      readHumanValidation(context, () => placedCentre(stance(t)), t);
+      readHumanValidation(context, (): ReturnType<typeof placedCentre> => placedCentre(stance(t)), t);
     if (!measured.success) return measured;
     const [centre, base]: ReturnType<typeof placedCentre> = measured.value;
     const margin: number =

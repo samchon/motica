@@ -61,8 +61,8 @@ export function prepareHumanCourtGuard(
     readHumanValidation(context, (): IAutoMovieMotionHumanPerformerReader => context.performer(opponent));
   if (!observed.success) return observed;
   const attack: IAutoMovieMotionHumanPerformerReader = observed.value;
-  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> | undefined =
-    "type" in protect ? AutoMovieMotionHumanFrame.prepareAtResult(context, { target: protect }) : undefined;
+  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> | undefined =
+    "type" in protect ? AutoMovieMotionHumanFrame.prepareAt(context, { target: protect }) : undefined;
   const warnings: IAutoMovieMotionError[] = [];
   const count: number = Math.ceil(seconds / SAMPLE);
   // Both endpoints are used, and the resulting trajectory must fit in an array.

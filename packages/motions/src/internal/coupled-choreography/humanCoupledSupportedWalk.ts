@@ -1,6 +1,7 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCoupled,
   IAutoMovieMotionHumanEffectorGoal,
@@ -14,6 +15,7 @@ import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { SupportWalkInstant } from "./SupportWalkInstant";
 import { prepareSupportWalk } from "./prepareSupportWalk";
 
@@ -27,10 +29,23 @@ export function humanCoupledSupportedWalk(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCoupled.ISupportedWalk>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { helper, second } = context.params;
-  const drawn = (
+  interface IDrape {
+    goal: IAutoMovieMotionHumanEffectorGoal;
+    travel: number;
+  }
+  function drawn(
     side: AutoMovieHumanSide,
     subject: string,
-  ): { goal: IAutoMovieMotionHumanEffectorGoal; travel: number } => {
+  ): IAutoMovieResult<IDrape, IAutoMovieMotionError, null> {
+    const relative: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> = AutoMovieMotionHumanFrame.prepareRelative(context, {
+      target: {
+        type: "site",
+        entity: subject,
+        site: side === "left" ? "neckLeft" : "neckRight",
+      },
+      in: { type: "root" },
+    })(0);
+    if (!relative.success) return relative;
     const effector: IAutoMovieMotionHumanEffectorHand = {
       type: "hand",
       side,
@@ -41,35 +56,29 @@ export function humanCoupledSupportedWalk(
       target: {
         type: "offset",
         of: { type: "root" },
-        transform: AutoMovieMotionHumanFrame.prepareRelative(context, {
-          target: {
-            type: "site",
-            entity: subject,
-            site: side === "left" ? "neckLeft" : "neckRight",
-          },
-          in: { type: "root" },
-        })(0),
+        transform: relative.value,
       },
       align: "contact",
       track: "live",
     };
-    return {
-      goal,
-      travel: AutoMovieMotionHumanReach.prepareMeasure(context, {
-        limb: side === "left" ? "leftArm" : "rightArm",
-        side,
-        target: goal.target,
-        effector,
-      })(0).travel,
-    };
-  };
-  const left = drawn("left", helper);
-  const right = drawn("right", second);
+    const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
+      limb: side === "left" ? "leftArm" : "rightArm",
+      side,
+      target: goal.target,
+      effector,
+    })(0);
+    if (!measured.success) return withContactWarnings(measured, relative);
+    return withContactWarnings({ ...measured, value: { goal, travel: measured.value.travel } }, relative);
+  }
+  const left: ReturnType<typeof drawn> = drawn("left", helper);
+  if (!left.success) return left;
+  const right: ReturnType<typeof drawn> = drawn("right", second);
+  if (!right.success) return withContactWarnings(right, left);
   const transport: ReturnType<typeof AutoMovieMotionHumanVariation.transport> = AutoMovieMotionHumanVariation.transport(context, {
-    distance: Math.max(left.travel, right.travel),
+    distance: Math.max(left.value.travel, right.value.travel),
     target: 0,
   });
-  if (!transport.success) return transport;
+  if (!transport.success) return withContactWarnings(transport, left, right);
   const support: ReturnType<typeof prepareSupportWalk> = prepareSupportWalk(
     context,
     "helped",
@@ -79,36 +88,36 @@ export function humanCoupledSupportedWalk(
     ],
     transport.value.duration,
   );
-  if (!support.success && support.value === null) return { ...support, value: null };
+  if (!support.success && support.value === null) return withContactWarnings({ ...support, value: null }, left, right, transport);
   const { phases, walk }: NonNullable<typeof support.value> = support.value!;
-  if (!support.success) return {
+  if (!support.success) return withContactWarnings({
     ...support,
     value: AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases: { ...phases, events: () => [] }, base: walk, parts: [], interrupts: {},
+      phases: { ...phases, events: (): IAutoMovieMotionEvent[] => [] }, base: walk, parts: [], interrupts: {},
     }),
-  };
-  const arm = (
+  }, left, right, transport);
+  function arm(
     side: AutoMovieHumanSide,
     goal: IAutoMovieMotionHumanEffectorGoal,
-  ): IAutoMovieMotionHumanReach.IArm<SupportWalkInstant> => ({
-    phases,
-    side,
-    stages: [{ type: "goal", goal, start: "walk", end: "end" }],
-    beneath: walk,
-    recourse: [],
-  });
+  ): IAutoMovieMotionHumanReach.IArm<SupportWalkInstant> {
+    return {
+      phases,
+      side,
+      stages: [{ type: "goal", goal, start: "walk", end: "end" }],
+      beneath: walk,
+      recourse: [],
+    };
+  }
   const composed: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: walk,
     parts: [
       AutoMovieMotionHumanReach.both(context, {
-        left: arm("left", left.goal),
-        right: arm("right", right.goal),
+        left: arm("left", left.value.goal),
+        right: arm("right", right.value.goal),
       }),
     ],
     interrupts: {},
   });
-  return support.warnings === undefined
-    ? composed
-    : { ...composed, warnings: [...support.warnings, ...(composed.warnings ?? [])] };
+  return withContactWarnings(composed, left, right, transport, support);
 }

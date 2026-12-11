@@ -16,7 +16,6 @@ import type { IHeldThrow } from "./IHeldThrow";
 import { DELIVERY } from "./prepare-styled-sport-ball-throw/DELIVERY";
 import type { IDelivery } from "./prepare-styled-sport-ball-throw/IDelivery";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
@@ -65,8 +64,8 @@ export function prepareHeldThrow(
     });
   if (!shifted.success) return withContactWarnings(shifted, tilted, accurate);
   const shift: IAutoMovieMotionHumanVariation.IOffsetted = shifted.value;
-  const wrist: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanCustody.IWristReleaseFrame>> =
-    readHumanValidation(context, () => AutoMovieMotionHumanCustody.wristRelease(context, {
+  const wrist: ReturnType<typeof AutoMovieMotionHumanCustody.wristRelease> =
+    AutoMovieMotionHumanCustody.wristRelease(context, {
       prop,
       side,
       landmark: {
@@ -75,7 +74,7 @@ export function prepareHeldThrow(
         z: row.wrist.z + shift.offset[2]! / arm,
       },
       point,
-    }), deliver.value);
+    });
   if (!wrist.success) return withContactWarnings(wrist, tilted, accurate, shifted);
   const { release, centre }: IAutoMovieMotionHumanCustody.IWristReleaseFrame = wrist.value;
   const aimed: ReturnType<IHeldThrow["target"]> = props.target(deliver.value);

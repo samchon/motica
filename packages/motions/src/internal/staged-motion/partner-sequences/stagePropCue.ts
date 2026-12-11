@@ -16,7 +16,6 @@ import {
   AutoMovieMotionHumanPhases,
 } from "../../../authoring/index";
 import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
@@ -73,11 +72,10 @@ export function stagePropCue(
   if (!clock.success) return clock;
   const phases: IAutoMovieMotionHumanPhases<Phase | "start" | "end"> = clock.value;
   const frame: IAutoMovieMotionFrameTargetRoot = { type: "root" };
-  const origin: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
-    readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareRelative(
+  const origin: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> = AutoMovieMotionHumanFrame.prepareRelative(
     context,
     { target: { type: "root", entity: prop }, in: frame },
-    )(0));
+  )(0);
   if (!origin.success) return withContactWarnings(origin, clock);
   const entry: IAutoMovieRigidTransform = origin.value;
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
@@ -100,7 +98,7 @@ export function stagePropCue(
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: { ...clock, value: base },
-    parts: [display],
+    parts: [withContactWarnings(display, origin)],
     overlay: true,
     decisive: "accent",
   });

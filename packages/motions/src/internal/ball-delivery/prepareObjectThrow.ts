@@ -77,13 +77,13 @@ export function prepareObjectThrow(
       reason: `the ${side} hand holds nothing to throw`,
       fix: "take the prop up in the throwing hand first, or name the hand that holds it",
     });
-  const target: ReturnType<typeof AutoMovieMotionHumanFrame.ofResult> = AutoMovieMotionHumanFrame.ofResult(
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> = AutoMovieMotionHumanFrame.of(
     context,
     { target: p.target, facing: "entry" },
   );
   if (!target.success) return withContactWarnings(target, held);
-  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: target.value });
+  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: target.value });
   return withContactWarnings(prepareHeldThrow(context, {
     side,
     prop,

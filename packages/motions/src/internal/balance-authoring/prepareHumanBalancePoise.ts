@@ -30,7 +30,7 @@ export function prepareHumanBalancePoise(
     context,
     props,
   );
-  const atStart: ReturnType<typeof readHumanValidation<IHumanBalancePoiseSample>> = readHumanValidation(context, () => sample(0));
+  const atStart: ReturnType<typeof readHumanValidation<IHumanBalancePoiseSample>> = readHumanValidation(context, (): IHumanBalancePoiseSample => sample(0));
   if (!atStart.success) return atStart;
   const first: IHumanBalancePoiseSample = atStart.value;
   if (first.distance === 0) return { success: true, value: { share: first.share, posture: first.posture } };
@@ -40,7 +40,7 @@ export function prepareHumanBalancePoise(
   // posture; the latest one is kept so the root's posture is not solved again,
   // and the open end, already solved above, is read back.
   let latest: IHumanBalancePoiseSample = first;
-  const search: ReturnType<typeof readHumanValidation<IAutoMovieRootSearch>> = readHumanValidation(context, () => AutoMovieEngineIllinois.search(
+  const search: ReturnType<typeof readHumanValidation<IAutoMovieRootSearch>> = readHumanValidation(context, (): IAutoMovieRootSearch => AutoMovieEngineIllinois.search(
     (ratio: number): number =>
       Object.is(ratio, 0) ? first.distance : (latest = sample(ratio)).distance,
     0,
@@ -56,6 +56,7 @@ export function prepareHumanBalancePoise(
       kind: "base",
       axis: "posture",
       value: null,
+      source: found.errors[0],
       reason: `the centre of mass lies ${first.distance > 0 ? "past" : "short of"} the point at both ends of the family`,
       fix: "widen the family or move the point between its ends",
     }, context.offset);
@@ -66,6 +67,7 @@ export function prepareHumanBalancePoise(
       kind: "base",
       axis: "posture",
       value: trial.distance,
+      ...(found.success ? {} : { source: found.errors[0] }),
       reason: "the posture family did not settle with its centre of mass over the point",
       fix: "supply a continuous posture family that crosses the point",
     }, context.offset);

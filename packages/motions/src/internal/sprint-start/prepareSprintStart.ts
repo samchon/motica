@@ -1,6 +1,7 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionClock,
+  IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAthletics,
   IAutoMovieMotionHumanPhases,
@@ -54,7 +55,7 @@ export function prepareSprintStart(
     };
   }
   if (!result.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases: { end: start.end, events: () => [] },
+    phases: { end: start.end, events: (): IAutoMovieMotionEvent[] => [] },
     base: { ...result, value: partial() },
     parts: [],
     family: ATHLETICS_ACTION_NAME,
@@ -81,7 +82,7 @@ export function prepareSprintStart(
   });
   if (!timing.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { end: start.end, events: () => [] },
+      phases: { end: start.end, events: (): IAutoMovieMotionEvent[] => [] },
       base: { ...result, value: partial() },
       parts: [timing],
       family: ATHLETICS_ACTION_NAME,
@@ -121,7 +122,7 @@ export function prepareSprintStart(
   );
   const complete: boolean = arms.every((arm: Arm): boolean => arm.success);
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases: { ...phases, events: () => [] },
+    phases: { ...phases, events: (): IAutoMovieMotionEvent[] => [] },
     base: withContactWarnings({ ...timing, value: complete ? base : partial() }, result),
     parts: arms,
     family: ATHLETICS_ACTION_NAME,

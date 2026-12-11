@@ -44,10 +44,10 @@ export function prepareHumanKissRegion(
     entity: p.partner,
     site: p.region,
   };
-  type Frame = ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>>;
-  const origin: Frame = AutoMovieMotionHumanFrame.prepareAtResult(context, { target: HUMAN_KISS_MOUTH })(0);
+  type Frame = ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>>;
+  const origin: Frame = AutoMovieMotionHumanFrame.prepareAt(context, { target: HUMAN_KISS_MOUTH })(0);
   if (!origin.success) return origin;
-  const destination: Frame = AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(0);
+  const destination: Frame = AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
   if (!destination.success) return withContactWarnings(destination, origin);
   const mouth: IAutoMovieVector3 = origin.value.position;
   const region: IAutoMovieVector3 = destination.value.position;
