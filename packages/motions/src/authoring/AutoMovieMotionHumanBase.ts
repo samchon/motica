@@ -8,7 +8,6 @@ import type {
   IAutoMovieMotionHumanCrawl,
   IAutoMovieMotionHumanKneel,
   IAutoMovieMotionHumanLogRoll,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanRide,
   IAutoMovieMotionHumanRopeTraverseRope,
@@ -751,11 +750,11 @@ export namespace AutoMovieMotionHumanBase {
    * for an action that uses a carrier.
    *
    * @param context The occurrence supplying the entry and body.
-   * @returns The standing reference posture at the first instant.
+   * @returns The opening posture or findings from the stance and its support.
    */
   export function standEntry(
     context: IAutoMovieMotionHumanActionContext,
-  ): IAutoMovieMotionHumanPosture {
+  ): ReturnType<typeof readStandEntry> {
     return readStandEntry(context);
   }
 

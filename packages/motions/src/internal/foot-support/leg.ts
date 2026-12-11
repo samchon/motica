@@ -7,14 +7,13 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import type { IFramed } from "./IFramed";
 import type { IHumanStandFoot } from "./IHumanStandFoot";
 import type { IKey } from "./IKey";
@@ -30,7 +29,7 @@ export function leg(
   window: IWindow,
   frame: IAutoMovieRigidTransform | undefined,
   foot: IHumanStandFoot,
-): IAutoMovieMotionHumanPreparedTrack {
+): ReturnType<typeof prepareHumanLimbTrackResult> {
   const left: boolean = side === "left";
   const framed: IFramed | undefined =
     frame === undefined
@@ -64,7 +63,7 @@ export function leg(
           }),
     };
   });
-  const track = prepareHumanLimbTrack({
+  const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
     ...window,
     body: context.body,
     limb: left ? "leftLeg" : "rightLeg",
@@ -72,7 +71,7 @@ export function leg(
     ...(context.work === undefined ? {} : { work: context.work }),
     keys: goals,
   });
-  if (foot.type !== "planted") return track;
+  if (!track.success || foot.type !== "planted") return track;
   const pivot: IAutoMovieVector3 = goals[0]!.goal.contact!;
   if (goals.some(({ goal }): boolean =>
     AutoMovieEngineVector3.distance(goal.contact!, pivot) !== 0)) return track;
@@ -81,14 +80,17 @@ export function leg(
   // the socket between keys.
   return {
     ...track,
-    pivot,
-    position: prepareHumanCurve({
-      type: "vector",
-      keys: [{
-        type: "stop",
-        time: window.start,
-        value: framed?.local(foot.pivot.point) ?? foot.pivot.point,
-      }],
-    }),
+    value: {
+      ...track.value,
+      pivot,
+      position: prepareHumanCurve({
+        type: "vector",
+        keys: [{
+          type: "stop",
+          time: window.start,
+          value: framed?.local(foot.pivot.point) ?? foot.pivot.point,
+        }],
+      }),
+    },
   };
 }

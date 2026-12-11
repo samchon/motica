@@ -8,6 +8,7 @@ import type {
 import { prepareHumanArmSwing } from "../arm-trajectory/swing/prepareHumanArmSwing";
 import { STAND_NO_SWAY as NO_SWAY } from "../locomotion/STAND_NO_SWAY";
 import { prepareStandCarry } from "../locomotion/prepareStandCarry";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { SIDES } from "../reference-frames/SIDES";
 import type { IHumanStandSettle } from "./IHumanStandSettle";
 import type { IStandKeys } from "./IStandKeys";
@@ -31,15 +32,15 @@ export function prepareStandKeys(
   if (!stood.success) return stood;
   const stand: IHumanStandSettle = stood.value;
   const timed: ReturnType<ReturnType<typeof prepareStandClock>> = prepareStandClock(context, stand)(duration);
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, stood);
   const surface: ReturnType<typeof prepareStandSurface> = prepareStandSurface(context, stand.on);
-  if (!surface.success) return surface;
+  if (!surface.success) return withContactWarnings(surface, stood, timed);
   const pose: ReturnType<typeof preparePoseStand> = preparePoseStand(
     context.body,
     stand,
   );
   let carry: ReturnType<typeof prepareStandCarry>;
-  const warnings: readonly IAutoMovieMotionError[] = [...(stood.warnings ?? []), ...(timed.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(stood.warnings ?? []), ...(timed.warnings ?? []), ...(surface.warnings ?? [])];
   return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: {
     supports: stand.supports,
     entry: (): IAutoMovieMotionHumanPosture =>

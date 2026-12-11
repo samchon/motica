@@ -55,7 +55,7 @@ export function frictionalHang(
                   part: hangHoldPart(hold.effector),
                   bone: hangFrictionBone(hold.effector),
                   friction: hold.friction,
-                  frame: AutoMovieMotionHumanFrame.prepareAt(context, {
+                  frame: AutoMovieMotionHumanFrame.prepareAtResult(context, {
                     target: hold.target,
                   }),
                   axis: `stances[${i}].holds[${j}].friction`,
@@ -77,6 +77,7 @@ export function frictionalHang(
     1,
   );
   const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   for (const window of plan.contacts) {
     if (window.kind === "grip" || window.start >= gripped) continue;
     const middle: number =
@@ -96,6 +97,12 @@ export function frictionalHang(
     );
     // A seat bears the pelvis itself: no limb leans off its normal.
     if (own === undefined || own.bone === undefined) continue;
+    const frame: ReturnType<IHangRubbing["frame"]> = own.frame(middle);
+    warnings.push(...(frame.warnings ?? []));
+    if (!frame.success) {
+      errors.push(...frame.errors);
+      continue;
+    }
     const bones: IAutoMovieResolvedBones = posed(
       resolve(plan.posture(middle)).pose,
     );
@@ -104,7 +111,7 @@ export function frictionalHang(
       bones[own.bone]!.worldPosition,
     );
     const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-      own.frame(middle).rotation,
+      frame.value.rotation,
       UP,
     );
     const along: number = AutoMovieEngineVector3.dot(line, normal);
@@ -128,9 +135,11 @@ export function frictionalHang(
         },
         reason: `the ${window.part} leans ${lean.toFixed(1)} degrees off its hold's normal, outside its friction cone of ${((Math.atan(own.friction) * 180) / Math.PI).toFixed(1)} degrees`,
         fix: "set the hold nearer under the hips, or bear on a rougher surface",
-      }, context.offset + middle));
+      }, context.offset + middle, frame.value.position));
   }
+  const notices: Pick<ReturnType<typeof frictionalHang>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
   return errors.length === 0
-    ? { success: true, value: planHumanAction(plan, context) }
-    : { success: false, value: null, errors };
+    ? { success: true, value: planHumanAction(plan, context), ...notices }
+    : { success: false, value: null, errors, ...notices };
 }

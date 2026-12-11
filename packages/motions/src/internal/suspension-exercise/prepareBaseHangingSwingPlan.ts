@@ -23,7 +23,7 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { AutoMovieMotionHumanHandFrame } from "../../authoring/AutoMovieMotionHumanHandFrame";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import type { IBaseHangingSwingPlan } from "./IBaseHangingSwingPlan";
@@ -92,12 +92,11 @@ export function prepareBaseHangingSwingPlan(
     );
     if (support === undefined) return refuseHolds(`the ${part} does not enter gripping ${entity}.${point}`);
     if (!readers.has(entity)) {
-      const reader: IAutoMovieResult<IAutoMovieMotionHumanPropReader, IAutoMovieMotionError, null> =
-        readHumanValidation(context, () => context.prop(entity));
-      if (!reader.success) return { ...reader, warnings };
-      const stationary: ReturnType<IBaseHangingSwingPlan["admitEnd"]> = admitReader(reader.value, end);
+      const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, entity);
+      if (reader === undefined) return refuseHolds(`the grip names the absent prop ${entity}`);
+      const stationary: ReturnType<IBaseHangingSwingPlan["admitEnd"]> = admitReader(reader, end);
       if (!stationary.success) return { ...stationary, warnings };
-      readers.set(entity, reader.value);
+      readers.set(entity, reader);
     }
     const frame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
       AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(0);

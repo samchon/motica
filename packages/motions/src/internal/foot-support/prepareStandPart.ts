@@ -21,6 +21,7 @@ import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHum
 import { prepareHumanGroundFrame } from "../floor-contact-audit/prepareHumanGroundFrame";
 import { STAND_SETTLE } from "../locomotion/STAND_SETTLE";
 import { prepareSwayStand } from "../locomotion/prepareSwayStand";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { SIDES } from "../reference-frames/SIDES";
 import type { IHumanStandFoot } from "./IHumanStandFoot";
 import type { IHumanStandSettle } from "./IHumanStandSettle";
@@ -66,13 +67,13 @@ export function prepareStandPart(
   const stand: IHumanStandSettle = stood.value;
   const settle: number = Math.min(STAND_SETTLE, end);
   const floor: ReturnType<ReturnType<typeof prepareRequireStandFloor>> = prepareRequireStandFloor(context, stand)(settle);
-  if (!floor.success) return floor;
+  if (!floor.success) return withContactWarnings(floor, stood);
   const surface: ReturnType<typeof prepareStandSurface> = prepareStandSurface(context, stand.on);
-  if (!surface.success) return surface;
+  if (!surface.success) return withContactWarnings(surface, stood, floor);
   const frame: IAutoMovieRigidTransform | undefined =
     surface.value?.frame(context.offset);
   const swaying: ReturnType<typeof prepareSwayStand> = prepareSwayStand(context, stand, props.side ?? "right");
-  if (!swaying.success) return swaying;
+  if (!swaying.success) return withContactWarnings(swaying, stood, floor, surface);
   const pose: ReturnType<typeof preparePoseStand> = preparePoseStand(
     context.body,
     stand,
@@ -135,11 +136,15 @@ export function prepareStandPart(
       support: bearing,
     };
   }
+  const left: ReturnType<typeof leg> = leg(context, "left", keys, window, frame, stand.feet.left);
+  if (!left.success) return withContactWarnings(left, stood, floor, surface, swaying);
+  const right: ReturnType<typeof leg> = leg(context, "right", keys, window, frame, stand.feet.right);
+  if (!right.success) return withContactWarnings(right, stood, floor, surface, swaying, left);
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: [
       root(context, stand, pose, end, settle, share, swaying.value, window, frame),
-      leg(context, "left", keys, window, frame, stand.feet.left),
-      leg(context, "right", keys, window, frame, stand.feet.right),
+      left.value,
+      right.value,
       ...joints(keys, end, held),
     ],
     inputs:
@@ -157,5 +162,5 @@ export function prepareStandPart(
     ],
     ends: { kind: "standing" },
   });
-  return { ...stood, value };
+  return withContactWarnings({ success: true, value }, stood, floor, surface, swaying, left, right);
 }

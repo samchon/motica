@@ -19,6 +19,7 @@ import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValid
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IHangBracedStance } from "../locomotion/IHangBracedStance";
 import { planHangBraced } from "../locomotion/planHangBraced";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { UP } from "../reference-frames/UP";
 import type { ISupportTrajectoryTrajectory } from "../support-contacts/ISupportTrajectoryTrajectory";
 import { planSupport } from "../support-contacts/planSupport";
@@ -73,7 +74,7 @@ export function planHumanHang(
   const action: IAutoMovieMotionHumanActionPlan | null = supported.value;
   if (action === null) return noHumanMotionValue(supported);
   const measured: IAutoMovieResult<ReturnType<typeof frictionalHang>, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => frictionalHang(context, props, action));
+    readHumanValidation(context, (): ReturnType<typeof frictionalHang> => frictionalHang(context, props, action));
   const checked: ReturnType<typeof frictionalHang> = measured.success ? measured.value : measured;
   const warnings: IAutoMovieMotionError[] = [...(supported.warnings ?? []), ...(checked.warnings ?? [])];
   const notices: Pick<IHangResult, "warnings"> = warnings.length === 0 ? {} : { warnings };
@@ -88,7 +89,7 @@ export function planHumanHang(
     const { stances, staged: places, end }: IHangStanced = positioned.value;
     const staged: readonly IHangStaged[] = ordinary
       ? places
-      : places.map((place): IHangStaged => {
+      : places.map((place: IHangStaged): IHangStaged => {
           const frame: IAutoMovieRigidTransform = place.frame(0);
           return { ...place, frame: (): IAutoMovieRigidTransform => frame };
         });
@@ -101,7 +102,7 @@ export function planHumanHang(
         staged,
       );
       if (braced !== null)
-        return { success: true, value: planHangBraced(context, props.phases.clock, braced) };
+        return withContactWarnings({ success: true, value: planHangBraced(context, props.phases.clock, braced) }, positioned);
     }
     // The last stance holds to the phases' end as one more stance on the same
     // holds, so the support law's own clock lasts the phases.
@@ -118,7 +119,10 @@ export function planHumanHang(
                 ...(opening === undefined ? {} : { openingStance: true }),
               }
             : {}),
-          via(before, after): readonly IAutoMovieVector3[] | undefined {
+          via(
+            before: IAutoMovieMotionHumanSupport.IContact,
+            after: IAutoMovieMotionHumanSupport.IContact,
+          ): readonly IAutoMovieVector3[] | undefined {
             if (stationaryHandWaypoints === undefined ||
               !after.part.endsWith("Hand") || before.target === "on" || before.target?.kind !== "prop" ||
               after.target === "on" || after.target?.kind !== "prop") return undefined;
@@ -169,6 +173,6 @@ export function planHumanHang(
             : stances,
       },
     };
-    return planSupport(support, trajectory, props.braced === true);
+    return withContactWarnings(planSupport(support, trajectory, props.braced === true), positioned);
   }
 }

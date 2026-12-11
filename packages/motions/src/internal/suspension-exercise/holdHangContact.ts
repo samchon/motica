@@ -9,7 +9,6 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { UP } from "../reference-frames/UP";
 import type { HangHoldAnchor } from "./HangHoldAnchor";
@@ -38,10 +37,10 @@ export function holdHangContact(
   // is a fixed world point with its normal, read once.
   if (anchor.type === "surface") {
     const measured: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-      readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareAt(context, { target })(0));
+      AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(0);
     if (!measured.success) return measured;
     const ground: IAutoMovieRigidTransform = measured.value;
-    return { success: true, value: {
+    return { ...measured, value: {
       part: hangHoldPart(hold.effector),
       target: {
         kind: "point",
@@ -63,14 +62,11 @@ export function holdHangContact(
     }, context.offset, context.entry.posture.root);
   const name: string = stagedHangHoldName(anchor.site, target);
   if (hangStagedAt(staged, anchor.entity, name) === undefined) {
-    const prepared: IAutoMovieResult<IHangStaged["frame"], IAutoMovieMotionError, null> =
-      readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareAt(context, { target }));
-    if (!prepared.success) return prepared;
     staged.push({
       subject: anchor.entity,
       name,
       target,
-      frame: prepared.value,
+      frame: AutoMovieMotionHumanFrame.prepareAt(context, { target }),
     });
   }
   return { success: true, value: {

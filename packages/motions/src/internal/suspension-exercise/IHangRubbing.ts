@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSupport,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -20,7 +22,7 @@ export interface IHangRubbing {
   friction: number;
 
   /** Its place's world frame at an action second. */
-  frame: (t: number) => IAutoMovieRigidTransform;
+  frame: (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
 
   /** The parameter axis it is refused on. */
   axis: string;
