@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { ORIGIN } from "../reference-frames/ORIGIN";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
@@ -16,6 +17,22 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareHumanReachObservation } from "./prepareHumanReachObservation";
 
 type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>;
+
+test("a reach reports a missing target at the measured second", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(
+    await humanFixtureBody("m-average"), {}, { offset: 3 },
+  );
+  const read: ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure> =
+    AutoMovieMotionHumanReach.prepareMeasure(context, {
+      side: "right",
+      limb: "rightArm",
+      target: { type: "site", entity: "absent", site: "handle" },
+    });
+  const result: ReturnType<typeof read> = read(0.25);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.location?.filmTime, 3.25);
+});
 
 test("an observed reach keeps its entry site and finding while the live site travels", async (): Promise<void> => {
   const offset: number = 3;
