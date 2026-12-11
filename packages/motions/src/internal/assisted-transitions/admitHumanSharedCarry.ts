@@ -15,7 +15,6 @@ import type {
 
 import { prepareProp as humanPerformanceHoldPrepareProp } from "../human-contact-windows/human-performance-hold/prepareProp";
 import { prepareReadHumanGrips } from "../human-contact-windows/prepareReadHumanGrips";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { SHARED_CLOCK } from "./admit-human-shared-carry/SHARED_CLOCK";
 import { admitRole } from "./admit-human-shared-carry/admitRole";
@@ -30,18 +29,6 @@ import { sharedCarryFailure } from "./sharedCarryFailure";
  */
 export function admitHumanSharedCarry(
   self: IHumanPerformanceState,
-): void {
-  const admitted: ReturnType<typeof prepareHumanSharedCarryAdmission> =
-    prepareHumanSharedCarryAdmission(self, self.diagnostics === undefined);
-  if (admitted.success) return;
-  if (self.diagnostics === undefined) requireHumanValidation(admitted);
-  else self.diagnostics.push(...admitted.errors);
-}
-
-/** Remove only declined episodes, retaining the findings for the placed performance. */
-export function prepareHumanSharedCarryAdmission(
-  self: IHumanPerformanceState,
-  stopOnDecline: boolean = false,
 ): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const segments: IAutoMovieMotionHumanSegment[] = [
     ...self.people,
@@ -58,7 +45,6 @@ export function prepareHumanSharedCarryAdmission(
       for (const role of episode.roles) {
         const placed: ReturnType<typeof admitRole> = admitRole(self, episode, role, prop.frame.position);
         if (!placed.success) {
-          if (stopOnDecline) return placed;
           errors.push(...placed.errors);
           accepted = false;
         }
@@ -66,7 +52,6 @@ export function prepareHumanSharedCarryAdmission(
       if (accepted) {
         const matched: ReturnType<typeof admit> = admit(episode, prop.frame.position);
         if (!matched.success) {
-          if (stopOnDecline) return matched;
           errors.push(...matched.errors);
           accepted = false;
         }
