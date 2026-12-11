@@ -13,11 +13,7 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
 export function readHumanGazeShare(
   props: IAutoMovieMotionHumanLook.IShare,
 ): IAutoMovieResult<number, IAutoMovieMotionError, null> {
-  if (!Number.isFinite(props.start))
-    return createHumanRangeRefusal("start", props.start, {
-      kind: "range", minimum: null, maximum: null, unit: "s", open: "both",
-    }, refuseHumanMotion);
-  if (!(props.end > props.start && props.end < Infinity))
+  if (props.end <= props.start)
     return createHumanRangeRefusal("end", props.end, {
       kind: "range", minimum: props.start, maximum: null, unit: "s", open: "both",
     }, refuseHumanMotion);
