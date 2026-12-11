@@ -31,7 +31,8 @@ describe("playgroundVehicleTrajectory", (): void => {
     for (const scene of SCENES) {
       const composition: IPlaygroundComposition | null = scene.composition;
       if (composition === null) continue;
-      const oceans = playgroundWaterLaw.oceans(composition);
+      const oceans: ReturnType<typeof playgroundWaterLaw.oceans> =
+        playgroundWaterLaw.oceans(composition);
       assert(oceans.success);
       for (const object of composition.objects ?? []) {
         if (object.trajectory === undefined) continue;
@@ -39,8 +40,10 @@ describe("playgroundVehicleTrajectory", (): void => {
         const at: string = `${scene.id} ${object.subject} (${object.producer})`;
         try {
           ArchetypeRegistry.trajectoryExpression(object.producer);
-          const ride = playgroundVehicleTrajectory(object, SceneArchetype.model(object), oceans.value);
-          assert.ok(ride.success && ride.value !== null);
+          const ride: ReturnType<typeof playgroundVehicleTrajectory> =
+            playgroundVehicleTrajectory(object, SceneArchetype.model(object), oceans.value);
+          if (!ride.success) failures.push(`${at}: ${JSON.stringify(ride.errors)}`);
+          else assert.notEqual(ride.value, null, "no trajectory was built");
         } catch (error: unknown) {
           failures.push(`${at}: ${error instanceof Error ? error.message : String(error)}`);
         }
