@@ -23,29 +23,26 @@ export function motionClockPhrase(
   durations: IAutoMovieMotionPhraseDurations,
   filmTime?: number,
 ): IAutoMovieResult<IAutoMovieMotionClock, IAutoMovieMotionError, null> {
-  const wait: number = durations.delay ?? 0;
-  const follow: number = durations.follow ?? 0;
-  const hold: number = durations.hold ?? 0;
+  const { prepare, delay = 0, attack, follow = 0, hold = 0, retract }: IAutoMovieMotionPhraseDurations = durations;
   const errors: IAutoMovieMotionError[] = [];
-  for (const name of ["prepare", "delay", "attack", "follow", "hold", "retract"] as const) {
-    const length: number = durations[name] ?? 0;
-    if (Number.isFinite(length) && length >= 0) continue;
+  for (const [name, length] of Object.entries({ prepare, delay, attack, follow, hold, retract })) {
+    if (length >= 0) continue;
     errors.push(toHumanMotionError({
       kind: "parameter",
       axis: name,
       value: length,
       feasible: { kind: "range", minimum: 0, maximum: null, unit: "s" },
-      reason: length < 0 ? `the ${name} phase has a negative length` : `the ${name} phase needs a finite length`,
-      fix: "give the phase a finite, nonnegative duration in seconds",
+      reason: `the ${name} phase has a negative length`,
+      fix: "give the phase a nonnegative duration in seconds",
     }, filmTime));
   }
   if (errors.length !== 0) return { success: false, value: null, errors };
-  const ready: number = durations.prepare;
-  const strokeStart: number = ready + wait;
-  const stroke: number = strokeStart + durations.attack;
+  const ready: number = prepare;
+  const strokeStart: number = ready + delay;
+  const stroke: number = strokeStart + attack;
   const strokeEnd: number = stroke + follow;
   const relax: number = strokeEnd + hold;
-  return motionClockResult(relax + durations.retract, [
+  return motionClockResult(relax + retract, [
     { name: "ready", time: ready },
     { name: "strokeStart", time: strokeStart },
     { name: "stroke", time: stroke },
