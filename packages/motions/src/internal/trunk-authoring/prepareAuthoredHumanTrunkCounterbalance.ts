@@ -21,7 +21,7 @@ import { prepareHumanTrunkStanceKeys } from "./prepareHumanTrunkStanceKeys";
 import { prepareHumanChange } from "../prepared-tracks/prepareHumanChange";
 import { prepareHumanTrunkPoseBalanced } from "../trunk-pose/prepareHumanTrunkPoseBalanced";
 import { influenceKeyTimes } from "./influenceKeyTimes";
-import { prepareHumanTrunkLedInfluence } from "./prepareHumanTrunkLedInfluence";
+import { prepareHumanTrunkInfluence } from "./prepareHumanTrunkInfluence";
 
 /**
  * Moves the hips back along the facing under a limb held out ahead (a kick's
@@ -38,12 +38,10 @@ export function prepareAuthoredHumanTrunkCounterbalance<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrunk.ICounterbalance<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const timed: ReturnType<typeof readHumanValidation<ReturnType<typeof prepareHumanTrunkLedInfluence>>> =
-    readHumanValidation(context, (): ReturnType<typeof prepareHumanTrunkLedInfluence> =>
-      prepareHumanTrunkLedInfluence(context, props, props.phases.influence(props)),
-    );
+  const timed: ReturnType<typeof prepareHumanTrunkInfluence> =
+    prepareHumanTrunkInfluence(context, props);
   if (!timed.success) return timed;
-  const { influence, variations }: ReturnType<typeof prepareHumanTrunkLedInfluence> = timed.value;
+  const { influence, variations }: typeof timed.value = timed.value;
   const instant: ReturnType<typeof readHumanValidation<number>> =
     readHumanValidation(context, (): number => props.phases.time(props.time));
   if (!instant.success) return withContactWarnings(instant, timed);

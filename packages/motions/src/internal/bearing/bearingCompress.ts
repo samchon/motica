@@ -27,7 +27,6 @@ import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { prepareHumanTrackBase } from "../prepared-tracks/prepareHumanTrackBase";
 import { readHumanBodySurfaceFrame } from "../reference-frames/readHumanBodySurfaceFrame";
 import { siteOf } from "./siteOf";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -65,11 +64,10 @@ export function bearingCompress<Instant extends string>(
       fix: "give a depth within the chest's yield",
     }, context.offset);
 
-  const window: ReturnType<typeof readHumanValidation<IAutoMovieMotionInfluence>> =
-    readHumanValidation(context, (): IAutoMovieMotionInfluence => props.phases.influence({
-      start: props.start,
-      end: props.end,
-    }));
+  const window: ReturnType<typeof props.phases.influence> = props.phases.influence({
+    start: props.start,
+    end: props.end,
+  });
   if (!window.success) return window;
   const influence: IAutoMovieMotionInfluence = window.value;
   const start: number = influence.start;

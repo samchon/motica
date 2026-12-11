@@ -24,7 +24,6 @@ import { prepareHumanTrunkPoseTwistRoom } from "../trunk-pose/prepareHumanTrunkP
 import type { IAuthoredHumanTrunkDirection } from "./IAuthoredHumanTrunkDirection";
 import { influenceKeyTimes } from "./influenceKeyTimes";
 import { prepareAuthoredHumanTrunkDirection } from "./prepareAuthoredHumanTrunkDirection";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
@@ -40,8 +39,7 @@ export function prepareAuthoredHumanTrunkTurn<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrunk.ITurn<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const timed: ReturnType<typeof readHumanValidation<IAutoMovieMotionInfluence>> =
-    readHumanValidation(context, (): IAutoMovieMotionInfluence => props.phases.influence(props));
+  const timed: ReturnType<typeof props.phases.influence> = props.phases.influence(props);
   if (!timed.success) return timed;
   const influence: IAutoMovieMotionInfluence = timed.value;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;

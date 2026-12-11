@@ -58,7 +58,7 @@ describe("readHumanMaterialContactSnapshot", () => {
         [HUMAN_PERFORMANCE_PROP_MATERIAL]: {
           fixed: false,
           snapshot: () => placed,
-          prepareSiteResult: (): never => {
+          prepareSite: (): never => {
             throw new Error("A snapshot must not bind a site.");
           },
         },

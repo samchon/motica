@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -53,7 +54,7 @@ describe("prepareHumanMaterialContact", () => {
     const reader: IAutoMovieMotionHumanPropReader = {
       prop: bench,
       frame: (): IAutoMovieRigidTransform => bench.frame,
-      prepareSiteResult(id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>> {
+      prepareSite(id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
         assert.equal(id, "seat");
         ++bindings;
         return (t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => {
@@ -67,8 +68,8 @@ describe("prepareHumanMaterialContact", () => {
     };
     const bind: ReturnType<typeof prepareHumanMaterialContact> = prepareHumanMaterialContact(reader, "seat");
     const early: NonNullable<ReturnType<typeof bind>> = bind(1)!;
-    const accepted: ReturnType<typeof early.openingResult> = early.openingResult();
-    const retained: ReturnType<typeof early.openingResult> = bind(2)!.openingResult();
+    const accepted: ReturnType<typeof early.opening> = early.opening();
+    const retained: ReturnType<typeof early.opening> = bind(2)!.opening();
     assert.ok(accepted.success);
     assert.equal(accepted.warnings?.[0], warning);
     assert.ok(!retained.success);
@@ -98,8 +99,9 @@ describe("prepareHumanMaterialContact", () => {
       subject: "bench",
       point: "seat",
     });
-    assert.equal(site.opening().outline.length, 4);
-    assert.ok(vclose(site.opening().frame.position, { x: 1.5, y: 0.5, z: -0.5 }, 1e-12));
-    assert.ok(vclose(site.at(2.0).frame.position, { x: 3.0, y: 0.5, z: -0.5 }, 1e-12));
+    const opening: NonNullable<ReturnType<typeof site.opening>["value"]> = requireMotionValue(site.opening());
+    assert.equal(opening.outline.length, 4);
+    assert.ok(vclose(opening.frame.position, { x: 1.5, y: 0.5, z: -0.5 }, 1e-12));
+    assert.ok(vclose(requireMotionValue(site.at(2.0)).frame.position, { x: 3.0, y: 0.5, z: -0.5 }, 1e-12));
   });
 });

@@ -18,10 +18,9 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { prepareHumanTrunkWithinReach } from "../trunk-clearance/prepareHumanTrunkWithinReach";
 import type { IHumanTrunkPoseSpinal } from "../trunk-pose/IHumanTrunkPoseSpinal";
-import { prepareHumanTrunkLedInfluence } from "./prepareHumanTrunkLedInfluence";
+import { prepareHumanTrunkInfluence } from "./prepareHumanTrunkInfluence";
 import { prepareHumanTrunkHeldPlants } from "./prepareHumanTrunkHeldPlants";
 import { prepareHumanTrunkStatedLean } from "./prepareHumanTrunkStatedLean";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
@@ -48,12 +47,10 @@ export function prepareAuthoredHumanTrunkLean<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrunk.ILean<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const timed: ReturnType<typeof readHumanValidation<ReturnType<typeof prepareHumanTrunkLedInfluence>>> =
-    readHumanValidation(context, (): ReturnType<typeof prepareHumanTrunkLedInfluence> =>
-      prepareHumanTrunkLedInfluence(context, props, props.phases.influence(props)),
-    );
+  const timed: ReturnType<typeof prepareHumanTrunkInfluence> =
+    prepareHumanTrunkInfluence(context, props);
   if (!timed.success) return timed;
-  const { influence, variations }: ReturnType<typeof prepareHumanTrunkLedInfluence> = timed.value;
+  const { influence, variations }: typeof timed.value = timed.value;
   const filmTime: number = context.offset + influence.start;
   // A lean against a steady force takes the angle whose tangent is the
   // force's share on this body over the body's weight.
@@ -72,25 +69,25 @@ export function prepareAuthoredHumanTrunkLean<Instant extends string>(
     angle === undefined &&
     props.shift !== undefined;
   if (!travel && (props.toward === undefined) !== (angle === undefined))
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: props.toward === undefined ? "toward" : "angle",
       value: props.toward ?? angle,
       reason: "a stated lean needs both a direction and an angle",
       fix: "give toward and angle together, or neither with goals in within",
-    }, filmTime);
+    }, filmTime), timed);
   const goals: readonly IAutoMovieMotionHumanEffectorGoal[] =
     props.within ?? [];
   if (props.toward === undefined && goals.length === 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "toward",
       value: props.toward,
       reason: "the lean names no direction, no angle and no goal",
       fix: "give toward and angle, or the goals the lean keeps within reach",
-    }, filmTime);
+    }, filmTime), timed);
   if (angle !== undefined && angle <= 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "angle",
       value: angle,
@@ -103,7 +100,7 @@ export function prepareAuthoredHumanTrunkLean<Instant extends string>(
       },
       reason: `a lean of ${angle} degrees is not positive`,
       fix: "give a positive angle and point toward where the lean goes",
-    }, filmTime);
+    }, filmTime), timed);
   const share: IAutoMovieMotionHumanTrunk.Share = props.share ?? "rhythm";
   // The spine's shares are read only when the spine takes part of the lean.
   const spine: readonly IAutoMovieMotionHumanDefault.INumbered[] =

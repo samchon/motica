@@ -92,7 +92,8 @@ describe("prepareSeatedMaterial", () => {
       },
       limbs: {},
     };
-    const bearing = bound.bearing(seatedPosture)!;
+    const bearing: ReturnType<ISeat["bearing"]>["value"] = requireMotionValue(bound.bearing(seatedPosture));
+    assert.ok(bearing !== undefined);
     assert.ok(bearing.patch !== undefined && bearing.patch.length >= 1);
   });
 

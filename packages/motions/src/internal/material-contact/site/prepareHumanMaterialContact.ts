@@ -10,10 +10,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPerformancePropMaterial } from "../../human-performance-reading/IHumanPerformancePropMaterial";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
-import { requireHumanValidation } from "../../human-refusal-diagnostics/requireHumanValidation";
 import { prepareFirstHumanBinding } from "../../reference-frames/prepareFirstHumanBinding";
-import type { IHumanMaterialContactFace } from "../geometry/IHumanMaterialContactFace";
 import { humanMaterialContactPerimeter } from "../geometry/humanMaterialContactPerimeter";
 import { HUMAN_PERFORMANCE_PROP_MATERIAL } from "./HUMAN_PERFORMANCE_PROP_MATERIAL";
 import type { IHumanMaterialContactSnapshot } from "./IHumanMaterialContactSnapshot";
@@ -35,18 +32,14 @@ export function prepareHumanMaterialContact(
 ) => IHumanPreparedMaterialContactSite | undefined {
   const performance: IHumanPerformancePropMaterial | undefined =
     reader[HUMAN_PERFORMANCE_PROP_MATERIAL];
-  type Read = ReturnType<IHumanPerformancePropMaterial["prepareSiteResult"]>;
+  type Read = ReturnType<IHumanPerformancePropMaterial["prepareSite"]>;
   const readSite: () => Read | undefined = prepareFirstHumanBinding((): Read | undefined => {
-    if (reader.prepareSiteResult !== undefined) return reader.prepareSiteResult(id);
-    if (performance !== undefined) return performance.prepareSiteResult(id);
-    const raw: ((t: number) => IAutoMovieRigidTransform) | undefined = reader.prepareSite?.(id);
-    return raw === undefined ? undefined : (t: number): ReturnType<Read> =>
-      readHumanValidation({ subject: reader.prop.subject, offset: t }, (): IAutoMovieRigidTransform => raw(t));
+    return reader.prepareSite?.(id) ?? performance?.prepareSite(id);
   });
   function selected(
     declarations: readonly IAutoMovieAffordance[],
   ): IAutoMovieAffordance | undefined {
-    return declarations.find((item: IAutoMovieAffordance) => item.id === id);
+    return declarations.find((item: IAutoMovieAffordance): boolean => item.id === id);
   }
   function prepareSite(
     named: IAutoMovieAffordance | undefined,
@@ -63,7 +56,7 @@ export function prepareHumanMaterialContact(
     function face(
       t: number,
       snap?: IHumanMaterialContactSnapshot,
-    ): ReturnType<IHumanPreparedMaterialContactSite["openingResult"]> {
+    ): ReturnType<IHumanPreparedMaterialContactSite["opening"]> {
       const sampled: ReturnType<Read> | undefined = readSite()?.(t, snap?.placed, named);
       if (sampled !== undefined) {
         if (sampled.success) return { ...sampled, value: { frame: sampled.value, outline } };
@@ -84,9 +77,8 @@ export function prepareHumanMaterialContact(
           },
           outline,
         ),
-      openingResult: (): ReturnType<typeof face> => face(opening, sampled),
-      opening: (): IHumanMaterialContactFace => requireHumanValidation(face(opening, sampled)),
-      at: (t: number): IHumanMaterialContactFace => requireHumanValidation(face(t)),
+      opening: (): ReturnType<typeof face> => face(opening, sampled),
+      at: (t: number): ReturnType<typeof face> => face(t),
     });
   }
   const fixed: (() => MaterialSite | null) | undefined =

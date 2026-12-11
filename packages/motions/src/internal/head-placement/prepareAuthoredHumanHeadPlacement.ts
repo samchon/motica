@@ -151,14 +151,18 @@ export function prepareAuthoredHumanHeadPlacement<Instant extends string>(
   if (!opening.success) return opening;
   const start: number = opening.value;
   const closing: ReturnType<typeof readHumanValidation<number>> = props.holdEnd === undefined ? opening : readHumanValidation(context, (): number => props.phases.time(props.holdEnd!));
-  if (!closing.success) return closing;
+  if (!closing.success) return withContactWarnings(closing, opening);
   const end: number = closing.value;
-  const timed: ReturnType<typeof readHumanValidation<IAutoMovieMotionInfluence>> = readHumanValidation(context, (): IAutoMovieMotionInfluence => props.phases.influence({
-    start: props.start,
-    end: props.end,
-    rise: start - props.phases.time(props.start),
-    fall: props.phases.time(props.end) - end,
-  }));
+  const rise: ReturnType<typeof readHumanValidation<number>> =
+    readHumanValidation(context, (): number => start - props.phases.time(props.start));
+  if (!rise.success) return withContactWarnings(rise, opening, closing === opening ? undefined : closing);
+  const fall: ReturnType<typeof readHumanValidation<number>> =
+    readHumanValidation(context, (): number => props.phases.time(props.end) - end);
+  if (!fall.success) return withContactWarnings(fall, opening, closing === opening ? undefined : closing, rise);
+  const timed: ReturnType<typeof props.phases.influence> = withContactWarnings(
+    props.phases.influence({ start: props.start, end: props.end, rise: rise.value, fall: fall.value }),
+    opening, closing === opening ? undefined : closing, rise, fall,
+  );
   if (!timed.success) return timed;
   const influence: IAutoMovieMotionInfluence = timed.value;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
@@ -196,8 +200,8 @@ export function prepareAuthoredHumanHeadPlacement<Instant extends string>(
     return { ...targetFrame, value: { rotation, position: AutoMovieEngineVector3.add(position, AutoMovieEngineQuaternion.rotateVector(rotation, offset)) } };
   }
   const frozen: ReturnType<typeof targetAt> | undefined = live ? undefined : targetAt(influence.start);
-  if (frozen !== undefined && !frozen.success) return frozen;
-  const warnings: IAutoMovieMotionError[] = [...(frozen?.warnings ?? [])];
+  if (frozen !== undefined && !frozen.success) return withContactWarnings(frozen, timed);
+  const warnings: IAutoMovieMotionError[] = [...(timed.warnings ?? []), ...(frozen?.warnings ?? [])];
   // The head's turn, shared by the neck and the head, held inside the solve.
   const turn: IAutoMovieMotionHumanJoints.Angles | undefined =
     props.turn === undefined || props.turn === 0

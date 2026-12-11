@@ -16,8 +16,7 @@ import { prepareHumanChange } from "../prepared-tracks/prepareHumanChange";
 import { prepareHumanTrunkPosePelvisRoom } from "../trunk-pose/prepareHumanTrunkPosePelvisRoom";
 import { prepareHumanTrunkPoseTip } from "../trunk-pose/prepareHumanTrunkPoseTip";
 import { influenceKeyTimes } from "./influenceKeyTimes";
-import { prepareHumanTrunkLedInfluence } from "./prepareHumanTrunkLedInfluence";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { prepareHumanTrunkInfluence } from "./prepareHumanTrunkInfluence";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
@@ -36,12 +35,10 @@ export function prepareAuthoredHumanTrunkBow<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrunk.IBow<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const timed: ReturnType<typeof readHumanValidation<ReturnType<typeof prepareHumanTrunkLedInfluence>>> =
-    readHumanValidation(context, (): ReturnType<typeof prepareHumanTrunkLedInfluence> =>
-      prepareHumanTrunkLedInfluence(context, props, props.phases.influence(props)),
-    );
+  const timed: ReturnType<typeof prepareHumanTrunkInfluence> =
+    prepareHumanTrunkInfluence(context, props);
   if (!timed.success) return timed;
-  const { influence, variations }: ReturnType<typeof prepareHumanTrunkLedInfluence> = timed.value;
+  const { influence, variations }: typeof timed.value = timed.value;
   const filmTime: number = context.offset + influence.start;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   if (props.angle <= 0)

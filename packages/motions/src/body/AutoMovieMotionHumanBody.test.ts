@@ -103,6 +103,7 @@ import {
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import {
   standingPerformanceState,
@@ -389,13 +390,13 @@ function motionHandShape(
     { approach: 1, hold: 1, release: 1 },
   );
   const part: IAutoMovieMotionHumanPreparedPart =
-    AutoMovieMotionHumanHand.shape(context, {
+    requireMotionValue(AutoMovieMotionHumanHand.shape(context, {
       phases,
       side,
       shape,
       start: "start",
       end: "end",
-    });
+    }));
   const motion: IAutoMovieMotionHumanPrepared =
     AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,

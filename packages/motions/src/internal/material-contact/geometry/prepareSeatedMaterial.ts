@@ -64,8 +64,8 @@ export function prepareSeatedMaterial(
           reader,
           seat.backrest ?? "back",
         )(context.offset);
-  const seatOpening: ReturnType<typeof site.openingResult> = site.openingResult();
-  const backOpening: ReturnType<typeof site.openingResult> | undefined = back?.openingResult();
+  const seatOpening: ReturnType<typeof site.opening> = site.opening();
+  const backOpening: ReturnType<typeof site.opening> | undefined = back?.opening();
   if (!seatOpening.success || backOpening?.success === false)
     return withContactWarnings({
       success: false,
@@ -114,10 +114,11 @@ export function prepareSeatedMaterial(
     bearing: (
       posture: IAutoMovieMotionHumanPosture,
       t: number = context.offset,
-    ): IAutoMovieMotionHumanContactWindow.IMaterial | undefined => {
+    ): ReturnType<IPrepareSeatedMaterialSeat["bearing"]> => {
+      const moving: ReturnType<typeof site.at> | undefined = t === context.offset ? undefined : site.at(t);
+      if (moving?.success === false) return { ...moving, value: null };
+      const face: IHumanMaterialContactFace = moving?.value ?? first;
       const bones: IAutoMovieResolvedBones = placed(resolve(posture).pose);
-      const face: IHumanMaterialContactFace =
-        t === context.offset ? first : site.at(t);
       const a: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = left(
         bones,
         face.frame,
@@ -126,7 +127,8 @@ export function prepareSeatedMaterial(
         bones,
         face.frame,
       );
-      if (a === undefined || b === undefined) return undefined;
+      if (a === undefined || b === undefined)
+        return withContactWarnings({ success: true, value: undefined }, moving);
       const hip: IAutoMovieMotionHumanContactWindow.IMaterial | undefined =
         pelvis(bones, face.frame);
       const candidates: IAutoMovieMotionHumanContactWindow.IMaterial[] =
@@ -139,7 +141,7 @@ export function prepareSeatedMaterial(
             ? []
             : (candidate.patch ?? [candidate.point]),
       );
-      return { ...best, patch };
+      return withContactWarnings({ success: true, value: { ...best, patch } }, moving);
     },
     ...(back === undefined || backFit === undefined || backFace === undefined
       ? {}

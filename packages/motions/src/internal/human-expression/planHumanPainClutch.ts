@@ -63,7 +63,7 @@ export function planHumanPainClutch(
   const phases: IAutoMovieMotionHumanPhases<PainInstant> = timed.value;
   const base: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanBase.entered(context, { phases });
-  const guard: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.add(
+  const guard: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(
     context,
     {
       phases,
@@ -74,8 +74,16 @@ export function planHumanPainClutch(
       angles: row.angles,
     },
   );
+  if (!guard.success)
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      family: "painClutch",
+      interrupts: RELEASE_CUTS,
+      parts: [guard],
+    }), admitted, timed);
   const guarded: IAutoMovieMotionHumanActionContext =
-    AutoMovieMotionHumanAuthoring.over(context, [base, guard]);
+    AutoMovieMotionHumanAuthoring.over(context, [base, guard.value]);
   const contact: ReturnType<typeof AutoMovieMotionHumanGrip.handBack<PainInstant>>
     | ReturnType<typeof AutoMovieMotionHumanGrip.on<PainInstant>> =
     site === "back"

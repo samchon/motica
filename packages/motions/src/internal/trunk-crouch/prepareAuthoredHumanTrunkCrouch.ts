@@ -19,7 +19,7 @@ import { prepareHumanChange } from "../prepared-tracks/prepareHumanChange";
 import type { IInfluenceKeyTime } from "../trunk-authoring/IInfluenceKeyTime";
 import { influenceKeyTimes } from "../trunk-authoring/influenceKeyTimes";
 import { prepareHumanTrunkHeldPlants } from "../trunk-authoring/prepareHumanTrunkHeldPlants";
-import { prepareHumanTrunkLedInfluence } from "../trunk-authoring/prepareHumanTrunkLedInfluence";
+import { prepareHumanTrunkInfluence } from "../trunk-authoring/prepareHumanTrunkInfluence";
 import type { IHumanTrunkPoseKneeAngles } from "../trunk-pose/IHumanTrunkPoseKneeAngles";
 import { humanTrunkPoseKneeInclineReach } from "../trunk-pose/humanTrunkPoseKneeInclineReach";
 import { prepareHumanTrunkPoseCrouch } from "../trunk-pose/prepareHumanTrunkPoseCrouch";
@@ -29,7 +29,6 @@ import { admitHumanTrunkCrouchKnee } from "./admitHumanTrunkCrouchKnee";
 import { prepareHumanTrunkCrouchBend } from "./prepareHumanTrunkCrouchBend";
 import { prepareHumanTrunkCrouchLowering } from "./prepareHumanTrunkCrouchLowering";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
@@ -51,12 +50,10 @@ export function prepareAuthoredHumanTrunkCrouch<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrunk.ICrouch<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const timed: ReturnType<typeof readHumanValidation<ReturnType<typeof prepareHumanTrunkLedInfluence>>> =
-    readHumanValidation(context, (): ReturnType<typeof prepareHumanTrunkLedInfluence> =>
-      prepareHumanTrunkLedInfluence(context, props, props.phases.influence(props)),
-    );
+  const timed: ReturnType<typeof prepareHumanTrunkInfluence> =
+    prepareHumanTrunkInfluence(context, props);
   if (!timed.success) return timed;
-  const { influence, variations }: ReturnType<typeof prepareHumanTrunkLedInfluence> = timed.value;
+  const { influence, variations }: typeof timed.value = timed.value;
   const knee: IAutoMovieMotionHumanTrunkKnee | undefined =
     typeof props.depth === "number" ? undefined : props.depth;
   for (const [axis, value] of [
@@ -64,7 +61,7 @@ export function prepareAuthoredHumanTrunkCrouch<Instant extends string>(
     ["pitch", props.pitch],
   ] as const)
     if (value < 0)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "parameter",
         axis,
         value,
@@ -76,11 +73,11 @@ export function prepareAuthoredHumanTrunkCrouch<Instant extends string>(
         },
         reason: `a crouch's ${axis} of ${value} is negative`,
         fix: "give a depth and an inclination of 0 or more",
-      }, context.offset + influence.start);
+      }, context.offset + influence.start), timed);
   if (knee !== undefined) {
     const admitted: ReturnType<typeof admitHumanTrunkCrouchKnee> =
       admitHumanTrunkCrouchKnee(props, knee, context.offset + influence.start);
-    if (!admitted.success) return admitted;
+    if (!admitted.success) return withContactWarnings(admitted, timed);
   }
   const legs: readonly AutoMovieHumanSide[] = props.legs ?? ["left", "right"];
   // A knee depth's ankle, heel lift and joint timing are shared defaults,
@@ -103,7 +100,7 @@ export function prepareAuthoredHumanTrunkCrouch<Instant extends string>(
           flexed.value,
           "depth.degrees",
         )(knee.degrees, heel, context.offset + influence.start + influence.rise);
-  if (bent?.success === false) return bent;
+  if (bent?.success === false) return withContactWarnings(bent, timed);
   const angles: IHumanTrunkPoseKneeAngles | undefined = bent?.value;
   const anklePeak: IAutoMovieMotionHumanDefault.INumbered | undefined =
     knee === undefined
