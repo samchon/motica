@@ -102,6 +102,22 @@ test("uses the authored pose and local segment transform, omitting only requeste
   assert.deepEqual(seen, [0.5, 1]);
 });
 
+test("missing partner geometry is unavailable at each delayed observation", async (): Promise<void> => {
+  const { body }: Awaited<typeof standing> = await standing;
+  const read: ReturnType<typeof prepareReferenceBodyColliders> = prepareReferenceBodyColliders(
+    motionActionContext(body, {}, { offset: 2 }),
+    { entity: "absent", delay: 0.25 },
+  );
+  for (const second of [1, 0.5]) {
+    const result: ReturnType<typeof read> = read(second);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]!.kind, "participant");
+    assert.equal(result.errors[0]!.value, "absent");
+    assert.equal(result.errors[0]!.location?.filmTime, 2 + second - 0.25);
+  }
+});
+
 test("reads the partner's collider frames at the delayed film second", async (): Promise<void> => {
   const { body, rest } = await standing;
   const walking = (film: number): IAutoMovieMotionHumanPosture => ({

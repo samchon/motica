@@ -133,6 +133,21 @@ test("places the acting chest contact on its displayed skin", async (): Promise<
   assert(axis(pose, up).z > 0);
 });
 
+test("a missing body reports the requested subject after the ray is admitted", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(await rig, {}, { offset: 2 });
+  const read: ReturnType<typeof prepareHumanReferenceBodyHit> =
+    prepareHumanReferenceBodyHit(context, { entity: "absent" });
+  const invalid: ReturnType<typeof read> = read({ from: origin, direction: origin, time: 0.5 });
+  assert.equal(invalid.success, false);
+  assert.equal(invalid.errors[0]!.axis, "direction");
+  const result: ReturnType<typeof read> = read({ from: origin, direction: forward, time: 0.5 });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.kind, "participant");
+  assert.equal(result.errors[0]!.value, "absent");
+  assert.equal(result.errors[0]!.location?.filmTime, 2.5);
+});
+
 test("refuses the ray direction before its length and a miss after either admission", async (): Promise<void> => {
   const { context, reads } = await observation();
   const base = { from: { x: 0, y: 1, z: 1.2 }, direction: forward, time: 0.25 };
