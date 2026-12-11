@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieAffordance } from "@automovie/interface";
+import type { IAutoMovieAffordance, IAutoMovieArchetypeError } from "@automovie/interface";
 
 import { createDogArchetype } from "./createDogArchetype";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
@@ -18,6 +18,21 @@ describe("createDogArchetype", (): void => {
     assert.ok(dog.convexCells.has("hindquarters"));
     assert.equal(dog.convexCells.size, 2 + 32);
     assert.equal(dog.affordances[0]?.id, "lead");
+  });
+
+  test("retains an unrepresentable grip alongside independent recipe findings", (): void => {
+    for (const mass of [22, 0]) {
+      const result: ReturnType<typeof createDogArchetype> = createDogArchetype({
+        mass,
+        collar: { ...COLLAR, leadRadius: Number.MAX_VALUE },
+      });
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.deepEqual(
+        result.errors.map((error: IAutoMovieArchetypeError): string => error.path).sort(),
+        mass === 0 ? ["$input.collar.leadRadius", "$input.mass"] : ["$input.collar.leadRadius"],
+      );
+    }
   });
 
   test("keeps a bare dog to its barrel cells without a lead", (): void => {
