@@ -304,8 +304,11 @@ export async function selectiveSetDown(): Promise<void> {
   const selectedShape: IAutoMoviePhysicalShape = selected.shapes![0]!;
   const centre: IAutoMovieVector3 = AutoMovieEngineRigidTransform
     .prepareCompose(landed)(selectedShape.transform).position;
+  const tableSite: ReturnType<ReturnType<typeof performance.site>> =
+    performance.site(tabletop.subject, "top")(settled);
+  assert.ok(tableSite.success, tableSite.success ? undefined : JSON.stringify(tableSite.errors));
   const mark: IAutoMovieVector3 = AutoMovieEngineRigidTransform
-    .prepareCompose(performance.site(tabletop.subject, "top")(settled))({
+    .prepareCompose(tableSite.value)({
       position: params.table.mark,
       rotation: AutoMovieEngineQuaternion.identity(),
     }).position;

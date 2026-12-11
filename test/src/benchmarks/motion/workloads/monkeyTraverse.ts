@@ -449,7 +449,7 @@ export async function monkeyTraverse(): Promise<void> {
         assert.ok(
           station.support.kind === "prop" && station.support.point !== undefined,
         );
-        const material = take.site(
+        const material: ReturnType<typeof take.site> = take.site(
           station.support.subject,
           station.support.point,
         );
@@ -465,10 +465,15 @@ export async function monkeyTraverse(): Promise<void> {
             distanceToLine(current) <= tolerance && AutoMovieEngineVector3.distance(current, point) <= tolerance,
             `${part} loses its station at ${time} s`,
           );
-          check(
-            AutoMovieEngineVector3.distance(current, material(time).position) <= tolerance,
-            `${part} misses its published material point at ${time} s`,
-          );
+          const pointAt: ReturnType<typeof material> = material(time);
+          if (!pointAt.success)
+            for (const finding of pointAt.errors)
+              failures.push(`${part} at ${time} s, ${finding.path}: ${finding.reason}`);
+          if (pointAt.value !== null)
+            check(
+              AutoMovieEngineVector3.distance(current, pointAt.value.position) <= tolerance,
+              `${part} misses its published material point at ${time} s`,
+            );
         }
         const prior = stations[index - 1];
         if (prior === undefined) continue;

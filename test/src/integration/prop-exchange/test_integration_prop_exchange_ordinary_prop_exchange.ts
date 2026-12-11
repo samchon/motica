@@ -154,15 +154,15 @@ export async function test_integration_prop_exchange_ordinary_prop_exchange(): P
       const socket: IAutoMovieVector3 = grip(
         hand.map(wide.pose(actor)(middle))[AutoMovieEngineBoneIndex.leftHand]!,
       );
+      const near: ReturnType<ReturnType<typeof wide.site>> =
+        wide.site("carton", own)(middle);
+      const far: ReturnType<ReturnType<typeof wide.site>> =
+        wide.site("carton", other)(middle);
+      assert.ok(near.success, near.success ? undefined : JSON.stringify(near.errors));
+      assert.ok(far.success, far.success ? undefined : JSON.stringify(far.errors));
       assert.ok(
-        AutoMovieEngineVector3.distance(
-          socket,
-          wide.site("carton", own)(middle).position,
-        ) <
-          AutoMovieEngineVector3.distance(
-            socket,
-            wide.site("carton", other)(middle).position,
-          ),
+        AutoMovieEngineVector3.distance(socket, near.value.position) <
+          AutoMovieEngineVector3.distance(socket, far.value.position),
         `${actor} grips the ${own} handle`,
       );
     }

@@ -161,10 +161,10 @@ function readLoading({ composition, performance }: checkSceneTakes.IPlayed): voi
     assert(object);
     return SceneArchetype.model(object);
   };
-  const cargo = performance.site("van", "cargo")(performance.end);
+  const cargo: IAutoMovieRigidTransform = requireSceneResult(performance.site("van", "cargo")(performance.end));
   const briefcase = performance.prop("case")(performance.end);
   assert(Math.abs(briefcase.position.y - cargo.position.y) <= AutoMovieEngineFilmTolerance.SITE);
-  const hinge = performance.site("pickup", "tailgate")(performance.end);
+  const hinge: IAutoMovieRigidTransform = requireSceneResult(performance.site("pickup", "tailgate")(performance.end));
   const grip = model("pickup").affordance("tailgateGrip");
   const toolbox = performance.prop("toolbox")(performance.end);
   assert(Math.abs(toolbox.position.y - hinge.position.y - grip.aperture! / 2) <= AutoMovieEngineFilmTolerance.SITE);

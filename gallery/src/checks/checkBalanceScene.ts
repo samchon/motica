@@ -29,7 +29,7 @@ export const checkBalanceScene: checkSceneTakes.IReader = {
       assert(cue(responses[index]!, event) >= responses[index]!.offset);
 
     const brake = requireSceneResult(performance.time({ of: "bus:trajectory", event: "brake" }));
-    const aisle = performance.site("bus", "aisle");
+    const aisle: ReturnType<typeof performance.site> = performance.site("bus", "aisle");
     for (const subject of ["near", "far"]) {
       const segments = performance.segments(subject);
       const ride = segments.find(({ name }) => name === "ride");
@@ -47,8 +47,8 @@ export const checkBalanceScene: checkSceneTakes.IReader = {
       assert(beforeBrake > riding);
       assert(at(beforeBrake).z - at(riding).z > 1, "the passenger moves with the actual bus");
       assert(Math.abs(
-        at(beforeBrake).z - aisle(beforeBrake).position.z -
-        (at(riding).z - aisle(riding).position.z),
+        at(beforeBrake).z - requireSceneResult(aisle(beforeBrake)).position.z -
+        (at(riding).z - requireSceneResult(aisle(riding)).position.z),
       ) <= AutoMovieEngineFilmTolerance.SITE, "the standing marker follows the aisle's world frame");
     }
   },

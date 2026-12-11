@@ -13,6 +13,7 @@ import type {
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanSegment,
   IAutoMovieResolvedBones,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 import {
   AutoMovieMotionHumanFoot,
@@ -186,8 +187,8 @@ function checkArmWrestle({ performance }: checkSceneTakes.IPlayed): void {
 /** Read the displayed paper, pen, piano key and held screen at contact. */
 function checkFingers({ performance }: checkSceneTakes.IPlayed): void {
   const write = requireSceneResult(performance.time({ of: "written-mark", event: "strokeStart" }));
-  const paper = performance.site("paper", "face")(write);
-  const nib = performance.site("pen", "face")(write);
+  const paper: IAutoMovieRigidTransform = requireSceneResult(performance.site("paper", "face")(write));
+  const nib: IAutoMovieRigidTransform = requireSceneResult(performance.site("pen", "face")(write));
   const normal = (rotation: typeof paper.rotation) =>
     AutoMovieEngineQuaternion.rotateVector(rotation, { x: 0, y: 1, z: 0 });
   const onPlane = (point: typeof paper.position, site: typeof paper): boolean =>
@@ -198,9 +199,9 @@ function checkFingers({ performance }: checkSceneTakes.IPlayed): void {
   assert(onPlane(nib.position, paper), "the pen nib lands on the writing surface");
   const start = requireSceneResult(performance.time({ of: "pen-turn", event: "start" }));
   const turned = requireSceneResult(performance.time({ of: "pen-turn", event: "regrasped" }));
-  const prop = performance.site("pen", "face");
-  const before = prop(start).rotation;
-  const after = prop(turned).rotation;
+  const prop: ReturnType<typeof performance.site> = performance.site("pen", "face");
+  const before: IAutoMovieRigidTransform["rotation"] = requireSceneResult(prop(start)).rotation;
+  const after: IAutoMovieRigidTransform["rotation"] = requireSceneResult(prop(turned)).rotation;
   assert(
     Math.abs(AutoMovieEngineQuaternion.dot(before, after)) < 1 - 1e-6,
     "the held pen changes its displayed orientation during the regrasp",
@@ -213,17 +214,17 @@ function checkFingers({ performance }: checkSceneTakes.IPlayed): void {
   const thigh = guitar.context.body.surfaces.regions.thighFrontLeft;
   const thighPoint = AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(thigh);
   const thighBone = AutoMovieEngineBoneIndex[thigh.bone];
-  const lap = performance.site("guitar", "lap")(phrase);
+  const lap: IAutoMovieRigidTransform = requireSceneResult(performance.site("guitar", "lap")(phrase));
   const posedThigh = performance.bones("gui")(phrase)[thighBone]!;
   assert(
     AutoMovieEngineVector3.distance(lap.position, thighPoint(posedThigh)) <= AutoMovieEngineFilmTolerance.SITE,
     "the displayed guitar rim rests on the playing actor's thigh",
   );
   const thumb = AutoMovieMotionHumanHandFrame.prepareAt(performance, "wri", "right", "thumbPad");
-  const screen = performance.site("phone", "screen");
+  const screen: ReturnType<typeof performance.site> = performance.site("phone", "screen");
   for (const event of ["tap1", "tap2", "tap3"]) {
     const time = requireSceneResult(performance.time({ of: "text-reply", event }));
-    assert(onPlane(thumb(time).point, screen(time)), "the displayed thumb reaches the held phone");
+    assert(onPlane(thumb(time).point, requireSceneResult(screen(time))), "the displayed thumb reaches the held phone");
   }
 }
 
@@ -256,12 +257,12 @@ function checkDinner({ performance }: checkSceneTakes.IPlayed): void {
   const mouth = eating.motion.events.find(({ name }) => name === "atMouth");
   assert.ok(loaded && mouth, "the loading and mouth cues are present");
   const portion = performance.prop("morsel");
-  const spoon = performance.site("spoon", "face");
+  const spoon: ReturnType<typeof performance.site> = performance.site("spoon", "face");
   const loadTime: number = scoop.offset + loaded.time;
   const mouthTime: number = eating.offset + mouth.time;
   for (const time of [loadTime, mouthTime])
     assert.ok(
-      AutoMovieEngineVector3.distance(portion(time).position, spoon(time).position) <=
+      AutoMovieEngineVector3.distance(portion(time).position, requireSceneResult(spoon(time)).position) <=
         AutoMovieEngineFilmTolerance.SITE,
       "the portion stays on the displayed spoon bowl",
     );

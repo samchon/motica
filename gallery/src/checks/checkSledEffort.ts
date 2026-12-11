@@ -45,8 +45,8 @@ function drag({ performance }: checkSceneTakes.IPlayed): void {
   const release = requireSceneResult(performance.time({ of: "drag", event: "release" }));
   assert(release > roll, "the loaded sled travels before release");
   const sled = performance.prop("sled");
-  const left = performance.site("sled", "right");
-  const right = performance.site("sled", "left");
+  const left: ReturnType<typeof performance.site> = performance.site("sled", "right");
+  const right: ReturnType<typeof performance.site> = performance.site("sled", "left");
   const hips = performance.bones("ath");
   const action = performance.segments("ath").find(({ name }) => name === "pushPull");
   assert(action);
@@ -54,7 +54,7 @@ function drag({ performance }: checkSceneTakes.IPlayed): void {
   handPair(action, middle, "grip");
   for (const time of [roll, middle, release]) {
     const hip = hips(time)[AutoMovieEngineBoneIndex.hips]!.worldPosition;
-    assert(left(time).position.z < hip.z && right(time).position.z < hip.z, "both handles trail the hips");
+    assert(requireSceneResult(left(time)).position.z < hip.z && requireSceneResult(right(time)).position.z < hip.z, "both handles trail the hips");
   }
   assert(sled(release).position.z - sled(roll).position.z > 1, "the sled follows the athlete down the lane");
   assert.deepEqual(sled(performance.end), sled(release), "the floor load rests at release");
@@ -78,7 +78,7 @@ function heavyHaul({ performance }: checkSceneTakes.IPlayed): void {
   const time = (of: string, event: string): number => requireSceneResult(performance.time({ of, event }));
   const cart = performance.prop("cart");
   const cargo = performance.prop("cart-crate");
-  const basket = performance.site("cart", "load");
+  const basket: ReturnType<typeof performance.site> = performance.site("cart", "load");
   for (const [actor, anchor] of [["ivy", "cart-first"], ["mel", "cart-second"]] as const) {
     const roll = time(anchor, "roll");
     const stop = time(anchor, "stop");
@@ -88,16 +88,16 @@ function heavyHaul({ performance }: checkSceneTakes.IPlayed): void {
     handPair(action, middle, "grip", "cart");
     assert(cart(stop).position.z - cart(roll).position.z >= 0.75);
     for (const second of [roll, middle, stop])
-      assert(AutoMovieEngineVector3.distance(cargo(second).position, basket(second).position) <=
+      assert(AutoMovieEngineVector3.distance(cargo(second).position, requireSceneResult(basket(second)).position) <=
         AutoMovieEngineFilmTolerance.SITE);
   }
   const start = time("crate-drag", "roll");
   const end = time("crate-drag", "release");
   const crate = performance.prop("skid-crate");
-  const deck = performance.site("skid", "deck");
+  const deck: ReturnType<typeof performance.site> = performance.site("skid", "deck");
   assert(crate(end).position.z - crate(start).position.z > 1);
   for (const second of [start, end])
-    assert(AutoMovieEngineVector3.distance(crate(second).position, deck(second).position) <=
+    assert(AutoMovieEngineVector3.distance(crate(second).position, requireSceneResult(deck(second)).position) <=
       AutoMovieEngineFilmTolerance.SITE);
   const swing = time("door-hinge", "strokeStart");
   const opened = time("door-hinge", "strokeEnd");
@@ -131,9 +131,9 @@ function workout({ performance }: checkSceneTakes.IPlayed): void {
   handPair(action, middle, "grip");
   const sled = performance.prop("sled");
   const load = performance.prop("sled-load");
-  const deck = performance.site("sled", "deck");
+  const deck: ReturnType<typeof performance.site> = performance.site("sled", "deck");
   assert(sled(release).position.z - sled(roll).position.z > 1.5, "the loaded sled moves down the lane");
   for (const time of [roll, middle, release, performance.end])
-    assert(AutoMovieEngineVector3.distance(load(time).position, deck(time).position) <= AutoMovieEngineFilmTolerance.SITE);
+    assert(AutoMovieEngineVector3.distance(load(time).position, requireSceneResult(deck(time)).position) <= AutoMovieEngineFilmTolerance.SITE);
   assert.deepEqual(sled(performance.end), sled(release), "the sled stays where it was released");
 }
