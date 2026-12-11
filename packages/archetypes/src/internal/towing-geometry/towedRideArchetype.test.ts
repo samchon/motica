@@ -109,6 +109,28 @@ describe("towedRideArchetype", (): void => {
     assert.equal(laid?.[0]?.points.length, 2);
   });
 
+  test("does not attach a line when the displayed trailer lost its coupling", (): void => {
+    const trolley: typeof cart = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "trolley" }));
+    const ride: AutoMovieArchetypeRide.ITowedWithLeader<
+      AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension,
+      AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension
+    > = requireArchetypeFixture(towedRideArchetype(straight, "coupling", cart, "coupling", {
+      pose: (state: AutoMovieArchetypeTrajectory.IState): typeof cart => state.distance === 0 ? trolley : cart,
+      lines: [{ id: "trace", radius: 0.01, points: [
+        { type: "leader", leader: { type: "affordance", affordance: "coupling" } },
+        { type: "trailer", trailer: { type: "affordance", affordance: "coupling" } },
+      ] }],
+    }));
+    const first: ReturnType<typeof ride.at> = ride.at(0);
+    assert.ok(first.articulation?.success === false);
+    assert.equal(first.articulation.value, null);
+    assert.equal(first.articulation.errors[0]!.value, "coupling");
+    assert.equal(first.articulation.errors[0]!.location?.filmTime, 0);
+    assert.equal(first.lines, undefined);
+    assert.equal(ride.geometry(0).tail("trace"), undefined);
+    assert.equal(ride.at(1).lines?.[0]!.id, "trace");
+  });
+
   test("reads no tail for a line it was not given", (): void => {
     const ride = requireArchetypeFixture(towedRideArchetype(straight, "coupling", cart, "coupling"));
     assert.equal(ride.geometry(0).tail("trace"), undefined);
