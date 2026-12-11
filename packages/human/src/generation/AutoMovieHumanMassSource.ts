@@ -42,7 +42,7 @@ export namespace AutoMovieHumanMassSource {
   export function rebase(
     definition: IAutoMovieHumanSourceDefinition,
     connection: IAutoMovieHumanMassSource.IConnection,
-  ): IAutoMovieHumanSourceDefinition {
+  ): IAutoMovieResult<IAutoMovieHumanSourceDefinition, IAutoMovieGeometryError, null> {
     return humanMassSourceRebase(definition, connection);
   }
 }

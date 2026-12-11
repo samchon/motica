@@ -8,6 +8,7 @@ import type {
   IAutoMovieHumanSectionSite,
   IAutoMovieHumanSectionSource,
   IAutoMovieHumanSourceDefinition,
+  IAutoMovieLoftContract,
   IAutoMovieSolidSurface,
   IAutoMovieViewPart,
 } from "@automovie/interface";
@@ -16,7 +17,8 @@ import { humanSiteDefinitionOf } from "../../calibration/site-definition/humanSi
 import { humanConstructionViewDirection } from "../../construction/construction-view/humanConstructionViewDirection";
 import { humanConstructionViewPoint } from "../../construction/construction-view/humanConstructionViewPoint";
 import { humanMassSourceRebase } from "../mass-source/humanMassSourceRebase";
-import { humanResultReason } from "../../result/humanResultReason";
+import { humanMassDiagnostics } from "./humanMassDiagnostics";
+import { humanMassRadialJets } from "./humanMassRadialJets";
 
 /**
  * Prepare the same original scalar/axis/parent definition without drawing a
@@ -26,11 +28,12 @@ export function humanMassPartDefine(
   input: IAutoMovieHumanMassPart.IInput,
 ): IAutoMovieHumanMassPart.IDefinition {
   const producer: string = `mass.${input.name}`;
+  const diagnostics: IAutoMovieLoftContract.IDiagnostic[] = [];
   function fail(detail: string): IAutoMovieHumanMassPart.IDefinition {
     return {
       part: null,
       view: null,
-      diagnostics: [{ producer, level: 3, contract: "mass", detail }],
+      diagnostics: [...diagnostics, { producer, level: 3, contract: "mass", detail }],
     };
   }
 
@@ -41,16 +44,19 @@ export function humanMassPartDefine(
     const host: ReturnType<IAutoMovieSolidSurface["jet"]> | undefined = input.host?.jet(input.centre[0], input.centre[1]);
     if (host === undefined)
       return fail("The mass has no actual parent world2 reader");
-    if (!host.success) return fail(humanResultReason(host));
+    diagnostics.push(...humanMassDiagnostics(producer, "parent surface", host));
+    if (!host.success) return { part: null, view: null, diagnostics };
     j = host.value;
   } else {
-    const original = AutoMovieEngineConstruction.loftViewWorldJet(
-      input.originalSource.source,
-      input.originalSource.part.axis,
-      input.centre[0],
-      input.centre[1],
-    );
-    if (!original.success) return fail(humanResultReason(original));
+    const original: ReturnType<typeof AutoMovieEngineConstruction.loftViewWorldJet> =
+      AutoMovieEngineConstruction.loftViewWorldJet(
+        input.originalSource.source,
+        input.originalSource.part.axis,
+        input.centre[0],
+        input.centre[1],
+      );
+    diagnostics.push(...humanMassDiagnostics(producer, "parent surface", original));
+    if (!original.success) return { part: null, view: null, diagnostics };
     j = original.value;
   }
   const orientation: 1 | -1 | undefined =
@@ -220,7 +226,7 @@ export function humanMassPartDefine(
   ];
   const top: number = embed + input.amplitude;
   const poleJets: NonNullable<IAutoMovieHumanSectionSource["poleJets"]> =
-    radialJets(sites, top);
+    humanMassRadialJets(sites, top);
   const definition: IAutoMovieHumanSourceDefinition =
     humanSiteDefinitionOf({
       name: input.name,
@@ -251,75 +257,13 @@ export function humanMassPartDefine(
       samples: input.samples,
       gap: input.gap,
     });
-  try {
-    const result: IAutoMovieHumanSourceDefinition =
-      input.connection === undefined
-        ? definition
-        : humanMassSourceRebase(definition, input.connection);
-    return result;
-  } catch (error: unknown) {
-    return fail(error instanceof Error ? error.message : String(error));
-  }
-}
-
-/**
- * Author C2 radial jets in the same top-root clock as the public source.
- * Embedded and wall knots have the held footprint's exact zero jets.
- * Elsewhere a knot's first derivative uses the smaller incident secant with
- * the same sign, or zero at a named extremum; second derivatives are
- * explicitly zero in this parameter. Each quintic's derivative Bernstein
- * controls have the secant's sign because both endpoint slopes are at most
- * that secant and their sum at most twice it. Thus an interval cannot add a
- * lobe beyond its named values. These are authored source conditions, not
- * replacements for unavailable parent derivatives or a pole-G2 claim.
- */
-function radialJets(
-  sites: IAutoMovieHumanSectionSite[],
-  top: number,
-): NonNullable<IAutoMovieHumanSectionSource["poleJets"]> {
-  const parameters: number[] = [
-    ...sites.map(
-      (site: IAutoMovieHumanSectionSite): number =>
-        -Math.sqrt(top - site.station),
-    ),
-    0,
-  ];
-  const span: number = -parameters[0]!;
-  const jets: NonNullable<IAutoMovieHumanSectionSite["jets"]>[] =
-    parameters.map(
-      (): NonNullable<IAutoMovieHumanSectionSite["jets"]> => [
-        { first: 0, second: 0 },
-        { first: 0, second: 0 },
-        { first: 0, second: 0 },
-        { first: 0, second: 0 },
-      ],
-    );
-  for (const quarter of [0, 1, 2, 3] as const) {
-    const values: number[] = [
-      ...sites.map(
-        (site: IAutoMovieHumanSectionSite): number => site.edges[quarter],
-      ),
-      0,
-    ];
-    const secants: number[] = values
-      .slice(1)
-      .map(
-        (value: number, index: number): number =>
-          (value - values[index]!) /
-          (parameters[index + 1]! - parameters[index]!),
-      );
-    for (let index: number = 2; index < parameters.length; index++) {
-      const before: number = secants[index - 1]!;
-      const after: number = secants[index] ?? before;
-      const first: number =
-        before * after > 0
-          ? Math.sign(before) * Math.min(Math.abs(before), Math.abs(after))
-          : 0;
-      jets[index]![quarter] = { first: first * span, second: 0 };
-    }
-  }
-  sites.forEach((site: IAutoMovieHumanSectionSite, index: number): void => {
-    site.jets = jets[index]!;
-  });
-  return { top: jets.at(-1)! };
+  diagnostics.push(...definition.diagnostics);
+  if (input.connection === undefined || definition.part === null || definition.view === null)
+    return { ...definition, diagnostics };
+  const connected: ReturnType<typeof humanMassSourceRebase> =
+    humanMassSourceRebase(definition, input.connection);
+  diagnostics.push(...humanMassDiagnostics(producer, "mass", connected));
+  return connected.success
+    ? { ...connected.value, diagnostics }
+    : { part: null, view: null, diagnostics };
 }
