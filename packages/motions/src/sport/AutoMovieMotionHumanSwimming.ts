@@ -17,8 +17,8 @@ export namespace AutoMovieMotionHumanSwimming {
    * is fixed and skill, seed and tempo leave these events unchanged.
    *
    * @param context The swimmer and selected act, with its water and duration.
-   * @returns The immersed motion on the `swim` family clock.
-   * @throws {Error} As {@link AutoMovieMotionHumanWater.prepareImmersed}.
+   * @returns The immersed motion on the `swim` family clock or findings from
+   *   {@link AutoMovieMotionHumanWater.prepareImmersed} and its phase clock.
    * @mechanics delegated
    */
   export function immersed(
@@ -45,8 +45,8 @@ export namespace AutoMovieMotionHumanSwimming {
    * action.
    *
    * @param context The swimmer, water height in metres and whole cycle count.
-   * @returns The surface stroke plan with numbered arm and kick cues.
-   * @throws {Error} On a dry entry, a hand in use, a
+   * @returns The surface stroke plan with numbered arm and kick cues or
+   *   findings for a dry entry, a hand in use, a
    *   missing water plane, an inadmissible cycle count or an effective tempo
    *   outside [1, 1].
    * @see https://doi.org/10.1055/s-2005-865658 Chollet et al. (2006), Tables 1 to 3.

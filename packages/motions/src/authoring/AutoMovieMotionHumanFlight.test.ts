@@ -1360,6 +1360,10 @@ describe("flight mat arrival", () => {
       frequency: 2.5,
       travel: 0.2,
     } as const;
+    const absentMat: IAutoMovieMotionError = readMotionFinding(
+      AutoMovieMotionHumanFlight.landOnMat(under, { ...props, mat: { ...props.mat, entity: "absent" } }),
+    );
+    assert.deepEqual([absentMat.kind, absentMat.axis], ["reach", "mat"]);
     const landing = requireMotionValue(AutoMovieMotionHumanFlight.landOnMat(under, props));
     const time: number = landing.events.find(
       (event): boolean => event.name === "touchdown",
@@ -2386,6 +2390,10 @@ describe("flight transitions", () => {
         { name: "bout", length: timing.duration, fixed: true, event: false },
       ],
     });
+    const absentBed: IAutoMovieMotionError = readMotionFinding(AutoMovieMotionHumanFlight.bounce(context, {
+      ...props, phases, start: "start", end: "end", bed: { type: "root", entity: "absent" },
+    }));
+    assert.deepEqual([absentBed.kind, absentBed.axis], ["affordance", "bed"]);
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.bounce(
       context,
       { ...props, phases, start: "start", end: "end" },

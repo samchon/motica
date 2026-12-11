@@ -180,14 +180,11 @@ export namespace AutoMovieMotionHumanFlight {
    * @param context The occurrence's context.
    * @param props The phases, the window, the take-off velocity, the flying
    *   point, gravity and the landing.
-   * @returns The part.
-   * @throws {Error} `parameter`: on `to` when it does
-   *   not come after `start` (fix: order the instants); on `gravity` when it is
-   *   negative (fix: give standard gravity or 0). `reach`: on
-   *   `land` when the flying point at `end` misses the landing's height by
-   *   more than a centimetre, with `feasible` that height (fix: size the
-   *   window from `solve`'s duration). `parameter` on `to` when an attitude
-   *   probe still exceeds the film's angular bound at the finest spacing.
+   * @returns The arc or its admitted portion with findings. A `parameter`
+   *   finding names `to` if it precedes or equals `start` or the finest
+   *   attitude samples exceed the film's angular bound. Negative gravity
+   *   identifies `gravity`. A height miss over a centimetre identifies
+   *   `land` and gives the feasible height. Use the duration from `solve`.
    */
   export function arc<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -215,13 +212,10 @@ export namespace AutoMovieMotionHumanFlight {
    *
    * @param context The occurrence's context; its body sets the mass.
    * @param props The bed, its spring and the bouncing.
-   * @returns The bout's timing, seconds from its start.
-   * @throws {Error} `parameter` on `keep` outside (0,
-   *   1], on `push` or `stiffness.linear` not positive, on `stiffness.cubic`
-   *   negative, or on `count` not a whole number of at least 1 (fix: give a
-   *   value in the stated range); `parameter` on `apex` above
-   *   `push / (1 - keep)`, with `feasible` the heights up to it (fix: lower the
-   *   apex, or raise `keep` or `push`).
+   * @returns The bout's timing in seconds from its start or a parameter
+   *   finding. The bed requires `keep` in (0, 1], positive `push` and
+   *   `stiffness.linear`, nonnegative `stiffness.cubic` and a positive whole
+   *   `count`. An `apex` above `push / (1 - keep)` reports the feasible range.
    */
   export function bounced(
     context: IAutoMovieMotionHumanActionContext,
@@ -253,10 +247,8 @@ export namespace AutoMovieMotionHumanFlight {
    *
    * @param context The occurrence's context.
    * @param props The phases, the window, the bed and the bouncing.
-   * @returns The part.
-   * @throws {Error} The parameter refusals from
-   *   `bounced`, `affordance` on an unsupported bed frame, `base` when
-   *   a foot starts above or below the bed, and `parameter` on a short `end`.
+   * @returns The bounce or any admitted motion and the findings from
+   *   `bounced`, the bed frame, the feet's starting heights or a short `end`.
    */
   export function bounce<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -283,8 +275,8 @@ export namespace AutoMovieMotionHumanFlight {
    *
    * @param context The occurrence's context; its body sets the hips.
    * @param props The anchor and the landing.
-   * @returns The swing's timing, seconds from the take-off.
-   * @throws {Error} `reach` on `landing` when the
+   * @returns The swing's timing in seconds from take-off or a `reach`
+   *   finding on `landing` when the
    *   prepared release search finds no touchdown within site tolerance, or
    *   on `anchor` when the hips start at or above it or on its vertical.
    */
@@ -313,10 +305,9 @@ export namespace AutoMovieMotionHumanFlight {
    * @param context The occurrence's context.
    * @param props The phases, the instants, the anchor, the rope and the
    *   landing.
-   * @returns The part.
-   * @throws {Error} `reach` on an unsupported rope,
-   *   missed grip, pivot or landing. `parameter` when `release` or `end`
-   *   disagrees with the measured clock.
+   * @returns The swing or any admitted motion with a `reach` finding on an
+   *   unsupported rope or missed grip, pivot or landing. A `parameter`
+   *   finding names `release` or `end` if it differs from the measured clock.
    */
   export function swing<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -347,14 +338,11 @@ export namespace AutoMovieMotionHumanFlight {
    * @param context The occurrence's context.
    * @param props The phases, the window, the drop, the stop, the braking bound
    *   and the hold.
-   * @returns The part.
-   * @throws {Error} `parameter` on `drop` not positive
-   *   or on `stop` negative (fix: give a value in range); `parameter` on `stop`
-   *   when no room is left above it after the drop, with `feasible` the stops
-   *   that leave room (fix: drop less, stop lower, or raise the body first);
-   *   `parameter` on `deceleration` when stopping within the room needs more
-   *   than the bound; `parameter` on a negative `hold` or on `end` when
-   *   the window leaves no time for the lowering.
+   * @returns The arrested drop or any admitted motion with parameter
+   *   findings. A positive `drop` must leave room above a nonnegative `stop`.
+   *   The finding gives feasible stops or identifies `deceleration` when the
+   *   required braking exceeds its bound. A negative `hold` or an `end`
+   *   that leaves no time to lower the body also yields a finding.
    */
   export function arrest<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -393,13 +381,12 @@ export namespace AutoMovieMotionHumanFlight {
    *
    * @param context The occurrence's context.
    * @param props The phases, instants, feet, velocity, depth and arms.
-   * @returns The prepared part.
-   * @throws {Error} `base` on `beneath` for a part laid
-   *   beneath the push; `base` on `entry.velocity.linear` for a two-foot push
+   * @returns The prepared push or findings. A `base` finding identifies
+   *   `beneath` for a part laid beneath the push, `entry.velocity.linear` for a two-foot push
    *   whose entry moves the root more than the film's refinement over the push,
    *   and on `entry.velocity.angular` for either push whose entry turns it more
-   *   than the film's angular refinement there, each with the rate and its bound;
-   *   for an unplanted stance, a foot not flat on the level ground support it
+   *   than the film's angular refinement there, each with the rate and its bound.
+   *   Other findings identify an unplanted stance, a foot not flat on the level ground support it
    *   bears on, a loaded opposite foot in a one-foot push, a two-foot push
    *   whose level speed's course the legs cannot span,
    *   an unordered cue, or depth, speed or clearance outside the push's range.
@@ -669,8 +656,7 @@ export namespace AutoMovieMotionHumanFlight {
    *
    * @param context The occurrence's context.
    * @param props The phases, launch, instants, landing part, surface and postures.
-   * @returns The prepared part.
-   * @throws {Error} For a launch with spin, an impulse,
+   * @returns The impact or findings for a launch with spin, an impulse,
    *   a non-foot contact, airborne shape keys, or an infeasible landing.
    */
   export function impact<Instant extends string>(
@@ -691,8 +677,7 @@ export namespace AutoMovieMotionHumanFlight {
    *
    * @param context The occurrence's context.
    * @param props The phases, seat, push and instants.
-   * @returns The prepared part.
-   * @throws {Error} For an unmatched seated support,
+   * @returns The leap or findings for an unmatched seated support,
    *   infeasible floor crossing, mismatched touchdown cue or short rise.
    */
   export function leap<Instant extends string>(
@@ -732,8 +717,7 @@ export namespace AutoMovieMotionHumanFlight {
    *
    * @param context The occurrence's context.
    * @param props The phases, anchor, cord, window and velocity.
-   * @returns The prepared part.
-   * @throws {Error} For an off-axis start or velocity,
+   * @returns The tethered motion or findings for an off-axis start or velocity,
    *   a nonpositive length or stiffness, an invalid damping ratio or a path
    *   below the scene floor.
    */

@@ -4,9 +4,7 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../internal/reference-frames/prepareHumanBeneath";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
-import { prepareCrossingClearance } from "../internal/terrain/prepareCrossingClearance";
+import { checkHumanCrossing } from "../internal/terrain/checkHumanCrossing";
 import { prepareCrossingVault } from "../internal/terrain/prepareCrossingVault";
 
 /** Prepare body motion across a named fixture. */
@@ -46,28 +44,21 @@ export namespace AutoMovieMotionHumanCrossing {
    *
    * @param context The prepared body parts and stationary props.
    * @param props The obstacles and the number of action seconds to check.
-   * @throws {Error} For an unavailable stationary shape
-   *   or a displayed body collider that enters it beyond crossing tolerance.
+   * @returns Admission or findings for unavailable stationary shapes or
+   *   displayed body colliders that enter them beyond crossing tolerance.
    */
   export function clear(
     context: IAutoMovieMotionHumanActionContext,
     props: ICrossingAdmission,
-  ): void {
-    const check: NonNullable<ReturnType<typeof prepareCrossingClearance>["value"]> =
-      requireHumanValidation(prepareCrossingClearance(context, props.obstacles));
-    const checked: ReturnType<typeof check> = check({
-      end: props.end,
-      contacts: [],
-      events: [],
-      posture: prepareHumanBeneath(context, props.end),
-    });
-    if (!checked.success) requireHumanValidation(checked);
+  ): ReturnType<typeof checkHumanCrossing> {
+    return checkHumanCrossing(context, props);
   }
 
-
   /** An obstacle reservation within the crossing's local clock. */
-  interface ICrossingAdmission {
+  export interface ICrossingAdmission {
+    /** Fixed fixture subjects whose shapes the performer must clear. */
     obstacles: readonly string[];
+    /** Last action second to check, inclusive. */
     end: number;
   }
 }
