@@ -1,8 +1,10 @@
-import { nclose } from "@automovie/config";
-import { AutoMovieEngineSwingTwistRange } from "@automovie/engine";
+import { nclose, qclose } from "@automovie/config";
+import { AutoMovieEngineKinematics, AutoMovieEngineSwingTwistRange } from "@automovie/engine";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieBone,
+  IAutoMovieJointConstraint,
   IAutoMovieMotionHumanArmClearance,
   IAutoMovieMotionHumanBody,
 } from "@automovie/interface";
@@ -17,6 +19,33 @@ import { prepareEncodeHumanArm } from "./prepareEncodeHumanArm";
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
 describe("prepareEncodeHumanArm", () => {
+  test("round-trips a shoulder whose authored reach puts forward motion on the boundary", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await BODY;
+    const limit: IAutoMovieJointConstraint =
+      AutoMovieEngineKinematics.getConstraint("rightUpperArm", null)!;
+    const restricted: IAutoMovieJointConstraint = {
+      ...limit, swingTwist: { ...limit.swingTwist!, reach: 60 },
+    };
+    const bones: IAutoMovieBone[] = structuredClone(body.skeleton.bones);
+    const upper: IAutoMovieBone = bones.find((bone: IAutoMovieBone): boolean => bone.bone === "rightUpperArm")!;
+    upper.constraint = restricted;
+    const setup: ReturnType<typeof prepareHumanArmSetup> = prepareHumanArmSetup({
+      ...body,
+      skeleton: { ...body.skeleton, bones },
+      bones: body.bones.map((bone: IAutoMovieBone | undefined): IAutoMovieBone | undefined =>
+        bone?.bone === upper.bone ? upper : bone),
+    }, "right");
+    const chart: ReturnType<typeof prepareHumanArmChart> = prepareHumanArmChart(setup);
+    const pose: ReturnType<typeof prepareReadHumanArmJointRotation> =
+      prepareReadHumanArmJointRotation(setup, upper.bone);
+    for (const flexion of [0, 45, 90, 135]) {
+      const rotation: ReturnType<typeof pose> = pose([flexion, 0, 0]);
+      const position: ReturnType<typeof chart.encode> = chart.encode(rotation);
+      assert.ok(nclose(Math.hypot(position.x, position.y), 1, 1e-6));
+      assert.ok(qclose(chart.place(position), rotation, 1e-6));
+    }
+  });
+
   test("keeps a finite planning disc from hanging through a forward reach on both shoulders", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     for (const side of ["left", "right"] as const) {
