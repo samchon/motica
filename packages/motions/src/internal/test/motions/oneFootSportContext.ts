@@ -20,8 +20,10 @@ export function oneFootSportContext<Params extends object>(
   for (const { bone, flexion, abduction, twist } of standing.entry.pose.joints)
     joints[bone] = [flexion ?? 0, abduction ?? 0, twist ?? 0];
   const free: AutoMovieHumanSide = side === "right" ? "left" : "right";
-  joints[`${free}UpperLeg`] = [30, 0, 0];
-  joints[`${free}LowerLeg`] = [75, 0, 0];
+  // The swinging leg holds its angles throughout the support knee's
+  // 70-degree compression. Drive the knee up so the sole stays off the floor.
+  joints[`${free}UpperLeg`] = [75, 0, 0];
+  joints[`${free}LowerLeg`] = [95, 0, 0];
   const bound: IAutoMovieMotionHumanActionContext<Params> = motionActionContext(body, params, {
     posture: { ...standing.entry.posture, joints, limbs: {} },
     supports: [{ part: `${side}Foot`, kind: "plant", support: { kind: "ground" } }],

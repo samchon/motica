@@ -1043,7 +1043,7 @@ describe("sport stock court receive", () => {
         }
         assert.ok(seconds === contact
             ? nclose(distance, sphere.radius, 1e-6)
-            : distance >= sphere.radius - 1e-6, `${side} hand stays clear on approach and touches at interception`);
+            : distance >= sphere.radius - 1e-6, `${side} hand at ${seconds} s has ${distance - sphere.radius} m clearance for contact at ${contact} s`);
       }
     }
 
