@@ -16,6 +16,8 @@ import { board as humanSupportFrameBoard } from "../carrier-support/human-suppor
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { walkLevelSupport } from "../walking-terrain/walkLevelSupport";
 import { walkLocomote } from "../walking-terrain/walkLocomote";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * A whole walk or run in a gait, at the level its entry stands on and carried
@@ -23,6 +25,7 @@ import { walkLocomote } from "../walking-terrain/walkLocomote";
  * @param context The occurrence, its entry and the route parameters.
  * @param props The gait and optional support.
  * @param lead The requested first swing foot.
+ * @param drill The station and beat track used to choose the drill step.
  * @returns The plan, with its foot events and contact windows.
  */
 export function planHumanGait(
@@ -31,13 +34,15 @@ export function planHumanGait(
   >,
   props: IAutoMovieMotionHumanStep.IGait<IAutoMovieMotionHumanWalkGait>,
   lead?: AutoMovieHumanSide,
+  drill?: IWalkDrill,
 ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const support: string | undefined = props.on?.prop;
-  const read = readHumanValidation(context, () => walkLevelSupport(
-    support === undefined ? context : { ...context, entry: humanSupportCarryEntry(context, support) },
-    support,
-    (given) => walkLocomote(given, props.gait, lead),
-  ));
+  const read: IAutoMovieResult<ReturnType<typeof walkLevelSupport>, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): ReturnType<typeof walkLevelSupport> => walkLevelSupport(
+      support === undefined ? context : { ...context, entry: humanSupportCarryEntry(context, support) },
+      support,
+      (given: typeof context): ReturnType<typeof walkLocomote> => walkLocomote(given, props.gait, lead, drill),
+    ));
   if (!read.success) return read;
   const planned = read.value;
   if (support === undefined) return planned;
@@ -57,6 +62,6 @@ export function planHumanGait(
         context.body.measure.hipHeight,
     ),
   );
-  if (!board.success) return { ...board, ...(planned.warnings === undefined ? {} : { warnings: planned.warnings }) };
-  return { ...planned, value: humanSupportCarryOn(context, planned.value, support) };
+  if (!board.success) return withContactWarnings(board, planned);
+  return withContactWarnings({ success: true, value: humanSupportCarryOn(context, planned.value, support) }, planned, board);
 }

@@ -14,6 +14,7 @@ import { type IWalkTempoPlan } from "./IWalkTempoPlan";
 import { retimeWalk } from "./retimeWalk";
 import { prepareUnevenness } from "./walk-clock/prepareUnevenness";
 import { walkClockEntrainment } from "./walkClockEntrainment";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
 import { walkTempo } from "./walkTempo";
 
 /**
@@ -46,9 +47,10 @@ export function walkClock(
   gait: IAutoMovieMotionHumanWalkGait,
   clock?: IWalkTempoClock | null,
   station?: IPreparedWalkStation,
+  drill?: IWalkDrill,
 ): IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError> {
   const entrained: ReturnType<typeof walkClockEntrainment> = clock === undefined
-    ? walkClockEntrainment(context, planned)
+    ? walkClockEntrainment(context, planned, drill)
     : { success: true as const, value: clock, warnings: undefined };
   const placed: IWalkTempoClock | null = entrained.value;
   const tempo: IWalkStationPlan =

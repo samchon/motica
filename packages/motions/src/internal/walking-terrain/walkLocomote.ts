@@ -23,6 +23,7 @@ import {
 import { WALK_STRIDE_RANGE } from "../gait-admission/WALK_STRIDE_RANGE";
 import { type IWalkLocomoteSwingPlaces } from "../locomotion/IWalkLocomoteSwingPlaces";
 import type { IPreparedWalkStation } from "../locomotion/IPreparedWalkStation";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
 import { type IWalkPoleCarriageHold } from "../locomotion/IWalkPoleCarriageHold";
 import { WALK_ARM_SWING_RANGE } from "../locomotion/WALK_ARM_SWING_RANGE";
 import { WALK_ELBOWS_RANGE } from "../locomotion/WALK_ELBOWS_RANGE";
@@ -70,6 +71,7 @@ import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanN
  * @param given The action's context; `pace` is read by the caller only.
  * @param gait The gait.
  * @param lead The requested first swing foot at a standing entry.
+ * @param drill Timing already resolved for a marching step.
  * @returns The plan.
  */
 export function walkLocomote(
@@ -78,9 +80,12 @@ export function walkLocomote(
   >,
   gait: IAutoMovieMotionHumanWalkGait,
   lead?: AutoMovieHumanSide,
+  drill?: IWalkDrill,
 ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   // A station is a way read from its slot; without one the context is as given.
-  const stationed: ReturnType<typeof walkStationResolve<typeof given.params>> = walkStationResolve(given);
+  const stationed: ReturnType<typeof walkStationResolve<typeof given.params>> = drill === undefined
+    ? walkStationResolve(given)
+    : { success: true, value: { context: given, station: drill.station } };
   if (!stationed.success) return stationed;
   const { context: resolved, station } = stationed.value;
   const body: IAutoMovieMotionHumanBody = resolved.body;
@@ -100,7 +105,7 @@ export function walkLocomote(
     resolved.params.avoid === undefined ? undefined : prepareHumanTravelAvoidance(resolved, speed);
   if (avoidance?.success === false) return withContactWarnings(avoidance, stationed);
   const prepare: (context: typeof resolved) => IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError, IWalkStationPlan | null> = (context: typeof resolved): IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError, IWalkStationPlan | null> =>
-    planWalk(context, gait, lead, manner, speed, station);
+    planWalk(context, gait, lead, manner, speed, station, drill);
   return withContactWarnings(avoidance?.value === undefined
     ? prepare(resolved)
     : avoidance.value.select(prepare, (plan) => ({
@@ -117,6 +122,7 @@ function planWalk(
   manner: IAutoMovieMotionManner.IModifiers,
   speed: number,
   station: IPreparedWalkStation | undefined,
+  drill: IWalkDrill | undefined,
 ): IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError, IWalkStationPlan | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const l: number = body.measure.hipHeight;
@@ -173,6 +179,7 @@ function planWalk(
         ...walkStationCadenced(context, gait, speed * share * weary, station),
       },
       lead,
+      drill,
     );
   if (!scheduled.success && scheduled.value === null)
     return { ...scheduled, value: null, warnings: [...(clear.warnings ?? []), ...(scheduled.warnings ?? [])] };
@@ -313,7 +320,7 @@ function planWalk(
   };
 
   // The steps' timing: uneven, entrained to a beat, or kept on a station (`walkClock`).
-  const timed: ReturnType<typeof walkClock> = walkClock(context, planned, gait, clock, station);
+  const timed: ReturnType<typeof walkClock> = walkClock(context, planned, gait, clock, station, drill);
   const warnings: IAutoMovieMotionError[] = [...(clear.warnings ?? []), ...(scheduled.warnings ?? []), ...(carried.warnings ?? []), ...(timed.warnings ?? [])];
   const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (scheduled.success && timed.success) return { ...timed, ...notes };

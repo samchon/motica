@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { walkCadenceStrikes } from "../walk-cadence/walkCadenceStrikes";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
 import { type IWalkTempoClock } from "./IWalkTempoClock";
 import { type IWalkTempoStrike } from "./IWalkTempoStrike";
 import { walkTempoEntrainment } from "./walkTempoEntrainment";
@@ -24,13 +25,15 @@ export function walkClockEntrainment(
     Omit<IAutoMovieMotionHumanWalkParams, "pace">
   >,
   planned: Pick<IAutoMovieMotionHumanActionPlan, "end" | "events">,
+  drill?: IWalkDrill,
 ): IAutoMovieResult<IWalkTempoClock | null, IAutoMovieMotionError> {
   if (context.params.cadence === undefined) return { success: true, value: null };
   const strikes: IWalkTempoStrike[] = walkTempoStrikes(planned);
-  const entrained = walkCadenceStrikes(
+  const entrained: ReturnType<typeof walkCadenceStrikes> = walkCadenceStrikes(
     context,
     context.params.cadence,
     strikes,
+    drill,
   );
   if (!entrained.success) return entrained;
   const times: number[] | null = entrained.value;

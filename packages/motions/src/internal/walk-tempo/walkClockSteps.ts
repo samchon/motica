@@ -14,6 +14,8 @@ import { type IWalkStepsPlanResult } from "../walk-step-schedule/IWalkStepsPlanR
 import { planWalkSteps } from "../walk-step-schedule/planWalkSteps";
 import type { IWalkClockStepsResult } from "./walk-clock-steps/IWalkClockStepsResult";
 import { walkClockEntrainment } from "./walkClockEntrainment";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Fit a designated station's film-time travel to the step events' clock.
@@ -33,6 +35,7 @@ export function walkClockSteps(
   >,
   input: IAutoMovieMotionHumanWalkSteps.IInput,
   lead?: AutoMovieHumanSide,
+  drill?: IWalkDrill,
 ): IAutoMovieResult<IWalkClockStepsResult, IAutoMovieMotionError, IWalkClockStepsResult | null> {
   const travel: IAutoMovieMotionHumanWalkSteps.IInput["travel"] =
     input.travel;
@@ -75,15 +78,17 @@ export function walkClockSteps(
   );
   if (!nominal.success) return nominal;
   let plan: IWalkStepsPlanResult = nominal.value;
+  const warnings: IAutoMovieMotionError[] = [...(nominal.warnings ?? [])];
   const opening: IWalkStepsOpening = plan.opening;
   for (;;) {
     const entrained: ReturnType<typeof walkClockEntrainment> = walkClockEntrainment(context, {
       end: plan.end,
       events: walkWindowsEvents(plan),
-    });
-    if (!entrained.success) return { ...entrained, value: { plan, clock: null } };
+    }, drill);
+    if (!entrained.success) return withContactWarnings({ ...entrained, value: { plan, clock: null } }, { warnings });
     const clock: typeof entrained.value = entrained.value;
-    if (clock === null) return { ...entrained, value: { plan, clock } };
+    if (clock === null) return withContactWarnings({ ...entrained, value: { plan, clock } }, { warnings });
+    warnings.push(...(entrained.warnings ?? []));
 
     // Footprints and pelvis both read the station in film seconds. Fit
     // again if a different strike closes the new plan. The fixed opening
@@ -101,7 +106,7 @@ export function walkClockSteps(
       undefined,
       fitStance,
     );
-    const warnings: IAutoMovieMotionError[] = [...(entrained.warnings ?? []), ...(fitted.warnings ?? [])];
+    warnings.push(...(fitted.warnings ?? []));
     if (!fitted.success)
       return { ...fitted, value: { plan, clock: null }, ...(warnings.length === 0 ? {} : { warnings }) };
     if (fitted.value.end === plan.end)
