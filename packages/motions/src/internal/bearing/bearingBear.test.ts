@@ -124,22 +124,24 @@ test("carries a hand's reach margin and recourse into its arm and refuses them w
     transform: { position: { x: shoulder.x, y: shoulder.y, z: shoulder.z + z }, rotation: AutoMovieEngineQuaternion.identity() },
   });
   const WHOLE: IAutoMovieMotionGoal.IMargin = { type: "share", share: 1 };
-  const reach = (margin: IAutoMovieMotionGoal.IMargin | undefined): number =>
-    AutoMovieMotionHumanReach.prepareMeasure(context, {
+  function reach(margin: IAutoMovieMotionGoal.IMargin | undefined): number {
+    return requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: "rightArm",
       side: "right",
       target: ahead(0.3),
       ...(margin === undefined ? {} : { margin }),
-    })(0).reach;
+    })(0)).reach;
+  }
   // A surface straight ahead, between the default margin's reach and the whole arm's.
   const target: IAutoMovieMotionFrameTarget = ahead((reach(undefined) + reach(WHOLE)) / 2);
-  const slack = (margin: IAutoMovieMotionGoal.IMargin | undefined): number =>
-    AutoMovieMotionHumanReach.prepareMeasure(context, {
+  function slack(margin: IAutoMovieMotionGoal.IMargin | undefined): number {
+    return requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: "rightArm",
       side: "right",
       target,
       ...(margin === undefined ? {} : { margin }),
-    })(0).slack;
+    })(0)).slack;
+  }
   assert.ok(slack(undefined) < 0 && slack(WHOLE) > 0, "the surface lies past the default margin and within the arm");
   const hand = { type: "hand", side: "right" } as const;
   const bear = (more: Pick<IAutoMovieMotionHumanBearing.IBear, "margin" | "recourse">) => () =>

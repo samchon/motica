@@ -1,5 +1,6 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
@@ -143,20 +144,25 @@ function raise(
     drop: number,
   ): IAutoMovieMotionHumanEffectorGoal =>
     selfActionGoal(context, side, place, raised.surface, drop);
-  const travel: number = Math.max(
-    ...sides.map(
-      (side: AutoMovieHumanSide): number =>
-        AutoMovieMotionHumanReach.prepareMeasure(context, {
-          limb: `${side}Arm`,
-          side,
-          target: goal(side, raised.place, 0).target,
-          effector: { type: "hand", side, surface: raised.surface },
-        })(0).travel,
-    ),
-  );
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  let travel: number = 0;
+  for (const side of sides) {
+    const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
+      AutoMovieMotionHumanReach.prepareMeasure(context, {
+        limb: `${side}Arm`,
+        side,
+        target: goal(side, raised.place, 0).target,
+        effector: { type: "hand", side, surface: raised.surface },
+      })(0);
+    warnings.push(...(measured.warnings ?? []));
+    if (measured.success) travel = Math.max(travel, measured.value.travel);
+    else errors.push(...measured.errors);
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
   const travelled: ReturnType<typeof AutoMovieMotionHumanVariation.transport> =
     AutoMovieMotionHumanVariation.transport(context, { distance: travel, target: 0 });
-  if (!travelled.success) return travelled;
+  if (!travelled.success) return withContactWarnings(travelled, { warnings });
   const rise: IAutoMovieMotionHumanVariation.IAccurate = travelled.value;
   // A yawn's stretch rises and comes down languidly, each over a share of the
   // yawn unless the skill's transport is longer, and holds for the rest.
@@ -208,7 +214,7 @@ function raise(
         ],
       },
     );
-  if (!timed.success) return withContactWarnings(timed, travelled);
+  if (!timed.success) return withContactWarnings(timed, { warnings }, travelled);
   const phases: IAutoMovieMotionHumanPhases<RaiseInstant> = timed.value;
   const drop: number = 0.2 * motionManner(context, p.manner).extent;
   const arm = (
@@ -280,5 +286,5 @@ function raise(
         },
       },
     ],
-  }), travelled, timed);
+  }), { warnings }, travelled, timed);
 }

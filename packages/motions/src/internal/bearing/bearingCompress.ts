@@ -22,6 +22,7 @@ import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHum
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { prepareHumanTrackBase } from "../prepared-tracks/prepareHumanTrackBase";
 import { readHumanBodySurfaceFrame } from "../reference-frames/readHumanBodySurfaceFrame";
@@ -72,20 +73,21 @@ export function bearingCompress<Instant extends string>(
   if (!window.success) return window;
   const influence: IAutoMovieMotionInfluence = window.value;
   const start: number = influence.start;
-  const contact: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(
-    context,
-    (): IAutoMovieRigidTransform => AutoMovieMotionHumanFrame.prepareAt(context, { target: props.by })(start),
-    start,
-  );
+  const contact: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.by })(start);
   if (!contact.success)
-    return {
+    return withContactWarnings({
       ...contact,
       errors: contact.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
         error.kind === "participant" || error.kind === "affordance"
           ? { ...error, axis: "by", path: "by", source: error }
           : error,
       ),
-    };
+    }, window);
+  const warnings: IAutoMovieMotionError[] = [
+    ...(window.warnings ?? []),
+    ...(contact.warnings ?? []),
+  ];
 
   const site: IAutoMovieMotionFrameTargetSite | null = siteOf(props.site);
   const own: IAutoMovieHumanoidSurfaces.IFrame | undefined =
@@ -100,18 +102,17 @@ export function bearingCompress<Instant extends string>(
     point = { ...own.point };
     inward = AutoMovieEngineVector3.scale(own.normal, -1);
   } else {
-    const pressed: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(
-      context,
-      (): IAutoMovieRigidTransform => AutoMovieMotionHumanFrame.prepareAt(context, { target: props.site })(start),
-      start,
-    );
-    if (!pressed.success) return pressed;
-    const carried: IAutoMovieRigidTransform =
+    const pressed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, { target: props.site })(start);
+    if (!pressed.success) return withContactWarnings(pressed, { warnings });
+    const carried: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
       AutoMovieMotionHumanFrame.prepareAt(context, {
         target: { type: "link", link: bone },
       })(start);
+    if (!carried.success) return withContactWarnings(carried, { warnings }, pressed);
+    warnings.push(...(pressed.warnings ?? []), ...(carried.warnings ?? []));
     const local: IAutoMovieRigidTransform =
-      AutoMovieEngineRigidTransform.prepareRelative(carried)(pressed.value);
+      AutoMovieEngineRigidTransform.prepareRelative(carried.value)(pressed.value);
     point = local.position;
     inward = AutoMovieEngineQuaternion.rotateVector(local.rotation, {
       x: 0,
@@ -138,5 +139,5 @@ export function bearingCompress<Instant extends string>(
     inputs: [{ name: input, target: props.by }],
     defaults: [limit.use],
   });
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, { warnings });
 }
