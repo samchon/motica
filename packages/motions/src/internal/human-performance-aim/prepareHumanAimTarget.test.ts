@@ -141,6 +141,32 @@ test("places a declared prop site and names missing targets precisely", async ()
   near(actual.normal, { x: 0, y: 1, z: 0 });
 });
 
+test("an independent prop aim reads no performer bones, even with a named actor", async (): Promise<void> => {
+  const prop: ReturnType<typeof AutoMovieMotionHumanObject.prop> = AutoMovieMotionHumanObject.prop(
+    "rail",
+    { affordances: [testAffordance("eye", "socket", { x: 0, y: 0.5, z: 0 })] },
+    { at: { x: 1, y: 0, z: 2 }, yaw: 0 },
+  );
+  const { state, context }: standingPerformanceState.IResult = await standingPerformanceState([prop]);
+  let requests: number = 0;
+  const own: IAutoMovieMotionHumanPerformanceAim.IOwn = {
+    subject: context.subject, body: context.body,
+    range: 1, heights: { low: 0.5, middle: 1, high: 1.5 },
+    prepareBones: (): ReturnType<IAutoMovieMotionHumanPerformanceAim.IOwn["prepareBones"]> => {
+      ++requests;
+      return (): never => {
+        throw new Error("An independent rail has no carrier");
+      };
+    },
+  };
+  const read: ReturnType<typeof prepareHumanAimTarget> = prepareHumanAimTarget(
+    state, { kind: "prop", subject: prop.subject, point: "eye" }, own,
+  );
+  for (const time of [1, 0, 1])
+    near(requireMotionValue(read(time, context.entry.posture)).point, { x: 1, y: 0.5, z: 2 });
+  assert.equal(requests, 0);
+});
+
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   for (const axis of ["x", "y", "z"] as const)
     assert.ok(Math.abs(actual[axis] - expected[axis]) < 1e-12, axis);
