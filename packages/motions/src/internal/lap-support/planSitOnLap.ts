@@ -39,7 +39,7 @@ import { bears } from "./bears";
 import { prepareLap } from "./prepareLap";
 import { preparePlaced } from "./preparePlaced";
 import { admitLapSupport } from "./admitLapSupport";
-import { readHumanMeetingLinkPartner } from "../meeting-contacts/readHumanMeetingLinkPartner";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
@@ -65,7 +65,8 @@ export function planSitOnLap(
     context.offset,
   );
   if (!other.success) return other;
-  const found: ReturnType<typeof readHumanMeetingLinkPartner> = readHumanMeetingLinkPartner(context, p.partner);
+  const found: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, p.partner, 0);
   if (!found.success) return {
     ...found,
     errors: found.errors.map((error: typeof found.errors[number]): typeof error =>
