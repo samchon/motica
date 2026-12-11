@@ -14,6 +14,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareExternalHumanFrame } from "./prepareExternalHumanFrame";
+import { prepareHumanReferenceFace } from "./prepareHumanReferenceFace";
 import { prepareHumanReferenceDistance } from "./prepareHumanReferenceDistance";
 import { prepareHumanReferenceLevel } from "./prepareHumanReferenceLevel";
 
@@ -63,6 +64,37 @@ const fixture = humanFixtureBody("m-average").then(
     },
   }),
 );
+
+for (const [target, kind, time] of [
+  [{ type: "place", name: "lap", entity: "absent" }, "participant", 2.5],
+  [{ type: "worn", prop: "absent" }, "affordance", 2.5],
+  [{ type: "held", prop: "absent" }, "affordance", 2],
+  [{ type: "ring", of: { type: "site", entity: "absent", site: "rim" }, share: 0.25 }, "affordance", 2.5],
+] as const)
+  test(`reports a missing ${target.type} subject at the required film second`, async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext((await fixture).body, {}, {
+      offset: 2,
+      holds: { right: "absent" },
+    });
+    const frame: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, target);
+    const result: ReturnType<typeof frame.at> = frame.at(0.5);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]!.kind, kind);
+    assert.equal(result.errors[0]!.value, "absent");
+    assert.equal(result.errors[0]!.location?.filmTime, time);
+  });
+
+test("a missing surface provider reports the prop at the observation second", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext((await fixture).body, {}, { offset: 2 });
+  const read: ReturnType<typeof prepareHumanReferenceFace> =
+    prepareHumanReferenceFace(context, { prop: "absent", site: "surface" });
+  const result: ReturnType<typeof read> = read(0.5);
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.value, "absent");
+  assert.equal(result.errors[0]!.location?.filmTime, 2.5);
+});
 
 test("a broken performer registry cannot resolve a matching prop instead", async (): Promise<void> => {
   const failure: RangeError = new RangeError("damaged performer index");
