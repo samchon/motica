@@ -12,6 +12,7 @@ import type {
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 import type { IAtContext } from "./IAtContext";
 import type { IBoardContext } from "./IBoardContext";
@@ -99,6 +100,39 @@ describe("entered", () => {
 });
 
 describe("prepareAt", () => {
+  for (const retained of [false, true])
+    test(`reports an adjacent deck sample with ${retained ? "a retained frame" : "no frame"}`, (): void => {
+      const h: number = AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep();
+      const finding: IAutoMovieMotionError = toHumanMotionError({
+        kind: "affordance", axis: "deck", value: "cart",
+        reason: "the deck cannot follow the cart",
+        fix: "keep the deck attached",
+      }, 1 + h, { x: 1 + h, y: 0, z: 0 });
+      const context: IAtContext = {
+        ...cart().context,
+        prop: (): ReturnType<IAtContext["prop"]> => ({
+          frame: (): never => { throw new Error("the prop origin cannot stand in for the deck"); },
+          prepareSite: (): ReturnType<NonNullable<ReturnType<IAtContext["prop"]>["prepareSite"]>> =>
+            (t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> => {
+              const value: IAutoMovieRigidTransform = { position: { x: t, y: 0, z: 0 }, rotation: LEVEL };
+              return t === 1 + h
+                ? { success: false, value: retained ? value : null, errors: [finding] }
+                : { success: true, value, warnings: [{ ...finding, severity: "warning", location: { filmTime: t } }] };
+            },
+        }),
+      };
+      const read: ReturnType<typeof prepareAt> = prepareAt(context, { kind: "prop", subject: "cart", point: "deck" });
+      const result: ReturnType<typeof read> = read(1);
+      assert.equal(result.success, false);
+      assert.deepEqual(result.errors, [finding]);
+      assert.deepEqual(result.warnings?.map((warning: IAutoMovieMotionError): number | undefined =>
+        warning.location.filmTime), [1, 1 - h]);
+      if (retained) {
+        assert.ok(result.value);
+        assert.ok(Math.abs(result.value.velocity.x - 1) < 1e-9);
+      } else assert.equal(result.value, null);
+    });
+
   /** A cart accelerating from rest along +X at 2 m/s², counting its frame reads. */
   function cart(): { context: IAtContext; reads: { prop: number; frame: number; site: number } } {
     const reads = { prop: 0, frame: 0, site: 0 };
