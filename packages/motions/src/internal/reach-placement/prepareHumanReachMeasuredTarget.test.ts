@@ -16,6 +16,43 @@ import { ORIGIN } from "../reference-frames/ORIGIN";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
+test("aligned wrist measurement uses one external site through every lean trial", async (): Promise<void> => {
+  type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
+  const entry: IAutoMovieMotionHumanActionContext = motionActionContext(
+    await humanFixtureBody("m-average"), {}, { offset: 2 },
+  );
+  const destination: IAutoMovieRigidTransform = {
+    ...ORIGIN, position: { x: 0.2, y: 1.2, z: 1.8 },
+  };
+  const times: number[] = [];
+  const warning: IAutoMovieMotionError = toHumanMotionError({
+    kind: "reach", axis: "rail", value: "handle",
+    reason: "the handle is near its stop", fix: "move the stop",
+  }, 2.5, undefined, "warning");
+  const prop: IAutoMovieMotionHumanPropReader = {
+    prop: { subject: "rail", frame: ORIGIN, points: {} },
+    frame: (): IAutoMovieRigidTransform => ORIGIN,
+    prepareSite: (): SiteReader => (film: number): ReturnType<SiteReader> => {
+      times.push(film);
+      return { success: true, value: destination, warnings: [warning] };
+    },
+  };
+  const measure: ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasureFrame> =
+    AutoMovieMotionHumanReach.prepareMeasureFrame({
+      ...entry, prop: (): IAutoMovieMotionHumanPropReader => prop,
+    }, {
+      limb: "rightArm", side: "right", align: "contact",
+      target: { type: "site", entity: "rail", site: "handle" },
+      effector: { type: "hand", side: "right", surface: "palm" },
+    });
+  const result: ReturnType<typeof measure> = measure(0.5);
+  assert.equal(result.success, true);
+  assert.deepEqual(result.value.frame, destination);
+  assert.ok(result.value.measured.slack < 0 && result.value.measured.lean > 0);
+  assert.deepEqual(result.warnings, [warning]);
+  assert.deepEqual(times, [2.5]);
+});
+
 test("a reach retains a delayed support's warnings and refuses its missing velocity sample", async (): Promise<void> => {
   const entry: IAutoMovieMotionHumanActionContext = motionActionContext(
     await humanFixtureBody("m-average"), {}, { offset: 2 },
