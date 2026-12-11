@@ -23,6 +23,7 @@ import { prepareHumanBalanceShift } from "./prepareHumanBalanceShift";
 import { prepareSameStanding } from "./prepareSameStanding";
 import { samePoint } from "./samePoint";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /*
@@ -237,9 +238,10 @@ export function prepareHumanLeanInto(
               posture,
               props.wristAt(posture, ratio, weight === 0 ? undefined : t),
             );
-            if (!admitted.success)
-              throw new Error("The admitted stroke left its prepared lean range during playback.");
-            return placed(tip(posture, weight * admitted.value));
+            // The raw writer follows a borrowed target even when it changes
+            // after preparation. Preserve its reach finding at this boundary.
+            const angle: number = requireHumanValidation(admitted);
+            return placed(tip(posture, weight * angle));
           },
         };
       },
