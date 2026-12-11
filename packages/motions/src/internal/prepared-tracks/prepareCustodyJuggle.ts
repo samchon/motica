@@ -32,7 +32,6 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import { prepareRotation } from "../hand-placement/human-hand/prepareRotation";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import { portableHumanPropSphere } from "../prop-contact/portableHumanPropSphere";
@@ -104,11 +103,16 @@ export function prepareCustodyJuggle<Instant extends string>(
   const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
   type HandFrame = (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
   const tracks: IAutoMovieMotionHumanPreparedLimb[] = [];
-  const readers: ReturnType<typeof readHumanValidation<Record<AutoMovieHumanSide, HandFrame>>> =
-    readHumanValidation(context, (): Record<AutoMovieHumanSide, HandFrame> => ({ left: prepareHandRead("left"), right: prepareHandRead("right") }));
-  if (!readers.success) return decline(readers);
-  warnings.push(...(readers.warnings ?? []));
-  const displayed: typeof readers.value = readers.value;
+  const left: ReturnType<typeof prepareHandRead> = prepareHandRead("left");
+  const right: ReturnType<typeof prepareHandRead> = prepareHandRead("right");
+  warnings.push(...(left.warnings ?? []), ...(right.warnings ?? []));
+  if (!left.success || !right.success) return {
+    success: false,
+    value: null,
+    errors: [...(left.success ? [] : left.errors), ...(right.success ? [] : right.errors)],
+    warnings,
+  };
+  const displayed: Record<AutoMovieHumanSide, HandFrame> = { left: left.value, right: right.value };
   const balls: (IBall | undefined)[] = props.props.map(() => undefined);
   const events: IAutoMovieMotionEvent[] = [];
   const launches: IAutoMovieMotionPropLaunch[] = [];
@@ -234,21 +238,33 @@ export function prepareCustodyJuggle<Instant extends string>(
   });
   return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 
-  function prepareHandRead(side: AutoMovieHumanSide): HandFrame {
-    const wrist = prepareHumanPostureLinkFrame(body, `${side}Hand`);
+  function prepareHandRead(
+    side: AutoMovieHumanSide,
+  ): IAutoMovieResult<HandFrame, IAutoMovieMotionError, null> {
+    const wrist: ReturnType<typeof prepareHumanPostureLinkFrame> =
+      prepareHumanPostureLinkFrame(body, `${side}Hand`);
     const keys: IHumanBeneathLimbKey[] = hands[side].keys;
-    if (keys.length === 1) return (t: number): ReturnType<HandFrame> => {
-      const posed: ReturnType<typeof beneath> = beneath(t);
-      return posed.success ? { ...posed, value: wrist(posed.value) } : posed;
+    if (keys.length === 1) return {
+      success: true,
+      value: (t: number): ReturnType<HandFrame> => {
+        const posed: ReturnType<typeof beneath> = beneath(t);
+        return posed.success ? { ...posed, value: wrist(posed.value) } : posed;
+      },
     };
-    const track: IAutoMovieMotionHumanPreparedLimb = prepareHumanBeneathLimbTrack(context, {
-      limb: `${side}Arm`, start: 0, end, command: "Custody.juggle",
-    })(keys.sort((a, b) => a.time - b.time));
-    tracks.push(track);
-    const lay = prepareLayPreparedLimb(body, track);
-    return (t: number): ReturnType<HandFrame> => {
-      const posed: ReturnType<typeof beneath> = beneath(t);
-      return posed.success ? { ...posed, value: wrist(lay(t, [], posed.value)) } : posed;
+    const fitted: ReturnType<ReturnType<typeof prepareHumanBeneathLimbTrack>> =
+      prepareHumanBeneathLimbTrack(context, {
+        limb: `${side}Arm`, start: 0, end, command: "Custody.juggle",
+      })(keys.sort((a: IHumanBeneathLimbKey, b: IHumanBeneathLimbKey): number => a.time - b.time));
+    if (!fitted.success) return fitted;
+    tracks.push(fitted.value);
+    const lay: ReturnType<typeof prepareLayPreparedLimb> =
+      prepareLayPreparedLimb(body, fitted.value);
+    return {
+      ...fitted,
+      value: (t: number): ReturnType<HandFrame> => {
+        const posed: ReturnType<typeof beneath> = beneath(t);
+        return posed.success ? { ...posed, value: wrist(lay(t, [], posed.value)) } : posed;
+      },
     };
   }
 

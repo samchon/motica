@@ -440,21 +440,25 @@ export function plan(
   else {
     const period: ReturnType<typeof humanTimingSeconds> =
       humanTimingSeconds(HUMAN_TOUCH_FORM_FORMS[row.kind].period);
-    if (!period.success) return period;
+    if (!period.success) return withContactWarnings(period, { warnings });
+    warnings.push(...(period.warnings ?? []));
     strokeSeconds = count * prepareHumanTouchFormPeriod(body, row.kind)(period.value);
   }
   const support: boolean =
     kept !== null && p.prop !== undefined && p.other !== undefined;
   // Present the held tool before the support starts. The extra hold
   // interval lets the support withdraw before the holding arm returns.
-  const timed: IAutoMovieMotionClock = motionMannerTime(
-    motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
       prepare: approach,
       ...(support ? { delay: transport } : {}),
       attack: strokeSeconds,
       hold: hold + (support ? transport : 0),
       retract,
-    }),
+    }, context.offset);
+  if (!phrase.success) return withContactWarnings(phrase, { warnings });
+  warnings.push(...(phrase.warnings ?? []));
+  const timed: IAutoMovieMotionClock = motionMannerTime(
+    phrase.value,
     modifiers,
     authoredStroke === undefined
       ? {}

@@ -217,16 +217,15 @@ function prepare(
     before!.use,
     after!.use,
   ];
-  const clock: IAutoMovieMotionClock = motionMannerTime(
-    motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
       prepare: reach,
       delay: before!.value,
       attack: operating,
       hold: after!.value,
       retract: reach,
-    }),
-    modifiers,
-  );
+    }, context.offset);
+  if (!phrase.success) return withContactWarnings(phrase, route, styled, aimed, drive, hinged, timed);
+  const clock: IAutoMovieMotionClock = motionMannerTime(phrase.value, modifiers);
   const end: number = clock.end;
   const base: IAutoMovieMotionHumanActionPlan = humanBaseUnder(context, end);
   const preparedHand: ReturnType<typeof operateHand> = operateHand(context, {
@@ -237,7 +236,7 @@ function prepare(
     inserted,
     upright: HUMAN_OPERATE_UPRIGHT,
   });
-  if (!preparedHand.success) return withContactWarnings(preparedHand, route, styled, aimed, drive, hinged, timed);
+  if (!preparedHand.success) return withContactWarnings(preparedHand, route, styled, aimed, drive, hinged, timed, phrase);
   const hand: typeof preparedHand.value = preparedHand.value;
   const target: typeof hand.target = hand.target;
 
@@ -295,7 +294,7 @@ function prepare(
       ? lean.pitch(standing, progress(sample), sample)
       : lean.pitch(standing, sample);
     if (!pitched.success)
-      return withContactWarnings(pitched, route, styled, aimed, drive, hinged, timed, preparedHand, { warnings: pitchWarnings });
+      return withContactWarnings(pitched, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
     pitchWarnings.push(...(pitched.warnings ?? []));
     const needed: number = pitched.value;
     if (!grounded && needed > 1e-6)
@@ -307,7 +306,7 @@ function prepare(
         feasible: { kind: "range", minimum: 0, maximum: 0, unit: "deg" },
         reason: `${context.subject}: the ${mechanism.kind} needs a lean of ${needed.toFixed(1)} degrees to reach, and the action it is performed over keeps the trunk for itself`,
         fix: "operate it as an action of its own, or bring the body nearer first",
-      }, context.offset), route, styled, aimed, drive, hinged, timed, preparedHand, { warnings: pitchWarnings });
+      }, context.offset), route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
   }
   const window: IAutoMovieMotionHumanBalance.Window = humanPhysicsPrepare(
     context.params,
@@ -364,7 +363,7 @@ function prepare(
   const composed: ReturnType<typeof composeMotionHumanAction> = compose(
     humanArmPhraseStroke(stroke),
   );
-  if (!composed.success) return withContactWarnings(composed, route, styled, aimed, drive, hinged, timed, preparedHand, { warnings: pitchWarnings });
+  if (!composed.success) return withContactWarnings(composed, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
   const declared: Pick<
     IAutoMovieMotionHumanActionPlan, "balanceWindow" | "variations" | "drives"
   > = {
@@ -387,5 +386,5 @@ function prepare(
           }),
         }),
   };
-  return withContactWarnings({ ...composed, value }, route, styled, aimed, drive, hinged, timed, preparedHand, { warnings: pitchWarnings });
+  return withContactWarnings({ ...composed, value }, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
 }

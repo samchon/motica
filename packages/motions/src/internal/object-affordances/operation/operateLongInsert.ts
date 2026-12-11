@@ -287,7 +287,7 @@ export function operateLongInsert(
   const reaching: number = aimed(
     AutoMovieEngineVector3.distance(entrySocket, presentation.point),
   );
-  const clock: IAutoMovieMotionClock = motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
     prepare: (opening?.end ?? 0) + reaching,
     delay: HUMAN_TIMING_PAUSES.brief,
     attack: planned.reduce(
@@ -296,7 +296,10 @@ export function operateLongInsert(
     ),
     hold: HUMAN_TIMING_PAUSES.brief,
     retract: reaching,
-  });
+  }, context.offset);
+  warnings.push(...(phrase.warnings ?? []));
+  if (!phrase.success) return { ...phrase, value: opening ?? null, warnings };
+  const clock: IAutoMovieMotionClock = phrase.value;
   const end: number = clock.end;
   // One record per segment, timed, with the differences its easing carries.
   const timed: ITimed[] = [];
