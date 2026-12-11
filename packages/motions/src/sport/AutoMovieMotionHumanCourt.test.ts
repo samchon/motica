@@ -17,6 +17,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanPlaying,
@@ -395,7 +396,8 @@ describe("sport court chest pass template plan", () => {
           display(
             posture(
               t,
-              inputs.map(({ read, delay }) => read(t - delay)),
+              inputs.map(({ read, delay }: (typeof inputs)[number]): IAutoMovieMotionFrameSample =>
+                requireMotionValue(read(t - delay))),
               undefined,
               context.entry.posture,
             ),

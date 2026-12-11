@@ -15,6 +15,7 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionError,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
@@ -916,7 +917,8 @@ describe("meeting link", () => {
       function read(t: number): IAutoMovieMotionHumanPosture {
         return sample(
           t,
-          inputs.map((frame) => frame(t)),
+          inputs.map((frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+            requireMotionValue(frame(t))),
           undefined,
           entry.entry.posture,
         );
@@ -1380,7 +1382,8 @@ describe("meeting link two hands", () => {
     for (const t of [0.6, 0, 0.2, phases.end, 0.6]) {
       const shown: IAutoMovieMotionHumanPosture = read(
         t,
-        frames.map((frame) => frame(t)),
+        frames.map((frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(frame(t))),
         undefined,
         context.entry.posture,
       );
@@ -1730,7 +1733,8 @@ describe("meeting mixed rig link", () => {
     return (time: number): IAutoMovieMotionHumanPosture =>
       read(
         time,
-        inputs.map((sample) => sample(time)),
+        inputs.map((sample: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(sample(time))),
         undefined,
         context.entry.posture,
       );
