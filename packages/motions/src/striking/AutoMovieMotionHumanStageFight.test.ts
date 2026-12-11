@@ -129,10 +129,12 @@ async function propCueFixture(): Promise<IPropCueFixture> {
     props: [prop],
     holds: { right: prop.subject },
   });
-  const local: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareRelative(entry, {
-    target: { type: "root", entity: prop.subject },
-    in: { type: "root" },
-  })(0);
+  const local: IAutoMovieRigidTransform = requireMotionValue(
+    AutoMovieMotionHumanFrame.prepareRelative(entry, {
+      target: { type: "root", entity: prop.subject },
+      in: { type: "root" },
+    })(0),
+  );
   return {
     body,
     prop,

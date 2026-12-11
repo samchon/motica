@@ -11,6 +11,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionHumanPosture,
   IAutoMoviePose,
@@ -117,7 +118,11 @@ test("The free thumb follows a held screen across both text dwells", async () =>
   }));
   function readScreen(t: number): IAutoMovieRigidTransform {
     const at: IAutoMoviePose = show(read(
-      t, inputs.map(({ sample, delay }) => sample(t - delay)), undefined, posture,
+      t,
+      inputs.map((input: (typeof inputs)[number]): IAutoMovieMotionFrameSample =>
+        requireMotionValue(input.sample(t - input.delay))),
+      undefined,
+      posture,
     ));
     const held: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(frame(at, "leftHand"))(heldOffset);
     const screen: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(held)(local);
