@@ -4781,9 +4781,9 @@ describe("base log roll", () => {
       limbs: {},
       joints: {},
     };
-    const height = AutoMovieMotionHumanPose.prepareRest(standing, {
+    const height: number = requireMotionValue(AutoMovieMotionHumanPose.prepareRest(standing, {
       support: { type: "surface", under: origin },
-    })(supine);
+    }))(supine);
     const context = motionActionContext(
       body,
       {},
@@ -5214,9 +5214,9 @@ describe("base neutral", () => {
       pitch: -90,
       limbs: {},
     };
-    const height = AutoMovieMotionHumanPose.prepareRest(standing, {
+    const height: number = requireMotionValue(AutoMovieMotionHumanPose.prepareRest(standing, {
       support: { type: "world", transform: { position: ZERO, rotation: IDENTITY } },
-    })(back);
+    }))(back);
     const posture = { ...back, root: { ...ZERO, y: height } };
     const body = standing.body;
     const lying = motionActionContext(
