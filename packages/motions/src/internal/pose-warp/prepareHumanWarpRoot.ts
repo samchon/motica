@@ -120,7 +120,10 @@ function plan<Instant extends string>(
     props.target,
   )(beneath).atResult;
   const targetAtLanding: ReturnType<typeof target> = target(landTime);
-  if (!targetAtLanding.success) return targetAtLanding;
+  if (!targetAtLanding.success) return point?.warnings === undefined ? targetAtLanding : {
+    ...targetAtLanding,
+    warnings: [...point.warnings, ...(targetAtLanding.warnings ?? [])],
+  };
   const displacement: ReturnType<
     typeof AutoMovieEngineMotionWarp.prepareDisplacement
   > = AutoMovieEngineMotionWarp.prepareDisplacement(mask, pivoted);
@@ -191,7 +194,7 @@ function plan<Instant extends string>(
       requiredTimes: [
         landTime,
         ...placed.times(start),
-        ...held.flatMap(({ start, end }) => [start, end]),
+        ...held.flatMap(({ start, end }: IHeldLimb): number[] => [start, end]),
       ],
       evaluate(t: number): IAutoMovieResult<IPrepareHumanAdaptiveKnotsPoint<ICarriedSample>, IAutoMovieMotionError, null> {
         const aim: ReturnType<typeof target> = t >= landTime ? targetAtLanding : target(t);
@@ -261,7 +264,7 @@ function plan<Instant extends string>(
       ({ time }: ICarriedKey): boolean =>
         time >= heldLimb.start && time <= heldLimb.end,
     );
-    const { lower, effector } = chains[index]!;
+    const { lower, effector }: IAutoMoviePlantChain = chains[index]!;
     const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       start: Math.max(start, heldLimb.start),
       end: Math.min(end, heldLimb.end),
@@ -272,7 +275,7 @@ function plan<Instant extends string>(
           { type, time, carry, placed }: ICarriedKey,
           i: number,
         ): IHumanLimbKey => {
-          const { pose, bones } = placed!;
+          const { pose, bones }: NonNullable<ICarriedKey["placed"]> = placed!;
           const joint: IAutoMovieResolvedBone =
             bones[AutoMovieEngineBoneIndex[effector]]!;
           const bend: IAutoMovieResolvedBone =

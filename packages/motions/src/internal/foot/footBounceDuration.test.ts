@@ -1,22 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { footBounceDuration } from "./footBounceDuration";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("footBounceDuration", (): void => {
-  const refusedOn = (count: number, rate: number): string | undefined => {
-    try {
-      footBounceDuration(count, rate);
-      return undefined;
-    } catch (error: unknown) {
-      assert.ok(isHumanMotionAbort(error));
-      return error.axis;
-    }
-  };
+  function refusedOn(count: number, rate: number): string {
+    return readMotionFinding(footBounceDuration(count, rate)).axis;
+  }
 
   test("lasts the beats over the rate", (): void => {
-    assert.equal(footBounceDuration(4, 2), 2);
-    assert.equal(footBounceDuration(3, 4), 0.75);
+    assert.equal(requireMotionValue(footBounceDuration(4, 2)), 2);
+    assert.equal(requireMotionValue(footBounceDuration(3, 4)), 0.75);
   });
 
   test("refuses a count that is not a positive whole number", (): void => {

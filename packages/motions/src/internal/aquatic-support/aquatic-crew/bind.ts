@@ -36,8 +36,8 @@ export function bind(
       reason: "a small-craft action must use the performance's moving hull",
       fix: "supply the subject id of the supporting hull",
     }]);
-  const carrier: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, id);
-  if (carrier === undefined)
+  const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, id);
+  if (reader === undefined)
     return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "support",
@@ -45,6 +45,7 @@ export function bind(
       reason: "the supporting hull is absent from the performance",
       fix: "name a hull registered in the performance",
     }]);
+  const carrier: IAutoMovieMotionHumanPropReader = reader;
   const origin: IAutoMovieRigidTransform = carrier.frame(start);
   const entered: Readonly<Record<string, number>> | undefined =
     carrier.state?.(start);

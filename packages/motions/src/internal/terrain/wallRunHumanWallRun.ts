@@ -265,7 +265,10 @@ export function wallRunHumanWallRun(
   const hanging: ReturnType<typeof AutoMovieMotionHumanBase.hang> = AutoMovieMotionHumanBase.hang(context, { phases, stances });
   if (!hanging.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: hanging,
+    base: located.length === 0 ? hanging : {
+      ...hanging,
+      warnings: [...located, ...(hanging.warnings ?? [])],
+    },
     parts: [],
   });
   const base: IAutoMovieMotionHumanPreparedPart = hanging.value;

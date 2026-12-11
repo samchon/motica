@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanFallPart } from "../prepared-tracks/prepareHumanFallPart";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { IPreparedFallAt } from "./IPreparedFallAt";
 import { prepareFallAt } from "./prepareFallAt";
@@ -27,7 +28,7 @@ export function flightFall<Instant extends string>(
     readFallClock(context, props, start);
   if (!clock.success) return clock;
   const fall: ReturnType<typeof prepareFallAt> = prepareFallAt(context, props, start);
-  if (!fall.success && fall.value === null) return { ...fall, value: null };
+  if (fall.value === null) return noHumanMotionValue(fall);
   const { entry, path }: IPreparedFallAt = fall.value;
   const placed: ReturnType<typeof prepareHumanFallPart<Instant>> = prepareHumanFallPart(
     context.body.measure.stature,

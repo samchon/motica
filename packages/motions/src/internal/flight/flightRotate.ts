@@ -11,6 +11,7 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import type { IFlightRotationTurn } from "../airborne-motion/IFlightRotationTurn";
 import type { IFlightRotationWindow } from "../airborne-motion/IFlightRotationWindow";
 import { prepareHumanFlightRotation } from "../airborne-motion/prepareHumanFlightRotation";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /**
@@ -35,7 +36,7 @@ export function flightRotate<Instant extends string>(
   const { start, end }: IFlightRotationWindow = clock.value;
   const rotation: ReturnType<typeof prepareHumanFlightRotation> =
     prepareHumanFlightRotation(context, props, clock.value);
-  if (!rotation.success && rotation.value === null) return { ...rotation, value: null };
+  if (rotation.value === null) return noHumanMotionValue(rotation);
   const turn: IFlightRotationTurn = rotation.value;
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: [{

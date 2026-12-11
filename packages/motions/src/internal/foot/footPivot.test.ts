@@ -22,7 +22,8 @@ import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanP
 import { humanFootHeadingPitch } from "../foot-support/humanFootHeadingPitch";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { footPivot } from "./footPivot";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 interface IFootFrame {
   point: IAutoMovieVector3;
@@ -71,7 +72,7 @@ const act = (
     AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
-      parts,
+      parts: parts.map((part: ReturnType<typeof footPivot>): NonNullable<typeof part.value> => requireMotionValue(part)),
     }),
   );
   return (time) => read(time, [], undefined, context.entry.posture);
@@ -112,17 +113,13 @@ void describe("footPivot", () => {
 
   test("admits a yaw up to the hip's twist and refuses one past it with that range", () => {
     const twist = AutoMovieMotionHumanLimits.of(context).joints.leftUpperLeg!.twist;
-    assert.doesNotThrow(() => footPivot(context, pivot("left", twist.maximum)));
-    assert.throws(
-      () => footPivot(context, pivot("left", twist.maximum + 1e-6)),
-      (error: unknown) => {
-        assert.ok(isHumanMotionAbort(error));
-        assert.deepEqual([error.kind, error.axis], ["parameter", "yaw"]);
-        assert.ok(error.feasible?.kind === "range");
-        assert.deepEqual([error.feasible.minimum, error.feasible.maximum], [twist.minimum, twist.maximum]);
-        return true;
-      },
+    requireMotionValue(footPivot(context, pivot("left", twist.maximum)));
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      footPivot(context, pivot("left", twist.maximum + 1e-6)),
     );
+    assert.deepEqual([error.kind, error.axis], ["parameter", "yaw"]);
+    assert.ok(error.feasible?.kind === "range");
+    assert.deepEqual([error.feasible.minimum, error.feasible.maximum], [twist.minimum, twist.maximum]);
   });
 
   test("raises the heel over the ball with the turn and undoes both by back", () => {
@@ -156,18 +153,13 @@ void describe("footPivot", () => {
 
   test("refuses a heel rise past the ankle's plantar flexion or about the heel", () => {
     const flexion = AutoMovieMotionHumanLimits.of(context).joints.leftFoot!.flexion;
-    assert.doesNotThrow(() => footPivot(context, { ...pivot("left", 10), heel: -flexion.minimum }));
+    requireMotionValue(footPivot(context, { ...pivot("left", 10), heel: -flexion.minimum }));
     for (const props of [
       { ...pivot("left", 10), heel: -flexion.minimum + 1e-6 },
       { ...pivot("left", 10), point: "heel" as const, heel: 5 },
-    ])
-      assert.throws(
-        () => footPivot(context, props),
-        (error: unknown) => {
-          assert.ok(isHumanMotionAbort(error));
-          assert.deepEqual([error.kind, error.axis], ["parameter", "heel"]);
-          return true;
-        },
-      );
+    ]) {
+      const error: ReturnType<typeof readMotionFinding> = readMotionFinding(footPivot(context, props));
+      assert.deepEqual([error.kind, error.axis], ["parameter", "heel"]);
+    }
   });
 });

@@ -12,11 +12,10 @@ export function prepareHumanReachPartnerClearance(
   partner: IAutoMovieMotionHumanPerformerReader,
   region: IAutoMovieMotionTargetPerson["region"],
 ): (t: number) => ReturnType<ReturnType<ReturnType<typeof prepareTouchPartnerRest>>> {
-  const { bones } = partner.body.colliders;
-  const read: ReturnType<typeof partner.prepareBones> = partner.prepareBones(bones);
+  const read: ReturnType<typeof partner.prepareBones> = partner.prepareBones(partner.body.colliders.bones);
   const place: ReturnType<typeof prepareTouchPartnerRest> = prepareTouchPartnerRest(
     partner.body,
-    bones,
+    partner.body.colliders.bones,
     region,
     context.body.measure.hand,
   );

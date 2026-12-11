@@ -119,7 +119,7 @@ export function prepareFixedHumanReachLower(
     );
     const neutral: ReturnType<typeof angles> = angles(0, 0, context.offset + time);
     if (!neutral.success) return neutral;
-    const { hipRange, dorsiflexion } = neutral.value;
+    const { hipRange, dorsiflexion }: typeof neutral.value = neutral.value;
     const joints = AutoMovieMotionHumanLimits.of(context).joints;
     const kneeLimit = Math.min(
       hipRange + dorsiflexion,

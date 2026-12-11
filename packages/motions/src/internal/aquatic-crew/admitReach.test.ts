@@ -71,8 +71,6 @@ describe("admitReach", () => {
       leftBlade: "sBladeL",
       rightBlade: "sBladeR",
     };
-    const reachable = frameAt();
-
     const failures = admitReach(
       station,
       frameAt({

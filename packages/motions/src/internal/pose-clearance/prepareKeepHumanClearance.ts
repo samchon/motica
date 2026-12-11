@@ -95,7 +95,7 @@ export function prepareKeepHumanClearance<Instant extends string>(
       ...measured,
       prepared,
       place: prepareHumanChainPlace(context.body, prepared),
-      reach: prepareFirstHumanBinding(() =>
+      reach: prepareFirstHumanBinding((): ReturnType<typeof AutoMovieEngineMotionChain.prepareReach> =>
         AutoMovieEngineMotionChain.prepareReach({
           chain: prepared.links,
           point: measured.profile[0]!.offset,

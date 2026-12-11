@@ -10,6 +10,8 @@ import type {
   IAutoMovieRigidTransform,
   IAutoMovieResult,
 } from "@automovie/interface";
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -20,8 +22,9 @@ export function waterEntrySupport(
   support: IAutoMovieMotionHumanFlight.IWaterEntry["support"],
 ): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   if (support.kind === "ground") return { success: true, value: support.height ?? 0 };
-  const admitted: IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPerformanceAim.IResult => {
+  let admitted: IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;
+  try {
+    admitted = readHumanValidation(context, (): IAutoMovieMotionHumanPerformanceAim.IResult => {
       if (support.point === undefined) {
         const frame: IAutoMovieRigidTransform = context
           .prop(support.subject)
@@ -41,7 +44,25 @@ export function waterEntrySupport(
         point: support.point,
       })(context.offset);
     });
-  if (!admitted.success) return admitted;
+  } catch (error: unknown) {
+    if (!isHumanMissing(error, "prop", support.subject)) throw error;
+    return humanValidationFailure(context, [{
+      kind: "affordance",
+      axis: "support",
+      value: support.subject,
+      feasible: error.feasible,
+      reason: error.reason,
+      fix: error.fix,
+    }], 0, context.entry.posture.root);
+  }
+  if (!admitted.success) return {
+    ...admitted,
+    errors: admitted.errors.map((finding: IAutoMovieMotionError): IAutoMovieMotionError =>
+      finding.kind === "affordance" && finding.axis === "target"
+        ? { ...finding, path: "support", axis: "support" }
+        : finding,
+    ),
+  };
   const surface: IAutoMovieMotionHumanPerformanceAim.IResult = admitted.value;
   if (
     surface.normal.y <

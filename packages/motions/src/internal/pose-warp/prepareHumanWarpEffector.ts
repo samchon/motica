@@ -386,7 +386,7 @@ function plan<Instant extends string>(
     }], t, desired);
   }
 
-  const certified: { track?: IAutoMovieMotionHumanPreparedLimb } = {};
+  let certified: IAutoMovieMotionHumanPreparedLimb | undefined;
   const placed: ReturnType<typeof placeHumanFittedKeys<IHumanLimbKey>> = placeHumanFittedKeys<IHumanLimbKey>({
     type: "checked",
     times: [...new Set([start, landTime, end, ...(beneath?.track?.position.times ?? [])])]
@@ -413,7 +413,7 @@ function plan<Instant extends string>(
         ...(context.work === undefined ? {} : { work: context.work }),
       });
       if (!track.success) return track;
-      certified.track = track.value;
+      certified = track.value;
       const lay: ReturnType<typeof prepareLayPreparedLimb> =
         prepareLayPreparedLimb(body, input === undefined ? track.value : { ...track.value, source: 0 });
       function deviation(t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> {
@@ -449,12 +449,15 @@ function plan<Instant extends string>(
       location: { ...finding.location, subject: context.subject, filmTime: context.offset + finding.value },
     };
   }
-  if (!placed.success && placed.value === null) return {
-    ...noHumanMotionValue(placed),
-    errors: placed.errors.map(locate),
-    ...(warnings.length === 0 ? {} : { warnings }),
-  };
-  const track: IAutoMovieMotionHumanPreparedLimb | undefined = certified.track;
+  if (placed.value === null) {
+    const failure: ReturnType<typeof noHumanMotionValue> = noHumanMotionValue(placed);
+    return {
+      ...failure,
+      errors: failure.errors.map(locate),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+  }
+  const track: IAutoMovieMotionHumanPreparedLimb | undefined = certified;
   const last: number = placed.value.times.at(-1)!;
   if (track === undefined || track.end !== last)
     throw new Error("The certified effector path must carry its fitted limb track.");

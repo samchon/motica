@@ -38,7 +38,7 @@ export function prepareHumanKeptReach(
   );
   const keep: ReturnType<typeof prepareHumanClearanceSubjectsKeeper> =
     prepareHumanClearanceSubjectsKeeper(context, props.keep);
-  const { onPartner } = props.keep;
+  const { onPartner }: IKeptReach["keep"] = props.keep;
   const performer: IAutoMovieMotionHumanPerformerReader | undefined =
     onPartner === undefined ? undefined : humanClearanceSubjectsPerformerOf(context, onPartner.subject);
   if (onPartner !== undefined && (performer === undefined || performer.body.colliders.segments.length === 0))
@@ -113,8 +113,8 @@ export function prepareHumanKeptReach(
       });
       if (overlap.length === 0) break;
       const worst = overlap.reduce((a, b) => a.depth >= b.depth ? a : b);
-      if (attempt === 2)
-        return refuseHumanMotion({
+      if (attempt === 2) {
+        const failed: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
           kind: "reach",
           axis: "region",
           value: worst.depth,
@@ -127,6 +127,8 @@ export function prepareHumanKeptReach(
           reason: `the displayed arm overlaps the partner by ${(worst.depth * 1000).toFixed(1)} mm at ${worst.time.toFixed(3)} s`,
           fix: "stage the body nearer the touched side or allow more room for the arm",
         }, context.offset + worst.time);
+        return warnings.length === 0 ? failed : { ...failed, warnings };
+      }
       refined = {
         ...refined,
         knots: [...new Set([...(refined.knots ?? []), ...overlap.map(({ time }) => time)])],

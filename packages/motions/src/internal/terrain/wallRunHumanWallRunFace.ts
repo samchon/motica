@@ -64,7 +64,10 @@ export function wallRunHumanWallRunFace(
     context,
     { target: site },
   )(0);
-  if (!placed.success) return placed;
+  if (!placed.success) return world.warnings === undefined ? placed : {
+    ...placed,
+    warnings: [...world.warnings, ...(placed.warnings ?? [])],
+  };
   const frame: IAutoMovieRigidTransform = placed.value;
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     frame.rotation,

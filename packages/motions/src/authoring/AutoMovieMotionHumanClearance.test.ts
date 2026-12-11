@@ -441,7 +441,7 @@ describe("clearance query", () => {
     }
     assert.equal(bindings, 4, "only failed bindings are retried");
     const ball: IAutoMovieMotionHumanPropReader = base.prop("ball");
-    const live: ReturnType<typeof measure> = AutoMovieMotionHumanClearance.prepareQuery({
+    const live: typeof measure = AutoMovieMotionHumanClearance.prepareQuery({
       ...base,
       offset: 2,
       prop: (): IAutoMovieMotionHumanPropReader => ({
@@ -490,11 +490,11 @@ describe("walk arm swing clearance", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const walk = motionActionContext(body, { to: { x: 0, y: 0, z: 1.5 } });
     function prepareWalk(value: number): ReturnType<typeof AutoMovieMotionHumanGait.walk> {
-      const override = AutoMovieMotionHumanDefaults.override(walk, {
+      const override: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanDefaults.override(walk, {
         overrides: [
           { key: "clearance.armSwing", value, citation: "walk fixture" },
         ],
-      });
+      }));
       return AutoMovieMotionHumanGait.walk({
         ...AutoMovieMotionHumanAuthoring.over(walk, [override]),
         params: walk.params,

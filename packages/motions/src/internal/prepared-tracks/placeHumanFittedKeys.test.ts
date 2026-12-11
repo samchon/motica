@@ -66,7 +66,7 @@ test("returns the last fitted interval when a later key cannot be fitted", () =>
   assert.deepEqual(fitted, [0, 1, 2]);
 });
 
-test("retains only verified intervals before a failed path observation", () => {
+test("retains only verified intervals before a failed path observation", (): void => {
   const denied: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
     kind: "participant", axis: "target", value: "partner",
     reason: "the target leaves the scene", fix: "shorten the path",
