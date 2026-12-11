@@ -17,6 +17,7 @@ import { humanLoftMeshSampled } from "../../loft-sampling/loft-mesh/humanLoftMes
 import { humanNeckSurfaceSamplingSection } from "../../neck/neck-surface-sampling/humanNeckSurfaceSamplingSection";
 import { humanBodyRootsNormal } from "../../root-attachment/body-roots/humanBodyRootsNormal";
 import { humanBodyRootsTrim } from "../../root-attachment/body-roots/humanBodyRootsTrim";
+import { humanTrunkNeckSeatLayer } from "../../trunk/trunk-neck-seat/humanTrunkNeckSeatLayer";
 import { humanBodySurfaceLoft } from "../body-surface-loft/humanBodySurfaceLoft";
 import { humanBodySurfaceReadRingVertices } from "./humanBodySurfaceReadRingVertices";
 
@@ -166,7 +167,7 @@ test("a neck section needs both the display ring and the dense perimeter", (): v
   assert.equal(result.value, null);
 });
 
-test("a stale retained frame refuses the normal after the skin samples succeed", (): void => {
+function staleFrame(): IAutoMovieHumanSurfaceContext {
   const context: IAutoMovieHumanSurfaceContext = surface(missing, (): boolean => false, 0);
   const chain: IAutoMovieLoftChain = context.chains.get("rim")!;
   const frame: IAutoMovieLoftSectionFrame = {
@@ -178,12 +179,39 @@ test("a stale retained frame refuses the normal after the skin samples succeed",
     frame,
     jet: null,
   };
+  return context;
+}
+
+test("a stale retained frame refuses the normal after the skin samples succeed", (): void => {
+  const chain: IAutoMovieLoftChain = staleFrame().chains.get("rim")!;
   const result: ReturnType<typeof humanBodyRootsNormal> = humanBodyRootsNormal(chain, 0.5, 0);
   assert.ok(!result.success);
   assert.equal(result.errors[0]!.path, "$input.frameSource");
   assert.equal(result.errors[0]!.value, 0);
   assert.deepEqual(result.warnings?.at(-1), { ...near, value: [0.5, 0] });
   assert.equal(result.value, null);
+});
+
+test("a stale neck station cannot supply a boundary layer", (): void => {
+  const chain: IAutoMovieLoftChain = staleFrame().chains.get("rim")!;
+  const result: ReturnType<typeof humanTrunkNeckSeatLayer> = humanTrunkNeckSeatLayer(chain);
+  assert.ok(!result.success);
+  assert.equal(result.errors[0]!.path, "$input.frameSource");
+  assert.equal(result.errors[0]!.value, 0);
+  assert.equal(result.value, null);
+});
+
+test("a missing pole axis cannot leave an open loft after the section reads", (): void => {
+  const context: IAutoMovieHumanSurfaceContext = staleFrame();
+  const result: ReturnType<typeof humanBodySurfaceLoft> =
+    humanBodySurfaceLoft(context, context.chains.get("rim")!, new Map());
+  assert.ok(!result.success);
+  assert.equal(result.errors[0]!.path, "$input.frameSource");
+  assert.equal(result.errors[0]!.value, 0);
+  assert.ok(result.warnings?.length);
+  assert.deepEqual(context.coordinates, []);
+  assert.deepEqual(context.mesh.positions, []);
+  assert.deepEqual(context.mesh.indices, []);
 });
 
 test("a grid stops before the missing row and retains its completed bands", (): void => {
