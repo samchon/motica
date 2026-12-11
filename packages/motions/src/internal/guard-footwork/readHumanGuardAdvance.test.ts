@@ -1,3 +1,5 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IHumanReachMeasuredResult } from "../reach-placement/IHumanReachMeasuredResult";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose } from "@automovie/config";
@@ -19,18 +21,18 @@ describe("readHumanGuardAdvance", () => {
     const context = motionActionContext(body, {});
     const effector = { type: "hand" as const, side: "right" as const, surface: "fist" as const };
 
-    const near: IAutoMovieVector3 = readHumanGuardAdvance(context, {
+    const near: IAutoMovieVector3 = requireMotionValue(readHumanGuardAdvance(context, {
       side: "right",
       effector,
       target: at({ x: 0, y: 1.35, z: 0.35 }),
-    });
+    }));
     assert.deepEqual(near, { x: 0, y: 0, z: 0 });
 
-    const far: IAutoMovieVector3 = readHumanGuardAdvance(context, {
+    const far: IAutoMovieVector3 = requireMotionValue(readHumanGuardAdvance(context, {
       side: "right",
       effector,
       target: at({ x: 3, y: 1.35, z: 4 }),
-    });
+    }));
     assert.equal(far.y, 0);
     assert.ok(far.x > 0 && far.z > 0);
     // Direction matches horizontal ray (3, 0, 4) -> x / z = 3 / 4.
@@ -46,7 +48,7 @@ describe("readHumanGuardAdvance", () => {
       side: "right",
       surface: "fist",
     };
-    const measure = prepareHumanReachMeasuredTarget(context, {
+    const measure: ReturnType<typeof prepareHumanReachMeasuredTarget> = prepareHumanReachMeasuredTarget(context, {
       limb: "rightArm",
       side: "right",
       effector,
@@ -55,7 +57,7 @@ describe("readHumanGuardAdvance", () => {
     // A world target lays its wrist at a fixed offset from its point, read
     // once, so a point is chosen whose wrist lies 40 mm past the reach,
     // raised a third of the way above the shoulder's level.
-    const probe = measure(at({ x: 0, y: 0, z: 0 }))(0);
+    const probe: IHumanReachMeasuredResult = requireMotionValue(measure(at({ x: 0, y: 0, z: 0 }))(0));
     const offset: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
       probe.end,
       probe.frame.position,
@@ -68,14 +70,14 @@ describe("readHumanGuardAdvance", () => {
       ),
       offset,
     );
-    const judged = measure(at(point))(0);
+    const judged: IHumanReachMeasuredResult = requireMotionValue(measure(at(point))(0));
     assert.ok(nclose(judged.measured.distance, judged.measured.reach + 0.04, 1e-9));
 
-    const travel: IAutoMovieVector3 = readHumanGuardAdvance(context, {
+    const travel: IAutoMovieVector3 = requireMotionValue(readHumanGuardAdvance(context, {
       side: "right",
       effector,
       target: at(point),
-    });
+    }));
     assert.equal(travel.y, 0);
     assert.ok(travel.z > 0);
     // A level step by the straight-line lack alone leaves the raised wrist
@@ -98,18 +100,18 @@ describe("readHumanGuardAdvance", () => {
     const context = motionActionContext(body, {});
     const effector: IAutoMovieMotionHumanEffector = { type: "knee", side: "right" };
     const thigh: number = context.body.measure.thigh;
-    const hip: IAutoMovieVector3 = prepareHumanReachMeasuredTarget(context, {
+    const hip: IAutoMovieVector3 = requireMotionValue(prepareHumanReachMeasuredTarget(context, {
       limb: "rightLeg",
       side: "right",
       effector,
-    })(at({ x: 0, y: 0, z: 0 }))(0).root;
+    })(at({ x: 0, y: 0, z: 0 }))(0)).root;
     for (const share of [0.9, 1.1]) {
       const point: IAutoMovieVector3 = { x: hip.x, y: hip.y, z: hip.z + share * thigh };
-      const travel: IAutoMovieVector3 = readHumanGuardAdvance(context, {
+      const travel: IAutoMovieVector3 = requireMotionValue(readHumanGuardAdvance(context, {
         side: "right",
         effector,
         target: at(point),
-      });
+      }));
       assert.ok(share < 1 ? travel.z < 0 : travel.z > 0);
       assert.ok(
         nclose(

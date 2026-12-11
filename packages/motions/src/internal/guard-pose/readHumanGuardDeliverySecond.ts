@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionEvent,
@@ -16,7 +18,7 @@ import { readHumanGuardStance } from "./readHumanGuardStance";
 export function readHumanGuardDeliverySecond(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanGuard.IDelivery,
-): number {
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const from: IAutoMovieMotionHumanEntryState.IFrom | undefined =
     context.entry.from;
   if (from !== undefined && from.family === props.family) {
@@ -25,24 +27,32 @@ export function readHumanGuardDeliverySecond(
         (event: IAutoMovieMotionEvent): boolean =>
           event.name === props.contact,
       )?.time ?? from.share * from.motion.end;
-    return Math.max(
+    const value: number = Math.max(
       props.least,
       AutoMovieMotionHumanVariation.quantity(context, {
         range: props.same ? props.intervals.same : props.intervals.alternating,
       }).value - Math.max(0, from.share * from.motion.end - contact),
     );
+    return { success: true, value };
   }
-  function way(side: AutoMovieHumanSide): number {
+  function way(side: AutoMovieHumanSide): ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> {
     return AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: `${side}Arm`,
       side,
       target: props.target,
       effector: { type: "hand", side, surface: "fist" },
-    })(0).distance;
+    })(0);
   }
-  const rear: number = way(readHumanGuardStance(context).rear);
+  const side: AutoMovieHumanSide = readHumanGuardStance(context).rear;
+  const rear: ReturnType<typeof way> = way(side);
+  if (!rear.success) return rear;
   const lone: number = AutoMovieMotionHumanVariation.quantity(context, {
     range: props.lone,
   }).value;
-  return rear > 0 ? (lone * way(props.side)) / rear : lone;
+  if (rear.value.distance <= 0 || side === props.side) return { ...rear, value: lone };
+  const active: ReturnType<typeof way> = way(props.side);
+  if (!active.success) return withContactWarnings(active, rear);
+  return withContactWarnings({
+    ...active, value: (lone * active.value.distance) / rear.value.distance,
+  }, rear);
 }

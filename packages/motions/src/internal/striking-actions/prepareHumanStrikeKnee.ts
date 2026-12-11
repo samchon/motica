@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTarget,
@@ -85,9 +86,8 @@ export function prepareHumanStrikeKnee(
     delivery,
     [0.6, 0.4],
   );
-  const phases: IAutoMovieMotionHumanPhases<
-    "lift" | "drive" | "impact" | "start" | "end" | "launch" | "recovered"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"lift" | "drive" | "impact" | "start" | "end" | "launch" | "recovered", "launch" | "recovered">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
     ...(p.manner === undefined ? {} : { manner: p.manner }),
     phases: [
       { name: "lift", length: lift, event: false },
@@ -99,16 +99,20 @@ export function prepareHumanStrikeKnee(
     ],
     names: { start: "launch", end: "recovered" },
   });
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"lift" | "drive" | "impact" | "start" | "end" | "launch" | "recovered"> = clock.value;
   // The knee lies a thigh's length from its hip: from beyond that the stance
   // steps in by what the thigh lacks before the knee drives, as a stepping
   // punch does by what the arm lacks, and from nearer it steps back. The foot
   // farther along the travel moves first: the lead stepping in, the rear
   // stepping back.
-  const travel: IAutoMovieVector3 = AutoMovieMotionHumanGuard.advance(context, {
+  const advance: ReturnType<typeof AutoMovieMotionHumanGuard.advance> | undefined = AutoMovieMotionHumanGuard.advance(context, {
     side,
     effector: { type: "knee", side },
     target,
   });
+  if (advance?.success === false) return withContactWarnings(advance, clock);
+  const travel: IAutoMovieVector3 = advance?.value ?? { x: 0, y: 0, z: 0 };
   const steps: boolean = travel.x !== 0 || travel.z !== 0;
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(
     context,
@@ -120,15 +124,19 @@ export function prepareHumanStrikeKnee(
       })
     : undefined;
   if (step?.success === false)
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [step] });
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [step] }), clock, advance);
   const body: readonly IAutoMovieMotionHumanPreparedPart[] = step === undefined ? [] : [step.value];
   // The step closes at most a stance length; the hips drive in over the lead
   // foot by what the knee still lacks at the contact on the stepped body,
   // and the contact's tolerance, as the trunk leans back from the target.
-  const lacking: number = -AutoMovieMotionHumanReach.prepareMeasure(
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(
     AutoMovieMotionHumanAuthoring.over(context, [base, ...body]),
     { limb: `${side}Leg`, side, target, effector: { type: "knee", side } },
-  )(phases.time("impact")).slack;
+  )(phases.time("impact"));
+  if (!measured.success) return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases, base, parts: [...(step === undefined ? [] : [step]), measured],
+  }), clock, advance);
+  const lacking: number = -measured.value.slack;
   const thrust: number =
     lacking > 0
       ? lacking +
@@ -151,10 +159,10 @@ export function prepareHumanStrikeKnee(
       fall: AutoMovieMotionHumanPhases.span(phases, "impact", "end"),
     },
   );
-  if (!lean.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [...(step === undefined ? [] : [step]), lean] });
+  if (!lean.success) return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [...(step === undefined ? [] : [step]), lean] }), clock, advance, measured);
   const over: IAutoMovieMotionHumanActionContext =
     AutoMovieMotionHumanAuthoring.over(context, [base, ...body, lean.value]);
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // The knee recoils while the opponent's next strike is read: a defence
     // takes over from the impact.
     interrupts: defineHumanCuts({
@@ -234,5 +242,5 @@ export function prepareHumanStrikeKnee(
           ]),
     ],
     decisive: "impact",
-  });
+  }), clock, advance, measured);
 }

@@ -4,7 +4,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGuard,
   IAutoMovieMotionHumanStep,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import {
@@ -231,12 +230,12 @@ export namespace AutoMovieMotionHumanGuard {
    * @param context The occurrence's context, whose entry names the strike
    *   before this one.
    * @param props The hand, the target, the ranges and the least time.
-   * @returns Seconds.
+   * @returns Seconds or findings from the measured target.
    */
   export function delivery(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanGuard.IDelivery,
-  ): number {
+  ): ReturnType<typeof readHumanGuardDeliverySecond> {
     return readHumanGuardDeliverySecond(context, props);
   }
 
@@ -253,19 +252,19 @@ export namespace AutoMovieMotionHumanGuard {
    * either way.
    *
    * Use it as the travel of `AutoMovieMotionHumanStep.shuffle`, which lands a
-   * foot the entry left in the air even for no travel. No refusal. Skill and
+   * foot the entry left in the air even for no travel. Skill and
    * seed change nothing here.
    *
    * Source: the stepping jab of the IBA coaching manual, pp. 36 to 39.
    *
    * @param context The occurrence's context, whose entry stands the feet.
    * @param props The hand, its surface and the target.
-   * @returns The level travel, world metres.
+   * @returns Level travel in metres or findings from the measured target.
    */
   export function advance(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanGuard.IAdvance,
-  ): IAutoMovieVector3 {
+  ): ReturnType<typeof readHumanGuardAdvance> {
     return readHumanGuardAdvance(context, props);
   }
 }

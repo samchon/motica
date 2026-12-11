@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
@@ -32,13 +33,13 @@ import { readHumanReachDistalShare } from "../reach-placement/readHumanReachDist
 export function readHumanGuardAdvance(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanGuard.IAdvance,
-): IAutoMovieVector3 {
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   const leg: boolean =
     props.effector.type === "foot" ||
     props.effector.type === "knee" ||
     props.effector.type === "shin";
   const share: number | undefined = readHumanReachDistalShare(props.effector);
-  const judged: IHumanReachMeasuredResult = prepareHumanReachMeasuredTarget(
+  const measured: IAutoMovieResult<IHumanReachMeasuredResult, IAutoMovieMotionError, null> = prepareHumanReachMeasuredTarget(
     context,
     {
       limb: leg ? `${props.side}Leg` : `${props.side}Arm`,
@@ -47,6 +48,8 @@ export function readHumanGuardAdvance(
       align: "contact",
     },
   )(props.target)(0);
+  if (!measured.success) return measured;
+  const judged: IHumanReachMeasuredResult = measured.value;
   const toward: IAutoMovieVector3 = AutoMovieEngineVector3.horizontal(
     AutoMovieEngineVector3.subtract(
       judged.frame.position,
@@ -54,7 +57,7 @@ export function readHumanGuardAdvance(
     ),
   );
   const apart: number = AutoMovieEngineVector3.length(toward);
-  if (apart === 0) return { x: 0, y: 0, z: 0 };
+  if (apart === 0) return { ...measured, value: { x: 0, y: 0, z: 0 } };
   const h: IAutoMovieVector3 = AutoMovieEngineVector3.scale(toward, 1 / apart);
   const v: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     judged.end,
@@ -66,7 +69,7 @@ export function readHumanGuardAdvance(
     share === undefined
       ? Math.min(judged.measured.reach, chord(context, leg, props.flexion ?? 0))
       : judged.measured.reach;
-  if (share !== 0 && square <= reach * reach) return { x: 0, y: 0, z: 0 };
+  if (share !== 0 && square <= reach * reach) return { ...measured, value: { x: 0, y: 0, z: 0 } };
   const discriminant: number = along * along - square + reach * reach;
   const root: number = discriminant < 0 ? 0 : Math.sqrt(discriminant);
   const travel: number =
@@ -74,10 +77,11 @@ export function readHumanGuardAdvance(
       ? along - root
       : along + root;
   const longest: number = readHumanGuardStance(context).length;
-  return AutoMovieEngineVector3.scale(
+  const value: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
     h,
     Math.max(-longest, Math.min(longest, travel)),
   );
+  return { ...measured, value };
 }
 
 /**
