@@ -3913,11 +3913,9 @@ describe("custody strike", () => {
       ...context,
       prop: (): IAutoMovieMotionHumanPropReader => ({
         ...context.prop(ball.subject),
-        flightApproach: (t, before): IAutoMovieMotionHumanPropReader.IFlightApproach => ({
-          launch,
-          frame: sample(t),
-          before: sample(before),
-          sample,
+        flightApproach: (t: number, before: number): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> => ({
+          success: true,
+          value: { launch, frame: sample(t), before: sample(before), sample },
         }),
       }),
     };
@@ -3929,6 +3927,31 @@ describe("custody strike", () => {
       prepare({ type: "deflect", restitution: 0.6 }),
     );
     assert.ok(absent?.kind === "reach" && absent.axis === "time", "a deflection needs an incoming flight");
+
+    const blocked: IAutoMovieMotionError = {
+      domain: "motion", kind: "reach", severity: "error", axis: "flight", path: "ball.flight",
+      performer: context.subject, act: "serve", instance: 1, value: "ball", feasible: null,
+      expected: "an uninterrupted flight", reason: "the ball hit the net",
+      fix: "clear the net before deflecting the ball", location: { filmTime: 2.25 },
+    };
+    const warning: IAutoMovieMotionError = {
+      ...blocked, severity: "warning", reason: "the ball grazed the post", location: { filmTime: 2.125 },
+    };
+    const declined: ReturnType<typeof prepare> = prepare(
+      { type: "deflect", restitution: 0.6 },
+      {
+        ...context,
+        prop: (): IAutoMovieMotionHumanPropReader => ({
+          ...context.prop(ball.subject),
+          flightApproach: (): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> =>
+            ({ success: false, value: null, errors: [blocked], warnings: [warning] }),
+        }),
+      },
+    );
+    assert.ok(!declined.success);
+    assert.equal(declined.value, null);
+    assert.deepEqual(declined.errors, [blocked]);
+    assert.deepEqual(declined.warnings, [warning]);
   });
 });
 

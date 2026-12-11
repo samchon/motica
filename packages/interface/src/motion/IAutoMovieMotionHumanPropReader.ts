@@ -106,12 +106,13 @@ export interface IAutoMovieMotionHumanPropReader {
    * @param before An earlier film second on the same launch to read for its
    *   approach.
    * @returns The launch identity and both world frames, if this flight owns
-   *   both samples.
+   *   both samples. An absent approach is a successful empty read. A refused
+   *   sweep cannot certify contact, even when its prefix remains visible.
    */
   flightApproach?(
     t: number,
     before: number,
-  ): IAutoMovieMotionHumanPropReader.IFlightApproach | undefined;
+  ): IAutoMovieResult<IAutoMovieMotionHumanPropReader.IFlightApproach | undefined, IAutoMovieMotionError, null>;
 
   /**
    * The prop socket currently carrying this prop, if a socket is its displayed

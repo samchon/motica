@@ -16,6 +16,7 @@ import type {
 
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { UP } from "../reference-frames/UP";
 import { prepareCustodyImpactFrame } from "./prepareCustodyImpactFrame";
 
@@ -45,16 +46,18 @@ export function prepareCustodyStrikeRebound(
   );
   if (!admitted.success) return admitted;
   const span: number = Math.min(film / 2, 1e-4);
-  const approach: IAutoMovieMotionHumanPropReader.IFlightApproach | undefined =
+  const read: ReturnType<NonNullable<typeof reader.flightApproach>> | undefined =
     span > 0 ? reader.flightApproach?.(film, film - span) : undefined;
+  if (read?.success === false) return withContactWarnings(read, admitted);
+  const approach: IAutoMovieMotionHumanPropReader.IFlightApproach | undefined = read?.value;
   if (approach === undefined)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "time",
       value: time,
       reason: "the prop has no incoming flight at the strike",
       fix: "place the strike while an earlier launch is still in flight",
-    }, film);
+    }, film), admitted, read);
   const velocity: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
     AutoMovieEngineVector3.subtract(
       approach.frame.position,
@@ -64,7 +67,7 @@ export function prepareCustodyStrikeRebound(
   );
   const contact: ReturnType<typeof prepareCustodyImpactFrame> =
     prepareCustodyImpactFrame(context, effector, time, hand);
-  if (!contact.success) return contact;
+  if (!contact.success) return withContactWarnings(contact, admitted, read);
   const impact: IAutoMovieRigidTransform = contact.value;
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     impact.rotation,
@@ -72,13 +75,13 @@ export function prepareCustodyStrikeRebound(
   );
   const toward: number = AutoMovieEngineVector3.dot(velocity, normal);
   if (toward >= 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "effector",
       value: effector.type,
       reason: "the prop is not traveling into the effector's outward face",
       fix: "face the effector's contact surface into the incoming flight",
-    }, film, impact.position);
+    }, film, impact.position), admitted, read, contact);
   // Bullet btSequentialImpulseConstraintSolver::restitutionCurve (d3afe761)
   // reverses the incoming normal speed and scales that component by restitution.
   const value: IRebound = {
@@ -90,7 +93,7 @@ export function prepareCustodyStrikeRebound(
       -(1 + restitution) * toward,
     ),
   };
-  return { ...contact, value };
+  return withContactWarnings({ ...contact, value }, admitted, read);
 }
 
 interface IRebound {

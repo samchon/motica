@@ -114,12 +114,11 @@ export function HumanPerformancePlaceProp(
     // leaves them out of the colliders from launch through interception.
     const caught: readonly AutoMovieHumanSide[] =
       catching?.prop === subject ? catching.hands : [];
-    const ordinaryApproach =
-      caught.length === 0 ? prepareApproach(self, subject) : undefined;
+    const approach: ReturnType<typeof prepareApproach> = prepareApproach(self, state);
     function flightApproach(
       t: number,
       before: number,
-    ): IAutoMovieMotionHumanPropReader.IFlightApproach | undefined {
+    ): ReturnType<typeof approach> {
       // A sweep reads placed colliders. While placing an interception, put
       // pending paths through its horizon on the same clock before the sweep.
       // The action being solved and a partner waiting on it keep their placed
@@ -134,10 +133,10 @@ export function HumanPerformancePlaceProp(
               (): string => named(subject, "prop"),
             )(t, self.meeting?.(actor.performer.subject) !== undefined);
 
-      if (ordinaryApproach !== undefined) return ordinaryApproach(t, before);
-      return prepareApproach(
-        self,
-        subject,
+      if (caught.length === 0) return approach(t, before);
+      return approach(
+        t,
+        before,
         caught.map(
           (side: AutoMovieHumanSide): IHumanPropCatchHandsApproach => ({
             subject: own,
@@ -146,7 +145,7 @@ export function HumanPerformancePlaceProp(
             end: t,
           }),
         ),
-      )(t, before);
+      );
     }
     const snapshot: (t: number) => IHumanPerformancePropSnapshot =
       prepareHumanPerformancePropSnapshot(prop, frame, (t) => state.travel(t));

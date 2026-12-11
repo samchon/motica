@@ -10,7 +10,6 @@ import type { IHumanPerformanceState } from "../../performance-state/IHumanPerfo
 import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { collectHumanGrips } from "../../prop-custody/collectHumanGrips";
 import type { IApproach as IHumanPropCatchHandsApproach } from "../../prop-interception/human-prop-catch-hands/IApproach";
-import type { Flights as HumanPropFlightFlights } from "./Flights";
 import type { Handover } from "./Handover";
 import type { ILaunches } from "./ILaunches";
 import { admitHandbacks as humanPropFlightAdmitHandbacks } from "./admitHandbacks";
@@ -26,20 +25,9 @@ import { prepareHandover } from "./prepareHandover";
  * Parameter self: The performance.
  * Parameter state: The prop.
  * Returns: Through an optional film second and without the reserved hands
- * (`prepareFlights`), the flights.
+ * of a planned reception, the flights and any findings limiting them.
  */
 export function prepareSweep(
-  self: IHumanPerformanceState,
-  state: IAutoMovieMotionHumanPerformanceState.IPropState,
-  seat?: (flight: IAutoMovieMotionHumanPropFlight.IFlight) => void,
-): HumanPropFlightFlights {
-  const sweep: ReturnType<typeof prepareSweepResult> = prepareSweepResult(self, state, seat);
-  return (through?: number, reserved?: readonly IHumanPropCatchHandsApproach[]): readonly IAutoMovieMotionHumanPropFlight.IFlight[] =>
-    sweep(through, reserved).value;
-}
-
-/** Sweep every placed launch and keep the flights admitted before each refusal. */
-export function prepareSweepResult(
   self: IHumanPerformanceState,
   state: IAutoMovieMotionHumanPerformanceState.IPropState,
   seat?: (flight: IAutoMovieMotionHumanPropFlight.IFlight) => void,

@@ -305,7 +305,8 @@ export class HumanPerformanceState implements IHumanPerformanceState {
           flights: (
             through?: number,
           ): readonly IAutoMovieMotionHumanPropFlight.IFlight[] =>
-            sweep(through),
+            // Placement can draw a partial path. The final sweep records the findings.
+            sweep(through).value,
           frame: (
             t: number,
             own?: IAutoMovieMotionHumanPerformanceHold.IPropOwn,

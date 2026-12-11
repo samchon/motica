@@ -10,6 +10,7 @@ import type {
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionPropLaunch,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -87,14 +88,12 @@ test("checks the offset sphere's material tangency before deflection", async () 
     });
     const tracked: IAutoMovieMotionHumanActionContext = {
       ...context,
-      prop: (subject) => ({
+      prop: (subject: string): IAutoMovieMotionHumanPropReader => ({
         ...context.prop(subject),
         frame: sample,
-        flightApproach: (time, before) => ({
-          launch: incoming,
-          frame: sample(time),
-          before: sample(before),
-          sample,
+        flightApproach: (time: number, before: number): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> => ({
+          success: true,
+          value: { launch: incoming, frame: sample(time), before: sample(before), sample },
         }),
       }),
     };

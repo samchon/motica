@@ -20,7 +20,7 @@ import { prepareSelectFixedHumanCustody } from "../prop-custody/prepareSelectFix
 import { prepareSelectHumanFlight } from "../prop-custody/prepareSelectHumanFlight";
 import { solveHumanPerformanceSoft } from "../soft-prop-boundary/solveHumanPerformanceSoft";
 import { beginHumanTether } from "../tethered-props/beginHumanTether";
-import { prepareSweepResult } from "./human-prop-flight/prepareSweep";
+import { prepareSweep } from "./human-prop-flight/prepareSweep";
 import type { IGripSeats } from "./prepare-human-performance/IGripSeats";
 import { placeGripArrivals } from "./prepare-human-performance/placeGripArrivals";
 import { prepareFlightGripSeats } from "./prepare-human-performance/prepareFlightGripSeats";
@@ -110,7 +110,7 @@ export function prepareHumanPerformance(
           state.grips!;
         const seat: ((flight: IAutoMovieMotionHumanPropFlight.IFlight) => void) | undefined =
           prepareFlightGripSeats(self, state.prop.subject, grips);
-        const swept: ReturnType<ReturnType<typeof prepareSweepResult>> = prepareSweepResult(self, state, seat)();
+        const swept: ReturnType<ReturnType<typeof prepareSweep>> = prepareSweep(self, state, seat)();
         const flights: readonly IAutoMovieMotionHumanPropFlight.IFlight[] = swept.value;
         for (const warning of swept.warnings ?? []) recordHumanMotionFinding(self, warning);
         if (!swept.success) for (const error of swept.errors) recordHumanMotionFinding(self, error);
