@@ -270,15 +270,17 @@ export function edgeRescueRescuer(
     for (const one of staged) if (one.key === key) found = one;
     return found;
   }
-  const prepareAim: IAutoMovieMotionHumanActionContext["prepareAim"] = (
+  function prepareAim(
     reference: IAutoMovieMotionTarget,
-  ) => {
+  ): ReturnType<typeof context.prepareAim> {
     const known: IStaged | undefined =
       reference.kind === "prop" && reference.subject === p.ledge
         ? latest(reference.point)
         : undefined;
-    return known === undefined ? context.prepareAim(reference) : () => known;
-  };
+    return known === undefined
+      ? context.prepareAim(reference)
+      : (): ReturnType<ReturnType<typeof context.prepareAim>> => ({ success: true, value: known });
+  }
   const result: ReturnType<typeof planSupport> = planSupport({
     ...context,
     params: { stances },

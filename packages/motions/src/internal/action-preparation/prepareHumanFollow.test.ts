@@ -11,6 +11,7 @@ import type {
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { beforeAll, test } from "vitest";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -69,7 +70,7 @@ function follow(
   const beneath: IAutoMovieMotionHumanPreparedPart = preparedMotion.part({
     tracks: [under],
   });
-  const tracks: IAutoMovieMotionHumanPreparedTrack[] = prepareHumanFollow(
+  const tracks: IAutoMovieMotionHumanPreparedTrack[] = requireMotionValue(prepareHumanFollow(
     { ...context, beneath: [beneath] },
     {
       driver: "leftLowerArm",
@@ -78,7 +79,7 @@ function follow(
       damping: ZETA,
       window: { start: FROM, end: END },
     },
-  );
+  ));
   const read = AutoMovieMotionHumanEvaluator.prepareRead(body, {
     ...preparedMotion.of([under, ...tracks]),
     end: END,

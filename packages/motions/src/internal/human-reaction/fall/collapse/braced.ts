@@ -4,7 +4,6 @@ import type {
   IAutoMovieMotionHumanCollapse,
   IAutoMovieMotionHumanJoints,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import {
@@ -24,7 +23,7 @@ export function braced(
   direction: Exclude<IAutoMovieMotionHumanCollapse.Direction, "inPlace">,
   side: AutoMovieHumanSide,
   size: number,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof AutoMovieMotionHumanPose.add<CollapseInstant>> {
   const angles: IAutoMovieMotionHumanJoints.Angles = {};
   for (const arm of ["left", "right"] as const) {
     if (direction === "sideways" && arm !== side) continue;

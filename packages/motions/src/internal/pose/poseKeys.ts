@@ -12,7 +12,6 @@ import type {
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieQuaternion,
   IAutoMovieResult,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -34,24 +33,13 @@ import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack"
 import { ZERO_TUPLE } from "../reference-frames/ZERO_TUPLE";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import type { IViaPoints } from "./IViaPoints";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { QUARTER_TURN } from "./QUARTER_TURN";
 import { admitRanges } from "./admitRanges";
 import { prepareViaPoints } from "./prepareViaPoints";
 import { preparePoseKeyTimes } from "./timed";
 import { unwrapped } from "./unwrapped";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-/**
- * Holds whole-body key postures at instants of the act and moves between
- * them.
- */
-export function poseKeys<Instant extends string>(
-  context: IAutoMovieMotionHumanActionContext,
-  props: IAutoMovieMotionHumanPose.IKeys<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  return requireHumanValidation(poseKeysResult(context, props));
-}
 
 /** Fit whole-body key postures and return the first inadmissible key or interval. */
 export function poseKeysResult<Instant extends string>(
@@ -134,9 +122,11 @@ export function poseKeysResult<Instant extends string>(
     (key: IAutoMovieMotionHumanPose.IKey<Instant>, k: number): "stop" | "pass" =>
       k === 0 || k === last || key.stop === true ? "stop" : "pass",
   );
-  const spline: IViaPoints = prepareViaPoints(times, coordinates, types);
+  const fitted: ReturnType<typeof prepareViaPoints> = prepareViaPoints(times, coordinates, types, context);
+  if (!fitted.success) return fitted;
+  const spline: IViaPoints = fitted.value;
   const ranged: ReturnType<typeof admitRanges> = admitRanges(context.body, times, spline, bones, props.keys, context.offset);
-  if (!ranged.success) return ranged;
+  if (!ranged.success) return withContactWarnings(ranged, fitted);
   const channels: readonly AutoMovieMotionHumanChannel[] =
     props.channels ?? HUMAN_CHANNEL_ORDER;
   function keyed(x: readonly number[]): IAutoMovieMotionHumanPosture {
@@ -199,6 +189,7 @@ export function poseKeysResult<Instant extends string>(
   const start: number = times[0]!;
   const end: number = times[last]!;
   const roots: IAutoMovieMotionHumanPreparedRoot[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(fitted.warnings ?? []), ...(ranged.warnings ?? [])];
   if (channels.includes("root")) {
     const root: IAutoMovieMotionHumanPreparedRoot = prepareHumanRootTrack({
       start,
@@ -219,7 +210,7 @@ export function poseKeysResult<Instant extends string>(
       );
       const rest: ReturnType<typeof prepareHumanFloorRest> =
         prepareHumanFloorRest(context.body, props.pivot);
-      const support: ((t: number) => IAutoMovieRigidTransform) | undefined =
+      const support: ReturnType<ReturnType<typeof prepareHumanFrame>>["at"] | undefined =
         props.support === undefined
           ? undefined
           : prepareHumanFrame(context, props.support)().at;
@@ -242,21 +233,28 @@ export function poseKeysResult<Instant extends string>(
           joints,
         };
       }
-      root.position = prepareHumanPoseSupportCurve(
+      const curve: ReturnType<typeof prepareHumanPoseSupportCurve> = prepareHumanPoseSupportCurve(
         times.filter((_time: number, i: number): boolean => types[i] === "stop"),
         root.rotation.times,
-        (t: number): IAutoMovieVector3 => {
+        (t: number): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> => {
+          const frame: ReturnType<NonNullable<typeof support>> | undefined = support?.(t);
+          if (frame?.success === false) return frame;
           const posture: IAutoMovieMotionHumanPosture = displayed(t);
           const rested: IPrepareHumanFloorRestRest = rest(posture);
           return {
-            x: posture.root.x - (rested.pivot?.x ?? 0),
-            y: support === undefined
-              ? posture.root.y
-              : rested.floor + support(t).position.y,
-            z: posture.root.z - (rested.pivot?.z ?? 0),
+            success: true,
+            value: {
+              x: posture.root.x - (rested.pivot?.x ?? 0),
+              y: frame === undefined ? posture.root.y : rested.floor + frame.value.position.y,
+              z: posture.root.z - (rested.pivot?.z ?? 0),
+            },
+            ...(frame?.warnings === undefined ? {} : { warnings: frame.warnings }),
           };
         },
       );
+      if (!curve.success) return withContactWarnings(curve, { warnings });
+      warnings.push(...(curve.warnings ?? []));
+      root.position = curve.value;
       const restedPosition: (t: number) => IAutoMovieVector3 =
         prepareReadPreparedVector(root.position);
       postures = postures.map((key: IHumanGoalKey): IHumanGoalKey => ({
@@ -301,5 +299,5 @@ export function poseKeysResult<Instant extends string>(
       ),
     ],
   });
-  return { success: true, value };
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }

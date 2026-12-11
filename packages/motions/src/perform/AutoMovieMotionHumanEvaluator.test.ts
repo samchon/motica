@@ -168,7 +168,7 @@ describe("perform evaluator tracks", () => {
     const phases = AutoMovieMotionHumanPhases.sequence(context, {
       phases: [{ name: "steady", length: 1, fixed: true }],
     });
-    const added = AutoMovieMotionHumanPose.add(context, {
+    const added: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(context, {
       phases,
       start: "start",
       end: "end",
@@ -177,7 +177,8 @@ describe("perform evaluator tracks", () => {
       peak: 0.5,
       angles: { rightLowerLeg: [20, 0, 0] },
     });
-    const authored = prepareKnee([base, ...added.tracks]);
+    assert.ok(added.success);
+    const authored: ReturnType<typeof prepareKnee> = prepareKnee([base, ...added.value.tracks]);
     assert.ok(nclose(authored(0.25)!, 50) && nclose(authored(0.75)!, 50), "an authored add reaches half weight at the end of its rise");
     const windowed: (t: number) => number | undefined = prepareKnee([
       joint(20, "replace"),

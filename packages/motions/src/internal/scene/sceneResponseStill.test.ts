@@ -5,15 +5,15 @@ import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPrepared } from "@
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { sceneResponseStill } from "./sceneResponseStill";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("sceneResponseStill", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
 
   test("holds the entered stand for the authored duration and yields upper-body channels", () => {
-    const plan: IAutoMovieMotionHumanPrepared = sceneResponseStill(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(sceneResponseStill(
       motionActionContext(body, { hold: 1.25 }),
-    );
+    ));
     assert.ok(Math.abs(plan.end - 1.25) < 1e-12);
     assert.deepEqual(plan.interrupts.any?.[0]?.window, { start: 0, end: 1 });
     assert.equal(plan.interrupts.any?.[0]?.kind, "inertialize");
@@ -32,14 +32,12 @@ describe("sceneResponseStill", async () => {
 
   test("refuses non-positive hold durations on the hold axis", () => {
     for (const bad of [0, -0.5]) {
-      assert.throws(
-        () => sceneResponseStill(motionActionContext(body, { hold: bad })),
-        (error: unknown): boolean =>
-          isHumanMotionAbort(error) &&
-          error.kind === "parameter" &&
-          error.axis === "hold" &&
-          error.value === bad,
-      );
+      const result: ReturnType<typeof sceneResponseStill> = sceneResponseStill(motionActionContext(body, { hold: bad }));
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.kind, "parameter");
+      assert.equal(result.errors[0]?.axis, "hold");
+      assert.equal(result.errors[0]?.value, bad);
     }
   });
 });

@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanObstacle,
   IAutoMovieMotionHumanTravelDoor,
   IAutoMovieMotionObstacleAperture,
@@ -6,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanTravelDoorWayWay } from "./IHumanTravelDoorWayWay";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The way through a door: the named obstacle's named opening (its only one when
@@ -14,15 +16,15 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
  * width, away from where the walker stands.
  * @param obstacles The performance's obstacles.
  * @param params The obstacle and opening to pass through.
- * @returns The obstacle, its opening, the way out and points along it, by where
- * the walker stands, world metres.
- * When the performance has no such obstacle, the
- * obstacle has no such opening, or several openings and none is named.
+ * @param offset Film second at which the walker enters.
+ * @returns The crossing reader or the available obstacle or aperture names
+ *   if the requested opening cannot be selected.
  */
 export function prepareHumanTravelDoorWay(
   obstacles: readonly IAutoMovieMotionHumanObstacle[],
   params: Pick<IAutoMovieMotionHumanTravelDoor.IParams, "through" | "aperture">,
-): (here: IAutoMovieVector3) => IHumanTravelDoorWayWay {
+  offset: number,
+): IAutoMovieResult<(here: IAutoMovieVector3) => IHumanTravelDoorWayWay, IAutoMovieMotionError, null> {
   const obstacle: IAutoMovieMotionHumanObstacle | undefined = obstacles.find(
     (o: IAutoMovieMotionHumanObstacle): boolean => o.subject === params.through,
   );
@@ -38,9 +40,9 @@ export function prepareHumanTravelDoorWay(
             a.id === params.aperture,
         );
   if (obstacle === undefined || opening === undefined)
-    throw createHumanMotionAbort({
-      kind: "affordance",
-      axis: obstacle === undefined ? "through" : "aperture",
+    return refuseHumanMotion({
+      kind: obstacle === undefined ? "participant" : "affordance",
+      axis: obstacle === undefined ? "obstacle" : "aperture",
       value:
         obstacle === undefined ? params.through : (params.aperture ?? null),
       feasible: {
@@ -61,9 +63,9 @@ export function prepareHumanTravelDoorWay(
             ? `${params.through} has ${openings.length} openings, and none was named`
             : `${params.through} has no opening ${params.aperture}`,
       fix: "name an obstacle of the performance and one of its openings",
-    });
+    }, offset);
   const { at, across }: IAutoMovieMotionObstacleAperture = opening;
-  return (here) => {
+  return { success: true, value: (here: IAutoMovieVector3): IHumanTravelDoorWayWay => {
     const side: number =
       (at.x - here.x) * -across.z + (at.z - here.z) * across.x >= 0 ? 1 : -1;
     const out: IAutoMovieVector3 = {
@@ -81,5 +83,5 @@ export function prepareHumanTravelDoorWay(
         z: at.z + out.z * metres,
       }),
     };
-  };
+  } };
 }

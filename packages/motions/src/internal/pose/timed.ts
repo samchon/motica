@@ -2,18 +2,6 @@ import type { IAutoMovieMotionError, IAutoMovieMotionHumanPhases, IAutoMovieResu
 
 import type { IKeyed } from "./IKeyed";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-/**
- * The keys' seconds, refused when there are fewer than two or an instant does
- * not come after the one before.
- */
-export function timed<Instant extends string>(
-  phases: IAutoMovieMotionHumanPhases<Instant>,
-  keys: readonly IKeyed<Instant>[],
-): number[] {
-  return requireHumanValidation(preparePoseKeyTimes(phases, keys));
-}
 
 /** Read the ordered authored key times and their first rejected key. */
 export function preparePoseKeyTimes<Instant extends string>(

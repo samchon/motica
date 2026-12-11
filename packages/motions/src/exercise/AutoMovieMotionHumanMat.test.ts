@@ -20,7 +20,6 @@ import {
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
-import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
@@ -343,9 +342,13 @@ test("hip thrust repeats on the bench with both feet bearing", async () => {
   }
   const shown = sampler(body, context, motion);
   assert.ok(joint(shown(first).bones, "hips").y > joint(shown(ready).bones, "hips").y);
-  assert.throws(() => AutoMovieMotionHumanMat.hipThrust({
+  const declined: ReturnType<typeof AutoMovieMotionHumanMat.hipThrust> = AutoMovieMotionHumanMat.hipThrust({
     ...context, params: { ...params, loweredAngle: 0 },
-  }), (error: unknown): boolean => isHumanMotionAbort(error) && error.axis === "loweredAngle");
+  });
+  assert.ok(!declined.success);
+  assert.equal(declined.value, null);
+  assert.equal(declined.errors[0]?.axis, "loweredAngle");
+  assert.equal(declined.errors[0]?.location?.subject, context.subject);
 });
 
 /**

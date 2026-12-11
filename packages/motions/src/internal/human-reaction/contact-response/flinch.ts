@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlinch,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanTrunk,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
@@ -152,7 +151,7 @@ export function flinch(
       ],
     });
   }
-  function closed(side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedPart {
+  function closed(side: AutoMovieHumanSide): ReturnType<typeof AutoMovieMotionHumanHand.shape> {
     return AutoMovieMotionHumanHand.shape(context, {
       phases,
       side,

@@ -6,9 +6,7 @@ import type {
   IAutoMovieMotionHumanHandVoiced,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieQuaternion,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepare as humanTypingPassagePrepare } from "../internal/device-touch/human-typing-passage/prepare";
@@ -387,9 +385,9 @@ export namespace AutoMovieMotionHumanHand {
    *   the shape, the thumb unchanged; 0 when absent. A joint the curl takes
    *   past its range ends at the range, as the pose's range clamp holds every
    *   joint.
-   * - `from` and `to`: instants of `phases`. The shape rises from the posture
-   *   before the part over the window's first tenth from `from`, holds, and
-   *   falls back over its last tenth to `to`; with `to` absent it rises over a
+   * - `start` and `end` are instants of `phases`. The shape rises from the posture
+   *   before the part over the window's first tenth, holds, and
+   *   falls back over its last tenth. Without `end` it rises over a
    *   tenth of the time to the action's end and is held to that end.
    *
    * Each joint is blended the way it moves: a ball joint as a rotation on the
@@ -398,19 +396,17 @@ export namespace AutoMovieMotionHumanHand {
    * where a hand's pre-shape is a posture of the fingers themselves.
    *
    * Result: one joint track per digit bone of the shape, its angles held and
-   * its weight keyed at the window's ends and ramps, from `from` to `to`; no
+   * its weight keyed at the window's ends and ramps, from `start` to `end`. No
    * event, slot claim or default. Skill and seed change nothing.
    *
    * @param context The occurrence's context.
    * @param props The phases, the hand, the shape, the curl and the window.
-   * @returns The part.
-   * @throws {Error} As the phases refuse a window that
-   *   closes at or before it opens: name a `to` after `from`.
+   * @returns The part, or a timing finding when the named end does not follow the start.
    */
   export function shape<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanHand.IShaping<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof handShape<Instant>> {
     return handShape<Instant>(context, props);
   }
 
@@ -517,14 +513,14 @@ export namespace AutoMovieMotionHumanHand {
    * and seed change nothing.
    *
    * @param props The hand and the facing.
-   * @returns The rotation from rest, floor frame.
-   * @throws {Error} `parameter` on `facing` where the
+   * @returns The rotation from rest in the floor frame, or a `parameter`
+   *   finding on `facing` with no rotation where the
    *   fingers and the palm are named along one line: name a palm direction
    *   across the fingers'.
    */
   export function facing(
     props: IAutoMovieMotionHumanHand.IFacingProps,
-  ): IAutoMovieQuaternion {
+  ): ReturnType<typeof handFacing> {
     return handFacing(props);
   }
 
@@ -567,13 +563,13 @@ export namespace AutoMovieMotionHumanHand {
    * @param props The hand, the rotation it keeps and the hover height.
    * @returns The reader, of the digit, the site's point and normal and the key's
    *   travel: the wrist's point, world metres.
-   * @throws {Error} `parameter` on `digit` for a digit
+   *   Returns a `parameter` finding on `digit` for a digit
    *   the rig lacks, with those it has: press with a digit the hand has.
    */
   export function preparePressWrist(
     body: IAutoMovieMotionHumanBody,
     props: IAutoMovieMotionHumanHand.IPressWrist,
-  ): (press: IAutoMovieMotionHumanHand.ISitePress) => IAutoMovieVector3 {
+  ): ReturnType<typeof handPreparePressWrist> {
     return handPreparePressWrist(body, props);
   }
 
@@ -815,7 +811,7 @@ export namespace AutoMovieMotionHumanHand {
   export function fingering<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanHand.IFingering<Instant>,
-  ): readonly IAutoMovieMotionHumanHand.IAssignment[] {
+  ): ReturnType<typeof handFingering<Instant>> {
     return handFingering<Instant>(context, props);
   }
 }

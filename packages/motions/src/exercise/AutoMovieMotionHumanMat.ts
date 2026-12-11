@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionTargetProp,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPosture,
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanConditioning,
@@ -12,7 +14,8 @@ import type {
 import { AutoMovieMotionHumanLimits } from "../authoring/AutoMovieMotionHumanLimits";
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanEntry } from "../authoring/AutoMovieMotionHumanEntry";
+import { admitHumanEntryBase } from "../internal/action-entry/requireHumanEntryBase";
+import { admitHumanEntryPlanted } from "../internal/action-entry/requireHumanEntryPlanted";
 import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
 import type { IMatRow } from "../internal/exercise-floor/IMatRow";
 import { MAT_PUSH_UP_ROWS } from "../internal/exercise-floor/MAT_PUSH_UP_ROWS";
@@ -26,7 +29,8 @@ import { prepareBenchPress } from "../internal/workout-planning/machine/prepareB
 import { AutoMovieMotionHumanTerrain } from "../terrain/AutoMovieMotionHumanTerrain";
 import { admitHumanNumericRange } from "../internal/human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../internal/human-refusal-diagnostics/refuseHumanMotion";
-import { HumanMotionBound } from "../internal/human-refusal-diagnostics/HumanMotionBound";
+import { humanValidationFailure } from "../internal/human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import { noHumanMotionValue } from "../internal/human-refusal-diagnostics/noHumanMotionValue";
 
 /**
@@ -121,25 +125,27 @@ export namespace AutoMovieMotionHumanMat {
    * `lower<i>` returns to the authored trunk angle.
    *
    * @param context The standing performer, bench edge and repetition clock.
-   * @returns The prepared support transfers and repetitions.
-   * @throws {Error} For unsupported entry, a bench edge
-   *   the back cannot reach, or invalid times or lowering angle.
+   * @returns The prepared transfers and repetitions, with findings for an
+   *   unsupported entry, unreachable bench edge, invalid times or lowering angle.
    * @mechanics delegated
    */
   export function hipThrust(
     context: IAutoMovieMotionHumanActionContext<IHipThrust>,
   ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-    AutoMovieMotionHumanEntry.base(context, ["standing"]);
-    AutoMovieMotionHumanEntry.planted(context);
-    const { on, enter, rise, lower, recover, loweredAngle } = context.params;
-    const { above, integer, least, within } = HumanMotionBound;
-    const count: number = integer("count", context.params.count);
-    above("enter", enter, 0, "s");
-    above("rise", rise, 0, "s");
-    above("lower", lower, 0, "s");
-    above("recover", recover, 0, "s");
-    within("loweredAngle", loweredAngle, 0, 90, "deg", "both");
-    const hold: number = least("hold", context.params.hold ?? 0, 0, "s");
+    const { on, enter, rise, lower, recover, loweredAngle, count, hold = 0 }: IHipThrust = context.params;
+    const errors: IAutoMovieMotionError[] = [];
+    for (const check of [
+      admitHumanEntryBase(context, ["standing"]),
+      admitHumanEntryPlanted(context),
+      admitHumanNumericRange("count", count, { kind: "range", minimum: 1, maximum: null, whole: true, unit: "" }),
+      ...(["enter", "rise", "lower", "recover"] as const).map(
+        (axis: "enter" | "rise" | "lower" | "recover"): ReturnType<typeof admitHumanNumericRange> =>
+          admitHumanNumericRange(axis, context.params[axis], { kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s" }),
+      ),
+      admitHumanNumericRange("loweredAngle", loweredAngle, { kind: "range", minimum: 0, maximum: 90, open: "both", unit: "deg" }),
+      admitHumanNumericRange("hold", hold, { kind: "range", minimum: 0, maximum: null, unit: "s" }),
+    ]) if (!check.success) errors.push(...check.errors);
+    if (errors.length !== 0) return humanValidationFailure(context, errors);
     const feet: readonly IAutoMovieMotionHumanSupport.IContact[] = [
       { part: "leftFoot", kind: "bear" },
       { part: "rightFoot", kind: "bear" },
@@ -157,10 +163,10 @@ export namespace AutoMovieMotionHumanMat {
         leftFoot: [0, 0, 0], rightFoot: [0, 0, 0],
       },
     };
-    const { pitch, roll, joints } = context.entry.posture;
+    const { pitch, roll, joints }: IAutoMovieMotionHumanPosture = context.entry.posture;
     const stances: IAutoMovieMotionHumanSupport.IStance[] = [
       {
-        contacts: [back, ...feet.map((foot) => ({ ...foot, step: true }))],
+        contacts: [back, ...feet.map((foot: IAutoMovieMotionHumanSupport.IContact): IAutoMovieMotionHumanSupport.IContact => ({ ...foot, step: true }))],
         prefer: down, duration: enter, event: "benchOn",
       },
       ...matStances.repeat(count, [
@@ -179,12 +185,18 @@ export namespace AutoMovieMotionHumanMat {
       if (supported.success) throw new Error("Prepared hip thrust stances must provide their end.");
       return { ...supported, value: null };
     }
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [{ name: "support", length: end, fixed: true, event: false }],
-    });
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases, base: supported, parts: [], decisive: `thrust${count}`,
-    });
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"support">> =
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [{ name: "support", length: end, fixed: true, event: false }],
+      });
+    if (!clock.success) return withContactWarnings({
+      ...clock,
+      errors: [...(supported.success ? [] : supported.errors), ...clock.errors],
+    }, supported);
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: clock.value, base: supported, parts: [],
+      ...(supported.success ? { decisive: `thrust${count}` } : {}),
+    }), clock);
   }
 
   /**
@@ -573,8 +585,8 @@ export namespace AutoMovieMotionHumanMat {
    *    poses.
    *
    * @param context The standing or floor entry and the round.
-   * @returns The prepared round on the support planner's clock.
-   * @throws {Error} `parameter` on a negative `hold`,
+   * @returns The prepared round on the support planner's clock, with
+   *   `parameter` findings on a negative `hold`,
    *   on `body` when the body leaves free a range the postures reach the end
    *   of, and as {@link AutoMovieMotionHumanTerrain.support} when a stance
    *   cannot be reached.
@@ -591,15 +603,20 @@ export namespace AutoMovieMotionHumanMat {
     const held: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", context.params.hold ?? 0, {
       kind: "range", minimum: 0, maximum: null, unit: "s",
     });
-    if (!held.success) return held;
-    const hold: typeof held.value = held.value;
+    const poses: ReturnType<typeof matSalutationPoses> =
+      matSalutationPoses(AutoMovieMotionHumanLimits.of(context));
+    if (!held.success || !poses.success)
+      return humanValidationFailure(context, [
+        ...(held.success ? [] : held.errors),
+        ...(poses.success ? [] : poses.errors),
+      ]);
     return AutoMovieMotionHumanTerrain.support({
       ...context,
       params: {
         stances: matStances.salute(
           context.entry,
-          matSalutationPoses(AutoMovieMotionHumanLimits.of(context)),
-          hold,
+          poses.value,
+          held.value,
           context.params.stay === true,
         ),
       },

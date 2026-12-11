@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { handFacing } from "./handFacing";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const SIDES: readonly AutoMovieHumanSide[] = ["left", "right"];
 const FORWARD: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
@@ -49,7 +49,7 @@ test("turns the rest hand so the fingers and the palm point the named ways", () 
       [{ fingers: "up", palm: "forward" }, UP, FORWARD],
     ];
     for (const [facing, fingers, palm] of cases)
-      carries(side, handFacing({ side, facing }), fingers, palm);
+      carries(side, requireMotionValue(handFacing({ side, facing })), fingers, palm);
   }
 });
 
@@ -57,13 +57,13 @@ test("squares a palm named roughly across the fingers against them", () => {
   for (const side of SIDES)
     carries(
       side,
-      handFacing({
+      requireMotionValue(handFacing({
         side,
         facing: {
           fingers: "forward",
           palm: { type: "between", between: ["forward", "down"], share: 0.75 },
         },
-      }),
+      })),
       FORWARD,
       DOWN,
     );
@@ -74,12 +74,11 @@ test("refuses fingers and a palm named along one line", () => {
     for (const facing of [
       { fingers: "up", palm: "down" },
       { fingers: "forward", palm: "forward" },
-    ] as const)
-      assert.throws(
-        (): unknown => handFacing({ side, facing }),
-        (error: unknown): boolean =>
-          isHumanMotionAbort(error) &&
-          error.kind === "parameter" &&
-          error.axis === "facing",
-      );
+    ] as const) {
+      const result: ReturnType<typeof handFacing> = handFacing({ side, facing });
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.kind, "parameter");
+      assert.equal(result.errors[0]?.axis, "facing");
+    }
 });

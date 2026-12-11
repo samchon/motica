@@ -17,7 +17,6 @@ import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
 import { requireHumanSecondaryChain } from "./requireHumanSecondaryChain";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import type { IHumanMotionFinding } from "../human-refusal-diagnostics/IHumanMotionFinding";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Admit the swinging chain and prepare its driven joint tracks. */
@@ -67,9 +66,7 @@ export function prepareHumanSecondaryFollow<Instant extends string>(
       fix: "give a damping ratio of 0 or more: 1 settles without overshoot",
     });
   const influence: IAutoMovieResult<IAutoMovieMotionInfluence, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IAutoMovieMotionInfluence =>
-      props.phases.influence({ start: props.start, end: props.end }),
-    );
+    props.phases.influence({ start: props.start, end: props.end });
   if (!chain.success || findings.length > 0 || !influence.success)
     return withContactWarnings({
       success: false,

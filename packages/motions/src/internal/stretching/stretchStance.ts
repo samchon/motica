@@ -18,6 +18,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { IDENTITY } from "../reference-frames/IDENTITY";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import type { StretchStanceInstant } from "./StretchStanceInstant";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareStretchStandingShift } from "./prepareStretchStandingShift";
 
 /**
@@ -65,8 +66,8 @@ export function stretchStance(
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const other: AutoMovieHumanSide = props.moving === "right" ? "left" : "right";
   const step: number = props.enter / 3;
-  const phases: IAutoMovieMotionHumanPhases<StretchStanceInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<StretchStanceInstant>> =
+    AutoMovieMotionHumanPhases.sequenceResult<StretchStanceInstant>(context, {
       ...(context.params.manner === undefined ? {} : { manner: context.params.manner }),
       phases: [
         { name: "enter", length: step },
@@ -79,6 +80,8 @@ export function stretchStance(
         { name: "settled", length: SETTLE, still: true },
       ],
     });
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<StretchStanceInstant> = clock.value;
   // The footprint, a stride straight behind its entry place, in the pattern's
   // shoulder widths.
   const footprint: IAutoMovieMotionHumanBase.IFootfall<StretchStanceInstant> =
@@ -90,9 +93,10 @@ export function stretchStance(
     }).steps[0]!;
   // A foot turned out turns its toes away from the other foot: the right one
   // clockwise seen from above, a negative turn about the upward vertical.
-  const place: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(context, {
-    target: footprint.target,
-  })(0);
+  const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: footprint.target })(0);
+  if (!frame.success) return withContactWarnings(frame, clock);
+  const place: IAutoMovieRigidTransform = frame.value;
   const target: IAutoMovieMotionHumanBase.IFootfall<StretchStanceInstant>["target"] =
     props.turn === 0
       ? footprint.target
@@ -142,14 +146,14 @@ export function stretchStance(
       balance: "static",
       ends: "standing",
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: defineHumanCuts({
       rows: [{ target: "any", window: { start: "settled", end: 1 }, blend: "smooth" }],
     }),
     phases,
     base,
     parts: [prepareHumanPart({ defaults: props.uses })],
-  });
+  }), clock, frame);
 }
 
 /** Seconds the act stands on both feet after the foot returns. */

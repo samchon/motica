@@ -66,6 +66,19 @@ export namespace AutoMovieEngineMotionAirborneTakeoff {
   }
 
   /**
+   * Integrate a measured vector with the same adaptive Simpson rules.
+   *
+   * @param props The interval, observation, error measure and budget.
+   * @returns The corrected integral, or no integral at the first missing
+   *   observation. Warnings follow the order in which samples were read.
+   */
+  export function prepareQuadratureResult<ErrorT extends IAutoMovieError>(
+    props: ICheckedQuadratureProps<ErrorT>,
+  ): IAutoMovieResult<number[], ErrorT, null> {
+    return airborneTakeoffPrepareQuadrature(props, true);
+  }
+
+  /**
    * The take-off angular momentum that turns a body in flight through the
    * requested somersault and twist and lands it with no tilt (#3426), for a given
    * shape history and flight.

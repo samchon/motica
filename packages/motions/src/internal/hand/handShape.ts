@@ -2,17 +2,20 @@ import { AutoMovieEngineKinematics } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieJointPose,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedJoint,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionInfluence,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { HumanHandShape } from "../hand-kinematics/presets/HumanHandShape";
 import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
+import type { IHumanTrackKeys } from "../prepared-tracks/IHumanTrackKeys";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import { FINGERS } from "./FINGERS";
 import { RAMP } from "./RAMP";
@@ -24,20 +27,13 @@ import { RAMP } from "./RAMP";
 export function handShape<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanHand.IShaping<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  const start: number = props.phases.time(props.start);
-  const end: number =
-    props.end === undefined ? props.phases.end : props.phases.time(props.end);
-  const influence: IAutoMovieMotionInfluence =
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const influence: ReturnType<typeof props.phases.influence> =
     props.end === undefined
-      ? {
-          start: start,
-          end: end,
-          rise: RAMP * (end - start),
-          fall: 0,
-          peak: 1,
-        }
+      ? { success: true, value: held(props.phases.time(props.start), props.phases.end) }
       : props.phases.influence({ start: props.start, end: props.end });
+  if (!influence.success) return influence;
+  const window: IHumanTrackKeys = humanInfluenceKeys(influence.value);
   // A copy: the curl replaces entries of the shape's own table.
   const target: IAutoMovieMotionHumanPosture["joints"] = {
     ...HumanHandShape(props.side, props.shape),
@@ -48,13 +44,13 @@ export function handShape<Instant extends string>(
       for (const bone of AutoMovieEngineKinematics.humanoidDigitBones(
         `${props.side}${digit}`,
       )) {
-        const [flexion, abduction, twist] = target[bone] ?? [0, 0, 0];
+        const [flexion, abduction, twist]: NonNullable<typeof target[typeof bone]> = target[bone] ?? [0, 0, 0];
         target[bone] = [flexion + curl, abduction, twist];
       }
   const bones: readonly AutoMovieHumanoidBone[] = Object.keys(
     target,
   ) as AutoMovieHumanoidBone[];
-  return prepareHumanPart({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: bones.map(
       (bone: AutoMovieHumanoidBone): IAutoMovieMotionHumanPreparedJoint => {
         // The range clamp a curl past it ends at, once, since a fully
@@ -64,13 +60,13 @@ export function handShape<Instant extends string>(
           ...target[bone]!,
         );
         return prepareHumanJointTrack({
-          ...humanInfluenceKeys(influence),
+          ...window,
           bone,
           blend: "replace",
           angles: [
             {
               type: "stop",
-              time: start,
+              time: window.start,
               value: {
                 x: kept.flexion ?? 0,
                 y: kept.abduction ?? 0,
@@ -82,4 +78,9 @@ export function handShape<Instant extends string>(
       },
     ),
   });
+  return { ...influence, value };
+
+  function held(start: number, end: number): IAutoMovieMotionInfluence {
+    return { start, end, rise: RAMP * (end - start), fall: 0, peak: 1 };
+  }
 }

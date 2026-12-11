@@ -118,6 +118,7 @@ export function prepareAuthoredHumanPhaseSequenceResult<
   return {
     success: true,
     value: readAuthoredHumanPhases<Name | "start" | "end" | Alias>(timing.value.clock, {
+      placement: { subject: context.subject, offset: context.offset },
       aliases: aliases.value,
       silent,
       uses: timing.value.uses,

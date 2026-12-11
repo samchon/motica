@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieIntegrateAirborneRotation,
+  IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieJointPose,
   IAutoMovieMotionInterval,
   IAutoMovieQuaternion,
@@ -242,6 +244,49 @@ describe("AutoMovieEngineMotionAirborneTakeoff.prepareQuadrature", (): void => {
       );
     assert.deepEqual(findings, [], "a budget below resolution ends at resolution");
   });
+});
+
+test("checked quadrature stops at the refused quarter and preserves ordered notices", (): void => {
+  type Finding = IAutoMovieTrajectoryIntegrationError;
+  function finding(time: number, severity: Finding["severity"]): Finding {
+    return {
+      domain: "trajectory-integration", kind: "step-resolution", severity,
+      path: "trajectory", value: time, expected: "an admitted observation",
+      reason: "the trajectory reached its resolution", fix: "shorten the interval",
+      time, step: 0.25, attempts: 1, location: { filmTime: time },
+    };
+  }
+  const reads: number[] = [];
+  const props: AutoMovieEngineMotionAirborneTakeoff.ICheckedQuadratureProps<Finding> = {
+    start: 0, end: 1, tolerance: 0,
+    read(t: number): IAutoMovieResult<readonly number[], Finding, null> {
+      reads.push(t);
+      const warnings: Finding[] = [finding(t, "warning")];
+      return t === 0.25
+        ? { success: false, value: null, errors: [finding(t, "error")], warnings }
+        : { success: true, value: [2 * t], warnings };
+    },
+    prepareError: (): AutoMovieEngineMotionAirborneTakeoff.IQuadratureError => ({
+      error: (parts: readonly number[]): number => parts[0]!,
+    }),
+  };
+  const refused: IAutoMovieResult<number[], Finding, null> =
+    AutoMovieEngineMotionAirborneTakeoff.prepareQuadratureResult(props);
+  assert.ok(!refused.success);
+  assert.equal(refused.value, null);
+  assert.deepEqual(refused.errors, [finding(0.25, "error")]);
+  assert.deepEqual(reads, [0, 0.5, 1, 0.25]);
+  assert.deepEqual(refused.warnings, reads.map((t: number): Finding => finding(t, "warning")));
+  const admitted: IAutoMovieResult<number[], Finding, null> =
+    AutoMovieEngineMotionAirborneTakeoff.prepareQuadratureResult<Finding>({
+      ...props,
+      read: (t: number): IAutoMovieResult<readonly number[], Finding, null> => ({
+        success: true, value: [2 * t], warnings: [finding(t, "warning")],
+      }),
+    });
+  assert.ok(admitted.success);
+  assert.ok(nclose(admitted.value[0]!, 1, 0));
+  assert.deepEqual(admitted.warnings?.map((issue: Finding): number => issue.time), [0, 0.5, 1, 0.25, 0.75]);
 });
 
 describe("AutoMovieEngineMotionAirborneTakeoff.prepareUnwrapped", (): void => {

@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanJoints,
   IAutoMovieMotionHumanPose,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMoviePose,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
@@ -25,7 +24,7 @@ import {
 import { poseAdd } from "../internal/pose/poseAdd";
 import { poseAngles } from "../internal/pose/poseAngles";
 import { poseExercise } from "../internal/pose/poseExercise";
-import { poseKeys, poseKeysResult } from "../internal/pose/poseKeys";
+import { poseKeysResult } from "../internal/pose/poseKeys";
 import { posePrepareCarry } from "../internal/pose/posePrepareCarry";
 import { posePrepareHips } from "../internal/pose/posePrepareHips";
 import { posePrepareLower } from "../internal/pose/posePrepareLower";
@@ -59,8 +58,8 @@ import { poseTrajectory } from "../internal/pose/poseTrajectory";
  * @example
  *   const startle = AutoMovieMotionHumanPose.add(context, {
  *     phases,
- *     from: "start",
- *     to: "end",
+ *     start: "start",
+ *     end: "end",
  *     angles: { neck: [20, 0, 0] },
  *   });
  */
@@ -333,8 +332,7 @@ export namespace AutoMovieMotionHumanPose {
    * @param context The occurrence's context.
    * @param props The phases, the keys, the channels, the support and the
    *   pivot.
-   * @returns The part.
-   * @throws {Error} `parameter`: on `keys` for fewer
+   * @returns The fitted part or a `parameter` finding on `keys` for fewer
    *   than two keys (fix: give at least two keys at rising instants); on
    *   `keys[i].time` for an instant not after the one before (fix: order the
    *   keys by their instants); on `keys[i].lying` for a key that states a
@@ -348,14 +346,13 @@ export namespace AutoMovieMotionHumanPose {
    *   degrees and the range as feasible (fix: keep the keys' angles farther
    *   from the range's end, space the keys farther apart, or stop at the key
    *   with a second key of the same posture).
-   * @throws {Error} When `support` names an entity or a site the performance
-   *   does not have (`AutoMovieMotionHumanFrame.at`).
+   *   A missing support entity or site returns the original frame finding.
    */
   export function keys<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPose.IKeys<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return poseKeys<Instant>(context, props);
+  ): ReturnType<typeof poseKeysResult<Instant>> {
+    return poseKeysResult(context, props);
   }
 
   /** Fit the supplied postures or return the first invalid key or interval. */
@@ -450,18 +447,18 @@ export namespace AutoMovieMotionHumanPose {
    *   const height = AutoMovieMotionHumanPose.prepareRest(context, {
    *     support: { type: "surface", under: supine.root },
    *   });
-   *   const y = height(supine);
+   *   if (!height.success) return height;
+   *   const y = height.value(supine);
    *
    * @param context The occurrence's context.
    * @param props The support.
-   * @returns The reader of a posture: the root's world height.
-   * @throws {Error} When `support` names an entity or a site the performance
-   *   does not have (`AutoMovieMotionHumanFrame.at`).
+   * @returns The reader of the root's world height, or the support frame's
+   *   finding without a reader for an unknown entity or site.
    */
   export function prepareRest(
     context: IAutoMovieMotionHumanActionContext,
     props: Omit<IAutoMovieMotionHumanPose.IRest, "posture">,
-  ): (posture: IAutoMovieMotionHumanPosture) => number {
+  ): ReturnType<typeof posePrepareRest> {
     return posePrepareRest(context, props);
   }
 
@@ -490,9 +487,8 @@ export namespace AutoMovieMotionHumanPose {
    * @param context The occurrence's context, whose performer reads a ranged
    *   angle.
    * @param props The phases, the window and the angles.
-   * @returns The part.
-   * @throws {Error} `parameter`, as the phases'
-   *   influence refuses its window: on `end` when it does not follow `start`, on
+   * @returns The part, or a parameter finding on
+   *   `end` when it does not follow `start`, on
    *   `rise` or `fall` when the ramps exceed the window, on `peak` outside 0
    *   to 1 (fix: close the window after it opens, with ramps that fit and a
    *   peak from 0 to 1).
@@ -500,7 +496,7 @@ export namespace AutoMovieMotionHumanPose {
   export function add<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPose.IAdd<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof poseAdd<Instant>> {
     return poseAdd<Instant>(context, props);
   }
 
@@ -534,8 +530,7 @@ export namespace AutoMovieMotionHumanPose {
    * @param context The occurrence's context; its entry posture is the `entry`
    *   frame.
    * @param props The phases, the keys and the frame.
-   * @returns The part.
-   * @throws {Error} `parameter`: on `keys` for fewer
+   * @returns The fitted part or a `parameter` finding on `keys` for fewer
    *   than two keys (fix: give at least two keys at rising instants); on
    *   `keys[i].time` for an instant not after the one before (fix: order the
    *   keys by their instants); on `keys[i].velocity` for a velocity that
@@ -546,7 +541,7 @@ export namespace AutoMovieMotionHumanPose {
   export function root<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPose.IRoot<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof poseRoot<Instant>> {
     return poseRoot<Instant>(context, props);
   }
 

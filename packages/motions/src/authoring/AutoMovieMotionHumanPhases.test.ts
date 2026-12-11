@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionError } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
@@ -426,10 +426,10 @@ describe("phases influence", () => {
     const to: number = phases.time("release");
     const window: number = to - from;
 
-    const influence: IAutoMovieMotionInfluence = phases.influence({
+    const influence: IAutoMovieMotionInfluence = requireMotionValue(phases.influence({
       start: "approach",
       end: "release",
-    });
+    }));
     assert.ok(nclose(from, 0.2) &&
         nclose(to, 1.3) &&
         influence.start === from &&
@@ -465,12 +465,12 @@ describe("phases influence", () => {
           Math.abs((w2 - 2 * w1 + w0) / (h * h)) <= 1e-3 / (ramp * ramp), `the weight is C² at ${name}`);
     }
 
-    const stepped: IAutoMovieMotionInfluence = phases.influence({
+    const stepped: IAutoMovieMotionInfluence = requireMotionValue(phases.influence({
       start: "approach",
       end: "release",
       rise: 0,
       peak: 0.6,
-    });
+    }));
     const step = AutoMovieEngineMotionStack.prepareWeight(stepped);
     assert.ok(step(from) === 0.6 &&
         step(from + 0.5 * window) === 0.6 &&
@@ -500,11 +500,11 @@ describe("phases influence", () => {
  * @evidence contracts/development/testing.md#behavioral-verification Calls the builder with each faulty input and reads the refusal's fields.
  * @evidence contracts/development/testing.md#independent-expectations The axes and ranges are read from the inputs: the fall's default is 0.1 of the window, so a rise may take at most 0.9 of it.
  */
-describe("phases refusal", () => {
-  test("The phase builder refuses phases it cannot lay out as `parameter` refusals on the axis at fault, each with one repair, whatever the seed", async () => {
-    const body = await humanFixtureBody("m-average");
+describe("phases refusal", (): void => {
+  test("The phase builder refuses phases it cannot lay out as `parameter` refusals on the axis at fault, each with one repair, whatever the seed", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     for (const seed of ["unit", "other"]) {
-      const context = motionActionContext(body, {}, { seed });
+      const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { seed, offset: 5 });
       function refusal(run: () => unknown): HumanMotionAbort | null {
         try {
           run();
@@ -551,10 +551,25 @@ describe("phases refusal", () => {
           }),
         "spec.names.contact",
       );
-      refused(
+      function declined(
+        title: string,
+        result: IAutoMovieResult<unknown, IAutoMovieMotionError, null>,
+        axis: string,
+        feasible?: IAutoMovieErrorFeasible,
+      ): void {
+        assert.ok(!result.success, title);
+        assert.equal(result.value, null);
+        const finding: IAutoMovieMotionError = readMotionFinding(result);
+        assert.equal(finding.kind, "parameter", title);
+        assert.equal(finding.axis, axis, title);
+        assert.equal(finding.path, axis, title);
+        assert.equal(finding.location?.subject, context.subject, title);
+        if (feasible !== undefined) assert.deepEqual(finding.feasible, feasible, title);
+        assert.ok(finding.fix.length > 0 && !finding.fix.includes(". "), title);
+      }
+      declined(
         "a repeated phase name",
-        () =>
-          AutoMovieMotionHumanPhases.sequence(context, {
+          AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [
               { name: "lift", length: 0.4 },
               { name: "hold", length: 0.5 },
@@ -563,18 +578,16 @@ describe("phases refusal", () => {
           }),
         "phases[2].name",
       );
-      refused(
+      declined(
         "a reserved phase name",
-        () =>
-          AutoMovieMotionHumanPhases.sequence(context, {
+          AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "end", length: 0.4 }],
           }),
         "phases[0].name",
       );
-      refused(
+      declined(
         "a negative phase length",
-        () =>
-          AutoMovieMotionHumanPhases.sequence(context, {
+          AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [
               { name: "lift", length: 0.4 },
               { name: "hold", length: -0.5 },
@@ -590,9 +603,8 @@ describe("phases refusal", () => {
       const from: number = phases.time("approach");
       const window: number = phases.time("release") - from;
       assert.ok(phases.time("start") < from, `${seed}: the influence opens after the start`);
-      refused(
+      declined(
         "an influence closing before it opens",
-        () =>
           phases.influence({
             start: "approach",
             end: "start",
@@ -606,9 +618,9 @@ describe("phases refusal", () => {
           open: "minimum",
         },
       );
-      refused(
+      declined(
         "an influence closing when it opens",
-        () => phases.influence({ start: "approach", end: "approach" }),
+        phases.influence({ start: "approach", end: "approach" }),
         "end",
         {
           kind: "range",
@@ -618,9 +630,8 @@ describe("phases refusal", () => {
           open: "minimum",
         },
       );
-      refused(
+      declined(
         "ramps longer than the window",
-        () =>
           phases.influence({
             start: "approach",
             end: "release",
@@ -634,9 +645,8 @@ describe("phases refusal", () => {
           unit: "s",
         },
       );
-      refused(
+      declined(
         "a peak above 1",
-        () =>
           phases.influence({
             start: "approach",
             end: "release",

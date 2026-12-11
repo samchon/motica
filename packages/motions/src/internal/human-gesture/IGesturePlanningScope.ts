@@ -11,6 +11,7 @@ import type {
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IAdmittedGesture } from "./IAdmittedGesture";
@@ -70,15 +71,18 @@ export interface IGesturePlanningScope {
    * A moving hand's stroke input at a second.
    *
    * @param base The posture under the hand.
-   * @param t Seconds.
    * @param side The hand.
+   * @param point The moving target at this instant, initially its entry point.
    * @returns The stroke input.
    */
   input: (
     base: IAutoMovieMotionHumanPosture,
-    t: number,
     side: AutoMovieHumanSide,
+    point?: IAutoMovieVector3,
   ) => IGestureStrokeInput;
+
+  /** Read the moving target at a film second during arm preparation. */
+  aim?: ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>;
 
   /** The shared clock for the base and the active gesture. */
   phases: IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanGesture.Instant>;

@@ -8,6 +8,8 @@ import type {
   IAutoMovieMotionHumanEvaluation,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
+  IAutoMovieResult,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { HUMAN_CHANNEL_ORDER } from "../action-channels/HUMAN_CHANNEL_ORDER";
@@ -19,7 +21,7 @@ import type { IMovingArm as IGestureHandsMovingArm } from "../gesture-vocabulary
 import type { IPrior as IGestureHandsPrior } from "../gesture-vocabulary/phrases/gesture-hands/IPrior";
 import { planned as gestureHandsPlanned } from "../gesture-vocabulary/phrases/gesture-hands/planned";
 import { prepareWritten as gestureHandsPrepareWritten } from "../gesture-vocabulary/phrases/gesture-hands/prepareWritten";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { declared as humanPhysicsDeclared } from "../law/human-physics/declared";
 import { humanTrunkPoseBow } from "../trunk-pose/humanTrunkPoseBow";
 import type { IGesturePlanningScope } from "./IGesturePlanningScope";
@@ -40,7 +42,7 @@ import { prepareGestureCurl } from "./prepareGestureCurl";
  */
 export function gesturePlanned(
   scope: IGesturePlanningScope,
-): IPreparedGesturePlan {
+): IAutoMovieResult<IPreparedGesturePlan, IAutoMovieMotionError, null> {
   const {
     context,
     p,
@@ -103,6 +105,26 @@ export function gesturePlanned(
     body,
     sides,
   );
+  // Endpoint playback must not perform another live lookup. The initial
+  // target was measured for transport before the clock was bound.
+  const terminal: ReturnType<NonNullable<typeof scope.aim>> | undefined =
+    moving.length === 0 ? undefined : scope.aim?.(context.offset + duration);
+  if (terminal?.success === false) return terminal;
+  const finalPoint: IAutoMovieVector3 | undefined = terminal?.value.point;
+  const warnings: IAutoMovieMotionError[] = [...(terminal?.warnings ?? [])];
+  const errors: IAutoMovieMotionError[] = [];
+  function target(t: number): IAutoMovieVector3 | undefined {
+    if (scope.aim === undefined || t === 0) return undefined;
+    if (t === duration) return finalPoint;
+    if (errors.length !== 0) return undefined;
+    const observed: ReturnType<typeof scope.aim> = scope.aim(context.offset + t);
+    warnings.push(...(observed.warnings ?? []));
+    if (observed.success) return observed.value.point;
+    // Finish the synchronous arm trial at the admitted entry point. None
+    // of this trial's tracks or cues can be published after a failed read.
+    errors.push(...observed.errors);
+    return undefined;
+  }
   function prior(
     t: number,
     geometry: boolean = true,
@@ -125,6 +147,7 @@ export function gesturePlanned(
     if (add !== undefined) add(joints, u, envelope);
 
     const requests: IAutoMovieMotionHumanArmTarget.ISided[] = [];
+    const point: IAutoMovieVector3 | undefined = geometry && moving.length > 0 ? target(t) : undefined;
     for (const one of moving) {
       if (!geometry) {
         one.hand.fingers(
@@ -136,7 +159,7 @@ export function gesturePlanned(
       }
       const hand: IGestureHandsHandRead = one.hand.hand(
         posture,
-        one.stroke(u, input(posture, t, one.side)),
+        one.stroke(u, input(posture, one.side, point)),
         envelope,
         joints,
       );
@@ -161,11 +184,10 @@ export function gesturePlanned(
           humanArmPlannedTogether(context.handover, stretches, context.tempo),
         );
 
-  const arms: readonly IAutoMovieMotionHumanArmTrajectory.Played[] | undefined =
-    motion === undefined ? undefined : requireHumanValidation(motion);
-  const warnings: readonly IAutoMovieMotionError[] =
-    motion?.success ? motion.warnings ?? [] : [];
-  for (const warning of warnings) context.notice?.(warning);
+  if (errors.length !== 0)
+    return withContactWarnings({ success: false, value: null, errors }, { warnings }, motion);
+  if (motion?.success === false) return withContactWarnings(motion, { warnings });
+  const arms: readonly IAutoMovieMotionHumanArmTrajectory.Played[] | undefined = motion?.value;
   const written: ReturnType<typeof gestureHandsPrepareWritten> | undefined =
     arms === undefined ? undefined : gestureHandsPrepareWritten(sides, arms);
   // The moving arms at the entry and at rest, as the carry reads them.
@@ -257,5 +279,5 @@ export function gesturePlanned(
     return written === undefined ? posture : written(posture, t);
   }
 
-  return planned;
+  return withContactWarnings({ success: true, value: planned }, { warnings }, motion);
 }

@@ -1,14 +1,16 @@
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanLieDown,
   IAutoMovieMotionHumanLimits,
 } from "@automovie/interface";
 
 import { GET_UP_POSES } from "../floor-support/recovery/GET_UP_POSES";
 import { MAT_POSES } from "./MAT_POSES";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
-type Pose = IAutoMovieMotionHumanLieDown.IPose;
+import type { IMatSalutationPoses } from "./IMatSalutationPoses";
 
 /**
  * The sun salutation's four postures at the ends of the performer's own
@@ -37,40 +39,50 @@ type Pose = IAutoMovieMotionHumanLieDown.IPose;
  *   the knee.
  *
  * @param limits The performer's joint ranges.
- * @returns The four postures.
- * @throws {Error} `parameter` on `body` when the body
+ * @returns The four postures, or `parameter` findings on `body` when the body
  *   leaves free a range these postures reach the end of: a free range has no
  *   end (`IAutoMovieMotionHumanLimits`: an absent bone, or `-Infinity` to
  *   `Infinity`).
  */
-export function matSalutationPoses(limits: IAutoMovieMotionHumanLimits): {
-  raised: Pose;
-  folded: Pose;
-  upward: Pose;
-  downward: Pose;
-} {
-  /** One end of a joint's flexion range, refused when the range is free. */
-  const end = (bone: AutoMovieHumanoidBone, side: "maximum" | "minimum"): number => {
+export function matSalutationPoses(
+  limits: IAutoMovieMotionHumanLimits,
+): IAutoMovieResult<IMatSalutationPoses, IAutoMovieMotionError, null> {
+  const errors: IAutoMovieMotionError[] = [];
+  function end(bone: AutoMovieHumanoidBone, side: "maximum" | "minimum"): number | undefined {
     const value: number | undefined = limits.joints[bone]?.flexion[side];
-    if (value === undefined || value === Infinity || value === -Infinity)
-      throw createHumanMotionAbort({
+    // A free flexion range has no endpoint in the requested direction.
+    if (value === undefined || value === (side === "maximum" ? Infinity : -Infinity)) {
+      errors.push(toHumanMotionError({
         kind: "parameter",
         axis: "body",
         value: bone,
-        reason: `the sun salutation takes the ${bone}'s flexion to the end of its range, which this body leaves free`,
+        reason: `the sun salutation needs the ${side} flexion of ${bone}, which this body leaves free`,
         fix: "give the body a bounded range for that joint",
-      });
+      }));
+      return undefined;
+    }
     return value;
-  };
-  const left: number = end("leftUpperArm", "maximum");
-  const right: number = end("rightUpperArm", "maximum");
-  const spine: number = end("spine", "minimum");
-  const chest: number = end("chest", "minimum");
-  const neck: number = end("neck", "minimum");
+  }
+  const left: number | undefined = end("leftUpperArm", "maximum");
+  const right: number | undefined = end("rightUpperArm", "maximum");
+  const spine: number | undefined = end("spine", "minimum");
+  const chest: number | undefined = end("chest", "minimum");
+  const neck: number | undefined = end("neck", "minimum");
+  const leftExtension: number | undefined = end("leftUpperLeg", "minimum");
+  const rightExtension: number | undefined = end("rightUpperLeg", "minimum");
+  const leftFlexion: number | undefined = end("leftUpperLeg", "maximum");
+  const rightFlexion: number | undefined = end("rightUpperLeg", "maximum");
+  const lumbar: number | undefined = end("spine", "maximum");
+  const thoracic: number | undefined = end("chest", "maximum");
+  if (left === undefined || right === undefined || spine === undefined ||
+      chest === undefined || neck === undefined || leftExtension === undefined ||
+      rightExtension === undefined || leftFlexion === undefined ||
+      rightFlexion === undefined || lumbar === undefined || thoracic === undefined)
+    return { success: false, value: null, errors };
   // Both hips reach the smaller extension, so the legs stay together.
-  const extended: number = Math.max(end("leftUpperLeg", "minimum"), end("rightUpperLeg", "minimum"));
+  const extended: number = Math.max(leftExtension, rightExtension);
   const spread: number = MAT_POSES.plank.joints.leftUpperArm![1];
-  const overhead: Pose["joints"] = {
+  const overhead: IAutoMovieMotionHumanLieDown.IPose["joints"] = {
     leftUpperArm: [left, 0, 0],
     rightUpperArm: [right, 0, 0],
     leftLowerArm: [0, 0, 0],
@@ -86,15 +98,13 @@ export function matSalutationPoses(limits: IAutoMovieMotionHumanLimits): {
   // share the rest of a half turn by their ranges, so the trunk hangs as near
   // plumb as they reach; arms hanging plumb flex by the trunk's whole pitch.
   const hips: number = Math.min(
-    end("leftUpperLeg", "maximum"),
-    end("rightUpperLeg", "maximum"),
+    leftFlexion,
+    rightFlexion,
     MAT_POSES.pike.joints.leftUpperLeg![0],
   );
-  const lumbar: number = end("spine", "maximum");
-  const thoracic: number = end("chest", "maximum");
   const bend: number = Math.min(Math.max(0, 180 - hips), lumbar + thoracic);
   const hang: number = hips + bend;
-  return {
+  const value: IMatSalutationPoses = {
     raised: {
       ...GET_UP_POSES.stood,
       joints: { ...GET_UP_POSES.stood.joints, ...overhead },
@@ -133,4 +143,5 @@ export function matSalutationPoses(limits: IAutoMovieMotionHumanLimits): {
       joints: { ...MAT_POSES.pike.joints, ...overhead },
     },
   };
+  return { success: true, value };
 }

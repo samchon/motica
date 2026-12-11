@@ -30,6 +30,7 @@ import {
 import { preparedCurve } from "../internal/test/motions/preparedCurve";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * A prepared pose addition opens and closes smoothly over a held base.
@@ -70,7 +71,7 @@ describe("act influence", () => {
       ],
     });
     function neck(peak: number) {
-      const added = AutoMovieMotionHumanPose.add(context, {
+      const added: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.add(context, {
         phases,
         start: "move",
         end: "rest",
@@ -78,7 +79,7 @@ describe("act influence", () => {
         fall: 0.25,
         peak,
         angles: { neck: [10, 0, 0] },
-      });
+      }));
       const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
         base,

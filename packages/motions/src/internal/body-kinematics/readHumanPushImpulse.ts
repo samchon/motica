@@ -20,7 +20,7 @@ import type {
 import { prepare as humanForcePrepare } from "../force-exchange/human-force/prepare";
 import { prepareWithin as humanForcePrepareWithin } from "../force-exchange/human-force/prepareWithin";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import {
   prepareAssembleHumanPosture,
 } from "./prepareAssembleHumanPosture";
@@ -34,7 +34,7 @@ export function readHumanPushImpulse(
   props: IAutoMovieMotionHumanForce.IImpulseProps,
 ): IAutoMovieResult<IAutoMovieMotionHumanForceImpulsed, IAutoMovieMotionError, null> {
   const findings: IHumanMotionAbortProps[] = [];
-  const { start, end } = props;
+  const { start, end }: IAutoMovieMotionHumanForce.IImpulseProps = props;
   if (end <= start)
     findings.push({
       kind: "parameter",
@@ -80,63 +80,75 @@ export function readHumanPushImpulse(
     props.pushes?.map(humanForcePrepare) ?? context.forces?.(start, end) ?? [];
   const from: number = start + context.offset;
   const until: number = end + context.offset;
-  const read = prepareHumanBeneath(context);
-  const assemble = prepareAssembleHumanPosture(body);
+  const warnings: IAutoMovieMotionError[] = [];
+  const read: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
+  const assemble: ReturnType<typeof prepareAssembleHumanPosture> = prepareAssembleHumanPosture(body);
   let impulse: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
   let weight: number = 0;
   let weightedHeight: number = 0;
-  const within = humanForcePrepareWithin(pushes, subject);
+  const within: ReturnType<typeof humanForcePrepareWithin> = humanForcePrepareWithin(pushes, subject);
   for (const push of within(from, until)) {
     const site = push.at;
     const frame = site.type === "region"
       ? body.surfaces.regions[site.region]
       : site;
-    const ownBones = other === undefined
+    const ownBones: ReturnType<typeof preparePoseBones> | undefined = other === undefined
       ? preparePoseBones(body, [frame.bone])
       : undefined;
-    const memberBones = other?.prepareBones([frame.bone]);
-    function height(t: number): number {
+    const memberBones: ReturnType<IAutoMovieMotionHumanPerformerReader["prepareBones"]> | undefined =
+      other?.prepareBones([frame.bone]);
+    function height(t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+      const observed: ReturnType<typeof read> | undefined =
+        memberBones === undefined ? read(t - context.offset) : undefined;
+      if (observed?.success === false) return observed;
       const bones: IAutoMovieResolvedBones =
-        memberBones?.(t) ?? ownBones!(assemble(read(t - context.offset)).pose);
+        memberBones?.(t) ?? ownBones!(assemble(observed!.value).pose);
       const bone: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[frame.bone]]!;
-      return bone.worldPosition.y +
-        AutoMovieEngineQuaternion.rotateVector(bone.worldRotation, frame.point).y;
+      return {
+        success: true,
+        value: bone.worldPosition.y + AutoMovieEngineQuaternion.rotateVector(bone.worldRotation, frame.point).y,
+        ...(observed?.warnings === undefined ? {} : { warnings: observed.warnings }),
+      };
     }
     if (push.kind === "impulse") {
       impulse = AutoMovieEngineVector3.add(impulse, push.impulse);
       const magnitude: number = AutoMovieEngineVector3.length(push.impulse);
       if (magnitude > 0) {
+        const measured: ReturnType<typeof height> = height(push.time);
+        warnings.push(...(measured.warnings ?? []));
+        if (!measured.success) return { ...measured, warnings };
         weight += magnitude;
-        weightedHeight += magnitude * height(push.time);
+        weightedHeight += magnitude * measured.value;
       }
       continue;
     }
     const force = push.force;
     const opened: number = Math.max(from, push.start);
     const closed: number = Math.min(until, push.end);
-    const integral: number[] = AutoMovieEngineMotionAirborneTakeoff.prepareQuadrature(
+    const measured: IAutoMovieResult<number[], IAutoMovieMotionError, null> =
+      AutoMovieEngineMotionAirborneTakeoff.prepareQuadratureResult<IAutoMovieMotionError>(
       {
         start: opened,
         end: closed,
-        read: (t: number): readonly number[] => {
+        read: (t: number): IAutoMovieResult<readonly number[], IAutoMovieMotionError, null> => {
           const value: IAutoMovieVector3 = force.type === "constant"
             ? force.value
             : force.read(t);
           const size: number = AutoMovieEngineVector3.length(value);
-          return [
-            value.x,
-            value.y,
-            value.z,
-            size,
-            size === 0 ? 0 : size * height(t),
-          ];
+          if (size === 0) return { success: true, value: [value.x, value.y, value.z, size, 0] };
+          const sample: ReturnType<typeof height> = height(t);
+          if (!sample.success) return sample;
+          return { ...sample, value: [value.x, value.y, value.z, size, size * sample.value] };
         },
         tolerance: AutoMovieEngineFilmTolerance.REFINEMENT,
-        prepareError: () => ({
+        prepareError: (): AutoMovieEngineMotionAirborneTakeoff.IQuadratureError => ({
           error: (parts: readonly number[]): number => Math.max(...parts),
         }),
       },
     );
+    warnings.push(...(measured.warnings ?? []));
+    if (!measured.success) return { ...measured, warnings };
+    const integral: number[] = measured.value;
     impulse = AutoMovieEngineVector3.add(impulse, force.type === "constant"
       ? AutoMovieEngineVector3.scale(force.value, closed - opened)
       : { x: integral[0]!, y: integral[1]!, z: integral[2]! });
@@ -145,6 +157,7 @@ export function readHumanPushImpulse(
   }
   return {
     success: true,
+    ...(warnings.length === 0 ? {} : { warnings }),
     value: {
       impulse,
       velocity: AutoMovieEngineVector3.scale(impulse, 1 / body.massModel.mass),

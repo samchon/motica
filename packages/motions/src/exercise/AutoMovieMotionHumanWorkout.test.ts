@@ -81,13 +81,13 @@ describe("exercise workout template plan floor", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const rest: ReturnType<typeof AutoMovieMotionHumanPose.prepareRest> =
-      AutoMovieMotionHumanPose.prepareRest(context, {
+    const rest: (posture: IAutoMovieMotionHumanPosture) => number =
+      requireMotionValue(AutoMovieMotionHumanPose.prepareRest(context, {
         support: {
           type: "world",
           transform: { position: { x: 0, y: 0, z: 0 }, rotation: IDENTITY },
         },
-      });
+      }));
     for (const kind of ["plank", "downwardDog"] as const) {
       const plank: boolean = kind === "plank";
       const posture: IAutoMovieMotionHumanPosture = {

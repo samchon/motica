@@ -114,15 +114,19 @@ export function prepareHumanFootwork<Instant extends string>(
   const sinking: ReturnType<typeof resolveSink<Instant>> = resolveSink(props, start, end);
   if (!sinking.success) return { ...sinking, value: entryAt };
   const sink: readonly AutoMovieEngineMotionKeyCurve.IKey[] = sinking.value;
-  const depthAt: (t: number) => readonly number[] =
-    prepareHumanKeyReader({ type: "scalar", keys: sink });
+  const depthReader: ReturnType<typeof prepareHumanKeyReader> =
+    prepareHumanKeyReader({ type: "scalar", keys: sink }, context);
+  if (!depthReader.success) return { ...depthReader, value: entryAt };
+  const depthAt: (t: number) => readonly number[] = depthReader.value;
   // A signed share of the way from the feet's centre to the right ankle
   // (positive) or the left (negative), keyed and eased like the sink.
   const shifting: ReturnType<typeof resolveWeight<Instant>> = resolveWeight(props, start, end);
-  if (!shifting.success) return { ...shifting, value: entryAt };
+  if (!shifting.success) return withContactWarnings({ ...shifting, value: entryAt }, depthReader);
   const weight: readonly AutoMovieEngineMotionKeyCurve.IKey[] = shifting.value;
-  const shareAt: (t: number) => readonly number[] =
-    prepareHumanKeyReader({ type: "scalar", keys: weight });
+  const shareReader: ReturnType<typeof prepareHumanKeyReader> =
+    prepareHumanKeyReader({ type: "scalar", keys: weight }, context);
+  if (!shareReader.success) return withContactWarnings({ ...shareReader, value: entryAt }, depthReader);
+  const shareAt: (t: number) => readonly number[] = shareReader.value;
   const times: readonly number[] = [...new Set([
     start, end,
     ...sink.map((key: AutoMovieEngineMotionKeyCurve.IKey): number => key.time),
@@ -138,7 +142,7 @@ export function prepareHumanFootwork<Instant extends string>(
       ? undefined
       : prepareExternalHumanFrame(context, support);
   const frames: Map<number, IAutoMovieRigidTransform> = new Map();
-  const warnings: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(depthReader.warnings ?? []), ...(shareReader.warnings ?? [])];
   function readFrame(time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     const cached: IAutoMovieRigidTransform | undefined = frames.get(time);
     if (cached !== undefined) return { success: true, value: cached };

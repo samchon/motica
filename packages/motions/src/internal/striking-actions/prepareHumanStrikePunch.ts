@@ -309,6 +309,23 @@ export function prepareHumanStrikePunch(
   }
 
   function complete(): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    function drop(): ReturnType<typeof AutoMovieMotionHumanVariation.fault> {
+      const pose: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(context, {
+        phases,
+        start: "impact",
+        end: "end",
+        angles: {
+          [`${side}UpperArm`]: [PUNCH_GUARD_DROP.upperArm, 0, 0],
+          [`${side}LowerArm`]: [PUNCH_GUARD_DROP.lowerArm, 0, 0],
+        },
+      });
+      if (!pose.success) return pose;
+      return withContactWarnings(AutoMovieMotionHumanVariation.fault(context, {
+        key: "guard.drop",
+        part: pose.value,
+        discipline: STRIKING_DISCIPLINE,
+      }), pose);
+    }
     const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
       family: "punch",
       interrupts: defineHumanCuts({
@@ -330,23 +347,7 @@ export function prepareHumanStrikePunch(
         ...body,
         arm(),
         // The returning glove may fall below its guard on a seeded strike.
-        ...(p.feint === undefined
-          ? [
-              AutoMovieMotionHumanVariation.fault(context, {
-                key: "guard.drop",
-                part: AutoMovieMotionHumanPose.add(context, {
-                  phases,
-                  start: "impact",
-                  end: "end",
-                  angles: {
-                    [`${side}UpperArm`]: [PUNCH_GUARD_DROP.upperArm, 0, 0],
-                    [`${side}LowerArm`]: [PUNCH_GUARD_DROP.lowerArm, 0, 0],
-                  },
-                }),
-                discipline: STRIKING_DISCIPLINE,
-              }),
-            ]
-          : []),
+        ...(p.feint === undefined ? [drop()] : []),
         AutoMovieMotionHumanGuard.hold(over, {
           phases,
           start: "start",

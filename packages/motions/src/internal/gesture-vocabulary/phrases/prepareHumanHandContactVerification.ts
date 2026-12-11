@@ -10,6 +10,8 @@ import type {
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionHumanPerformerReader,
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
@@ -52,7 +54,10 @@ export function prepareHumanHandContactVerification(
   const film: number = context.offset + time;
   const verifyDisplayed: NonNullable<
     IAutoMovieMotionHumanPreparedPosture["verifyDisplayed"]
-  > = (prepareBones, { start, end }): readonly IAutoMovieMotionError[] | undefined => {
+  > = (
+    prepareBones: IAutoMovieMotionHumanPerformerReader["prepareBones"],
+    { start, end }: IAutoMovieMotionHumanActionPlan.IDisplayedInterval,
+  ): readonly IAutoMovieMotionError[] | undefined => {
     // A cut on the cue plays the contact. An earlier cut abandons it.
     if (film < start || film > end) return;
     const shown: IAutoMovieResolvedBones = prepareBones(requested)(film);
@@ -72,10 +77,12 @@ export function prepareHumanHandContactVerification(
               },
             },
           };
-    const frame: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const placedFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
       context,
       { target: placed },
     )(time);
+    if (!placedFrame.success) return [...(placedFrame.warnings ?? []), ...placedFrame.errors];
+    const frame: IAutoMovieRigidTransform = placedFrame.value;
     const expected: IAutoMovieVector3 =
       goal.offset === undefined
         ? frame.position
@@ -84,7 +91,7 @@ export function prepareHumanHandContactVerification(
           );
     const miss: number = AutoMovieEngineVector3.distance(actual, expected);
     if (miss > tolerance)
-      return [toHumanMotionError({
+      return [...(placedFrame.warnings ?? []), toHumanMotionError({
         kind: "reach",
         performer: context.subject,
         act,
@@ -99,7 +106,7 @@ export function prepareHumanHandContactVerification(
         reason: `the displayed ${side} hand missed the moving target by ${(miss * 1000).toFixed(1)} mm at ${instant} (${film.toFixed(3)} s)`,
         fix,
       }, film, actual)];
-    return undefined;
+    return placedFrame.warnings;
   };
   return prepareHumanPart({
     tracks: [

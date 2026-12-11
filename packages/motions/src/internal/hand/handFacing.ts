@@ -1,5 +1,7 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanHand,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -8,7 +10,7 @@ import type {
 import { prepareSolveHumanHandDirection } from "../hand-kinematics/prepareSolveHumanHandDirection";
 import { prepareRotation } from "../hand-placement/human-hand/prepareRotation";
 import { PARALLEL } from "./PARALLEL";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Turns a named hand orientation (where the fingers point, where the palm
@@ -16,7 +18,7 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
  */
 export function handFacing(
   props: IAutoMovieMotionHumanHand.IFacingProps,
-): IAutoMovieQuaternion {
+): IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null> {
   const fingers: IAutoMovieVector3 = prepareSolveHumanHandDirection(
     props.side,
     props.facing.fingers,
@@ -33,7 +35,7 @@ export function handFacing(
       ),
     ) < PARALLEL
   )
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "facing",
       value: `${JSON.stringify(props.facing.fingers)} / ${JSON.stringify(props.facing.palm)}`,
@@ -41,5 +43,5 @@ export function handFacing(
         "the fingers and the palm are named along one line, which leaves the hand's turn about it unstated",
       fix: "name a palm direction across the fingers' direction",
     });
-  return prepareRotation(props.side)({ fingers, palm });
+  return { success: true, value: prepareRotation(props.side)({ fingers, palm }) };
 }

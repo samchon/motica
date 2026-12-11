@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { prepareViaPoints } from "./prepareViaPoints";
+import type { IViaPoints } from "./IViaPoints";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 test("keeps each coordinate between its stops and passes both keys exactly", () => {
-  const { at } = prepareViaPoints([2, 6], [[0, 12], [8, -4]], ["stop", "stop"]);
+  const { at }: IViaPoints = requireMotionValue(prepareViaPoints([2, 6], [[0, 12], [8, -4]], ["stop", "stop"]));
   assert.deepEqual(at(1), [0, 12]);
   assert.deepEqual(at(2), [0, 12]);
   assert.deepEqual(at(4), [4, 4]);
@@ -19,7 +21,7 @@ test("keeps each coordinate between its stops and passes both keys exactly", () 
 test("keeps a fast rise onto a slow one between its keys through the passing key", () => {
   // A rise of 30 over 0.6 s, then of 0.1 over 0.9 s: a spline through the
   // passing key overshoots unless its tangent there is limited.
-  const { at } = prepareViaPoints([0, 0.6, 1.5], [[0], [30], [30.1]], ["stop", "pass", "stop"]);
+  const { at }: IViaPoints = requireMotionValue(prepareViaPoints([0, 0.6, 1.5], [[0], [30], [30.1]], ["stop", "pass", "stop"]));
   let least: number = Infinity;
   let most: number = -Infinity;
   for (let k: number = 0; k <= 1500; ++k) {

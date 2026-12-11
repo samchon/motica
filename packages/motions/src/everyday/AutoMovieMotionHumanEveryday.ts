@@ -10,7 +10,6 @@ import type {
   IAutoMovieMotionHumanHeadTilt,
   IAutoMovieMotionHumanKneel,
   IAutoMovieMotionHumanLook,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanShiftStandingWeight,
   IAutoMovieMotionHumanSit,
   IAutoMovieMotionHumanStand,
@@ -294,14 +293,13 @@ export namespace AutoMovieMotionHumanEveryday {
    *
    * @see https://doi.org/10.1007/BF00986881
    * @param context The occurrence, with the roll, duration and manner bound.
-   * @returns The prepared tilt.
-   * @throws {Error} `parameter` when `degrees` is
+   * @returns The prepared tilt, or a parameter finding when `degrees` is
    *   outside [-20, 20] or the duration is below 0.6 s.
    * @mechanics delegated
    */
   export function headTilt(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanHeadTilt>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof everydayHeadTilt> {
     return everydayHeadTilt(context);
   }
 

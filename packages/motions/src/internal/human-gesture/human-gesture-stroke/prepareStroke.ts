@@ -42,7 +42,7 @@ import { declared as humanPhysicsDeclared } from "../../law/human-physics/declar
 import { prepare as humanPhysicsPrepare } from "../../law/human-physics/prepare";
 import { prepareStand } from "../../locomotion/prepareStand";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { humanBaseUnder } from "../../partner-contact/humanBaseUnder";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
@@ -68,7 +68,6 @@ import { prepareGestureHand } from "../prepareGestureHand";
 import { prepareGestureTransport } from "../prepareGestureTransport";
 import { BOW_DOWN as HUMAN_GESTURE_STROKE_BOW_DOWN } from "./BOW_DOWN";
 import { BOW_UP as HUMAN_GESTURE_STROKE_BOW_UP } from "./BOW_UP";
-import type { IBound } from "./IBound";
 import type { IStroke as IHumanGestureStrokeStroke } from "./IStroke";
 import { JOINT_TRANSPORT as HUMAN_GESTURE_STROKE_JOINT_TRANSPORT } from "./JOINT_TRANSPORT";
 import { TRANSPORT_SPEED as HUMAN_GESTURE_STROKE_TRANSPORT_SPEED } from "./TRANSPORT_SPEED";
@@ -131,8 +130,7 @@ import { TRANSPORT_SPEED as HUMAN_GESTURE_STROKE_TRANSPORT_SPEED } from "./TRANS
  * hands, head and trunk through preparation, stroke, hold and retraction.
  *
  * @param context The action's context.
- * @returns The plan.
- * @throws {Error} On a missing pointing target, a count that is not a
+ * @returns The plan or findings for a missing pointing target, a count that is not a
  * positive whole number, a negative hold, or a bow outside (0,
  * `DEEPEST_BOW`] degrees.
  */
@@ -174,9 +172,10 @@ export function prepareStroke(
     mods.extent * amplitude.value * (1 - (frozen?.value ?? 0));
   const aimed: ReturnType<typeof context.prepareAim> | undefined =
     p.target === undefined ? undefined : context.prepareAim(p.target);
-  function target(t: number): IAutoMovieVector3 | undefined {
-    return aimed === undefined ? undefined : aimed(context.offset + t).point;
-  }
+  const initial: ReturnType<NonNullable<typeof aimed>> | undefined =
+    sides.length === 0 ? undefined : aimed?.(context.offset);
+  if (initial?.success === false) return withContactWarnings(initial, admitted);
+  const entryPoint: IAutoMovieVector3 | undefined = initial?.value.point;
   // This repeat's variation. The arrival its place offset is read from is set
   // once the named place's transport is known (`prepareInput`), so the places
   // are as named until then.
@@ -217,10 +216,9 @@ export function prepareStroke(
       varyOf("right");
     return (
       base: IAutoMovieMotionHumanPosture,
-      t: number,
       side: AutoMovieHumanSide,
+      point: IAutoMovieVector3 | undefined = entryPoint,
     ): IGestureStrokeInput => {
-      const point: IAutoMovieVector3 | undefined = target(t);
       const varied: IAutoMovieMotionHumanTarget.IDefault | undefined =
         side === "left" ? variedLeft : variedRight;
       return {
@@ -321,7 +319,7 @@ export function prepareStroke(
         prepareGestureHand(p.kind, body, side, cycles);
       const first: IAutoMovieMotionHumanGestureStroke.IHand = stroke(
         0,
-        named(at0, 0, side),
+        named(at0, side),
       );
       const angles: ReturnType<typeof prepareHumanArmAnglesAngles> =
         prepareHumanArmAnglesAngles(side);
@@ -344,7 +342,7 @@ export function prepareStroke(
       (side: AutoMovieHumanSide): IAutoMovieMotionHumanGestureStroke.IHand =>
         (side === moving[0]!.side ? moving[0]! : moving[1]!).stroke(
           0,
-          input(at0, 0, side),
+          input(at0, side),
         ),
     );
   }
@@ -388,7 +386,7 @@ export function prepareStroke(
             one[from],
             one.hand,
             HUMAN_GESTURE_STROKE_TRANSPORT_SPEED,
-          )(at0, one.stroke(u, input(at0, 0, one.side))),
+          )(at0, one.stroke(u, input(at0, one.side))),
       ),
     );
   }
@@ -414,7 +412,7 @@ export function prepareStroke(
       ],
     });
   const warnings: readonly IAutoMovieMotionError[] = [
-    ...(admitted.warnings ?? []), ...(variation.warnings ?? []),
+    ...(admitted.warnings ?? []), ...(initial?.warnings ?? []), ...(variation.warnings ?? []),
     ...(probe?.warnings ?? []), ...(starting?.warnings ?? []), ...(period.warnings ?? []), ...(clock.warnings ?? []),
   ];
   const notices: Pick<ReturnType<typeof prepareStroke>, "warnings"> = warnings.length === 0 ? {} : { warnings };
@@ -479,7 +477,7 @@ export function prepareStroke(
       if (!claimed.includes("trunk")) claimed.push("trunk");
     }
 
-    const performed: ReturnType<IHumanGestureStrokeStroke["bind"]> = readHumanValidation(context, (): IBound => gesturePlanned({
+    const performed: ReturnType<IHumanGestureStrokeStroke["bind"]> = gesturePlanned({
       context,
       p,
       body,
@@ -490,6 +488,7 @@ export function prepareStroke(
       at0,
       moving,
       input,
+      ...(aimed === undefined ? {} : { aim: aimed }),
       phases,
       stretches: phases === natural,
       events,
@@ -504,8 +503,8 @@ export function prepareStroke(
       direct,
       claimed,
       layered,
-    }));
-    return supported.warnings === undefined ? performed : { ...performed, warnings: [...supported.warnings, ...(performed.warnings ?? [])] };
+    });
+    return withContactWarnings(performed, supported);
   }
   return { success: true, value: { natural, bind }, ...notices };
 }

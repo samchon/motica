@@ -16,7 +16,6 @@ import { POINT_FRAMES } from "./gesture-point/POINT_FRAMES";
 import { SHOULDER } from "./gesture-point/SHOULDER";
 import { STEEP } from "./gesture-point/STEEP";
 import { pointingReach } from "./gesture-point/pointingReach";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /*
  * The hand goals of a gesture that need the posed trunk: pointing along the
@@ -40,7 +39,7 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
  * @param body The body supplying rig, measure and contact geometry.
  * @param side The hand.
  * @returns For the instant's inputs, the goal.
- * @throws {Error} Without a target.
+ * @throws {Error} If the planner violates the admitted pointing target invariant.
  */
 export function prepareGesturePoint(
   body: IAutoMovieMotionHumanBody,
@@ -58,13 +57,7 @@ export function prepareGesturePoint(
     input: IGestureStrokeInput,
   ): IAutoMovieMotionHumanGestureStroke.IHand => {
     if (input.target === undefined)
-      throw createHumanMotionAbort({
-        kind: "parameter",
-        axis: "target",
-        value: undefined,
-        reason: "Pointing needs a target",
-        fix: "give the point gesture a target",
-      });
+      throw new Error("An admitted pointing stroke must carry its target.");
     const bones: IAutoMovieResolvedBones = resolve(input.base);
     const eye: IAutoMovieVector3 = bones[eyeAt]!.worldPosition;
     const shoulder: IAutoMovieVector3 = bones[shoulderAt]!.worldPosition;

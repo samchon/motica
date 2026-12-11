@@ -1,4 +1,5 @@
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { refuseHumanMotion } from "../internal/human-refusal-diagnostics/refuseHumanMotion";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, qclose, vclose } from "@automovie/config";
@@ -190,14 +191,14 @@ describe("everyday gesture chin lift tracks", () => {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
-        AutoMovieMotionHumanPose.add(context, {
+        requireMotionValue(AutoMovieMotionHumanPose.add(context, {
           phases,
           start: "start",
           end: "end",
           rise: CARRIER_DURATION,
           fall: 0,
           angles: { head: [CARRIER_FLEXION, 0, 0] },
-        }),
+        })),
       ],
       yields: ["head"],
     });
@@ -519,14 +520,14 @@ describe("everyday gesture standalone chin lift", () => {
       phases,
       base: passiveJoints(requireMotionValue(AutoMovieMotionHumanBase.stand(context, { phases }))),
       parts: [
-        AutoMovieMotionHumanPose.add(context, {
+        requireMotionValue(AutoMovieMotionHumanPose.add(context, {
           phases,
           start: "prepare",
           end: "end",
           rise: phases.time("strokeStart"),
           fall: phases.end - phases.time("retract"),
           angles: { head: [EXTENSION, 0, 0] },
-        }),
+        })),
       ],
       interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [{ target: "stand", window: "anytime", blend: 0 }],
@@ -664,6 +665,30 @@ describe("everyday gesture standalone chin lift", () => {
  * @evidence contracts/development/testing.md#independent-expectations The shuffle prepared alone gives the root the stroke must keep.
  */
 describe("gesture stroke over parts beneath", () => {
+  test("a point that loses its target during binding returns the film finding without a hand track", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 3 });
+    const target: NonNullable<IAutoMovieMotionHumanGesture.IParams["target"]> = {
+      kind: "point", frame: "world", at: { x: -0.3, y: 1.2, z: 1 },
+    };
+    const read: ReturnType<typeof context.prepareAim> = context.prepareAim(target);
+    const stroke: IAutoMovieMotionHumanGesture.IPreparedStroke = requireMotionValue(
+      AutoMovieMotionHumanGesture.prepareStroke({
+        ...context,
+        prepareAim: (): typeof read => (time: number): ReturnType<typeof read> =>
+          time === context.offset ? read(time) : refuseHumanMotion({
+            kind: "participant", axis: "target.subject", value: "partner",
+            reason: "the partner has left the scene", fix: "end the gesture before departure",
+          }, time),
+      }, { kind: "point", target }),
+    );
+    const bound: ReturnType<typeof stroke.bind> = stroke.bind(stroke.phases);
+    assert.ok(!bound.success);
+    assert.equal(bound.value, null);
+    assert.equal(bound.errors[0]?.path, "target.subject");
+    assert.equal(bound.errors[0]?.location?.filmTime, context.offset + stroke.phases.end);
+  });
+
   test("A raised hand bound over a stepping turn keeps the turn", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});

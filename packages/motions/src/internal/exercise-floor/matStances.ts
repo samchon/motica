@@ -8,7 +8,7 @@ import type {
 import type { IMatKey } from "./IMatKey";
 import { MAT_POSES } from "./MAT_POSES";
 import type { MatFamily } from "./MatFamily";
-import type { matSalutationPoses } from "./matSalutationPoses";
+import type { IMatSalutationPoses } from "./matSalutationPoses";
 
 /**
  * The seconds of one move between two keyed stances of a mat exercise: a
@@ -252,7 +252,7 @@ export namespace matStances {
    */
   export function salute(
     entry: IAutoMovieMotionHumanEntryState,
-    poses: ReturnType<typeof matSalutationPoses>,
+    poses: IMatSalutationPoses,
     hold: number,
     stay: boolean,
   ): Stance[] {

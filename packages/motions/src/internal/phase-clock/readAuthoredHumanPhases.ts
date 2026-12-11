@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionClock,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionInfluence,
   IAutoMovieMotionPhases,
 } from "@automovie/interface";
 
@@ -62,7 +61,8 @@ export function readAuthoredHumanPhases<Instant extends string>(
     },
     influence: (
       spec: IAutoMovieMotionPhases.IInfluence<Instant>,
-    ): IAutoMovieMotionInfluence => prepareHumanTimedInfluence(at, spec),
+    ): ReturnType<typeof prepareHumanTimedInfluence<Instant>> =>
+      prepareHumanTimedInfluence(at, spec, props.placement),
     shape: (
       spec: IAutoMovieMotionPhases.IShape<Instant>,
     ): ReturnType<typeof prepareHumanInfluenceShape<Instant>> => prepareHumanInfluenceShape(at, spec),

@@ -1,6 +1,6 @@
-import type { IAutoMovieMotionError } from "@automovie/interface";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBend,

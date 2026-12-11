@@ -39,16 +39,19 @@ export function hostageDisarm(
           entity: partner,
           site: armed === "left" ? "forearmLeft" : "forearmRight",
         };
+  const distance: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareDistance>> =
+    AutoMovieMotionHumanFrame.prepareDistance(context, {
+      from: { type: "link", link: `${side}Hand` },
+      to: wrist,
+    })(0);
+  if (!distance.success) return distance;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "gripped" | "taken">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "approach",
         length: {
           type: "transport",
-          reach: AutoMovieMotionHumanFrame.prepareDistance(context, {
-            from: { type: "link", link: `${side}Hand` },
-            to: wrist,
-          })(0),
+          reach: distance.value,
         },
         event: false,
       },
@@ -56,7 +59,7 @@ export function hostageDisarm(
       { name: "taken", length: 0.4 },
     ],
   });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, distance);
   const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "gripped" | "taken" | "end"> = clock.value;
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // Once the weapon is taken, the defender may leave for anything.
@@ -92,5 +95,5 @@ export function hostageDisarm(
       }),
     ],
     decisive: "taken",
-  }), clock);
+  }), distance, clock);
 }

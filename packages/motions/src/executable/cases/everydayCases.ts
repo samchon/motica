@@ -135,14 +135,26 @@ export function* everydayCases(
           const own: IAutoMovieMotionHumanPerformanceAim.IOwn = frame(body);
           const posture: IAutoMovieMotionHumanPosture =
             performance.posture("a")(arrival);
-          function sternum(subject: string): IAutoMovieVector3 {
+          function sternum(subject: string): ReturnType<ReturnType<typeof performance.prepareAim>> {
             return performance.prepareAim(
               { kind: "person", subject, region: "sternum" },
               own,
-            )(arrival, posture).point;
+            )(arrival, posture);
           }
-          const pa: IAutoMovieVector3 = sternum("a");
-          const pb: IAutoMovieVector3 = sternum("b");
+          const a: ReturnType<typeof sternum> = sternum("a");
+          const b: ReturnType<typeof sternum> = sternum("b");
+          const diagnostics: IMotionCaptureCase["diagnostics"] = [
+            ...(a.success ? [] : a.errors), ...(a.warnings ?? []),
+            ...(b.success ? [] : b.errors), ...(b.warnings ?? []),
+          ];
+          const performers: IMotionCaptureCase["performers"] = [
+            figure(performance, "a", man),
+            figure(performance, "b", partner, 0x7a8fa6),
+          ];
+          if (!a.success || !b.success)
+            return { name, performers, diagnostics, times: [{ time: arrival, label: "arrive" }] };
+          const pa: IAutoMovieVector3 = a.value.point;
+          const pb: IAutoMovieVector3 = b.value.point;
           const gap: number = Math.hypot(pa.x - pb.x, pa.z - pb.z);
           const forward: IAutoMovieVector3 =
             AutoMovieEngineQuaternion.rotateVector(
@@ -165,10 +177,8 @@ export function* everydayCases(
               },
               { time: arrival, label: "arrive" },
             ],
-            performers: [
-              figure(performance, "a", man),
-              figure(performance, "b", partner, 0x7a8fa6),
-            ],
+            performers,
+            ...(diagnostics.length === 0 ? {} : { diagnostics }),
             targets: [{ at: pb, radius: 0.03, color: 0xd04040 }],
             verdicts: [
               within(

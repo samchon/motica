@@ -1,26 +1,29 @@
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { polynomialThroughReads } from "../prepared-tracks/polynomialThroughReads";
 import type { IPrepareHumanAdaptiveKnotsKnots } from "./IPrepareHumanAdaptiveKnotsKnots";
-import { prepareHumanAdaptiveKnots } from "./prepareHumanAdaptiveKnots";
+import { prepareHumanAdaptiveKnotsResult } from "./prepareHumanAdaptiveKnots";
 
 /** Bake the rested root, preserving its exact authored and rotation keys. */
 export function prepareHumanPoseSupportCurve(
   stops: readonly number[],
   keys: readonly number[],
-  evaluate: (t: number) => IAutoMovieVector3,
-): IAutoMovieMotionHumanPreparedCurve {
+  evaluate: (t: number) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>,
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
   const times: number[] = [stops[0]!];
   const coefficients: number[] = [];
-  const degree = 5 as const;
+  const degree: 5 = 5;
   for (let i: number = 1; i < stops.length; ++i) {
     const start: number = stops[i - 1]!;
     const end: number = stops[i]!;
-    const fitted: IPrepareHumanAdaptiveKnotsKnots = prepareHumanAdaptiveKnots({
+    const result: ReturnType<typeof prepareHumanAdaptiveKnotsResult> = prepareHumanAdaptiveKnotsResult({
       start,
       end,
       requiredTimes: keys,
@@ -30,11 +33,16 @@ export function prepareHumanPoseSupportCurve(
         kind: "absolute",
         absolute: AutoMovieEngineFilmTolerance.REFINEMENT,
       },
-      evaluate: (t: number): readonly number[] => {
-        const { x, y, z }: IAutoMovieVector3 = evaluate(t);
-        return [x, y, z];
+      evaluate: (t: number): IAutoMovieResult<readonly number[], IAutoMovieMotionError, null> => {
+        const sample: ReturnType<typeof evaluate> = evaluate(t);
+        if (!sample.success) return sample;
+        const { x, y, z }: IAutoMovieVector3 = sample.value;
+        return { ...sample, value: [x, y, z] };
       },
     });
+    warnings.push(...(result.warnings ?? []));
+    if (!result.success) return { ...result, warnings };
+    const fitted: IPrepareHumanAdaptiveKnotsKnots = result.value;
     for (let j: number = 1; j < fitted.times.length; ++j) {
       const from: number = fitted.times[j - 1]!;
       const to: number = fitted.times[j]!;
@@ -56,5 +64,9 @@ export function prepareHumanPoseSupportCurve(
       times.push(to);
     }
   }
-  return { times, width: 3, degree, coefficients };
+  return {
+    success: true,
+    value: { times, width: 3, degree, coefficients },
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
 }

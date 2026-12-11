@@ -1,3 +1,5 @@
+import type { IAutoMovieError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieEngineMotionAirborneTakeoff } from "../../motion/AutoMovieEngineMotionAirborneTakeoff";
 import type { IAggregate as IAirborneQuadratureAggregateTypesAggregate } from "../airborne-motion/airborne-quadrature-aggregate-types/IAggregate";
 import type { INode as IAirborneQuadratureAggregateTypesNode } from "../airborne-motion/airborne-quadrature-aggregate-types/INode";
@@ -10,7 +12,22 @@ import { prepareAirborneQuadratureAggregate } from "../airborne-motion/prepareAi
 /**
  * Adaptive Simpson integration of a shooting seed's vector integrand.
  */
-export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAirborneTakeoff.IQuadratureProps): number[] {
+export function airborneTakeoffPrepareQuadrature(
+  props: AutoMovieEngineMotionAirborneTakeoff.IQuadratureProps,
+): number[];
+export function airborneTakeoffPrepareQuadrature<ErrorT extends IAutoMovieError>(
+  props: AutoMovieEngineMotionAirborneTakeoff.ICheckedQuadratureProps<ErrorT>,
+  checked: true,
+): IAutoMovieResult<number[], ErrorT, null>;
+export function airborneTakeoffPrepareQuadrature<ErrorT extends IAutoMovieError>(
+  props: AutoMovieEngineMotionAirborneTakeoff.IQuadratureProps |
+    AutoMovieEngineMotionAirborneTakeoff.ICheckedQuadratureProps<ErrorT>,
+  checked?: true,
+): number[] | IAutoMovieResult<number[], ErrorT, null> {
+  const warnings: ErrorT[] = [];
+  function finish(value: number[]): number[] | IAutoMovieResult.ISuccess<number[], ErrorT> {
+    return checked ? { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) } : value;
+  }
   /**
    * One leaf's samples, half rules and corrected integral/error vectors.
    */
@@ -55,15 +72,22 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
      */
     right: number[];
   }
-  const { start, end, tolerance, components }: AutoMovieEngineMotionAirborneTakeoff.IQuadratureProps = props;
+  const { start, end, tolerance, components }: typeof props = props;
   if (end <= start)
     throw new Error("AirborneTakeoffQuadrature needs a forward interval");
   if (tolerance < 0)
     throw new Error(
       "AirborneTakeoffQuadrature needs a nonnegative error budget",
     );
-  const first: readonly number[] = props.read(start);
-  const dimensions: number = first.length;
+  function observe(t: number): IAutoMovieResult<readonly number[], ErrorT, null> {
+    const sample: ReturnType<typeof props.read> = props.read(t);
+    if (!("success" in sample)) return { success: true, value: sample };
+    warnings.push(...(sample.warnings ?? []));
+    return sample.success ? sample : { ...sample, warnings };
+  }
+  const first: ReturnType<typeof observe> = observe(start);
+  if (!first.success) return first;
+  const dimensions: number = first.value.length;
   function admit(value: readonly number[], t: number): readonly number[] {
     if (dimensions === 0 || value.length !== dimensions)
       throw new Error(
@@ -71,8 +95,9 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
       );
     return [...value];
   }
-  function read(t: number): readonly number[] {
-    return admit(props.read(t), t);
+  function read(t: number): ReturnType<typeof observe> {
+    const sample: ReturnType<typeof observe> = observe(t);
+    return sample.success ? { success: true, value: admit(sample.value, t) } : sample;
   }
   function simpson(
     start: number,
@@ -93,7 +118,7 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
     fm: readonly number[],
     fb: readonly number[],
     coarse: readonly number[],
-  ): IPanel {
+  ): IAutoMovieResult<IPanel, ErrorT, null> {
     const m: number = start + (end - start) / 2;
     const l: number = start + (m - start) / 2;
     const r: number = m + (end - m) / 2;
@@ -101,8 +126,12 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
       throw new Error(
         `AirborneTakeoffQuadrature cannot resolve ${start} to ${end} s`,
       );
-    const fl: readonly number[] = read(l);
-    const fr: readonly number[] = read(r);
+    const quarter: ReturnType<typeof read> = read(l);
+    if (!quarter.success) return quarter;
+    const thirdQuarter: ReturnType<typeof read> = read(r);
+    if (!thirdQuarter.success) return thirdQuarter;
+    const fl: readonly number[] = quarter.value;
+    const fr: readonly number[] = thirdQuarter.value;
     const left: number[] = simpson(start, m, fa, fl, fm);
     const right: number[] = simpson(m, end, fm, fr, fb);
     const delta: number[] = left.map(
@@ -112,7 +141,7 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
       (v: number, i: number): number => v + right[i]! + delta[i]!,
     );
 
-    return {
+    const leaf: IPanel = {
       start,
       end,
       fa,
@@ -131,10 +160,15 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
         scale[i]! + Math.abs(v) === scale[i]! ? 0 : Math.abs(v),
       ),
     };
+    return { success: true, value: leaf };
   }
-  const fa: readonly number[] = admit(first, start);
-  const fm: readonly number[] = read(start + (end - start) / 2);
-  const fb: readonly number[] = read(end);
+  const fa: readonly number[] = admit(first.value, start);
+  const centre: ReturnType<typeof read> = read(start + (end - start) / 2);
+  if (!centre.success) return centre;
+  const last: ReturnType<typeof read> = read(end);
+  if (!last.success) return last;
+  const fm: readonly number[] = centre.value;
+  const fb: readonly number[] = last.value;
   // Each component's magnitude the roundoff test reads: the coarse Simpson
   // integral of its absolute value over the whole interval.
   const scale: readonly number[] = simpson(
@@ -144,9 +178,21 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
     fm.map(Math.abs),
     fb.map(Math.abs),
   );
-  const leaves: IPanel[] = [
-    panel(start, end, fa, fm, fb, simpson(start, end, fa, fm, fb)),
-  ];
+  const root: ReturnType<typeof panel> = panel(start, end, fa, fm, fb, simpson(start, end, fa, fm, fb));
+  if (!root.success) return root;
+  const leaves: IPanel[] = [root.value];
+  interface IHalves {
+    left: IPanel;
+    right: IPanel;
+  }
+  function halve(leaf: IPanel): IAutoMovieResult<IHalves, ErrorT, null> {
+    const m: number = leaf.start + (leaf.end - leaf.start) / 2;
+    const left: ReturnType<typeof panel> = panel(leaf.start, m, leaf.fa, leaf.fl, leaf.fm, leaf.left);
+    if (!left.success) return left;
+    const right: ReturnType<typeof panel> = panel(m, leaf.end, leaf.fm, leaf.fr, leaf.fb, leaf.right);
+    if (!right.success) return right;
+    return { success: true, value: { left: left.value, right: right.value } };
+  }
   if (components !== undefined) {
     const aggregate: IAirborneQuadratureAggregateTypesAggregate<IPanel> =
       prepareAirborneQuadratureAggregate(leaves[0]!, components);
@@ -166,7 +212,7 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
         );
       const weighed: IAirborneQuadratureAggregateTypesWeighed<IPanel> =
         aggregate.prepareWeighed(tree, weights);
-      if (weighed.estimate(rounding) <= tolerance) return [...value];
+      if (weighed.estimate(rounding) <= tolerance) return finish([...value]);
       const worst: IAirborneQuadratureAggregateTypesPlace<IPanel> =
         weighed.worst();
       const selected: IPanel = worst.leaf.panel;
@@ -177,28 +223,10 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
           (c: number, i: number): boolean => c * weights[i]! === 0,
         )
       )
-        return [...value];
-      const middle: number = selected.start + (selected.end - selected.start) / 2;
-      tree = aggregate.replace(
-        tree,
-        worst,
-        panel(
-          selected.start,
-          middle,
-          selected.fa,
-          selected.fl,
-          selected.fm,
-          selected.left,
-        ),
-        panel(
-          middle,
-          selected.end,
-          selected.fm,
-          selected.fr,
-          selected.fb,
-          selected.right,
-        ),
-      );
+        return finish([...value]);
+      const halves: ReturnType<typeof halve> = halve(selected);
+      if (!halves.success) return halves;
+      tree = aggregate.replace(tree, worst, halves.value.left, halves.value.right);
     }
   }
   for (;;) {
@@ -224,14 +252,9 @@ export function airborneTakeoffPrepareQuadrature(props: AutoMovieEngineMotionAir
         worst = i;
       }
     }
-    if (estimate <= tolerance) return value;
-    const leaf: IPanel = leaves[worst]!;
-    const m: number = leaf.start + (leaf.end - leaf.start) / 2;
-    leaves.splice(
-      worst,
-      1,
-      panel(leaf.start, m, leaf.fa, leaf.fl, leaf.fm, leaf.left),
-      panel(m, leaf.end, leaf.fm, leaf.fr, leaf.fb, leaf.right),
-    );
+    if (estimate <= tolerance) return finish(value);
+    const halves: ReturnType<typeof halve> = halve(leaves[worst]!);
+    if (!halves.success) return halves;
+    leaves.splice(worst, 1, halves.value.left, halves.value.right);
   }
 }

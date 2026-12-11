@@ -1,39 +1,49 @@
 import { AutoMovieEngineMotionKeyCurve as Curve } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IHumanKeyTrack } from "./IHumanKeyTrack";
-import { requireHumanKeyCurve } from "./requireHumanKeyCurve";
+import { admitHumanKeyCurve } from "./admitHumanKeyCurve";
 
 /** Bind the authored track's value lanes before encoding display coefficients. */
 export function prepareHumanKeyReader(
   channel: IHumanKeyTrack,
-): (t: number) => readonly number[] {
+  context?: Pick<IAutoMovieMotionHumanActionContext, "subject" | "offset">,
+): IAutoMovieResult<(t: number) => readonly number[], IAutoMovieMotionError, null> {
   if (channel.type === "scalar") {
-    const scalar: Curve.IPrepared = requireHumanKeyCurve(
+    const scalar: ReturnType<typeof admitHumanKeyCurve<Curve.IPrepared>> = admitHumanKeyCurve(
       Curve.prepare(channel.keys, {
         angle: channel.angle === true,
         peak: false,
       }),
+      context,
     );
-    return (t: number): readonly number[] => [scalar.at(t)];
+    if (!scalar.success) return scalar;
+    return { ...scalar, value: (t: number): readonly number[] => [scalar.value.at(t)] };
   }
   if (channel.type === "vector") {
-    const vector: Curve.IPreparedVector = requireHumanKeyCurve(
+    const vector: ReturnType<typeof admitHumanKeyCurve<Curve.IPreparedVector>> = admitHumanKeyCurve(
       Curve.prepareVector(channel.keys, { peak: false }),
+      context,
     );
-    return (t: number): readonly number[] => {
-      const v: IAutoMovieVector3 = vector.at(t);
+    if (!vector.success) return vector;
+    return { ...vector, value: (t: number): readonly number[] => {
+      const v: IAutoMovieVector3 = vector.value.at(t);
       return [v.x, v.y, v.z];
-    };
+    } };
   }
-  const rotation: Curve.IPreparedRotation = requireHumanKeyCurve(
+  const rotation: ReturnType<typeof admitHumanKeyCurve<Curve.IPreparedRotation>> = admitHumanKeyCurve(
     Curve.prepareRotation(channel.keys),
+    context,
   );
-  return (t: number): readonly number[] => {
-    const q: IAutoMovieQuaternion = rotation.at(t);
+  if (!rotation.success) return rotation;
+  return { ...rotation, value: (t: number): readonly number[] => {
+    const q: IAutoMovieQuaternion = rotation.value.at(t);
     return [q.x, q.y, q.z, q.w];
-  };
+  } };
 }

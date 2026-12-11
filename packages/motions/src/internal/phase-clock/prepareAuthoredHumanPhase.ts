@@ -125,6 +125,7 @@ export function prepareAuthoredHumanPhase<Alias extends string = never>(
     }),
   ));
   return readAuthoredHumanPhases(clock, {
+    placement: { subject: context.subject, offset: context.offset },
     aliases: [
       ...HUMAN_REACH_PHASE_ALIASES,
       ...requireHumanValidation(prepareHumanPhaseAliases(

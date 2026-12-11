@@ -4,7 +4,10 @@ import {
   type IAutoMovieEngineMotionKeyChannelScalar,
 } from "@automovie/engine";
 
-import { requireHumanKeyCurve } from "../prepared-tracks/requireHumanKeyCurve";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
+
+import { admitHumanKeyCurve } from "../prepared-tracks/admitHumanKeyCurve";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IViaPoints } from "./IViaPoints";
 
 /**
@@ -18,7 +21,8 @@ export function prepareViaPoints(
   times: readonly number[],
   coordinates: readonly (readonly number[])[],
   types: readonly ("stop" | "pass")[],
-): IViaPoints {
+  context?: Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject">,
+): IAutoMovieResult<IViaPoints, IAutoMovieMotionError, null> {
   type Interpolation = IAutoMovieEngineMotionKeyChannelScalar["interpolation"];
   const interpolation: Interpolation = types.map(
     (type: "stop" | "pass"): Interpolation[number] => ({ type }),
@@ -32,22 +36,24 @@ export function prepareViaPoints(
       interpolation,
     }),
   );
-  const prepared: AutoMovieEngineMotionKeyChannels.IPrepared<
-    IAutoMovieEngineMotionKeyChannelScalar[]
-  > = requireHumanKeyCurve(
-    AutoMovieEngineMotionKeyChannels.prepare({ times, channels, peak: false }),
+  type Prepared = AutoMovieEngineMotionKeyChannels.IPrepared<IAutoMovieEngineMotionKeyChannelScalar[]>;
+  const result: ReturnType<typeof admitHumanKeyCurve<Prepared>> = admitHumanKeyCurve(
+    AutoMovieEngineMotionKeyChannels.prepare({ times, channels, peak: false }), context,
   );
+  if (!result.success) return result;
+  const prepared: Prepared = result.value;
   const curves: readonly AutoMovieEngineMotionKeyCurve.IPrepared[] =
     prepared.channels;
   interface IValueSelection {
     readonly channel: number;
     readonly demand: "value";
   }
-  const at: (time: number) => readonly number[] = requireHumanKeyCurve(
+  const reader: ReturnType<typeof admitHumanKeyCurve<IViaPoints["at"]>> = admitHumanKeyCurve(
     prepared.prepareRead(curves.map(
       (_: AutoMovieEngineMotionKeyCurve.IPrepared, channel: number): IValueSelection =>
         ({ channel, demand: "value" }),
-    )),
+    )), context,
   );
-  return { at, curves };
+  if (!reader.success) return withContactWarnings(reader, result);
+  return withContactWarnings({ ...reader, value: { at: reader.value, curves } }, result);
 }

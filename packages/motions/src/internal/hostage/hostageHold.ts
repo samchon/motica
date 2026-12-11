@@ -38,19 +38,22 @@ export function hostageHold(
   const holding: AutoMovieHumanSide = AutoMovieMotionHumanDominance.other(
     armed,
   );
+  const distance: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareDistance>> =
+    AutoMovieMotionHumanFrame.prepareDistance(context, {
+      from: {
+        type: "link",
+        link: `${holding}Hand`,
+      },
+      to: { type: "site", entity: partner, site: "sternum" },
+    })(0);
+  if (!distance.success) return distance;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"reach" | "held" | "loosed">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "reach",
         length: {
           type: "transport",
-          reach: AutoMovieMotionHumanFrame.prepareDistance(context, {
-            from: {
-              type: "link",
-              link: `${holding}Hand`,
-            },
-            to: { type: "site", entity: partner, site: "sternum" },
-          })(0),
+          reach: distance.value,
         },
         event: false,
       },
@@ -58,7 +61,7 @@ export function hostageHold(
       { name: "loosed", length: 0.5 },
     ],
   });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, distance);
   const phases: IAutoMovieMotionHumanPhases<"start" | "reach" | "held" | "loosed" | "end"> = clock.value;
   const support: Parameters<typeof prepareHumanSupportedAction>[2] =
     back === undefined || back === 0
@@ -79,24 +82,24 @@ export function hostageHold(
           start: "held",
           end: "loosed",
         });
-  return prepareHumanSupportedAction(context, phases, withContactWarnings(support, clock), (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
+  return prepareHumanSupportedAction(context, phases, withContactWarnings(support, distance, clock), (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
   const readPartner: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "root", entity: partner },
   });
-  const partnerMoves: boolean =
-    back !== undefined &&
-    back !== 0 &&
-    AutoMovieEngineVector3.distance(
-      readPartner(phases.time("held")).position,
-      readPartner(phases.time("loosed")).position,
-    ) > 1e-6;
+  const retreats: boolean = back !== undefined && back !== 0;
+  const held: ReturnType<typeof readPartner> | undefined = retreats ? readPartner(phases.time("held")) : undefined;
+  if (held?.success === false) return held;
+  const loosed: ReturnType<typeof readPartner> | undefined = retreats ? readPartner(phases.time("loosed")) : undefined;
+  if (loosed?.success === false) return withContactWarnings(loosed, held);
+  const partnerMoves: boolean = held !== undefined && loosed !== undefined &&
+    AutoMovieEngineVector3.distance(held.value.position, loosed.value.position) > 1e-6;
   const tracking: Partial<Pick<Parameters<typeof AutoMovieMotionHumanReach.arm>[1], "beneath" | "keep">> =
     partnerMoves
       ? { beneath: base, keep: { subjects: [] as const } }
       : back !== undefined && back !== 0
         ? { keep: { subjects: [] as const } }
         : {};
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // Once the arms let go, the holder may leave for anything.
     interrupts: {
       any: [
@@ -179,6 +182,6 @@ export function hostageHold(
           ]),
     ],
     decisive: "held",
-  });
+  }), held, loosed);
   });
 }

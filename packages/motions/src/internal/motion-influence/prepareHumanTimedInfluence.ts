@@ -1,10 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionInfluence,
   IAutoMovieMotionPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HUMAN_INFLUENCE_RAMP } from "./HUMAN_INFLUENCE_RAMP";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import type { IHumanPhaseReadProps } from "../phase-clock/IHumanPhaseReadProps";
+import type { IHumanMotionFinding } from "../human-refusal-diagnostics/IHumanMotionFinding";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * An influence over two instants, its ramps 0.1 of the window each and its
@@ -23,12 +27,20 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
 export function prepareHumanTimedInfluence<Instant extends string>(
   at: (instant: Instant) => number,
   spec: IAutoMovieMotionPhases.IInfluence<Instant>,
-): IAutoMovieMotionInfluence {
+  placement?: IHumanPhaseReadProps["placement"],
+): IAutoMovieResult<IAutoMovieMotionInfluence, IAutoMovieMotionError, null> {
   const start: number = at(spec.start);
   const end: number = at(spec.end);
   const window: number = end - start;
+  const errors: IAutoMovieMotionError[] = [];
+  function report(finding: IHumanMotionFinding, time: number): void {
+    errors.push(toHumanMotionError(
+      placement === undefined ? finding : { ...finding, performer: placement.subject },
+      placement === undefined ? undefined : placement.offset + time,
+    ));
+  }
   if (window <= 0)
-    throw createHumanMotionAbort({
+    report({
       kind: "parameter",
       axis: "end",
       value: spec.end,
@@ -41,7 +53,7 @@ export function prepareHumanTimedInfluence<Instant extends string>(
       },
       reason: `"${spec.end}" falls at ${end} s, not after "${spec.start}" at ${start} s`,
       fix: "close the window at an instant after the one that opens it",
-    });
+    }, end);
   let rise: number = spec.rise ?? HUMAN_INFLUENCE_RAMP * window;
   let fall: number = spec.fall ?? HUMAN_INFLUENCE_RAMP * window;
   // A ramp given as a span read apart from `end - start` rounds a few ulps
@@ -49,10 +61,10 @@ export function prepareHumanTimedInfluence<Instant extends string>(
   // room, so the ramps still fill the window exactly.
   const slack: number =
     8 * Number.EPSILON * Math.max(1, window, Math.abs(start), Math.abs(end));
-  const check = (axis: "fall" | "rise", ramp: number, room: number): number => {
+  function check(axis: "fall" | "rise", ramp: number, room: number): number {
     if (ramp > room && ramp - room <= slack) return room;
     if (ramp < 0 || ramp > room)
-      throw createHumanMotionAbort({
+      report({
         kind: "parameter",
         axis,
         value: ramp,
@@ -64,20 +76,27 @@ export function prepareHumanTimedInfluence<Instant extends string>(
         },
         reason: `the ramps take ${rise} s and ${fall} s of a ${window} s window`,
         fix: "shorten the ramps to fit the window together",
-      });
+      }, axis === "fall" ? end : start);
     return ramp;
-  };
-  fall = check("fall", fall, window);
-  rise = check("rise", rise, window - fall);
+  }
+  if (window > 0) {
+    fall = check("fall", fall, window);
+    if (fall >= 0 && fall <= window)
+      rise = check("rise", rise, window - fall);
+    else if (rise < 0 || rise > window)
+      check("rise", rise, window);
+  }
   const peak: number = spec.peak ?? 1;
   if (peak < 0 || peak > 1)
-    throw createHumanMotionAbort({
+    report({
       kind: "parameter",
       axis: "peak",
       value: peak,
       feasible: { kind: "range", minimum: 0, maximum: 1, unit: "" },
       reason: `a weight of ${peak} leaves [0, 1]`,
       fix: "give a peak weight from 0 to 1",
-    });
-  return { start, end, rise, fall, peak };
+    }, start);
+  return errors.length === 0
+    ? { success: true, value: { start, end, rise, fall, peak } }
+    : { success: false, value: null, errors };
 }
