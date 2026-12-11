@@ -215,43 +215,43 @@ export function resolveHumanF1NativeRoot(
         const parent2: IAutoMovieSolidSurface.IJet = host.value;
         const candidate2: IAutoMovieSolidSurface.IJet = provisional.value;
         const actual2: IAutoMovieSolidSurface.IJet = emitted.value;
-          const eQ: V = AutoMovieEngineSolidVector.sub(actual2.p, row.targetChild);
-          const signed: IAutoMovieSolidSurface.IJet = {
-            p: AutoMovieEngineSolidVector.sub(actual2.p, candidate2.p),
-            u: AutoMovieEngineSolidVector.sub(actual2.u, candidate2.u),
-            v: AutoMovieEngineSolidVector.sub(actual2.v, candidate2.v),
-            uu: AutoMovieEngineSolidVector.sub(actual2.uu, candidate2.uu),
-            uv: AutoMovieEngineSolidVector.sub(actual2.uv, candidate2.uv),
-            vv: AutoMovieEngineSolidVector.sub(actual2.vv, candidate2.vv),
-          };
-          const reading: IAutoMovieHumanF1NativeRoot.IReading = {
-            targetClock2: {
-              parent: clockParent(row.sourceClock),
-              child: clockChild(row.sourceClock),
-            },
-            railReclockStationResidualMm: s - row.targetChildAddress[0],
-            normalAndTangent: {
-              parent: components(row.eC, parent2),
-              candidate: components(row.eQ, candidate2),
-              final: components(eQ, actual2),
-            },
-            physicalParent2: parent2,
-            physicalCandidate2: candidate2,
-            physicalFinal2: actual2,
-            protectedSourceSigned: signed,
-            candidateResidual: {
-              eC: row.eC,
-              eQ: row.eQ,
-              pairedGap: row.pairedGap,
-            },
-            finalResidual: {
-              eC: row.eC,
-              eQ,
-              pairedGap: AutoMovieEngineSolidVector.sub(eQ, row.eC),
-            },
-            units:
-              "actual physical2: station-mm/phase-radians; affine-target clock2 and eC/eQ/g are discarded-hypothesis diagnostics, not the new source-membership residual",
-          };
+        const eQ: V = AutoMovieEngineSolidVector.sub(actual2.p, row.targetChild);
+        const signed: IAutoMovieSolidSurface.IJet = {
+          p: AutoMovieEngineSolidVector.sub(actual2.p, candidate2.p),
+          u: AutoMovieEngineSolidVector.sub(actual2.u, candidate2.u),
+          v: AutoMovieEngineSolidVector.sub(actual2.v, candidate2.v),
+          uu: AutoMovieEngineSolidVector.sub(actual2.uu, candidate2.uu),
+          uv: AutoMovieEngineSolidVector.sub(actual2.uv, candidate2.uv),
+          vv: AutoMovieEngineSolidVector.sub(actual2.vv, candidate2.vv),
+        };
+        const reading: IAutoMovieHumanF1NativeRoot.IReading = {
+          targetClock2: {
+            parent: clockParent(row.sourceClock),
+            child: clockChild(row.sourceClock),
+          },
+          railReclockStationResidualMm: s - row.targetChildAddress[0],
+          normalAndTangent: {
+            parent: components(row.eC, parent2),
+            candidate: components(row.eQ, candidate2),
+            final: components(eQ, actual2),
+          },
+          physicalParent2: parent2,
+          physicalCandidate2: candidate2,
+          physicalFinal2: actual2,
+          protectedSourceSigned: signed,
+          candidateResidual: {
+            eC: row.eC,
+            eQ: row.eQ,
+            pairedGap: row.pairedGap,
+          },
+          finalResidual: {
+            eC: row.eC,
+            eQ,
+            pairedGap: AutoMovieEngineSolidVector.sub(eQ, row.eC),
+          },
+          units:
+            "actual physical2: station-mm/phase-radians; affine-target clock2 and eC/eQ/g are discarded-hypothesis diagnostics, not the new source-membership residual",
+        };
         return { success: true, value: { ...row, reading }, warnings };
       },
     );
