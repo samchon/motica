@@ -1,5 +1,7 @@
 import type {
   IAutoMovieGeometryError,
+  IAutoMovieHumanBodyCalibration,
+  IAutoMovieHumanCalibrationBone,
   IAutoMovieHumanSurfaceContext,
   IAutoMovieHumanWebInput,
   IAutoMovieLoftChain,
@@ -12,9 +14,11 @@ import { test } from "vitest";
 import { humanBodyWebBuild } from "../../body-anatomy/body-web/humanBodyWebBuild";
 import { humanFootPath } from "../../foot/foot-path/humanFootPath";
 import { humanFootPathMinimum } from "../../foot/foot-path/humanFootPathMinimum";
+import { humanFootSurfaceDerive } from "../../foot/foot-surface/humanFootSurfaceDerive";
 import { humanLoftMeshCreate } from "../../loft-sampling/loft-mesh/humanLoftMeshCreate";
 import { humanLoftMeshSampled } from "../../loft-sampling/loft-mesh/humanLoftMeshSampled";
 import { humanNeckSurfaceSamplingSection } from "../../neck/neck-surface-sampling/humanNeckSurfaceSamplingSection";
+import { humanNeckSurfaceDerive } from "../../neck/neck-surface/humanNeckSurfaceDerive";
 import { humanBodyRootsNormal } from "../../root-attachment/body-roots/humanBodyRootsNormal";
 import { humanBodyRootsTrim } from "../../root-attachment/body-roots/humanBodyRootsTrim";
 import { humanTrunkNeckSeatLayer } from "../../trunk/trunk-neck-seat/humanTrunkNeckSeatLayer";
@@ -181,6 +185,63 @@ function staleFrame(): IAutoMovieHumanSurfaceContext {
   };
   return context;
 }
+
+/** Unit-radius rings with a linear centre path in the station coordinate. */
+function tube(name: string, from: number, to: number, slope: number): IAutoMovieLoftChain {
+  return {
+    name,
+    order: 1,
+    rule: "polar",
+    samples: 8,
+    layers: [from, to].map((y: number): IAutoMovieLoftChain.ILayer => ({
+      y,
+      coefficients: [slope * y, 1, 0, 0, 0, 1],
+      slopes: [slope, 0, 0, 0, 0, 0],
+    })),
+  };
+}
+
+test("a complete foot shares the measured midfoot contour between frozen modules", (): void => {
+  const skeleton: IAutoMovieHumanCalibrationBone[] = [];
+  for (const side of ["left", "right"])
+    for (const [bone, x] of [
+      ["Foot", 0], ["Midfoot", 0.5], ["HalluxProximal", 0.8], ["Toe5Proximal", 0.9],
+    ] as const)
+      skeleton.push({
+        bone: side + bone, parent: null, position: [x, 1, 0], toward: [1, 1, 0], tip: null,
+      });
+  const body: IAutoMovieHumanBodyCalibration = {
+    stature: 1,
+    chains: [tube("foot.left", 0, 1, 1), tube("foot.right", 0, 1, 1)],
+    skeleton, events: [], poles: [], apertures: [], eyes: [],
+  };
+  const result: ReturnType<typeof humanFootSurfaceDerive> = humanFootSurfaceDerive(body, 0.001);
+  assert.ok(result.success);
+  for (const foot of [result.value.left, result.value.right]) {
+    assert.deepEqual(foot.hindfoot.paths.at(-1), foot.forefoot.paths[0]);
+    assert.ok(Math.abs(foot.forefoot.paths[0]!.stationMm - 0.5) < 1e-12);
+    assert.ok(Object.isFrozen(foot.hindfoot.paths[0]!.points));
+    assert.equal(foot.support.minimumHeight, 0);
+  }
+});
+
+test("a complete neck samples the requested heights once in metres", (): void => {
+  const body: IAutoMovieHumanBodyCalibration = {
+    stature: 10,
+    chains: [tube("upper", 0, 1, 0), tube("head", 1, 9, 0)],
+    poles: [{ chain: "head.upper", end: "top", point: [0, 10, 0], critical: true }],
+    events: [], apertures: [], eyes: [],
+  };
+  const result: ReturnType<typeof humanNeckSurfaceDerive> =
+    humanNeckSurfaceDerive(body, 0.001, null, 4);
+  assert.ok(result.success);
+  assert.equal(result.value.sections.length, 4);
+  assert.equal(result.value.sections[1]!.stationMm, 3);
+  assert.equal(result.value.sections[1]!.centre[1], 0.003);
+  assert.equal(result.value.visibleLength, 0.004);
+  assert.equal(result.value.headSections.length, 2);
+  assert.deepEqual(result.value.crown.point, [0, 0.01, 0]);
+});
 
 test("a stale retained frame refuses the normal after the skin samples succeed", (): void => {
   const chain: IAutoMovieLoftChain = staleFrame().chains.get("rim")!;
