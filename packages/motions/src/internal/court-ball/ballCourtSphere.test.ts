@@ -49,6 +49,17 @@ async function context(
 }
 
 describe("ballCourtSphere", () => {
+  test("reports a missing ball at the authored opening", async (): Promise<void> => {
+    const result: ReturnType<typeof ballCourtSphere> = ballCourtSphere(
+      motionActionContext(await BODY, {}, { offset: 3 }), "absent", ["left"],
+    );
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.deepEqual([finding.kind, finding.axis, finding.value], ["affordance", "prop", "absent"]);
+    assert.equal(finding.location?.filmTime, 3);
+    assert.deepEqual(finding.feasible, { kind: "alternatives", values: [] });
+  });
+
   test("publishes the held collider's radius and centre", async (): Promise<void> => {
     const prop: IAutoMovieMotionHumanProp = ball({
       mass: 0.6,

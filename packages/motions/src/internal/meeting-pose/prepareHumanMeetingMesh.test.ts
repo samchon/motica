@@ -67,6 +67,26 @@ describe("prepareHumanMeetingMesh", async (): Promise<void> => {
     };
   }
 
+  test("returns the missing cast member before fitting the group", (): void => {
+    const result: ReturnType<typeof prepareHumanMeetingMesh> = prepareHumanMeetingMesh(context, {
+      type: "group",
+      roles: ["lead", "follow", "third"],
+      meeting: groupMeeting({ x: 2, y: 0, z: 3 }, [
+        { name: "lead", subject: "alice" },
+        { name: "follow", subject: "bob" },
+        { name: "third", subject: "absent" },
+      ]),
+      pose: { lead: key, follow: followKey, third: key },
+      contacts: [],
+    });
+    const missing: IAutoMovieMotionError = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.deepEqual([missing.kind, missing.axis, missing.value], ["participant", "performer", "absent"]);
+    assert.equal(missing.location?.filmTime, context.offset);
+    assert.equal(missing.location?.subject, "absent");
+    assert.deepEqual(missing.feasible, { kind: "alternatives", values: ["bob", "carol"] });
+  });
+
   test("adapts a group meeting mesh across distinct performers and places roles in the meeting frame", (): void => {
     const meshed = requireMotionValue(prepareHumanMeetingMesh(context, {
       type: "group",

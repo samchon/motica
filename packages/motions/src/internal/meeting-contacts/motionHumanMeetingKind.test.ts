@@ -4,6 +4,7 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionMeetingKind,
   IAutoMovieMotionMeetingRole,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -61,6 +62,26 @@ describe("motionHumanMeetingKind", async () => {
       length >= upper + lower ? 0 : Math.acos((upper ** 2 + length ** 2 - lower ** 2) / (2 * upper * length));
     return (Math.abs(fromHanging - bend) * 180) / Math.PI;
   }
+
+  test("returns both cast roles if neither supplies the hand for a hand meeting", (): void => {
+    const kind: IAutoMovieMotionMeetingKind = requireMotionValue(motionHumanMeetingKind(
+      context, HUMAN_MEETING_KINDS.backToBack, {
+        kind: "lowFive",
+        roles: [{ name: "first", subject: "alice" }, { name: "second", subject: "bob" }],
+      },
+    ));
+    assert.ok(kind.surfaces !== undefined);
+    const result: IAutoMovieMotionMeetingKind.ISurfaceResult = kind.surfaces([
+      roleAt("first", "alice", 0, 0), roleAt("second", "bob", 0.7, 180),
+    ]);
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.equal(finding.axis, "roles");
+    assert.deepEqual(finding.value, [
+      { name: "first", subject: "alice" }, { name: "second", subject: "bob" },
+    ]);
+    assert.match(finding.reason, /hand contact/);
+  });
 
   test("places symmetric hand meetings midway between equal bodies, enforces same-side handshakes, and refuses out-of-reach gaps", () => {
     const kind = requireMotionValue(motionHumanMeetingKind(context, HUMAN_MEETING_KINDS.lowFive, {
