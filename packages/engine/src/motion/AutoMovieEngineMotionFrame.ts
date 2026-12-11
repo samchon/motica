@@ -11,6 +11,7 @@ import type { IAt } from "../internal/motion-frame/IAt";
 import { frameAttach } from "../internal/motion-frame/frameAttach";
 import { framePrepareSample } from "../internal/motion-frame/framePrepareSample";
 import { framePrepareTransform } from "../internal/motion-frame/framePrepareTransform";
+import { prepareDifference as prepareFrameDifference } from "../internal/motion-frame/prepareDifference";
 import { MOTION_TRAJECTORY_INTEGRATION_STEP } from "../internal/motion-trajectory/integration/MOTION_TRAJECTORY_INTEGRATION_STEP";
 
 /**
@@ -29,6 +30,19 @@ export namespace AutoMovieEngineMotionFrame {
    * (`AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep`).
    */
   export const STEP: number = MOTION_TRAJECTORY_INTEGRATION_STEP;
+
+  /**
+   * Measure motion from three already sampled transforms.
+   *
+   * @param step Seconds from the centre to either neighbour.
+   * @returns The centre transform with its world velocity, angular velocity
+   *   and acceleration from the earlier, centre and later samples.
+   */
+  export function prepareDifference(
+    step: number,
+  ): ReturnType<typeof prepareFrameDifference> {
+    return prepareFrameDifference(step);
+  }
 
   /** An entity reader that can use an input supplied with each timed read. */
   export interface IReader<Input> extends IAutoMovieMotionEntityReader {
