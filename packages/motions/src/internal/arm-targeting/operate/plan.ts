@@ -43,6 +43,7 @@ import { amount as operateDriveAmount } from "../../object-affordances/operation
 import { drive as operateDriveDrive } from "../../object-affordances/operation/operate-drive/drive";
 import { hinge as operateDriveHinge } from "../../object-affordances/operation/operate-drive/hinge";
 import { hingeStrokeDuration } from "../../object-affordances/operation/operate-drive/hingeStrokeDuration";
+import type { IPart as IOperateDrivePart } from "../../object-affordances/operation/operate-drive/IPart";
 import { preparePart as operateDrivePreparePart } from "../../object-affordances/operation/operate-drive/preparePart";
 import { radius as operateDriveRadius } from "../../object-affordances/operation/operate-drive/radius";
 import type { IRouted as IOperateInsertRouteRouted } from "../../object-affordances/operation/operate-insert-route/IRouted";
@@ -126,7 +127,7 @@ function prepare(
           mechanism.kind,
         );
   if (drive?.success === false) return withContactWarnings(drive, route, styled);
-  const part: IAutoMovieMotionHumanOperateDrive.IPart | undefined = drive?.value;
+  const part: IOperateDrivePart | undefined = drive?.value;
 
   const hinged: ReturnType<typeof operateDriveHinge> | undefined =
     mechanism.kind === "hinge"

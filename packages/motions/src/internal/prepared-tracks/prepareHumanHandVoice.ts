@@ -71,19 +71,20 @@ import { prepareHumanJointTrack } from "./prepareHumanJointTrack";
 import { prepareHumanLimbTrackResult } from "./prepareHumanLimbTrackResult";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { locateHumanFrameFailure } from "../reference-frames/locateHumanFrameFailure";
+import type { IHumanHandVoice } from "../gesture-vocabulary/phrases/measure-human-hand-voice/IHumanHandVoice";
 
 /** Prepare wrist, digit and drive curves for an admitted instrument score. */
 export function prepareHumanHandVoice<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanHand.IVoice<Instant>,
-  measured?: ReturnType<typeof measureHumanHandVoiceMeasure>,
+  measured?: IHumanHandVoice,
   mounting?: IWornInstrumentVoice,
   requireFree: boolean = false,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const { instrument, phases } = props;
-  const score: IAutoMovieResult<ReturnType<typeof measureHumanHandVoiceMeasure>, IAutoMovieMotionError, null> = measured === undefined
-    ? readHumanValidation(context, (): ReturnType<typeof measureHumanHandVoiceMeasure> => measureHumanHandVoiceMeasure(context, props))
+  const score: ReturnType<typeof measureHumanHandVoiceMeasure> = measured === undefined
+    ? measureHumanHandVoiceMeasure(context, props)
     : { success: true, value: measured };
   if (!score.success) return score;
   const { result, prop, first: passageFirst, release: passageRelease, timing }: typeof score.value = score.value;
@@ -812,9 +813,11 @@ function soundFretted(
     const at: number = sounding[i]!.at;
     let j: number = i + 1;
     while (sounding[j]?.at === at) j++;
-    const chord: IStroke[] = arrangeHumanVoiceCrossings(sounding.slice(i, j).sort((a: IStroke, b: IStroke): number =>
+    const arranged: ReturnType<typeof arrangeHumanVoiceCrossings<IStroke>> = arrangeHumanVoiceCrossings(sounding.slice(i, j).sort((a: IStroke, b: IStroke): number =>
       order.get(a.site)! - order.get(b.site)!,
     ), instrument.sound === "strum", sounding[j]?.at ?? Infinity);
+    if (!arranged.success) return locateHumanFrameFailure(arranged, context.subject, context.offset + at);
+    const chord: IStroke[] = arranged.value;
     const stop: number = Math.min(
       sounding[j]?.at ?? Infinity,
       ...chord.map((item: IStroke): number => item.release),

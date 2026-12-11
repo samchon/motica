@@ -8,6 +8,7 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { HumanFrameAtResult } from "./HumanFrameAtResult";
 import type { IEntityBinding } from "./IEntityBinding";
 import type { IEntityReader } from "./IEntityReader";
@@ -49,11 +50,11 @@ export function prepareBetweenFrameTarget(
       const start: ReturnType<HumanFrameAtResult> = first(film, input);
       if (!start.success) return start;
       const end: ReturnType<HumanFrameAtResult> = second(film, input);
-      if (!end.success) return end;
+      if (!end.success) return withContactWarnings(end, start);
       const from: IAutoMovieRigidTransform = start.value;
       const to: IAutoMovieRigidTransform = end.value;
-      return {
-        success: true,
+      return withContactWarnings({
+        ...end,
         value: {
           position: AutoMovieEngineVector3.addScaled(
             from.position,
@@ -68,7 +69,7 @@ export function prepareBetweenFrameTarget(
                 ? to.rotation
                 : world,
         },
-      };
+      }, start);
     }, fixed ? subject : undefined);
   };
 }

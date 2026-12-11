@@ -7,7 +7,6 @@ import type {
 } from "@automovie/interface";
 
 import { measure as measureHumanHandVoiceMeasure } from "../gesture-vocabulary/phrases/measure-human-hand-voice/measure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /**
  * Read how notes are played without playing them: each note's hand, digit and
@@ -17,7 +16,6 @@ export function handMeasureVoice(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanHand.IMeasureVoice,
 ): IAutoMovieResult<IAutoMovieMotionHumanHandVoiced, IAutoMovieMotionError, null> {
-  return readHumanValidation(context, () =>
-    measureHumanHandVoiceMeasure(context, props).result,
-  );
+  const score: ReturnType<typeof measureHumanHandVoiceMeasure> = measureHumanHandVoiceMeasure(context, props);
+  return score.success ? { ...score, value: score.value.result } : score;
 }

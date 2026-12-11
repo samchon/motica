@@ -22,7 +22,8 @@ import type {
  * radius, so its straight line is its great circle; a lateral raise arcs
  * through the scapular plane. The centre's antipode, the arm straight back at
  * 90 degrees of extension, lies outside every shoulder's range. The twist is
- * the engine chart's.
+ * the engine chart's. If the forward direction is itself a boundary of an
+ * authored shoulder constraint, the native rest-centred chart remains regular.
  */
 export interface IHumanArmChart {
   /**

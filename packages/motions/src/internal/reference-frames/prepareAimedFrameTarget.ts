@@ -9,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { AIM_ROLL_SINE } from "./AIM_ROLL_SINE";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { HumanFrameAtResult } from "./HumanFrameAtResult";
 import type { IEntityBinding } from "./IEntityBinding";
 import type { IEntityReader } from "./IEntityReader";
@@ -54,24 +55,24 @@ export function prepareAimedFrameTarget(
       const start: ReturnType<HumanFrameAtResult> = origin(film, input);
       if (!start.success) return start;
       const end: ReturnType<HumanFrameAtResult> = aim(film, input);
-      if (!end.success) return end;
+      if (!end.success) return withContactWarnings(end, start);
       const point: IAutoMovieVector3 = start.value.position;
       const direction: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
         end.value.position,
         point,
       );
       if (AutoMovieEngineVector3.length(direction) === 0)
-        return refuseHumanMotion({
+        return withContactWarnings(refuseHumanMotion({
           kind: "parameter",
           axis: "target.toward",
           value: target.toward,
           performer,
           reason: "the aim origin and destination coincide",
           fix: "give the aim a destination apart from its origin",
-        }, fixed ? undefined : film);
+        }, fixed ? undefined : film), start, end);
       const y: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(direction);
       const rollFrame: ReturnType<HumanFrameAtResult> = guide(film, input);
-      if (!rollFrame.success) return rollFrame;
+      if (!rollFrame.success) return withContactWarnings(rollFrame, start, end);
       const rotation: IAutoMovieQuaternion = rollFrame.value.rotation;
       const forward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
         rotation,
@@ -79,22 +80,22 @@ export function prepareAimedFrameTarget(
       );
       const projected: IAutoMovieVector3 = squareHumanFrameVector(forward, y);
       if (AutoMovieEngineVector3.length(projected) < AIM_ROLL_SINE)
-        return refuseHumanMotion({
+        return withContactWarnings(refuseHumanMotion({
           kind: "parameter",
           axis: "target.roll",
           value: target.roll,
           performer,
           reason: "the roll guide's +Z is parallel to the aim within the film angle refinement",
           fix: "give a roll guide whose +Z crosses the aim",
-        }, fixed ? undefined : film);
-      return {
-        success: true,
+        }, fixed ? undefined : film), start, end, rollFrame);
+      return withContactWarnings({
+        ...rollFrame,
         value: frameHumanSurface(
           point,
           y,
           AutoMovieEngineVector3.normalize(projected),
         ),
-      };
+      }, start, end);
     }, fixed ? performer : undefined);
   };
 }

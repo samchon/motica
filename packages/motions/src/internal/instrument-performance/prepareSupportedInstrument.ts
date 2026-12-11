@@ -26,6 +26,7 @@ import { prepareHumanMaterialContact } from "../material-contact/site/prepareHum
 import { UP } from "../reference-frames/UP";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import type { IWornInstrumentVoice } from "./IWornInstrumentVoice";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 interface ISupportedInstrument {
@@ -67,9 +68,10 @@ export function prepareSupportedInstrument(
   const attachment: ReturnType<typeof exactWear> = exactWear(instrument);
   if (attachment !== undefined) return attachment;
   const origin: IAutoMovieRigidTransform = instrument.frame(film);
-  const anchor: IAutoMovieRigidTransform =
-    prepareHumanFrame(context, { type: "link", link: bone })().at(0);
-  const offset: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(anchor)(origin);
+  const anchor: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
+    prepareHumanFrame(context, { type: "link", link: bone })().atResult(0);
+  if (!anchor.success) return anchor;
+  const offset: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(anchor.value)(origin);
   let bearing: IAutoMovieMotionHumanPropReader = instrument;
   const bearingSite: string = support.type === "lap" ? support.site : support.shoulder;
   let bearingFrame: IAutoMovieRigidTransform = origin;
@@ -109,14 +111,16 @@ export function prepareSupportedInstrument(
   if (face === undefined)
     return refuse("support", bearingSite, "the bearing site has no finite material face", "name a sized face on the guitar rim or shoulder strap");
   const resolved: (typeof context.body.surfaces.regions)[typeof region] = context.body.surfaces.regions[region];
-  const shown: IAutoMovieRigidTransform = face.opening().frame;
+  const opening: ReturnType<typeof face.openingResult> = face.openingResult();
+  if (!opening.success) return withContactWarnings({ ...opening, value: null }, anchor);
+  const shown: IAutoMovieRigidTransform = opening.value.frame;
   const bones: IAutoMovieResolvedBones = preparePoseBones(context.body, [resolved.bone])(context.entry.pose);
   const material: IAutoMovieMotionHumanContactWindow.IMaterial | undefined =
     prepareHumanMaterialContactBody(context.body, [resolved.bone], face.prepareContact())(bones, shown);
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(shown.rotation, UP);
   if (material === undefined || Math.abs(material.clearance) > tolerance || normal.y >= 0)
-    return refuse("support", material?.clearance ?? bearingSite, "the bearing face must meet the upper exterior of the player without a gap or penetration", "align the actual rim or strap face against the player's supporting surface");
-  return { success: true, value: {
+    return withContactWarnings(refuse("support", material?.clearance ?? bearingSite, "the bearing face must meet the upper exterior of the player without a gap or penetration", "align the actual rim or strap face against the player's supporting surface"), anchor, opening);
+  return withContactWarnings({ ...opening, value: {
     mounting: { bone, offset },
     contact: {
       part: support.type === "lap" ? `${support.side}UpperLeg` : "chest",
@@ -128,5 +132,5 @@ export function prepareSupportedInstrument(
       load: 0,
       material,
     },
-  } };
+  } }, anchor);
 }

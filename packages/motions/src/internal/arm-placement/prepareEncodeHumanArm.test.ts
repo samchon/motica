@@ -1,4 +1,5 @@
 import { nclose } from "@automovie/config";
+import { AutoMovieEngineSwingTwistRange } from "@automovie/engine";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -8,12 +9,38 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { prepareHumanArmSetup } from "../arm-trajectory/kinematics/prepareHumanArmSetup";
+import { prepareReadHumanArmJointRotation } from "../arm-trajectory/kinematics/prepareReadHumanArmJointRotation";
+import { prepareHumanArmChart } from "./prepareHumanArmChart";
 import { prepareDecodeHumanArm } from "./prepareDecodeHumanArm";
 import { prepareEncodeHumanArm } from "./prepareEncodeHumanArm";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
 describe("prepareEncodeHumanArm", () => {
+  test("keeps a finite planning disc from hanging through a forward reach on both shoulders", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await BODY;
+    for (const side of ["left", "right"] as const) {
+      const setup: ReturnType<typeof prepareHumanArmSetup> = prepareHumanArmSetup(body, side);
+      const chart: ReturnType<typeof prepareHumanArmChart> = prepareHumanArmChart(setup);
+      const upper: ReturnType<typeof prepareReadHumanArmJointRotation> =
+        prepareReadHumanArmJointRotation(setup, setup.bones.upper);
+      const read: ReturnType<typeof AutoMovieEngineSwingTwistRange.prepareRead> =
+        AutoMovieEngineSwingTwistRange.prepareRead(setup.joint);
+      const radius: ReturnType<typeof AutoMovieEngineSwingTwistRange.prepareRadius> =
+        AutoMovieEngineSwingTwistRange.prepareRadius(setup.joint);
+      const forward: ReturnType<typeof read> = read(upper([90, 0, 0]));
+      assert.equal(prepareHumanArmChart(setup), chart);
+      assert.notEqual(prepareHumanArmChart(prepareHumanArmSetup(body, side)), chart);
+      assert.ok(chart.table.every((ray: number): boolean => ray > 0 && ray < 180),
+        `${side} forward swing ${forward.swing} at ${forward.azimuth}, allowed ${radius(forward.azimuth)}, shortest ray ${Math.min(...chart.table)}`);
+      for (const flexion of [0, 15, 45, 75, 90]) {
+        const position: ReturnType<typeof chart.encode> = chart.encode(upper([flexion, 0, 0]));
+        assert.ok(Math.hypot(position.x, position.y) <= 1 + 1e-6,
+          `${side} arm at ${flexion} degrees of flexion`);
+      }
+    }
+  });
+
   test("encodes in-range clinical triples to 9 coordinates that decode back to the same arm and clamps out-of-range joints", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const setup = prepareHumanArmSetup(body, "right");

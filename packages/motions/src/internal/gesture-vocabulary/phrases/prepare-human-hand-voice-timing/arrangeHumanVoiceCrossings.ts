@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type { ICrossing as IPrepareHumanHandVoiceTimingCrossing } from "./ICrossing";
 import { badTiming as prepareHumanHandVoiceTimingBadTiming } from "./badTiming";
 
@@ -6,16 +8,16 @@ export function arrangeHumanVoiceCrossings<Stroke extends IPrepareHumanHandVoice
   chord: Stroke[],
   strum: boolean,
   nextBeat: number,
-): Stroke[] {
+): IAutoMovieResult<Stroke[], IAutoMovieMotionError, null> {
   const authored: Stroke | undefined = chord.find(
     (item: Stroke): boolean => item.sound !== undefined,
   );
-  if (authored === undefined) return chord;
+  if (authored === undefined) return { success: true, value: chord };
   const missing: Stroke | undefined = chord.find(
     (item: Stroke): boolean => item.sound === undefined,
   );
   if (strum && missing !== undefined)
-    throw prepareHumanHandVoiceTimingBadTiming(`notes[${missing.index}].fretTiming`, [authored.sound!],
+    return prepareHumanHandVoiceTimingBadTiming(`notes[${missing.index}].fretTiming`, [authored.sound!],
       "a strum with authored crossings needs a crossing time for every string");
   if (strum && chord.length > 1) {
     const direction: number = Math.sign(
@@ -25,14 +27,14 @@ export function arrangeHumanVoiceCrossings<Stroke extends IPrepareHumanHandVoice
       const previous: number = chord[i - 1]!.sound!;
       const crossing: Stroke = chord[i]!;
       if (direction === 0 || Math.sign(crossing.sound! - previous) !== direction)
-        throw prepareHumanHandVoiceTimingBadTiming(`notes[${crossing.index}].fretTiming.sound`, [previous, crossing.sound!],
+        return prepareHumanHandVoiceTimingBadTiming(`notes[${crossing.index}].fretTiming.sound`, [previous, crossing.sound!],
           "a single strum crosses the strings in one direction at distinct seconds");
     }
   }
   for (const item of chord)
     if (item.sound !== undefined && item.sound >= nextBeat)
-      throw prepareHumanHandVoiceTimingBadTiming(`notes[${item.index}].fretTiming.sound`, [item.sound, nextBeat],
+      return prepareHumanHandVoiceTimingBadTiming(`notes[${item.index}].fretTiming.sound`, [item.sound, nextBeat],
         "a sounding stroke needs to cross the strings before the next beat");
   if (strum) chord.sort((a: Stroke, b: Stroke): number => a.sound! - b.sound!);
-  return chord;
+  return { success: true, value: chord };
 }

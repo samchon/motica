@@ -23,25 +23,16 @@ const MARCH: number = 2;
 /** Halvings of the bracket around a ray's boundary. */
 const HALVINGS: number = 24;
 
-const charts: WeakMap<object, IHumanArmChart> = new WeakMap();
-
 /**
- * Prepare an arm's shoulder planning chart, once per joint frame.
+ * Prepare an arm's shoulder planning chart, once per arm setup.
  *
  * @param setup The arm.
  * @returns The chart.
  */
 export function prepareHumanArmChart(
-  setup: IAutoMovieMotionHumanArmGeometry.ISetup,
+  setup: IAutoMovieMotionHumanArmGeometry.ISetup & { planningChart?: () => IHumanArmChart },
 ): IHumanArmChart {
-  const cached: IHumanArmChart | undefined = charts.get(setup.joint);
-  if (cached !== undefined) return cached;
-  const chart: IHumanArmChart = build(setup);
-  charts.set(setup.joint, chart);
-  return chart;
-}
-
-function build(setup: IAutoMovieMotionHumanArmGeometry.ISetup): IHumanArmChart {
+  if (setup.planningChart !== undefined) return setup.planningChart();
   const joint = setup.joint;
   const read = AutoMovieEngineSwingTwistRange.prepareRead(joint);
   const engine = AutoMovieEngineSwingTwistRange.prepareChart(
@@ -56,7 +47,25 @@ function build(setup: IAutoMovieMotionHumanArmGeometry.ISetup): IHumanArmChart {
   const rest: IAutoMovieVector3 = read(
     AutoMovieEngineQuaternion.identity(),
   ).direction;
-  const centre: IAutoMovieVector3 = read(clinical([90, 0, 0])).direction;
+  const forward: ReturnType<typeof read> = read(clinical([90, 0, 0]));
+  const most: number = 180 - AutoMovieEngineRomTolerance;
+  // A restricted shoulder can put the forward pose on its boundary. A polar
+  // chart there has outward rays of zero length. Use the joint's native disc
+  // in that case, including its original radii for the trajectory rate bound.
+  if (forward.swing + AutoMovieEngineRomTolerance >= radius(forward.azimuth))
+    return {
+      table: joint.region.table,
+      greatest: joint.region.greatest,
+      encode: engine,
+      place(at: IAutoMovieSwingTwistChartPosition): IAutoMovieQuaternion {
+        const k: number = Math.hypot(at.x, at.y);
+        if (k <= 1) return placed(at);
+        const angle: number = Math.atan2(at.y, at.x) * 180 / Math.PI;
+        const scale: number = most / (k * radius(angle));
+        return placed(scale >= 1 ? at : { x: at.x * scale, y: at.y * scale, twist: at.twist });
+      },
+    };
+  const centre: IAutoMovieVector3 = forward.direction;
   const hanging: IAutoMovieVector3 = read(clinical([0, 0, 0])).direction;
   // The azimuth's zero points from the centre toward the hanging arm.
   const e1: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
@@ -70,7 +79,6 @@ function build(setup: IAutoMovieMotionHumanArmGeometry.ISetup): IHumanArmChart {
   );
   const e2: IAutoMovieVector3 = AutoMovieEngineVector3.cross(centre, e1);
   const radians: number = Math.PI / 180;
-  const most: number = 180 - AutoMovieEngineRomTolerance;
 
   function direction(azimuth: number, swing: number): IAutoMovieVector3 {
     const a: number = azimuth * radians;

@@ -4,6 +4,11 @@ import type {
   IAutoMovieMotionHumanActionContext,
 } from "@automovie/interface";
 
+import type { HumanFrameAtResult } from "./HumanFrameAtResult";
+import type { IHumanFrameEntityReader } from "./IHumanFrameEntityReader";
+import type { HumanPostureAt } from "./HumanPostureAt";
+import { prepareFirstHumanBinding } from "./prepareFirstHumanBinding";
+import { readWorldFrameTarget } from "./readWorldFrameTarget";
 import type { IEntityReader } from "./IEntityReader";
 import type { IEntityBinding } from "./IEntityBinding";
 import type { EntityStage } from "./EntityStage";
@@ -36,10 +41,31 @@ export function prepareHumanFrameEntity(
   switch (target.type) {
     case "world":
     case "root":
-    case "site":
     case "link":
     case "segment":
       return prepareStillFrameTarget(target);
+    case "site": {
+      const entity: string | undefined = target.entity;
+      if (entity === undefined || entity === context.subject)
+        return prepareStillFrameTarget(target);
+      return (binding: IEntityBinding): IEntityReader => {
+        const bind: () => HumanFrameAtResult = prepareFirstHumanBinding((): HumanFrameAtResult => {
+          const provider: IHumanFrameEntityReader = binding.scope.reader(entity);
+          const checked: ReturnType<NonNullable<typeof provider.prepareSiteResult>> | undefined =
+            provider.prepareSiteResult?.(target.site);
+          if (checked !== undefined)
+            return (film: number): ReturnType<HumanFrameAtResult> => {
+              const result: ReturnType<typeof checked> = checked(film);
+              return result.success ? result : { ...result, value: null };
+            };
+          const raw: ReturnType<typeof provider.site> = provider.site(target.site);
+          return (film: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> => ({
+            success: true, value: raw(film, input),
+          });
+        });
+        return readWorldFrameTarget((film: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> => bind()(film, input));
+      };
+    }
     case "offset": {
       const of: EntityStage = prepareHumanFrameEntity(
         context,

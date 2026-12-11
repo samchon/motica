@@ -16,6 +16,8 @@ import type {
 
 import type { HumanClinicalAxis } from "../../body-kinematics/HumanClinicalAxis";
 import { readHumanBone } from "../../body-kinematics/readHumanBone";
+import type { IHumanArmChart } from "../../arm-placement/IHumanArmChart";
+import { prepareHumanArmChart } from "../../arm-placement/prepareHumanArmChart";
 
 /**
  * An arm's setup.
@@ -70,7 +72,7 @@ export function prepareHumanArmSetup(
       bones.upper,
       upperBone.constraint ?? null,
     )!;
-  return {
+  const setup: IAutoMovieMotionHumanArmGeometry.ISetup = {
     body,
     bones,
     constraint: {
@@ -123,4 +125,13 @@ export function prepareHumanArmSetup(
               );
     },
   };
+  let chart: IHumanArmChart | undefined;
+  const prepared: typeof setup & { planningChart: () => IHumanArmChart } = {
+    ...setup,
+    planningChart(): IHumanArmChart {
+      chart ??= prepareHumanArmChart(setup);
+      return chart;
+    },
+  };
+  return prepared;
 }

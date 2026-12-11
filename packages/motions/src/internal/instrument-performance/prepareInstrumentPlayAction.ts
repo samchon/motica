@@ -1,3 +1,4 @@
+import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -9,6 +10,7 @@ import type {
   IAutoMovieMotionHumanPlay,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieResult,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -22,16 +24,16 @@ import { prepareHumanHandVoice } from "../prepared-tracks/prepareHumanHandVoice"
 import { prepareSupportedInstrument } from "./prepareSupportedInstrument";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Voice the notes and reserve the performing hands and optional pedal across the passage. */
 export function prepareInstrumentPlayAction(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPlay>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { instrument, notes, duration, pedal, support, strums } = context.params;
-  const planned: IAutoMovieResult<ReturnType<typeof measure>, IAutoMovieMotionError, null> = readHumanValidation(context, (): ReturnType<typeof measure> => measure(context, context.params));
+  const planned: ReturnType<typeof measure> = measure(context, context.params);
   if (!planned.success) return planned;
-  const score: ReturnType<typeof measure> = planned.value;
+  const score: typeof planned.value = planned.value;
   const voiced: IAutoMovieMotionHumanHandVoiced = score.result;
   if (support !== undefined && instrument.type !== "fretted")
     return humanValidationFailure(context, [{
@@ -52,18 +54,24 @@ export function prepareInstrumentPlayAction(
     ? undefined
     : prepareSupportedInstrument(context, score.prop, support);
   if (supported?.success === false) return supported;
-  const distance: IAutoMovieResult<number, IAutoMovieMotionError, null> = readHumanValidation(context, (): number => AutoMovieMotionHumanFrame.prepareDistance(context, {
-    from: { type: "link", link: `${firstHand}Hand` },
-    to: { type: "site", entity: instrument.prop, site: first.site },
-  })(0));
-  if (!distance.success) return distance;
+  const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
+    AutoMovieMotionHumanFrame.prepareAtResult(context, {
+      target: { type: "link", link: `${firstHand}Hand` },
+    })(0);
+  if (!hand.success) return withContactWarnings(hand, supported);
+  const site: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> =
+    score.prop.prepareSiteResult?.(first.site)(context.offset) ??
+    AutoMovieMotionHumanFrame.prepareAtResult(context, {
+      target: { type: "site", entity: instrument.prop, site: first.site },
+    })(0);
+  if (!site.success) return withContactWarnings({ ...site, value: null }, supported, hand);
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "play" | "recover">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "approach",
         length: {
           type: "aimed",
-          reach: distance.value,
+          reach: AutoMovieEngineVector3.distance(hand.value.position, site.value.position),
           target: 0,
         },
         event: false,
@@ -84,14 +92,16 @@ export function prepareInstrumentPlayAction(
       },
     ],
   });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, supported, hand, site);
   const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "play" | "recover" | "end"> = clock.value;
   const recovery: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
     "duration",
     phases.end,
     { kind: "range", minimum: phases.time("recover"), maximum: null, unit: "s", open: "minimum" },
   );
-  if (!recovery.success) return humanValidationFailure(context, recovery.errors, phases.time("recover"));
+  if (!recovery.success) return withContactWarnings(
+    humanValidationFailure(context, recovery.errors, phases.time("recover")), supported, hand, site, clock,
+  );
   const voice: ReturnType<typeof prepareHumanHandVoice> = prepareHumanHandVoice(context, {
     phases,
     instrument,
@@ -105,15 +115,15 @@ export function prepareInstrumentPlayAction(
     : AutoMovieMotionHumanFoot.pedal(context, { ...pedal, phases });
   const parts: readonly IAutoMovieMotionHumanAuthoring.IPartOutcome[] = [
     ...(voice.success ? [voice] : []),
-    ...(supported === undefined ? [] : [{ ...supported, value: prepareHumanPart({ contacts: [supported.value.contact] }) }]),
+    ...(supported === undefined ? [] : [{ success: true as const, value: prepareHumanPart({ contacts: [supported.value.contact] }) }]),
     ...(foot?.success === true ? [foot] : []),
     ...(voice.success ? [] : [voice]),
     ...(foot?.success === false ? [foot] : []),
   ];
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts,
     decisive: "note1",
-  });
+  }), supported, hand, site, clock);
 }
