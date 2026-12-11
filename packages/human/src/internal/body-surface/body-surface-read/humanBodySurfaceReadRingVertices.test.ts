@@ -3,14 +3,19 @@ import type {
   IAutoMovieHumanSurfaceContext,
   IAutoMovieHumanWebInput,
   IAutoMovieLoftChain,
+  IAutoMovieLoftSectionFrame,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { humanBodyWebBuild } from "../../body-anatomy/body-web/humanBodyWebBuild";
+import { humanFootPath } from "../../foot/foot-path/humanFootPath";
+import { humanFootPathMinimum } from "../../foot/foot-path/humanFootPathMinimum";
 import { humanLoftMeshCreate } from "../../loft-sampling/loft-mesh/humanLoftMeshCreate";
 import { humanLoftMeshSampled } from "../../loft-sampling/loft-mesh/humanLoftMeshSampled";
+import { humanNeckSurfaceSamplingSection } from "../../neck/neck-surface-sampling/humanNeckSurfaceSamplingSection";
+import { humanBodyRootsNormal } from "../../root-attachment/body-roots/humanBodyRootsNormal";
 import { humanBodyRootsTrim } from "../../root-attachment/body-roots/humanBodyRootsTrim";
 import { humanBodySurfaceLoft } from "../body-surface-loft/humanBodySurfaceLoft";
 import { humanBodySurfaceReadRingVertices } from "./humanBodySurfaceReadRingVertices";
@@ -121,6 +126,64 @@ test("a complete grid keeps its warning order and its original triangle diagonal
     2, 6, 7, 2, 7, 3,
     3, 7, 4, 3, 4, 0,
   ]);
+});
+
+test("the foot minimum retains its best measured point before a missing phase", (): void => {
+  const context: IAutoMovieHumanSurfaceContext =
+    surface(missing, (_s: number, t: number): boolean => t > 0, 0);
+  const result: ReturnType<typeof humanFootPathMinimum> = humanFootPathMinimum(
+    { chain: context.chains.get("rim")!, station: 0.5 },
+    (): number => 1,
+  );
+  assert.ok(!result.success);
+  assert.strictEqual(result.errors[0], missing);
+  assert.deepEqual(result.warnings, [{ ...near, value: [0.5, 0] }]);
+  assert.deepEqual(result.value, { phase: 0, point: [1, 0.5, 0], score: 1 });
+});
+
+test("the foot path cannot close across a missing phase", (): void => {
+  const context: IAutoMovieHumanSurfaceContext =
+    surface(missing, (_s: number, t: number): boolean => t > 1, 0);
+  const result: ReturnType<typeof humanFootPath> = humanFootPath(
+    { chain: context.chains.get("rim")!, station: 0.5 },
+    [0, 1, 2],
+    0.001,
+  );
+  assert.ok(!result.success);
+  assert.strictEqual(result.errors[0], missing);
+  assert.deepEqual(result.warnings, [{ ...near, value: [0.5, 0] }]);
+  assert.equal(result.value, null);
+});
+
+test("a neck section needs both the display ring and the dense perimeter", (): void => {
+  const context: IAutoMovieHumanSurfaceContext =
+    surface(missing, (_s: number, t: number): boolean => t > 1, 0);
+  const result: ReturnType<typeof humanNeckSurfaceSamplingSection> =
+    humanNeckSurfaceSamplingSection(context.chains.get("rim")!, 0.5, 0.5, [0, 1], 0.001);
+  assert.ok(!result.success);
+  assert.strictEqual(result.errors[0], missing);
+  assert.deepEqual(result.warnings, [{ ...near, value: [0.5, 0] }]);
+  assert.equal(result.value, null);
+});
+
+test("a stale retained frame refuses the normal after the skin samples succeed", (): void => {
+  const context: IAutoMovieHumanSurfaceContext = surface(missing, (): boolean => false, 0);
+  const chain: IAutoMovieLoftChain = context.chains.get("rim")!;
+  const frame: IAutoMovieLoftSectionFrame = {
+    origin: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1],
+  };
+  chain.layers[0]!.frameSource = {
+    axis: { at: (): IAutoMovieLoftSectionFrame => frame, jet: (): null => null },
+    station: -1,
+    frame,
+    jet: null,
+  };
+  const result: ReturnType<typeof humanBodyRootsNormal> = humanBodyRootsNormal(chain, 0.5, 0);
+  assert.ok(!result.success);
+  assert.equal(result.errors[0]!.path, "$input.frameSource");
+  assert.equal(result.errors[0]!.value, 0);
+  assert.deepEqual(result.warnings?.at(-1), { ...near, value: [0.5, 0] });
+  assert.equal(result.value, null);
 });
 
 test("a grid stops before the missing row and retains its completed bands", (): void => {
