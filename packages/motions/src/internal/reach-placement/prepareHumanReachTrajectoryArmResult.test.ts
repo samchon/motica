@@ -14,6 +14,7 @@ import type {
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
+  IAutoMovieResolvedBone,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -32,7 +33,7 @@ const SITES: Readonly<Record<string, IAutoMovieVector3>> = {
 describe("prepareHumanReachTrajectoryArmResult", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const plain: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
-  const hand = body.poseResolution
+  const hand: IAutoMovieResolvedBone = body.poseResolution
     .prepareBones(["rightHand"])
     .map(plain.entry.pose)[AutoMovieEngineBoneIndex.rightHand]!;
   // The saw rides the entry right hand's own frame.
@@ -89,7 +90,36 @@ describe("prepareHumanReachTrajectoryArmResult", async (): Promise<void> => {
     }))(context.entry.posture, 0);
   }
 
-  test("lays a named held line on the target's +Z", () => {
+  test("a broken wearable reader cannot masquerade as an unworn glove", (): void => {
+    const damage: Error = new Error("the glove binding table is corrupt");
+    const damaged: IAutoMovieMotionHumanActionContext = {
+      ...plain,
+      prop(): never {
+        throw damage;
+      },
+    };
+    function prepare(source: IAutoMovieMotionHumanActionContext): ReturnType<typeof prepareHumanReachTrajectoryArmResult> {
+      return prepareHumanReachTrajectoryArmResult(source, {
+        side: "right",
+        goal: { effector: { type: "worn", prop: "glove" }, target },
+        shape: "relaxed",
+        opening: 0,
+        contact: 0,
+        back: 0,
+        uses: [],
+        variations: [],
+      });
+    }
+    const missing: ReturnType<typeof prepare> = prepare(plain);
+    assert.equal(missing.success, false);
+    assert.equal(missing.errors[0]!.path, "goal.effector.prop");
+    assert.throws(
+      (): ReturnType<typeof prepare> => prepare(damaged),
+      (error: unknown): boolean => error === damage,
+    );
+  });
+
+  test("lays a named held line on the target's +Z", (): void => {
     const lined: IAutoMovieHumanLimbGoal = goal({
       type: "held",
       prop: "saw",
@@ -104,7 +134,7 @@ describe("prepareHumanReachTrajectoryArmResult", async (): Promise<void> => {
     );
   });
 
-  test("holds the whole target frame when no line is named", () => {
+  test("holds the whole target frame when no line is named", (): void => {
     assert.ok(qclose(goal({ type: "held", prop: "saw" }).rotation!, turn));
   });
 });
