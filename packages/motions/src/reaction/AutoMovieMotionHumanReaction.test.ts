@@ -44,9 +44,9 @@ import { formatHumanRefusal } from "../internal/human-refusal-diagnostics/format
  */
 test("records both feet and the seat's witness at the knockdown landing", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanReaction.knockdown(
+  const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanReaction.knockdown(
     motionActionContext<IAutoMovieMotionHumanKnockdown.IParams>(body, { hold: 1 }),
-  );
+  ));
   const seated: number | undefined = plan.events.find(({ name }) => name === "seated")?.time;
   const down: number | undefined = plan.events.find(({ name }) => name === "down")?.time;
   assert.ok(seated !== undefined && down !== undefined);

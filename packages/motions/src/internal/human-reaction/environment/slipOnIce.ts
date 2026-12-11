@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
@@ -71,9 +73,20 @@ export function slipOnIce(
       part: "heel",
     },
   );
+  // The heel track owns the moving foot for the whole slide and recovery.
+  // A declined slide leaves the entry plant undisturbed.
+  const stance: IAutoMovieMotionHumanPreparedPart = heel.success
+    ? {
+        ...base,
+        contacts: base.contacts.filter(
+          (contact: IAutoMovieMotionHumanPreparedContact): boolean =>
+            contact.part !== `${side}Foot` || contact.kind !== "plant",
+        ),
+      }
+    : base;
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: { success: true, value: base, ...(clock.warnings === undefined ? {} : { warnings: clock.warnings }) },
+    base: { success: true, value: stance, ...(clock.warnings === undefined ? {} : { warnings: clock.warnings }) },
     parts: [backward, heel],
     decisive: "slipped",
   });

@@ -6,7 +6,6 @@ import type {
   IAutoMovieMotionHumanKnockdown,
   IAutoMovieMotionHumanLexiconStageFightParams,
   IAutoMovieMotionHumanPerturb,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStagger,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -72,7 +71,7 @@ export namespace AutoMovieMotionHumanReaction {
    *
    * @param context The entered standing performer and the slip's staging.
    * @returns The prepared foot travel and balancing lean, decisive at `slipped`.
-   * @throws {Error} For unsupported feet, invalid timing
+   * Reports unsupported feet, invalid timing
    *   or travel, a heel above the surface, or a destination outside leg reach.
    * @see AutoMovieMotionHumanFoot.slide
    * @see AutoMovieMotionHumanTrunk.lean
@@ -153,14 +152,12 @@ export namespace AutoMovieMotionHumanReaction {
    * `relax`).
    *
    * @param context The occurrence, with the `hold`.
-   * @returns The prepared motion.
-   * @throws {Error} `parameter` (axis `hold`) for a
-   *   negative hold; give 0 or more.
+   * @returns The prepared motion or findings for the descent and its hold.
    * @mechanics delegated
    */
   export function knockdown(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKnockdown.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof knockdownImplementation> {
     return knockdownImplementation(context);
   }
 

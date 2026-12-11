@@ -418,13 +418,17 @@ export function preparePerturb(
       if (falling.success) return carry(falling.value);
       return { ...falling, warnings, value: falling.value === null ? null : carry(falling.value).value };
     }
-    return carry(
+    const down: ReturnType<typeof AutoMovieMotionHumanReaction.knockdown> =
       AutoMovieMotionHumanReaction.knockdown({
         ...context,
         entry,
         params: { target: from },
-      }),
-    );
+      });
+    warnings.push(...(down.warnings ?? []));
+    if (down.success) return carry(down.value);
+    if (down.value === null) return { ...down, warnings };
+    const partial: IAutoMovieMotionHumanPrepared = carry(down.value).value;
+    return { ...down, warnings, value: { ...partial, interrupts: {} } };
   }
   const recovered = absorb(context, outcome, push);
   warnings.push(...(recovered.warnings ?? []));
