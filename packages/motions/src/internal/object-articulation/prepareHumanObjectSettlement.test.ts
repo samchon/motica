@@ -1,5 +1,5 @@
 import { nclose } from "@automovie/config";
-import type { IAutoMovieMotionError, IAutoMovieMotionHumanProp } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieMotionError, IAutoMovieMotionHumanProp } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
@@ -134,5 +134,52 @@ describe("prepareHumanObjectSettlement", () => {
     assert.equal(state.props[0]!.travel(1.5)?.hinge, 60);
     assert.equal(state.props[1]!.travel(1.5), undefined);
     assert.equal(state.props[2]!.travel(0.5)?.hinge, 30);
+  });
+  test("a model refusal leaves a later overlapping writer free and keeps the warning at each endpoint", async (): Promise<void> => {
+    const { door }: drivenDoorState.IResult = await drivenDoorState([]);
+    const warning: IAutoMovieArchetypeError = {
+      domain: "archetype", archetype: "door", kind: "articulation", severity: "warning",
+      axis: "hinge", path: "door.hinge", value: 20, feasible: null,
+      expected: "an unloaded hinge", reason: "the spring is loaded", fix: "ease the turn",
+    };
+    const jam: IAutoMovieArchetypeError = {
+      ...warning, severity: "error", value: 80, reason: "the stop blocks this turn", fix: "turn at most 50 degrees",
+    };
+    const loaded: IAutoMovieMotionHumanProp = {
+      ...door,
+      articulate: (state: Readonly<Record<string, number>>): IAutoMovieMotionHumanProp.ArticulationResult => {
+        const value: IAutoMovieMotionHumanProp.IPosed = { affordances: door.affordances! };
+        const angle: number = state.hinge ?? 0;
+        if (angle > 50) return { success: false, value, errors: [jam], warnings: [warning] };
+        return angle > 0 ? { success: true, value, warnings: [warning] } : { success: true, value };
+      },
+    };
+    const state: Awaited<ReturnType<typeof actingPerformanceState>> = await actingPerformanceState([loaded], [
+      {
+        start: 0, end: 1, duration: 1,
+        motion: { drives: [
+          { prop: "door", articulation: "hinge", travel: preparedCurve.line(1, [0], [80]) },
+        ] },
+      },
+      {
+        start: 0.5, end: 1.5, duration: 1,
+        motion: { drives: [
+          { prop: "door", articulation: "hinge", travel: preparedCurve.line(1, [0], [40]) },
+        ] },
+      },
+    ]);
+    const settled: ReturnType<typeof prepareHumanObjectSettlement> = prepareHumanObjectSettlement(state);
+    assert.ok(!settled.success);
+    assert.equal(settled.errors.length, 1);
+    assert.equal(settled.errors[0]?.source, jam);
+    assert.equal(settled.errors[0]?.location?.filmTime, 1);
+    assert.deepEqual(settled.warnings?.map((finding: IAutoMovieMotionError): number | undefined =>
+      finding.location?.filmTime,
+    ), [1, 1.5]);
+    assert.ok(settled.warnings?.every((finding: IAutoMovieMotionError): boolean => finding.source === warning));
+    settled.value();
+    assert.equal(state.props[0]!.travel(0.25), undefined);
+    assert.equal(state.props[0]!.travel(1)?.hinge, 20);
+    assert.equal(state.props[0]!.travel(1.5)?.hinge, 40);
   });
 });
