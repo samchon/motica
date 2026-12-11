@@ -64,14 +64,29 @@ describe("prepareFixedArmCollisionSolid", () => {
       },
     };
 
-    const frame: IAutoMovieMotionHumanArmGeometry.IFrame = frameWith(sharedHull, 0);
+    let placements: number = 0;
+    function counted(x: number): IAutoMovieMotionHumanArmGeometry.IShape {
+      const shape: IAutoMovieMotionHumanArmGeometry.IShape = frameWith(sharedHull, x).shapes[0]!;
+      return {
+        ...shape,
+        get pose(): IAutoMovieMotionHumanArmGeometry.IShape["pose"] {
+          ++placements;
+          return shape.pose;
+        },
+      };
+    }
+    const origin: IAutoMovieMotionHumanArmGeometry.IShape = counted(0);
     const bind: ReturnType<typeof prepareFixedArmCollisionSolid> =
       prepareFixedArmCollisionSolid();
-    const solidAt0: ReturnType<typeof bind> = bind(frame.shapes[0]!);
-    const otherConsumer: ReturnType<typeof bind> = bind(frame.shapes[0]!);
-    const solidAt5: ReturnType<typeof bind> = bind(frameWith(sharedHull, 5).shapes[0]!);
+    const solidAt0: ReturnType<typeof bind> = bind(origin);
+    const otherConsumer: ReturnType<typeof bind> = bind(origin);
+    const solidAt5: ReturnType<typeof bind> = bind(counted(5));
+    // A screened-out placement never reaches a certificate.
+    bind(counted(10));
+    assert.equal(placements, 0);
     assert.equal(pointsReadsA, 0);
     const first0: AutoMovieEnginePhysicsGjkTypes.ISolid = solidAt0();
+    assert.equal(placements, 1);
     const readsAfterFirst: number = pointsReadsA;
     assert.ok(readsAfterFirst > 0);
 
@@ -81,6 +96,9 @@ describe("prepareFixedArmCollisionSolid", () => {
     assert.equal(first0, second0);
     assert.equal(first0, otherConsumer(), "one placement across certificates");
     assert.notEqual(first0, first5);
+    assert.equal(solidAt5(), first5);
+    assert.equal(solidAt0(), first0);
+    assert.equal(placements, 2);
 
     // Verify world placement via GJK distance between the two placed cubes:
     // [0, 1] vs [5, 6] along X -> exact clearance = 4 m.
@@ -111,10 +129,11 @@ describe("prepareFixedArmCollisionSolid", () => {
     assert.ok(Math.abs(gjk(first0, firstBig).lower - 4) <= 1e-12);
     assert.ok(gjk(first5, firstBig).lower <= 0);
     const independent: ReturnType<typeof bind> =
-      prepareFixedArmCollisionSolid()(frame.shapes[0]!);
+      prepareFixedArmCollisionSolid()(origin);
     assert.equal(pointsReadsA, readsAfterFirst);
     assert.notEqual(independent(), first0);
     assert.equal(pointsReadsA, 2 * readsAfterFirst);
+    assert.equal(placements, 3);
   });
 
   test("retains the first structural error from the reader", () => {

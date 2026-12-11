@@ -29,6 +29,20 @@ function close(actual: IAutoMovieVector3, expected: IAutoMovieVector3, label: st
   assert.ok(gap < 1e-12, `${label} misses by ${gap} m`);
 }
 
+test("reports the absent baton at entry without scheduling a beat", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const result: ReturnType<typeof prepareHumanBeatFigure> = prepareHumanBeatFigure(
+    motionActionContext(body, {}, { holds: { right: "baton" }, offset: 3 }),
+    { baton: "baton", ictuses: TWO },
+  );
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0]!.path, "baton");
+  assert.equal(result.errors[0]!.value, "baton");
+  assert.equal(result.errors[0]!.location?.filmTime, 3);
+});
+
 test("beats a 2/4 bar at 120 bpm on the half seconds and recovers over one period", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const plan = requireMotionValue(prepareHumanBeatFigure(holding(body, "right"), { baton: "baton", ictuses: TWO, bars: 1 }));

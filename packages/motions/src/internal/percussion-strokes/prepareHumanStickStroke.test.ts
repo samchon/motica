@@ -76,6 +76,24 @@ function fixedHeight(metres: number): IAutoMovieMotionHumanVariation.IRange {
   return { ...PERCUSSION_STROKE_HEIGHT, novice: metres, elite: metres, scatter: [0, 0] };
 }
 
+test("reports a missing drum before scheduling a stroke", async (): Promise<void> => {
+  const context: Awaited<ReturnType<typeof stage>> = await stage();
+  const result: ReturnType<typeof prepareHumanStickStroke> = prepareHumanStickStroke(context, {
+    hand: "right",
+    stick: "stick",
+    prop: "absent",
+    site: "head",
+    axis: "drum",
+    height: PERCUSSION_STROKE_HEIGHT,
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0]!.path, "drum");
+  assert.equal(result.errors[0]!.value, "absent");
+  assert.equal(result.errors[0]!.location?.filmTime, context.offset);
+});
+
 test("delivers and rebounds over equal clearances, and raises and recovers over equal travels", async () => {
   const { phases }: AutoMovieMotionHumanInstrumentStroke.IStickStrokePlan = requireMotionValue(stroke(await stage()));
   const ready: number = phases.time("ready");
