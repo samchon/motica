@@ -133,9 +133,9 @@ function prepareGlide<Instant extends string>(
   function deck(deck: Extract<typeof on, { type: "deck" }>): GlideResult {
     const left: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, deck.feet.left);
     const right: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, deck.feet.right);
-    const firstLeft: ReturnType<typeof left.atResult> = left.atResult(0);
+    const firstLeft: ReturnType<typeof left.at> = left.at(0);
     if (!firstLeft.success) return firstLeft;
-    const firstRight: ReturnType<typeof right.atResult> = right.atResult(0);
+    const firstRight: ReturnType<typeof right.at> = right.at(0);
     if (!firstRight.success) return withContactWarnings(firstRight, firstLeft);
     const leftStart: IAutoMovieRigidTransform = firstLeft.value;
     const rightStart: IAutoMovieRigidTransform = firstRight.value;
@@ -210,7 +210,7 @@ function prepareGlide<Instant extends string>(
           0.5,
         );
         const towing: IAutoMovieRigidTransform | null = tow === undefined || tow.acceleration === 0
-          ? null : readSupportObservation(context, tow.frame.atResult(t));
+          ? null : readSupportObservation(context, tow.frame.at(t));
         const pull: number = tow === undefined || towing === null
           ? 0
           : Vector.dot(lateral, Vector.normalize(Vector.subtract(towing.position, carried.position))) * tow.acceleration;

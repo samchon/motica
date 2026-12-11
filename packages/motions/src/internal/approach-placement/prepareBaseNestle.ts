@@ -85,8 +85,8 @@ export function prepareBaseNestle<Instant extends string>(
     );
   const site: IAutoMovieMotionFrameTargetSite =
     { type: "site", entity: partner, site: partnerRegion };
-  const receiving: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["atResult"]> =
-    prepareExternalHumanFrame(context, site).atResult(end);
+  const receiving: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> =
+    prepareExternalHumanFrame(context, site).at(end);
   if (!receiving.success) return { ...receiving, value: entered };
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     receiving.value.rotation,
@@ -114,8 +114,8 @@ export function prepareBaseNestle<Instant extends string>(
     context.performer(partner).body.surfaces.regions[partnerRegion].bone;
   const target: IAutoMovieMotionFrameTargetLink =
     { type: "link", entity: partner, link: partnerBone };
-  const carrier: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["atResult"]> =
-    prepareExternalHumanFrame(context, target).atResult(end);
+  const carrier: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> =
+    prepareExternalHumanFrame(context, target).at(end);
   const warnings: IAutoMovieMotionError[] = [...(receiving.warnings ?? []), ...(carrier.warnings ?? [])];
   const notices: Pick<typeof carrier, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!carrier.success) return { ...carrier, ...notices, value: entered };

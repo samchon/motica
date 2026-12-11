@@ -99,7 +99,7 @@ export function prepareBaseHangingSwingPlan(
       readers.set(entity, reader);
     }
     const frame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-      AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(0);
+      AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
     warnings.push(...(frame.warnings ?? []));
     if (!frame.success) return { ...frame, warnings };
     const grip: IAutoMovieVector3 = AutoMovieMotionHumanHandFrame.prepareOf(

@@ -58,6 +58,7 @@ import { prepareHumanKeyedSupportBearing } from "./prepareHumanKeyedSupportBeari
 import { prepareHumanKeyedSupportRegistration } from "./prepareHumanKeyedSupportRegistration";
 import { prepareHumanKeyedSupportPostureAt as postureAt } from "./prepareHumanKeyedSupportPostureAt";
 import { prepareHumanKeyedSupportSwings as prepareSwings } from "./prepareHumanKeyedSupportSwings";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanKeyedSupportTracks as tracks } from "./prepareHumanKeyedSupportTracks";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -84,6 +85,7 @@ export function prepareHumanKeyedSupport<Instant extends string>(
       fix: "give the support at least one moving or holding phase",
     }]);
   const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   const keys: IPreferred[] = [];
   let prior: number = -Infinity;
   for (const [i, key] of (props.keys ?? []).entries()) {
@@ -107,6 +109,7 @@ export function prepareHumanKeyedSupport<Instant extends string>(
   for (const [index, contact] of props.contacts.entries()) {
     const prepared: IAutoMovieResult<ReturnType<typeof prepareHumanKeyedSupportContact>, IAutoMovieMotionError, null> = readHumanValidation(context, () =>
       prepareHumanKeyedSupportContact(context, props.phases, contact, index));
+    if (prepared.success) warnings.push(...(prepared.value.warnings ?? []));
     if (!prepared.success) errors.push(...prepared.errors);
     else if (!prepared.value.success) errors.push(...prepared.value.errors);
     else contacts.push(prepared.value.value);
@@ -115,17 +118,18 @@ export function prepareHumanKeyedSupport<Instant extends string>(
   for (const [index, contact] of (props.selfContacts ?? []).entries()) {
     const prepared: IAutoMovieResult<ReturnType<typeof prepareHumanKeyedSelfSupport>, IAutoMovieMotionError, null> = readHumanValidation(context, () =>
       prepareHumanKeyedSelfSupport(context, props.phases, contact, index));
+    if (prepared.success) warnings.push(...(prepared.value.warnings ?? []));
     if (!prepared.success) errors.push(...prepared.errors);
     else if (!prepared.value.success) errors.push(...prepared.value.errors);
     else relativeContacts.push(prepared.value.value);
   }
-  if (errors.length !== 0) return { success: false, value: null, errors };
+  if (errors.length !== 0) return withContactWarnings({ success: false, value: null, errors }, { warnings });
   const ordered: ReturnType<typeof orderHumanKeyedSelfSupports> = orderHumanKeyedSelfSupports(context, relativeContacts);
-  if (!ordered.success) return ordered;
+  if (!ordered.success) return withContactWarnings(ordered, { warnings });
   const selfContacts: readonly IHumanKeyedSelfSupport[] = ordered.value;
   for (const contact of contacts) {
     if (contact.friction === undefined) continue;
-    const frame: IAutoMovieRigidTransform | undefined = contact.fixed ? contact.at(contact.start) : undefined;
+    const frame: IAutoMovieRigidTransform | undefined = contact.fixed;
     if (props.balance === "free" || frame === undefined ||
         AutoMovieEngineQuaternion.rotateVector(frame.rotation, UP).y < 1 - 1e-12) {
       errors.push(...humanValidationFailure(context, [{
@@ -157,7 +161,8 @@ export function prepareHumanKeyedSupport<Instant extends string>(
     props.flights ?? [],
     contacts,
   );
-  if (!preparedFlights.success) return { ...preparedFlights, errors: [...errors, ...preparedFlights.errors] };
+  if (!preparedFlights.success) return withContactWarnings({ ...preparedFlights, errors: [...errors, ...preparedFlights.errors] }, { warnings });
+  warnings.push(...(preparedFlights.warnings ?? []));
   const flights: readonly IFlight[] = preparedFlights.value;
   /** The flight a second lies strictly inside, if any. */
   function flying(time: number): IFlight | undefined {
@@ -183,20 +188,23 @@ export function prepareHumanKeyedSupport<Instant extends string>(
         fix: "let the posture pass inside the flight, or move it to the take-off or the landing",
       }], key.time).errors);
   }
-  if (errors.length !== 0) return { success: false, value: null, errors };
+  if (errors.length !== 0) return withContactWarnings({ success: false, value: null, errors }, { warnings });
   // A part that leaves its support for a flight flies with the body; it
   // swings over no gap of its own.
-  const swings: readonly ISwing[] = prepareSwings(
+  const crossing: ReturnType<typeof prepareSwings> = prepareSwings(
     contacts,
     keys.map((key: IPreferred): number => key.time),
-  ).filter(
+  );
+  if (!crossing.success) return withContactWarnings(crossing, { warnings });
+  warnings.push(...(crossing.warnings ?? []));
+  const swings: readonly ISwing[] = crossing.value.filter(
     (swing: ISwing): boolean => flying(swing.time) === undefined,
   );
   const held: boolean =
     keys.length === 0 &&
     selfContacts.length === 0 &&
     phases.length === 2 &&
-    contacts.every((contact: IHumanKeyedSupportContact): boolean => contact.fixed);
+    contacts.every((contact: IHumanKeyedSupportContact): boolean => contact.fixed !== undefined);
   const times: readonly number[] = held
     ? [0]
     : [...new Set([
@@ -248,7 +256,7 @@ export function prepareHumanKeyedSupport<Instant extends string>(
     else if (!fitted.value.success) errors.push(...fitted.value.errors);
     else posed.push(fitted.value.value);
   }
-  if (errors.length !== 0) return { success: false, value: null, errors };
+  if (errors.length !== 0) return withContactWarnings({ success: false, value: null, errors }, { warnings });
 
   function fitKey(time: number): IAutoMovieResult<IKey, IAutoMovieMotionError, null> {
     while (key < keys.length && keys[key]!.time <= time) stated = keys[key++];
@@ -268,7 +276,13 @@ export function prepareHumanKeyedSupport<Instant extends string>(
       };
     }
     const active: readonly IHumanKeyedSupportContact[] = aloft ? [] : contacts.filter(({ start, end }: IHumanKeyedSupportContact): boolean => start <= time && time <= end);
-    const settled: readonly IGoal[] = active.map((contact: IHumanKeyedSupportContact): IGoal => ({ contact, frame: contact.at(time) }));
+    const settled: IGoal[] = [];
+    for (const contact of active) {
+      const reading: ReturnType<typeof contact.at> = contact.at(time);
+      warnings.push(...(reading.warnings ?? []));
+      if (!reading.success) return reading;
+      settled.push({ contact, frame: reading.value });
+    }
     const lifted: readonly IGoal[] = swings.filter((swing: ISwing): boolean => swing.time === time);
     const goals: readonly IGoal[] = [...settled, ...lifted];
     const targets: readonly IAutoMovieMotionHumanBodyFitTypes.ITarget[] = [
@@ -450,11 +464,11 @@ export function prepareHumanKeyedSupport<Instant extends string>(
     }
     if (!(first > 0 && first < span)) {
       const flight: IFlight = (landed ?? leaving)!;
-      return humanValidationFailure(context, [{
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "parameter", axis: `flights[${flight.index}]`, value: [flight.start, flight.end],
         reason: `the floor from ${a.time} s to ${b.time} s is too short to absorb the landing and push into the take-off at their rates`,
         fix: "lengthen the floor between the flights, or lower the flights",
-      }], a.time, from);
+      }], a.time, from), { warnings });
     }
     const share: number = first / span;
     const position: IAutoMovieVector3 = {
@@ -522,9 +536,9 @@ export function prepareHumanKeyedSupport<Instant extends string>(
       second === undefined
         ? undefined
         : flights.find((at: IFlight): boolean => at.start <= second && second <= at.end);
-    if (flight === undefined) return keyedTracks;
+    if (flight === undefined) return withContactWarnings(keyedTracks, { warnings });
     const landing: boolean = second === flight.end;
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "parameter", axis: `flights[${flight.index}]`, value: [flight.start, flight.end],
       reason: landing
         ? `the root's keyed absorption from the landing at ${flight.end} s cannot start at the flight's touchdown rate`
@@ -532,7 +546,7 @@ export function prepareHumanKeyedSupport<Instant extends string>(
       fix: landing
         ? "key the root lower after the landing, by at least a third of the touchdown rate over that span, or shorten the flight"
         : "key the root lower before the take-off, by at least a third of the launch rate over that span, or shorten the flight",
-    }], second);
+    }], second), { warnings });
   }
   const events: IAutoMovieMotionEvent[] = [
     ...keys.map(({ name, time }: IPreferred): IAutoMovieMotionEvent => ({ name, time })),
@@ -553,7 +567,6 @@ export function prepareHumanKeyedSupport<Instant extends string>(
   const planted: IAutoMovieMotionHumanPreparedTrack[] = [];
   const hands: IAutoMovieMotionHumanPreparedTrack[] = [];
   const relativeTracks: IAutoMovieMotionHumanPreparedTrack[] = [];
-  const warnings: IAutoMovieMotionError[] = [];
   function fittedKey(error: IAutoMovieMotionError, keys: readonly IKey[]): IKey | undefined {
     const field: RegExpExecArray | null = /^keys\[(\d+)\]/.exec(error.axis);
     return field === null ? undefined : keys[Number(field[1])];

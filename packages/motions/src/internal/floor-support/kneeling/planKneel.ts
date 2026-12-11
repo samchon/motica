@@ -93,17 +93,18 @@ export function planKneel(
   const standing: IAutoMovieMotionHumanPosture =
     opened.value.posture(0);
   const yaw: number = standing.yaw;
+  const target: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
+    context.params.at === undefined ? undefined : context.prepareAim(context.params.at)(0);
+  if (target?.success === false) return withContactWarnings(target, opened);
   const placed: ReturnType<typeof solveKneelKeys> = solveKneelKeys(
     body,
     standing,
     kind,
     k,
-    context.params.at === undefined
-      ? undefined
-      : context.prepareAim(context.params.at)(0).point,
+    target?.value.point,
     context.offset,
   );
-  if (!placed.success) return placed;
+  if (!placed.success) return withContactWarnings(placed, opened, target);
   const solved: IKneelKeys = placed.value;
   const keys: IKneelKey[] = solved.keys;
   const length: number = m.thigh + m.shank;
@@ -371,7 +372,7 @@ export function planKneel(
     k,
   );
   const rested: ReturnType<typeof standAtDuration> = standAtDuration(duration);
-  if (!rested.success) return rested;
+  if (!rested.success) return withContactWarnings(rested, opened, target, placed);
   const base: IAutoMovieMotionHumanActionPlan = rested.value;
   // A kneel that rises leaves the body standing; one that stays down
   // leaves it kneeling (a base transition declares the base it
@@ -382,7 +383,7 @@ export function planKneel(
     contact: marks[0]!,
     primitives: [kneelBody, ...handParts],
   });
-  if (!composed.success) return composed;
+  if (!composed.success) return withContactWarnings(composed, opened, target, placed, rested);
   const trajectory = composed.value;
   const physics = humanPhysicsDeclared(context.params, window);
   const events = display.events();
@@ -413,5 +414,5 @@ export function planKneel(
     context.settled === true
       ? (trajectory.prepare?.() ?? trajectory)
       : trajectory,
-  )), rested, composed);
+  )), opened, target, placed, rested, composed);
 }

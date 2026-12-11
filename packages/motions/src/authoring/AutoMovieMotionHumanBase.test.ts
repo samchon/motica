@@ -8157,9 +8157,9 @@ describe("rope swing", () => {
     const anchor: IAutoMovieVector3 = { ...at, y: 3.8, z: 0.9 };
     const entered: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRopeSwing> =
       motionActionContext(body, params, { at });
-    const hips: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(entered, {
+    const hips: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(entered, {
       target: { type: "link", link: "hips" },
-    })(0).position;
+    })(0)).position;
     const g: number = AutoMovieEngineGravity.STANDARD;
     const radius: number = Math.hypot(anchor.z - hips.z, anchor.y - hips.y);
     const amplitude: number = Math.atan2(anchor.z - hips.z, anchor.y - hips.y);

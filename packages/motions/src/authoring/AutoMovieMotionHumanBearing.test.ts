@@ -287,7 +287,7 @@ describe("bearing compress", () => {
       site: "sternum",
     };
     const frame: IAutoMovieRigidTransform =
-      AutoMovieMotionHumanFrame.prepareAt(context, { target: sternum })(at);
+      requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: sternum })(at));
     const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       frame.rotation,
       { x: 0, y: 1, z: 0 },

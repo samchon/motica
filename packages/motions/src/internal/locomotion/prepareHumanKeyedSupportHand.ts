@@ -34,7 +34,7 @@ export function prepareHumanKeyedSupportHand(
     fitted[0]!.bones[AutoMovieEngineBoneIndex[`${side}Hand`]]!;
   const local: IAutoMovieVector3 = contact.frame.point;
   const wrist: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
-    contact.at(contact.start).position,
+    contact.fixed!.position,
     AutoMovieEngineQuaternion.rotateVector(hand.worldRotation, local),
   );
   return prepareHumanLimbTrackResult({

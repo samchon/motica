@@ -4,6 +4,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanLegGoalAt } from "../leg-placement/prepareHumanLegGoalAt";
@@ -24,7 +25,7 @@ export function prepareHumanKeyedSupportPivot(
   const side: AutoMovieHumanSide = contact.window.part === "leftFoot" ? "left" : "right";
   const index: number = AutoMovieEngineBoneIndex[`${side}Foot`];
   const socket = contact.frame.point;
-  const fixed = contact.at(contact.start).position;
+  const fixed: IAutoMovieVector3 = contact.fixed!.position;
   const goal = prepareHumanLegGoalAt(context.body, side);
   const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       body: context.body,

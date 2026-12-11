@@ -6,7 +6,6 @@ import type {
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieResult,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
@@ -70,21 +69,24 @@ export function prepareHumanKeyedSupportContact<Instant extends string>(
   if (pivot && (!fixed || (point !== "ball" && point !== "heel")))
     return parameter(context, `${axis}.kind`, contact.kind, "a pivot needs a fixed heel or ball contact", "address the heel or ball on stationary support", start);
   // A world target never moves: its frame is read once, here.
-  const still: IAutoMovieRigidTransform | undefined = fixed
+  const still: ReturnType<typeof read.at> | undefined = fixed
     ? read.at(0)
     : undefined;
+  if (still?.success === false) return still;
   return {
     success: true,
+    ...(still?.warnings === undefined ? {} : { warnings: still.warnings }),
     value: {
       index,
       start,
       end,
       lift,
       friction: contact.friction,
-      fixed,
+      fixed: still?.value,
       wholeFoot,
       frame: shaped.frame,
-      at: (t: number): IAutoMovieRigidTransform => still ?? read.at(t),
+      at: (t: number): ReturnType<typeof read.at> =>
+        still === undefined ? read.at(t) : { success: true, value: still.value },
       window: {
         part: shaped.part,
         kind: pivot ? "pivot" : contact.kind === "grip"

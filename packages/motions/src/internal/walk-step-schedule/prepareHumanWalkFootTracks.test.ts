@@ -1,5 +1,5 @@
 import { AutoMovieEngineBoneIndex, AutoMovieEngineFilmTolerance, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieMotionHumanActionContext, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanPreparedPart, IAutoMovieVector3 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
@@ -24,7 +24,8 @@ describe("prepareHumanWalkFootTracks", async () => {
       mode: "walk",
       path: [{ x: 0, y: 0, z: 4 }],
     }));
-    const part = prepareHumanWalk(context, plan, { armSwing: 1, elbows: 0 }, 0, plan.end);
+    const part: IAutoMovieMotionHumanPreparedPart =
+      requireMotionValue(prepareHumanWalk(context, plan, { armSwing: 1, elbows: 0 }, 0, plan.end));
     for (const side of ["left", "right"] as const) {
       const track = part.tracks.find((item) =>
         item.type === "limb" && item.limb === `${side}Leg`,
@@ -61,7 +62,8 @@ describe("prepareHumanWalkFootTracks", async () => {
       speed: "fast",
       path: [{ x: 0, y: 0, z: 4 }],
     }));
-    const part = prepareHumanWalk(context, plan, { armSwing: 1, elbows: 0 }, 0, plan.end);
+    const part: IAutoMovieMotionHumanPreparedPart =
+      requireMotionValue(prepareHumanWalk(context, plan, { armSwing: 1, elbows: 0 }, 0, plan.end));
     const foot = part.tracks.find((track) =>
       track.type === "limb" && track.limb === "leftLeg",
     );

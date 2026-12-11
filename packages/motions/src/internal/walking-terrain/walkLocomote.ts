@@ -1,4 +1,5 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -97,16 +98,16 @@ export function walkLocomote(
     Math.sqrt(froude * AutoMovieEngineGravity.STANDARD * l) / manner.tempo;
   const avoidance: ReturnType<typeof prepareHumanTravelAvoidance<typeof resolved.params>> | undefined =
     resolved.params.avoid === undefined ? undefined : prepareHumanTravelAvoidance(resolved, speed);
-  if (avoidance?.success === false) return avoidance;
+  if (avoidance?.success === false) return withContactWarnings(avoidance, stationed);
   const prepare: (context: typeof resolved) => IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError, IWalkStationPlan | null> = (context: typeof resolved): IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError, IWalkStationPlan | null> =>
     planWalk(context, gait, lead, manner, speed, station);
-  return avoidance?.value === undefined
+  return withContactWarnings(avoidance?.value === undefined
     ? prepare(resolved)
     : avoidance.value.select(prepare, (plan) => ({
         read: plan.horizontalRoot ?? ((t: number) => plan.posture(t).root),
         end: plan.end,
         knots: plan.events.map(({ time }): number => time),
-      }));
+      })), stationed, avoidance);
 }
 
 function planWalk(
@@ -272,13 +273,19 @@ function planWalk(
   const full: ReturnType<typeof unswung> = unswung();
   const clearance: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "clearance.armSwing" });
-  const carried: Record<AutoMovieHumanSide, number> = walkCarriage(
+  const carried: ReturnType<typeof walkCarriage> = walkCarriage(
     body,
     steps.events,
     duration,
     (t: number): IAutoMovieMotionHumanPosture => full(t, clock?.toFilm(t)),
     clearance,
   );
+
+  if (!carried.success)
+    return withContactWarnings({
+      ...carried,
+      errors: [...(scheduled.success ? [] : scheduled.errors), ...carried.errors],
+    }, clear, scheduled);
 
   // A hand carrying a long prop is driven by the walk, which takes the prop
   // over with a grip window, so the performance lets the walk's carriage
@@ -300,14 +307,14 @@ function planWalk(
     ...preparePosture(
       unswung,
       full,
-      prepareCarryHumanArmSwing(carried),
+      prepareCarryHumanArmSwing(carried.value),
       prepareWalkPoleCarriageWrite(body, poles),
     ),
   };
 
   // The steps' timing: uneven, entrained to a beat, or kept on a station (`walkClock`).
   const timed: ReturnType<typeof walkClock> = walkClock(context, planned, gait, clock, station);
-  const warnings: IAutoMovieMotionError[] = [...(clear.warnings ?? []), ...(scheduled.warnings ?? []), ...(timed.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(clear.warnings ?? []), ...(scheduled.warnings ?? []), ...(carried.warnings ?? []), ...(timed.warnings ?? [])];
   const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (scheduled.success && timed.success) return { ...timed, ...notes };
   return {

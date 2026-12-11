@@ -1,10 +1,13 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IHumanKeyedSupportContact } from "./IHumanKeyedSupportContact";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IPrepareHumanKeyedSupportSwing as ISwing } from "./IPrepareHumanKeyedSupportSwing";
 
 /**
@@ -21,7 +24,8 @@ import type { IPrepareHumanKeyedSupportSwing as ISwing } from "./IPrepareHumanKe
 export function prepareHumanKeyedSupportSwings(
   contacts: readonly IHumanKeyedSupportContact[],
   keys: readonly number[],
-): ISwing[] {
+): IAutoMovieResult<ISwing[], IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
   const ordered: readonly IHumanKeyedSupportContact[] = [...contacts].sort(
     (a, b): number => a.start - b.start,
   );
@@ -38,8 +42,14 @@ export function prepareHumanKeyedSupportSwings(
       keys.some((time: number): boolean => before.end < time && time < contact.start)
     )
       continue;
-    const from: IAutoMovieRigidTransform = before.at(before.end);
-    const to: IAutoMovieRigidTransform = contact.at(contact.start);
+    const departure: ReturnType<typeof before.at> = before.at(before.end);
+    if (!departure.success) return withContactWarnings(departure, { warnings });
+    warnings.push(...(departure.warnings ?? []));
+    const arrival: ReturnType<typeof contact.at> = contact.at(contact.start);
+    if (!arrival.success) return withContactWarnings(arrival, { warnings });
+    warnings.push(...(arrival.warnings ?? []));
+    const from: IAutoMovieRigidTransform = departure.value;
+    const to: IAutoMovieRigidTransform = arrival.value;
     const middle: IAutoMovieVector3 = AutoMovieEngineVector3.prepareLerp(from.position, to.position)(
       0.5,
     );
@@ -55,5 +65,5 @@ export function prepareHumanKeyedSupportSwings(
       },
     });
   }
-  return swings;
+  return withContactWarnings({ success: true, value: swings }, { warnings });
 }

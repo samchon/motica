@@ -135,8 +135,8 @@ export function prepareLadderCourse(
   let reach: number = 0;
   const warnings: IAutoMovieMotionError[] = [];
   for (const side of ["left", "right"] as const) {
-    const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-      AutoMovieMotionHumanFrame.prepareAtResult(context, {
+    const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, {
         target: { type: "link", link: `${side}Hand` },
       })(0);
     if (!hand.success) return withContactWarnings(hand, entry, left, right, { warnings });

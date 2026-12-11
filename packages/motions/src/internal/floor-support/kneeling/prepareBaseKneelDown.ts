@@ -84,32 +84,35 @@ export function prepareBaseKneelDown<Instant extends string>(
     hands === "floor" && props.palm !== undefined
       ? prepareBaseKneelPalm(context, props, props.palm, settled, supports.value)
       : undefined;
-  if (preparePalm?.success === false) return preparePalm;
+  if (preparePalm?.success === false) return withContactWarnings(preparePalm, supports);
+  const target: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
+    on === undefined ? undefined : context.prepareAim(on)(context.offset + contact);
+  if (target?.success === false) return withContactWarnings(target, supports, preparePalm);
   // The single-knee pose settles on contact. A later authored settled mark
   // lies on its hold, while the two-knee settled mark lands the second knee.
   const landing: number = knees === "one" ? contact : settled;
-  const planned = planKneel({
+  const planned: ReturnType<typeof planKneel> = withContactWarnings(planKneel({
       ...context,
       params: {
         kind: knees,
         knee: lead,
         hold: phases.end - landing,
         rise: false,
-        ...(on === undefined
+        ...(target === undefined
           ? {}
           : {
               at: {
                 kind: "point",
                 frame: "world",
-                at: context.prepareAim(on)(context.offset + contact).point,
+                at: target.value.point,
               },
             }),
       },
-  }, hands === "thigh" ? "thigh" : "free");
+  }, hands === "thigh" ? "thigh" : "free"), supports, preparePalm, target);
   if (!planned.success)
-    return withContactWarnings({ ...planned, value: planned.value === null
+    return { ...planned, value: planned.value === null
       ? null
-      : prepareHumanPlan(planHumanAction(planned.value, context)) }, preparePalm);
+      : prepareHumanPlan(planHumanAction(planned.value, context)) };
   const source: IHumanPlan = planHumanAction(planned.value, context);
   const sourceContact: number = source.events.find(
     ({ name }): boolean => name === "kneeContact",
@@ -141,7 +144,6 @@ export function prepareBaseKneelDown<Instant extends string>(
   if (preparePalm !== undefined) {
     const palm: ReturnType<typeof preparePalm.value> = preparePalm.value(descent);
     const warnings: readonly IAutoMovieMotionError[] = [
-      ...(preparePalm.warnings ?? []),
       ...(planned.warnings ?? []),
       ...(palm.warnings ?? []),
     ];

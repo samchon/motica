@@ -4,7 +4,6 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPerformanceAim,
   IAutoMovieMotionHumanSupport,
   IAutoMovieMotionTarget,
   IAutoMovieRigidTransform,
@@ -17,7 +16,6 @@ import type { IStationaryHangOpening } from "../container-opening/IStationaryHan
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import type { IHangBracedStance } from "../locomotion/IHangBracedStance";
 import { planHangBraced } from "../locomotion/planHangBraced";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { UP } from "../reference-frames/UP";
@@ -87,22 +85,27 @@ export function planHumanHang(
       stanceHangHolds(paired?.context ?? context, props, opening);
     if (!positioned.success) return positioned;
     const { stances, staged: places, end }: IHangStanced = positioned.value;
-    const staged: readonly IHangStaged[] = ordinary
-      ? places
-      : places.map((place: IHangStaged): IHangStaged => {
-          const frame: IAutoMovieRigidTransform = place.frame(0);
-          return { ...place, frame: (): IAutoMovieRigidTransform => frame };
-        });
+    const observations: IAutoMovieMotionError[] = [...(positioned.warnings ?? [])];
+    const fixed: Map<IHangStaged, IAutoMovieRigidTransform> = new Map();
+    if (!ordinary)
+      for (const place of places) {
+        const reading: ReturnType<IHangStaged["frame"]> = place.frame(0);
+        if (!reading.success) return withContactWarnings(reading, { warnings: observations });
+        observations.push(...(reading.warnings ?? []));
+        fixed.set(place, reading.value);
+      }
     // A rigid frame braced by both hands and both feet in every stance is
     // planned in closed form; any other hang by the support law's keys.
     if (props.braced === true && stationaryHandWaypoints === undefined && !fixedStations) {
-      const braced: IHangBracedStance[] | null = bracedHangStances(
+      const braced: ReturnType<typeof bracedHangStances> = bracedHangStances(
         context,
         props,
-        staged,
+        places,
       );
-      if (braced !== null)
-        return withContactWarnings({ success: true, value: planHangBraced(context, props.phases.clock, braced) }, positioned);
+      if (!braced.success) return withContactWarnings(braced, { warnings: observations });
+      observations.push(...(braced.warnings ?? []));
+      if (braced.value !== null)
+        return withContactWarnings({ success: true, value: planHangBraced(context, props.phases.clock, braced.value) }, { warnings: observations });
     }
     // The last stance holds to the phases' end as one more stance on the same
     // holds, so the support law's own clock lasts the phases.
@@ -126,27 +129,32 @@ export function planHumanHang(
             if (stationaryHandWaypoints === undefined ||
               !after.part.endsWith("Hand") || before.target === "on" || before.target?.kind !== "prop" ||
               after.target === "on" || after.target?.kind !== "prop") return undefined;
-            const start: IHangStaged | undefined = hangStagedAt(staged, before.target.subject, before.target.point);
-            const finish: IHangStaged | undefined = hangStagedAt(staged, after.target.subject, after.target.point);
+            const start: IHangStaged | undefined = hangStagedAt(places, before.target.subject, before.target.point);
+            const finish: IHangStaged | undefined = hangStagedAt(places, after.target.subject, after.target.point);
             return start === undefined || finish === undefined
               ? undefined
-              : stationaryHandWaypoints(start.frame(0).position, finish.frame(0).position);
+              : stationaryHandWaypoints(fixed.get(start)!.position, fixed.get(finish)!.position);
           },
         };
     const support: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IParams> = {
       ...context,
       prepareAim: (
         target: IAutoMovieMotionTarget,
-      ): ((t: number) => IAutoMovieMotionHumanPerformanceAim.IResult) => {
+      ): ReturnType<typeof context.prepareAim> => {
         if (target.kind !== "prop") return context.prepareAim(target);
-        const place: IHangStaged | undefined = hangStagedAt(staged, target.subject, target.point);
+        const place: IHangStaged | undefined = hangStagedAt(places, target.subject, target.point);
         if (place === undefined) return context.prepareAim(target);
-        return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult => {
-          const frame: IAutoMovieRigidTransform = place.frame(t - context.offset);
-          return {
+        const stationary: IAutoMovieRigidTransform | undefined = fixed.get(place);
+        return (t: number): ReturnType<ReturnType<typeof context.prepareAim>> => {
+          const reading: ReturnType<IHangStaged["frame"]> = stationary === undefined
+            ? place.frame(t - context.offset)
+            : { success: true, value: stationary };
+          if (!reading.success) return reading;
+          const frame: IAutoMovieRigidTransform = reading.value;
+          return { ...reading, value: {
             point: frame.position,
             normal: AutoMovieEngineQuaternion.rotateVector(frame.rotation, UP),
-          };
+          } };
         };
       },
       params: {
@@ -173,6 +181,6 @@ export function planHumanHang(
             : stances,
       },
     };
-    return withContactWarnings(planSupport(support, trajectory, props.braced === true), positioned);
+    return withContactWarnings(planSupport(support, trajectory, props.braced === true), { warnings: observations });
   }
 }

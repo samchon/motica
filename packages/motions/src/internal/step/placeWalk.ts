@@ -44,7 +44,9 @@ export function placeWalk<Instant extends string>(
       reason: `the walk takes ${plan.end} s from ${start} s, and its window ends at ${end} s`,
       fix: "end the window later, by the walk's prepared duration",
     }), value: entered };
-  return { success: true, value: joinHumanParts([
+  const placed: ReturnType<typeof prepareHumanWalk> = prepareHumanWalk(context, plan, props, start, window.phases.end);
+  if (!placed.success) return { ...placed, value: entered };
+  return { ...placed, value: joinHumanParts([
     {
       ...entered,
       // The entered arms and fingers are the walk's fallback pose.
@@ -62,6 +64,6 @@ export function placeWalk<Instant extends string>(
           contact.part !== "leftFoot" && contact.part !== "rightFoot",
       ),
     },
-    prepareHumanWalk(context, plan, props, start, window.phases.end),
+    placed.value,
   ]) };
 }

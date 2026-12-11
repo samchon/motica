@@ -61,8 +61,8 @@ export function planTreeClimb(
         )?.index
       : p.branch;
   if (branch === undefined) return enteredBranchRefusal(context.offset);
-  const pelvis: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "link", link: "hips" } })(0);
+  const pelvis: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "hips" } })(0);
   if (!pelvis.success) return pelvis;
   const hips: IAutoMovieVector3 = pelvis.value.position;
   const toward: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
@@ -99,8 +99,8 @@ export function planTreeClimb(
   const warnings: IAutoMovieMotionError[] = [...(pelvis.warnings ?? [])];
   if (p.kind === "climb" || departure !== undefined)
     for (const side of ["left", "right"] as const) {
-      const foot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-        AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "link", link: `${side}Toes` } })(0);
+      const foot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+        AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: `${side}Toes` } })(0);
       if (!foot.success) return withContactWarnings(foot, { warnings });
       warnings.push(...(foot.warnings ?? []));
       toes[side] = foot.value.position;

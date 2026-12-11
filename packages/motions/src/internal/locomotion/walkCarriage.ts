@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDefault,
@@ -28,7 +30,7 @@ export function walkCarriage(
   posture: IAutoMovieMotionHumanActionPlan["posture"],
   clearance: IAutoMovieMotionHumanDefault.INumbered,
   opening: number = 0,
-): Record<AutoMovieHumanSide, number> {
+): IAutoMovieResult<Record<AutoMovieHumanSide, number>, IAutoMovieMotionError, null> {
   // The spans: the start to the first left heel strike, each stride, and
   // the last strike to the end.
   const bounds: number[] = [

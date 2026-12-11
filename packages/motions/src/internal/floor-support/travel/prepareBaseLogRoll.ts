@@ -15,6 +15,7 @@ import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanPose } from "../../../authoring/AutoMovieMotionHumanPose";
 import { prepareHeldBase } from "../../entry-support/prepareHeldBase";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { poseKeysResult } from "../../pose/poseKeys";
 import { HALF } from "./HALF";
 import { LOG } from "./LOG";
@@ -60,20 +61,22 @@ export function prepareBaseLogRoll(
       context.body.measure.chestBreadth / 2,
       context.body.measure.chestDepth / 2,
     ) / 2;
-  const pelvis: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, {
+  const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", link: "hips" },
-  })(0).position;
+  })(0);
+  if (!frame.success) return frame;
+  const pelvis: IAutoMovieVector3 = frame.value.position;
   const measured: ReturnType<typeof count> = count(p, from.turn, step, pelvis, travel);
-  if (!measured.success) return measured;
+  if (!measured.success) return withContactWarnings(measured, frame);
   const halves: number = measured.value;
   if (!Number.isSafeInteger(halves) || halves < 1 || halves >= 0xffff_ffff)
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "parameter",
       axis: "halfTurns",
       value: halves,
       reason: "a log roll requires a whole number of half turns",
       fix: "give a positive whole count or a closer floor point",
-    }]);
+    }]), frame);
   const instants: string[] = Array.from(
     { length: halves - 1 },
     (_: unknown, k: number): string => `half${k + 1}`,
@@ -94,7 +97,7 @@ export function prepareBaseLogRoll(
         { name: "settled", length: 0, still: true },
       ],
     });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, frame);
   const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
   const keys: IAutoMovieMotionHumanPose.IKey<string>[] = Array.from(
     { length: halves + 1 },
@@ -132,9 +135,12 @@ export function prepareBaseLogRoll(
     },
   );
   const resting: ReturnType<typeof prepareHeldBase> = prepareHeldBase(context, { phases }, "lying");
-  if (!resting.success) return resting;
+  if (!resting.success) return withContactWarnings(resting, frame, clock, rolled);
   const held: IAutoMovieMotionHumanLogRoll.IPrepared["base"] = resting.value;
-  const warnings: readonly IAutoMovieMotionError[] = [...(clock.warnings ?? []), ...(rolled.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(frame.warnings ?? []), ...(clock.warnings ?? []),
+    ...(rolled.warnings ?? []), ...(resting.warnings ?? []),
+  ];
   if (!rolled.success)
     return { ...rolled, value: { phases, base: held }, ...(warnings.length === 0 ? {} : { warnings }) };
   const base: IAutoMovieMotionHumanLogRoll.IPrepared["base"] = {

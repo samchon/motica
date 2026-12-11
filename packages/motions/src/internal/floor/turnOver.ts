@@ -78,7 +78,7 @@ export function turnOver(
   // Each quarter's key: the entry as it lay, then the side postures turned
   // to on the way, the last exactly at the position named; every key places
   // the pelvis where it lay.
-  const target: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const target: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", link: "hips" },
   })(0);
   if (!target.success) return withContactWarnings(target, clock);

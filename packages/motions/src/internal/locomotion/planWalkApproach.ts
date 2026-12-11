@@ -23,6 +23,7 @@ import { planWalkApproachTurnBetween as turnBetween } from "./planWalkApproachTu
 import { prepareWalkStation } from "./prepareWalkStation";
 import { walkDelayed } from "./walkDelayed";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Plan an approach: the stop point from the gap, waypoints round the people
@@ -47,9 +48,10 @@ export function planWalkApproach(
       reason: `only a person is followed where they go; this target is a ${target.kind}`,
       fix: "leave track out for a target that is not a person",
     }]);
-  const aimed: IAutoMovieMotionHumanApproach.IAim = context.prepareAim(
-    target,
-  )(context.offset);
+  const aim: ReturnType<ReturnType<typeof context.prepareAim>> =
+    context.prepareAim(target)(context.offset);
+  if (!aim.success) return aim;
+  const aimed: IAutoMovieMotionHumanApproach.IAim = aim.value;
   const participant: IAutoMovieMotionHumanPerformerReader | undefined =
     target.kind === "person" ? context.performer(target.subject) : undefined;
   const measured: ReturnType<typeof humanGap> = humanGap(
@@ -58,10 +60,10 @@ export function planWalkApproach(
     participant?.body.measure,
     context,
   );
-  if (!measured.success) return measured;
+  if (!measured.success) return withContactWarnings(measured, aim);
   const gap: number = measured.value;
   if (tracking === false || participant === undefined)
-    return to(context, gap, aimed);
+    return withContactWarnings(to(context, gap, aimed), aim, measured);
   const leader: IAutoMovieMotionHumanPerformerReader = participant;
   // Where and when the person comes to rest: their placed root is read ahead every `REST_STEP` over the horizon, and the last instant it moved or turned is kept.
   const began: IAutoMovieMotionHumanActionContext.IRoot = leader.root(
@@ -139,12 +141,12 @@ export function planWalkApproach(
         .map((p: IAutoMovieVector3): IAutoMovieVector3 => ({ ...p, y: 0 }));
 
   // The walk there, begun late enough to arrive `LAG` after the person has stopped, so it never gets ahead of them on their own line.
-  const walked: ReturnType<typeof to> = to(
+  const walked: ReturnType<typeof to> = withContactWarnings(to(
     context,
     gap,
     there,
     path,
-  );
+  ), aim, measured);
   if (!walked.success) return walked;
   const walk: IAutoMovieMotionHumanActionPlan = walked.value;
   if (tracking === "pace") {

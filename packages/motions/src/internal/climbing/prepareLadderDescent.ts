@@ -92,7 +92,7 @@ export function prepareLadderDescent(
   const top: number = incoming.leftFoot.level;
   if (top !== incoming.rightFoot.level)
     return refuse("base", top, "both feet must enter on the same rung", context.offset);
-  const surface: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const surface: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: {
       type: "surface",
       under: frame.point({ x: 0, y: 0, z: -FLOOR_STANCE }),
@@ -289,7 +289,7 @@ export function prepareLadderDescent(
     const rung: IAutoMovieMotionHumanLadder.IRung = rungs[level - 1]!;
     const rail: IRail | undefined = hand ? rails?.[side] : undefined;
     const site: string = rail?.id ?? rung.id;
-    const checked: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+    const checked: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "site", entity: subject, site },
     })(time);
     if (!checked.success) return checked;

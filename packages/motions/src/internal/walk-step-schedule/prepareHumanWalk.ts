@@ -5,9 +5,12 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedRoot,
   IAutoMovieMotionHumanPreparedTrack,
@@ -62,7 +65,7 @@ export function prepareHumanWalk(
   arms: Pick<IAutoMovieMotionHumanStep.IMeasureLocomote, "armSwing" | "elbows">,
   start: number,
   duration: number,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const end: number = duration;
   const left: readonly IHumanWalkFootKey[] = prepareKeyHumanWalkFoot(
     context.body,
@@ -223,53 +226,52 @@ export function prepareHumanWalk(
   );
   const clearance: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "clearance.armSwing" });
-  {
-    // Fit default and authored carriage over the same root and legs.
-    const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
-      AutoMovieMotionHumanEvaluator.prepareRead(context.body, {
-        ...prepareHumanPart({ tracks: orderHumanTracks(tracks, []) }),
-        end,
-        interrupts: {},
+  // Fit default and authored carriage over the same root and legs.
+  const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+    AutoMovieMotionHumanEvaluator.prepareRead(context.body, {
+      ...prepareHumanPart({ tracks: orderHumanTracks(tracks, []) }),
+      end,
+      interrupts: {},
+    });
+  const carried: ReturnType<typeof walkCarriage> = walkCarriage(
+    context.body,
+    events,
+    start + plan.end,
+    (t: number): IAutoMovieMotionHumanPosture => read(t, [], undefined, context.entry.posture),
+    clearance,
+    start,
+  );
+  if (!carried.success) return carried;
+  const first: IHumanWalkStep = plan.steps[0]!;
+  const last: IHumanWalkStep = plan.steps.at(-1)!;
+  for (const side of ["left", "right"] as const) {
+    const added: number = carried.value[side];
+    if (added > 0)
+      tracks.push({
+        ...prepareHumanJointTrack({
+          start,
+          end,
+          bone: `${side}UpperArm`,
+          blend: "add",
+          angles: [
+            { type: "stop", time: start, value: { x: 0, y: 0, z: 0 } },
+            {
+              type: "stop",
+              time: start + (first.lifts + first.lands) / 2,
+              value: { x: 0, y: added, z: 0 },
+            },
+            {
+              type: "stop",
+              time: start + (last.lifts + last.lands) / 2,
+              value: { x: 0, y: added, z: 0 },
+            },
+            { type: "stop", time: start + plan.end, value: { x: 0, y: 0, z: 0 } },
+          ],
+        }),
+        driven: false,
       });
-    const carried: Record<AutoMovieHumanSide, number> = walkCarriage(
-      context.body,
-      events,
-      start + plan.end,
-      (t: number) => read(t, [], undefined, context.entry.posture),
-      clearance,
-      start,
-    );
-    const first: IHumanWalkStep = plan.steps[0]!;
-    const last: IHumanWalkStep = plan.steps.at(-1)!;
-    for (const side of ["left", "right"] as const) {
-      const added: number = carried[side];
-      if (added > 0)
-        tracks.push({
-          ...prepareHumanJointTrack({
-            start,
-            end,
-            bone: `${side}UpperArm`,
-            blend: "add",
-            angles: [
-              { type: "stop", time: start, value: { x: 0, y: 0, z: 0 } },
-              {
-                type: "stop",
-                time: start + (first.lifts + first.lands) / 2,
-                value: { x: 0, y: added, z: 0 },
-              },
-              {
-                type: "stop",
-                time: start + (last.lifts + last.lands) / 2,
-                value: { x: 0, y: added, z: 0 },
-              },
-              { type: "stop", time: start + plan.end, value: { x: 0, y: 0, z: 0 } },
-            ],
-          }),
-          driven: false,
-        });
-    }
   }
-  return prepareHumanPart({
+  return { ...carried, value: prepareHumanPart({
     tracks,
     events,
     defaults: clearance.use.overridden ? [clearance.use] : [],
@@ -278,5 +280,5 @@ export function prepareHumanWalk(
       ...plants(context, plan, "right", rightFoot.bearing, start, duration),
     ],
     ends: { kind: "standing" },
-  });
+  }) };
 }

@@ -220,7 +220,9 @@ function hold(
   context: IAutoMovieMotionHumanActionContext,
   site: string,
 ): (t: number) => IAutoMovieRigidTransform {
-  return prepareReferenceFrameAt(context, { target: { type: "site", entity: SUBJECT, site } });
+  const read: ReturnType<typeof prepareReferenceFrameAt> =
+    prepareReferenceFrameAt(context, { target: { type: "site", entity: SUBJECT, site } });
+  return (t: number): IAutoMovieRigidTransform => requireMotionValue(read(t));
 }
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3, tolerance: number = 1e-12): void {

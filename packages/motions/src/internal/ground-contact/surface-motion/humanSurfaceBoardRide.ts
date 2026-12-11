@@ -7,7 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareSwungArms } from "../../carrier-support/prepareSwungArms";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { admitBoardContacts } from "../../surface-board/admitBoardContacts";
 import { prepareSurfaceBoardRide } from "../../surface-board/prepareSurfaceBoardRide";
 
@@ -19,7 +19,7 @@ export function humanSurfaceBoardRide(
   const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
   const contacts: ReturnType<typeof admitBoardContacts> = admitBoardContacts(context, board, sides);
   if (!contacts.success) return contacts;
-  return readHumanValidation(context, (): IAutoMovieMotionHumanActionPlan =>
-    prepareSwungArms(prepareSurfaceBoardRide(context, board, sides), context.body),
-  );
+  const ride: ReturnType<typeof prepareSurfaceBoardRide> = prepareSurfaceBoardRide(context, board, sides);
+  if (!ride.success) return withContactWarnings(ride, contacts);
+  return withContactWarnings({ ...ride, value: prepareSwungArms(ride.value, context.body) }, contacts);
 }

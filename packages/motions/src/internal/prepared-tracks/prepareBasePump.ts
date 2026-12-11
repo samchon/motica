@@ -87,7 +87,7 @@ export function prepareBasePump<Instant extends string>(
     context,
     seat,
   );
-  const initial: ReturnType<typeof target.atResult> = target.atResult(0);
+  const initial: ReturnType<typeof target.at> = target.at(0);
   if (!initial.success) return initial;
   const opening: IAutoMovieRigidTransform = initial.value;
   const rotation: IAutoMovieQuaternion = entry.pose.root?.rotation ?? humanPostureHeading(entry.posture);
@@ -115,10 +115,10 @@ export function prepareBasePump<Instant extends string>(
     { x: 0, y: 0, z: 1 },
   );
   const warnings: IAutoMovieMotionError[] = [...(initial.warnings ?? [])];
-  const from: ReturnType<typeof target.atResult> = start === 0 ? initial : target.atResult(start);
+  const from: ReturnType<typeof target.at> = start === 0 ? initial : target.at(start);
   if (!from.success) return withContactWarnings(from, { warnings });
   if (start !== 0) warnings.push(...(from.warnings ?? []));
-  const turn: ReturnType<typeof target.atResult> = target.atResult(first);
+  const turn: ReturnType<typeof target.at> = target.at(first);
   if (!turn.success) return withContactWarnings(turn, { warnings });
   warnings.push(...(turn.warnings ?? []));
   const direction: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
@@ -163,8 +163,8 @@ export function prepareBasePump<Instant extends string>(
   if (bones !== undefined) {
     if (start !== 0) poseKeys.push(poseKey({ time: 0 }, opening));
     for (const key of poses) {
-      const frame: ReturnType<typeof target.atResult> =
-        key.time === start ? from : key.time === first ? turn : target.atResult(key.time);
+      const frame: ReturnType<typeof target.at> =
+        key.time === start ? from : key.time === first ? turn : target.at(key.time);
       if (!frame.success) return withContactWarnings(frame, { warnings });
       if (key.time !== start && key.time !== first) warnings.push(...(frame.warnings ?? []));
       poseKeys.push(poseKey(key, frame.value));
@@ -190,7 +190,7 @@ export function prepareBasePump<Instant extends string>(
       context,
       site,
     );
-    const grip: ReturnType<typeof frame.atResult> = frame.atResult(0);
+    const grip: ReturnType<typeof frame.at> = frame.at(0);
     if (!grip.success) return withContactWarnings(grip, { warnings });
     warnings.push(...(grip.warnings ?? []));
     const bind: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
@@ -209,7 +209,7 @@ export function prepareBasePump<Instant extends string>(
     gripInputs.push({ name: input, target: site });
     const keys: IHumanLimbKey[] = [];
     for (const { time, pose } of poseKeys) {
-      const placed: ReturnType<typeof frame.atResult> = time === 0 ? grip : frame.atResult(time);
+      const placed: ReturnType<typeof frame.at> = time === 0 ? grip : frame.at(time);
       if (!placed.success) return withContactWarnings(placed, { warnings });
       if (time !== 0) warnings.push(...(placed.warnings ?? []));
       keys.push({

@@ -18,6 +18,7 @@ import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanN
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { type ISupportStepKey } from "../locomotion/ISupportStepKey";
 import { type ISupportStepped } from "../locomotion/ISupportStepped";
 import { type ISupportTrajectoryStaged } from "../locomotion/ISupportTrajectoryStaged";
@@ -166,9 +167,9 @@ export function planSupport(
     | undefined
   )[] = Array.from(
     contacts,
-    (contact: ISupportContactPlaced | undefined) => {
+    (contact: ISupportContactPlaced | undefined): ReturnType<typeof context.prepareAim> | undefined => {
       if (heel !== undefined && contact?.identity === heel.identity)
-        return () => heel.aim;
+        return (): ReturnType<ReturnType<typeof context.prepareAim>> => ({ success: true, value: heel.aim });
       if (contact?.target === undefined || contact.target === "on")
         return undefined;
       // A route's own staged place for the contact, read by its identity.
@@ -176,21 +177,26 @@ export function planSupport(
         trajectory?.staged?.(contact);
       return staged === undefined
         ? context.prepareAim(contact.target)
-        : (): ISupportTrajectoryStaged => staged;
+        : (): ReturnType<ReturnType<typeof context.prepareAim>> => ({ success: true, value: staged });
     },
   );
   const aimOn: ReturnType<typeof context.prepareAim> | undefined =
     on === undefined ? undefined : context.prepareAim(on);
+  const aimErrors: IAutoMovieMotionError[] = [];
   function at(c: ISupportContactPlaced, t: number = 0): Point {
     if (c.target === undefined) return null;
-    if (c.target !== "on")
-      return aims[c.identity]!(
-        context.offset + (c.target.kind === "prop" ? t : 0),
-      ).point;
-    return surfaces[c.identity]!(
-      aimOn!(context.offset + (on?.kind === "prop" ? t : 0)).point,
-      entry.yaw,
-    );
+    const reading: ReturnType<ReturnType<typeof context.prepareAim>> =
+      c.target === "on"
+        ? aimOn!(context.offset + (on?.kind === "prop" ? t : 0))
+        : aims[c.identity]!(context.offset + (c.target.kind === "prop" ? t : 0));
+    sampledWarnings.push(...(reading.warnings ?? []));
+    if (!reading.success) {
+      aimErrors.push(...reading.errors);
+      return null;
+    }
+    return c.target === "on"
+      ? surfaces[c.identity]!(reading.value.point, entry.yaw)
+      : reading.value.point;
   }
 
   function missingSurface(
@@ -212,12 +218,12 @@ export function planSupport(
 
   const assistance: ReturnType<typeof prepareSupportAssist> = prepareSupportAssist(context);
   if (!assistance.success && (assistance.value === null || assistance.value.phases <= first))
-    return { ...assistance, value: null };
+    return withContactWarnings({ ...assistance, value: null }, selected);
   const { read: paired, phases: available }: NonNullable<typeof assistance.value> = assistance.value!;
   const expectedOpening: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined =
     missingSurface(opening?.contacts ?? stances[0]!.contacts, 0);
-  if (expectedOpening !== undefined) return expectedOpening;
-  const sampledWarnings: IAutoMovieMotionError[] = [...(selected.warnings ?? [])];
+  if (expectedOpening !== undefined) return withContactWarnings(expectedOpening, selected, assistance);
+  const sampledWarnings: IAutoMovieMotionError[] = [...(selected.warnings ?? []), ...(assistance.warnings ?? [])];
   const floor: ReturnType<typeof prepareSupportFloor> = prepareSupportFloor(
     body,
     context.entry,
@@ -225,12 +231,14 @@ export function planSupport(
     (c: ISupportContactPlaced): Point => paired?.(c)(0) ?? at(c),
     context,
   );
+  if (aimErrors.length !== 0)
+    return withContactWarnings({ success: false, value: null, errors: aimErrors }, { warnings: sampledWarnings });
   if (
     heel !== undefined &&
     floor.inherited.some((contact) => contact.identity === heel.identity)
   ) {
     const checked: ReturnType<IElevatedHeel["check"]> = heel.check();
-    if (!checked.success) return checked;
+    if (!checked.success) return withContactWarnings(checked, { warnings: sampledWarnings });
     sampledWarnings.push(...(checked.warnings ?? []));
   }
   const locate =
@@ -497,8 +505,11 @@ export function planSupport(
     const read: IAutoMovieResult<ReturnType<typeof fitStance>, IAutoMovieMotionError, null> =
       readHumanValidation(context, (): ReturnType<typeof fitStance> => fitStance(i), priorTime);
     const fitted: ReturnType<typeof fitStance> = read.success ? read.value : read;
-    if (fitted.success) continue;
-    failure = fitted;
+    if (fitted.success && aimErrors.length === 0) continue;
+    // A missing authored target cannot be replaced with a solved floor place.
+    failure = aimErrors.length !== 0
+      ? { success: false, value: null, errors: aimErrors.splice(0) }
+      : fitted.success ? undefined : fitted;
     // A failed transfer cannot publish the bear or lift keys before its
     // unfinished stance. Keep the last complete stance and its floor places.
     keys.length = count;
@@ -511,15 +522,9 @@ export function planSupport(
     ...(assistance.success ? [] : assistance.errors),
     ...(failure?.errors ?? []),
   ];
-  const warnings: readonly IAutoMovieMotionError[] = [
-    ...(assistance.warnings ?? []),
-    ...sampledWarnings,
-  ];
-  const notices: Pick<ReturnType<typeof planSupport>, "warnings"> =
-    warnings.length === 0 ? {} : { warnings };
   const incomplete: boolean = !assistance.success || failure !== undefined;
   if (incomplete && keys.length === 1)
-    return { success: false, value: null, errors, ...notices };
+    return withContactWarnings({ success: false, value: null, errors }, { warnings: sampledWarnings });
   const places: SupportFloorLaid = laid;
   const prepared: IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> =
     readHumanValidation(context, (): IAutoMovieMotionHumanActionPlan => supportPlan(
@@ -534,6 +539,10 @@ export function planSupport(
       opening === undefined ? entry : preferred,
       trajectory,
     ));
+  const notices: Pick<ReturnType<typeof planSupport>, "warnings"> =
+    sampledWarnings.length === 0 ? {} : { warnings: sampledWarnings };
+  if (aimErrors.length !== 0)
+    return { success: false, value: null, errors: [...errors, ...aimErrors], ...notices };
   if (!prepared.success)
     return { ...prepared, errors: [...errors, ...prepared.errors], ...notices };
   const plan: IAutoMovieMotionHumanActionPlan = prepared.value;

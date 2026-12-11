@@ -57,11 +57,11 @@ export function admitLadderClimb(
     "degrees",
   );
   if (!facingCheck.success) return facingCheck;
-  const leftToe: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "link", link: "leftToes" } })(0);
+  const leftToe: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "leftToes" } })(0);
   if (!leftToe.success) return leftToe;
-  const rightToe: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "link", link: "rightToes" } })(0);
+  const rightToe: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "rightToes" } })(0);
   if (!rightToe.success) return withContactWarnings(rightToe, leftToe);
   const local: ReturnType<typeof prepareHumanFrameLocal> =
     prepareHumanFrameLocal(ladder.frame);
@@ -80,11 +80,11 @@ export function admitLadderClimb(
     "m",
   );
   if (!toesCheck.success) return withContactWarnings(toesCheck, leftToe, rightToe);
-  const leftFoot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "link", link: "leftFoot" } })(0);
+  const leftFoot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "leftFoot" } })(0);
   if (!leftFoot.success) return withContactWarnings(leftFoot, leftToe, rightToe);
-  const rightFoot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "link", link: "rightFoot" } })(0);
+  const rightFoot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "rightFoot" } })(0);
   if (!rightFoot.success) return withContactWarnings(rightFoot, leftToe, rightToe, leftFoot);
   const feet: Record<AutoMovieHumanSide, number> = {
     left: local(leftFoot.value.position).x,

@@ -55,7 +55,7 @@ export function frictionalHang(
                   part: hangHoldPart(hold.effector),
                   bone: hangFrictionBone(hold.effector),
                   friction: hold.friction,
-                  frame: AutoMovieMotionHumanFrame.prepareAtResult(context, {
+                  frame: AutoMovieMotionHumanFrame.prepareAt(context, {
                     target: hold.target,
                   }),
                   axis: `stances[${i}].holds[${j}].friction`,

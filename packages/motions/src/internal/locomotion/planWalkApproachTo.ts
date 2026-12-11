@@ -24,6 +24,7 @@ import { prepareApproachAbeam } from "./prepareApproachAbeam";
 import { prepareWalkClearBetween } from "./prepareWalkClearBetween";
 import { walkApproachChest } from "./walkApproachChest";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Plan the walk to the stop place of a target given where it is: the stop,
@@ -108,12 +109,16 @@ export function planWalkApproachTo(
   const abeam: ReturnType<typeof prepareApproachAbeam> = prepareApproachAbeam(
     WALK_APPROACH_CLEARANCE + body.measure.chestBreadth / 2,
   );
+  const observations: IAutoMovieMotionError[] = [];
   for (const subject of round) {
-    const at: IAutoMovieVector3 = context.prepareAim({
+    const aim: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim({
       kind: "person",
       subject,
       region: "sternum",
-    })(context.offset).point;
+    })(context.offset);
+    if (!aim.success) return withContactWarnings(aim, { warnings: observations });
+    observations.push(...(aim.warnings ?? []));
+    const at: IAutoMovieVector3 = aim.value.point;
     const from: IAutoMovieVector3 = via.at(-1) ?? feet;
     const waypoint: IAutoMovieVector3 | undefined = abeam(from, stop.at, at);
     if (waypoint !== undefined) via.push(waypoint);
@@ -164,7 +169,7 @@ export function planWalkApproachTo(
   // gap's error once (the walk's arrival posture, with its lean and its
   // closing step, places the chest a few centimetres off the standing
   // estimate).
-  const first: ReturnType<typeof walkTo> = walkTo(stop.at);
+  const first: ReturnType<typeof walkTo> = withContactWarnings(walkTo(stop.at), { warnings: observations });
   if (!first.success) return first;
   const initial: IAutoMovieMotionHumanActionPlan = first.value;
   const arrived: IAutoMovieVector3 = prepareHumanTrunkRegion({

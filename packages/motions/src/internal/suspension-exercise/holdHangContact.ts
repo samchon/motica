@@ -37,7 +37,7 @@ export function holdHangContact(
   // is a fixed world point with its normal, read once.
   if (anchor.type === "surface") {
     const measured: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-      AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(0);
+      AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
     if (!measured.success) return measured;
     const ground: IAutoMovieRigidTransform = measured.value;
     return { ...measured, value: {
