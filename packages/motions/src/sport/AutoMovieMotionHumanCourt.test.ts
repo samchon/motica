@@ -607,10 +607,12 @@ describe("sport court stage catch template plan", () => {
       },
       frame,
       launchAt: (t: number) => t < 4.25 ? undefined : launch,
-      flightApproach: (t: number, before: number) =>
-        before < 4.25
+      flightApproach: (t: number, before: number): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> => ({
+        success: true,
+        value: before < 4.25
           ? undefined
           : { launch, frame: frame(t), before: frame(before), sample: frame },
+      }),
     };
     const source: IAutoMovieMotionHumanPrepared = {
       ...preparedMotion.part({ launches: [launch] }),

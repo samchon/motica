@@ -79,11 +79,9 @@ test("hands an incoming ball off at the chest trap cue while the feet stay plant
     ...context,
     prop: (subject: string): IAutoMovieMotionHumanPropReader => ({
       ...context.prop(subject),
-      flightApproach: (time, before) => ({
-        launch: incoming,
-        frame: frame(time),
-        before: frame(before),
-        sample: frame,
+      flightApproach: (time: number, before: number): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> => ({
+        success: true,
+        value: { launch: incoming, frame: frame(time), before: frame(before), sample: frame },
       }),
     }),
   };

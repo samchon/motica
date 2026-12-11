@@ -16,6 +16,7 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { portableHumanPropSphere } from "../prop-contact/portableHumanPropSphere";
 import { FLIGHT_ANGLE } from "./FLIGHT_ANGLE";
 import { FLIGHT_POSITION } from "./FLIGHT_POSITION";
@@ -52,13 +53,16 @@ export function prepareHumanInterceptCapture(
       fix: "use a spherical sporting ball with a single-hand grip",
     }, time);
 
-  type Flight = readonly [IAutoMovieMotionHumanPropReader.IFlightApproach | undefined, IAutoMovieMotionPropLaunch | undefined];
-  const read: ReturnType<typeof readHumanValidation<Flight>> = readHumanValidation(context, (): Flight => {
-    const approach: IAutoMovieMotionHumanPropReader.IFlightApproach | undefined = reader.flightApproach?.(time, time);
-    return [approach, reader.flightApproach === undefined ? reader.launchAt?.(time) : approach?.launch];
-  }, time - context.offset);
-  if (!read.success) return read;
-  const [approach, launch]: Flight = read.value;
+  const read: ReturnType<NonNullable<typeof reader.flightApproach>> | undefined =
+    reader.flightApproach?.(time, time);
+  if (read?.success === false) return read;
+  const approach: IAutoMovieMotionHumanPropReader.IFlightApproach | undefined = read?.value;
+  const owner: ReturnType<typeof readHumanValidation<IAutoMovieMotionPropLaunch | undefined>> =
+    readHumanValidation(context, (): IAutoMovieMotionPropLaunch | undefined =>
+      reader.flightApproach === undefined ? reader.launchAt?.(time) : approach?.launch,
+    time - context.offset);
+  if (!owner.success) return withContactWarnings(owner, read);
+  const launch: IAutoMovieMotionPropLaunch | undefined = owner.value;
   const sphere: IAutoMovieMotionPropLaunch.ISphere | undefined = launch?.sphere;
   if (
     launch === undefined ||
@@ -68,17 +72,17 @@ export function prepareHumanInterceptCapture(
     AutoMovieEngineVector3.distance(sphere.centre, shape.transform.position) >
       FLIGHT_POSITION
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "prop",
       value: prop,
       reason: `no matching spherical launch carries the ball at film second ${time}`,
       fix: "solve a meeting while the ball is on its published spherical flight",
-    }, time, meeting.point);
+    }, time, meeting.point), read);
 
   const displayed: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
     readHumanValidation(context, () => reader.frame(time), time - context.offset);
-  if (!displayed.success) return displayed;
+  if (!displayed.success) return withContactWarnings(displayed, read);
   const gripFrame: IAutoMovieRigidTransform = displayed.value;
   const incoming: IAutoMovieRigidTransform = approach?.frame ?? gripFrame;
   const matches: IAutoMovieMotionPropHold.ICapture["matches"] =
@@ -94,13 +98,13 @@ export function prepareHumanInterceptCapture(
     ) > FLIGHT_POSITION ||
     !matches(gripFrame)
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "prop",
       value: prop,
       reason: `the meeting and grip must agree with the displayed flight at film second ${time}`,
       fix: "align the meeting and grip with the same unobstructed flight",
-    }, time, meeting.point);
+    }, time, meeting.point), read);
 
-  return { success: true, value: { launch, handContactStart: start, matches } };
+  return withContactWarnings({ success: true, value: { launch, handContactStart: start, matches } }, read);
 }
