@@ -191,11 +191,11 @@ export function preparePlanNamedVault(
             right: fixed(exitToe("right")),
           },
         }),
-        prepareAim: (target: IAutoMovieMotionTarget) =>
+        prepareAim: (target: IAutoMovieMotionTarget): ReturnType<typeof context.prepareAim> =>
           target.kind === "prop" && target.subject === ref.prop
-            ? () => ({
-                point: target.point === palmId ? palm : step,
-                normal: up,
+            ? (): ReturnType<ReturnType<typeof context.prepareAim>> => ({
+                success: true,
+                value: { point: target.point === palmId ? palm : step, normal: up },
               })
             : context.prepareAim(target),
       },

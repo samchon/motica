@@ -99,7 +99,7 @@ export function prepareRailCatch<Instant extends string>(
   )
     return refuseHold();
   const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(start);
+    AutoMovieMotionHumanFrame.prepareAt(context, { target })(start);
   if (!placed.success) return withDrift(placed);
   const rail: IAutoMovieRigidTransform = placed.value;
   const axis: IAutoMovieVector3 =

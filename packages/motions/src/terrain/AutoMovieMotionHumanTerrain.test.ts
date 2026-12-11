@@ -570,7 +570,7 @@ describe("terrain traverse and support rows", () => {
           props: [table],
         },
       );
-    const edge: IAutoMovieVector3 = standing.prepareAim(on)(0).point;
+    const edge: IAutoMovieVector3 = requireMotionValue(standing.prepareAim(on)(0)).point;
     const ascent: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IRow> =
       motionActionContext(
         body,
@@ -614,9 +614,9 @@ describe("terrain traverse and support rows", () => {
     const tableView = motionActionContext(body, descentParams, {
       props: [behind],
     });
-    const front: IAutoMovieVector3 = tableView.prepareAim(descentSurface)(
+    const front: IAutoMovieVector3 = requireMotionValue(tableView.prepareAim(descentSurface)(
       0,
-    ).point;
+    )).point;
     // The historic opening places the seat and palms half a forearm and hand behind the edge.
     const seatPoint: IAutoMovieVector3 = {
       ...front,
