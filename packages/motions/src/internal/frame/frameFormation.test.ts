@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
 
 import { frameFormation } from "./frameFormation";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 const ORIGIN: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
 
@@ -66,8 +65,22 @@ test("frameFormation spreads an arc's ends symmetrically and seats one place on 
   assert.ok(near(single[0]!.position, { x: 0, y: 0, z: 1 }));
 });
 
-test("frameFormation refuses a fractional or empty count and a spacing at or below zero", () => {
-  assert.throws(() => frameFormation({ shape: "line", count: 1.5, spacing: 1, center: ORIGIN }), isHumanMotionAbort);
-  assert.throws(() => frameFormation({ shape: "line", count: 0, spacing: 1, center: ORIGIN }), isHumanMotionAbort);
-  assert.throws(() => frameFormation({ shape: "line", count: 2, spacing: 0, center: ORIGIN }), isHumanMotionAbort);
+test("frameFormation refuses a fractional or empty count and a spacing at or below zero", (): void => {
+  for (const [count, spacing, axes] of [
+    [1.5, 1, ["count"]],
+    [0, 1, ["count"]],
+    [2, 0, ["spacing"]],
+    [0, -1, ["count", "spacing"]],
+  ] as const) {
+    const result: ReturnType<typeof frameFormation> = frameFormation({
+      shape: "line", count, spacing, center: ORIGIN,
+    });
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.axis), axes);
+    for (const error of result.errors) {
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.value, error.axis === "count" ? count : spacing);
+    }
+  }
 });
