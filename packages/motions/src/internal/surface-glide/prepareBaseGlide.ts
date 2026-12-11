@@ -36,6 +36,8 @@ import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { humanPostureHeadingAngles } from "../body-kinematics/humanPostureHeadingAngles";
 import { contact as humanSupportFrameContact } from "../carrier-support/human-support-frame/contact";
+import { readSupportObservation } from "../carrier-support/readSupportObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -131,8 +133,12 @@ function prepareGlide<Instant extends string>(
   function deck(deck: Extract<typeof on, { type: "deck" }>): GlideResult {
     const left: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, deck.feet.left);
     const right: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, deck.feet.right);
-    const leftStart: IAutoMovieRigidTransform = left.at(0);
-    const rightStart: IAutoMovieRigidTransform = right.at(0);
+    const firstLeft: ReturnType<typeof left.atResult> = left.atResult(0);
+    if (!firstLeft.success) return firstLeft;
+    const firstRight: ReturnType<typeof right.atResult> = right.atResult(0);
+    if (!firstRight.success) return withContactWarnings(firstRight, firstLeft);
+    const leftStart: IAutoMovieRigidTransform = firstLeft.value;
+    const rightStart: IAutoMovieRigidTransform = firstRight.value;
     const opening: IAutoMovieRigidTransform = midpoint(leftStart, rightStart);
     const footOffsets: Record<AutoMovieHumanSide, IAutoMovieVector3> = {
       left: soleOffset("left"),
@@ -147,7 +153,7 @@ function prepareGlide<Instant extends string>(
       footOffsets.right,
     );
     const lowered: IGlideStage<number> = stanceDrop(leftFoot, rightFoot);
-    if (!lowered.success) return lowered;
+    if (!lowered.success) return withContactWarnings(lowered, firstLeft, firstRight);
     const bind: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
       AutoMovieEngineRigidTransform.prepareRelative(opening);
     const local: IAutoMovieRigidTransform = bind({
@@ -159,7 +165,7 @@ function prepareGlide<Instant extends string>(
       const force: IGlideStage<number> = admitHumanNumericRange("on.pull.newtons", deck.pull.newtons, {
         kind: "range", minimum: 0, maximum: Number.MAX_VALUE, unit: "N",
       });
-      if (!force.success) return force;
+      if (!force.success) return withContactWarnings(force, firstLeft, firstRight, lowered);
       tow = {
         frame: prepareExternalHumanFrame(context, deck.pull.toward),
         acceleration: force.value / body.profile.mass,
@@ -185,8 +191,9 @@ function prepareGlide<Instant extends string>(
       ),
       base: { kind: "standing" },
       posture: (t: number): IAutoMovieMotionHumanPosture => {
-        const a: IAutoMovieMotionFrameSample = left.sample(t);
-        const b: IAutoMovieMotionFrameSample = right.sample(t);
+        const a: IAutoMovieMotionFrameSample | null = readSupportObservation(context, left.sample(t));
+        const b: IAutoMovieMotionFrameSample | null = readSupportObservation(context, right.sample(t));
+        if (a === null || b === null) return entry.posture;
         const frame: IAutoMovieRigidTransform = midpoint(
           a.transform,
           b.transform,
@@ -202,9 +209,11 @@ function prepareGlide<Instant extends string>(
           Vector.add(a.acceleration, b.acceleration),
           0.5,
         );
-        const pull: number = tow === undefined || tow.acceleration === 0
+        const towing: IAutoMovieRigidTransform | null = tow === undefined || tow.acceleration === 0
+          ? null : readSupportObservation(context, tow.frame.atResult(t));
+        const pull: number = tow === undefined || towing === null
           ? 0
-          : Vector.dot(lateral, Vector.normalize(Vector.subtract(tow.frame.at(t).position, carried.position))) * tow.acceleration;
+          : Vector.dot(lateral, Vector.normalize(Vector.subtract(towing.position, carried.position))) * tow.acceleration;
         const bank: number = Math.atan2(
           Vector.dot(lateral, acceleration) - pull,
           AutoMovieEngineGravity.STANDARD,
@@ -220,7 +229,7 @@ function prepareGlide<Instant extends string>(
         );
       },
     });
-    return { success: true, value };
+    return withContactWarnings({ success: true, value }, firstLeft, firstRight, lowered);
   }
 
   function runners(route: Exclude<typeof on, { type: "deck" }>): GlideResult {

@@ -185,16 +185,17 @@ describe("bearing compress", () => {
         parts: [part],
       });
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
-      const inputs = motion.inputs.map(({ target }) =>
-        AutoMovieMotionHumanFrame.prepareSample(context, { target }),
+      const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = motion.inputs.map(
+        (input: typeof motion.inputs[number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
+          AutoMovieMotionHumanFrame.prepareSample(context, input),
       );
       return {
         part,
         read: (t, posture, contact): IAutoMovieMotionHumanPosture =>
           read(
             t,
-            inputs.map((input) => {
-              const sampled = input(t);
+            inputs.map((input: typeof inputs[number]): NonNullable<ReturnType<typeof input>["value"]> => {
+              const sampled: NonNullable<ReturnType<typeof input>["value"]> = requireMotionValue(input(t));
               return contact === undefined
                 ? sampled
                 : { ...sampled, transform: contact };

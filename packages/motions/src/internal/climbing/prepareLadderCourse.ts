@@ -21,6 +21,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { prepareHumanFrame } from "../floor-support/crawl/prepareHumanFrame";
 import type { IAdmitted } from "./admit-ladder-climb/IAdmitted";
 import { admitLadderClimb } from "./admitLadderClimb";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { RUNG } from "./human-ladder/RUNG";
 import { prepareRung } from "./human-ladder/prepareRung";
 import type { IPair } from "./ladder-access-rails/IPair";
@@ -81,9 +82,9 @@ export function prepareLadderCourse(
   if (!entry.success) return entry;
   const admitted: IAdmitted = entry.value;
   const left: ReturnType<typeof handGripsFor> = handGripsFor("left");
-  if (!left.success) return left;
+  if (!left.success) return withContactWarnings(left, entry);
   const right: ReturnType<typeof handGripsFor> = handGripsFor("right");
-  if (!right.success) return right;
+  if (!right.success) return withContactWarnings(right, entry, left);
 
   const handGrips: Readonly<Record<AutoMovieHumanSide, readonly ILadderGrip[]>> = {
     left: left.value,
@@ -132,12 +133,14 @@ export function prepareLadderCourse(
     },
   };
   let reach: number = 0;
+  const warnings: IAutoMovieMotionError[] = [];
   for (const side of ["left", "right"] as const) {
     const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
       AutoMovieMotionHumanFrame.prepareAtResult(context, {
         target: { type: "link", link: `${side}Hand` },
       })(0);
-    if (!hand.success) return hand;
+    if (!hand.success) return withContactWarnings(hand, entry, left, right, { warnings });
+    warnings.push(...(hand.warnings ?? []));
     reach = Math.max(reach, AutoMovieEngineVector3.distance(
       hand.value.position,
       grip(side, admitted.hands).point,
@@ -171,7 +174,7 @@ export function prepareLadderCourse(
       manner: manner,
     });
 
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, entry, left, right, { warnings });
   const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
 
   // Each stance holds every limb where its moves have brought it: a hand on
@@ -261,7 +264,7 @@ export function prepareLadderCourse(
       );
     },
   );
-  return { ...clock, value: { phases, stances, defaults: admitted.defaults, closes } };
+  return withContactWarnings({ ...clock, value: { phases, stances, defaults: admitted.defaults, closes } }, entry, left, right, { warnings });
 
   function site(side: AutoMovieHumanSide, index: number): string {
     return rails?.[side]?.id ?? `rung${index}`;

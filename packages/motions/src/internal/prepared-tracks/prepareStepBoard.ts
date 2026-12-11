@@ -87,7 +87,7 @@ export function prepareStepBoard<Instant extends string>(
   const inputs: IAutoMovieMotionHumanPreparedInput[] = [];
   const frames: IBoardFrame[] = [];
   function bind(target: IAutoMovieMotionFrameTarget | undefined, support: Support): IBoardFrame {
-    if (target === undefined) return { support, at: () => still() };
+    if (target === undefined) return { support, at: (): ReturnType<IBoardFrame["at"]> => ({ success: true, value: still() }) };
     const slot: number = inputs.findIndex(({ target: bound }) =>
       sameFrame(bound, target),
     );
@@ -97,7 +97,7 @@ export function prepareStepBoard<Instant extends string>(
       input,
       support,
       at: target.type === "world"
-        ? () => still(target.transform)
+        ? (): ReturnType<IBoardFrame["at"]> => ({ success: true, value: still(target.transform) })
         : AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     };
     inputs.push({ name: input, target });
@@ -147,10 +147,19 @@ export function prepareStepBoard<Instant extends string>(
   // A cut can enter after action time zero. The supplied ankles and root
   // describe that entry second, so bind them to the source as it stands then.
   const entered: number = context.entry.time - context.offset;
-  const leftSource: IAutoMovieRigidTransform = from.left.at(entered).transform;
-  const rightSource: IAutoMovieRigidTransform = from.right === from.left
-    ? leftSource
-    : from.right.at(entered).transform;
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  function read(frame: IBoardFrame, time: number): IAutoMovieMotionFrameSample | null {
+    const sample: ReturnType<IBoardFrame["at"]> = frame.at(time);
+    warnings.push(...(sample.warnings ?? []));
+    if (!sample.success) errors.push(...sample.errors);
+    return sample.value;
+  }
+  const leftEntry: IAutoMovieMotionFrameSample | null = read(from.left, entered);
+  const rightEntry: IAutoMovieMotionFrameSample | null = from.right === from.left ? leftEntry : read(from.right, entered);
+  if (leftEntry === null || rightEntry === null) return { success: false, value: null, errors, warnings };
+  const leftSource: IAutoMovieRigidTransform = leftEntry.transform;
+  const rightSource: IAutoMovieRigidTransform = rightEntry.transform;
   const anchored: Record<AutoMovieHumanSide, IAutoMovieRigidTransform> = {
     left: AutoMovieEngineRigidTransform.prepareRelative(leftSource)(
       departures.left,
@@ -159,35 +168,32 @@ export function prepareStepBoard<Instant extends string>(
       departures.right,
     ),
   };
-  function ankleAt(frame: IBoardFrame, local: IAutoMovieRigidTransform, second: number): IAutoMovieRigidTransform {
-    return AutoMovieEngineRigidTransform.prepareCompose(frame.at(second).transform)(
-      local,
-    );
-  }
-  const leftLaunch: IAutoMovieRigidTransform = ankleAt(
-    from.left,
-    anchored.left,
-    start,
-  );
-  const rightLaunch: IAutoMovieRigidTransform = ankleAt(
-    from.right,
-    anchored.right,
-    start,
-  );
-  const leftLead: IAutoMovieMotionFrameSample = onto.left.at(leadOn);
-  const rightLead: IAutoMovieMotionFrameSample = onto.right.at(leadOn);
+  const leftStart: IAutoMovieMotionFrameSample | null = entered === start ? leftEntry : read(from.left, start);
+  const rightStart: IAutoMovieMotionFrameSample | null = entered === start ? rightEntry :
+    from.right === from.left ? leftStart : read(from.right, start);
+  const leftLead: IAutoMovieMotionFrameSample | null = read(onto.left, leadOn);
+  const rightLead: IAutoMovieMotionFrameSample | null = onto.right === onto.left ? leftLead : read(onto.right, leadOn);
+  if (leftStart === null || rightStart === null || leftLead === null || rightLead === null)
+    return { success: false, value: null, errors, warnings };
+  const leftLaunch: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(leftStart.transform)(anchored.left);
+  const rightLaunch: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(rightStart.transform)(anchored.right);
   const lead: AutoMovieHumanSide = props.lead ?? (
     AutoMovieEngineVector3.distance(leftLaunch.position, leftLead.transform.position) <=
     AutoMovieEngineVector3.distance(rightLaunch.position, rightLead.transform.position) ? "left" : "right"
   );
   const trail: AutoMovieHumanSide = lead === "left" ? "right" : "left";
   const trailOff: number = (leadOn + end) / 2;
-  const trailingLaunch: IAutoMovieMotionFrameSample = from[trail].at(trailOff);
-  const leadingLaunch: IAutoMovieMotionFrameSample = from[lead].at(start);
+  const trailingLaunch: IAutoMovieMotionFrameSample | null = read(from[trail], trailOff);
+  const leadingLaunch: IAutoMovieMotionFrameSample = lead === "left" ? leftStart : rightStart;
   const landAtLead: IAutoMovieMotionFrameSample = lead === "left"
     ? leftLead
     : rightLead;
-  const landAtTrail: IAutoMovieMotionFrameSample = onto[trail].at(end);
+  const landAtTrail: IAutoMovieMotionFrameSample | null = read(onto[trail], end);
+  const receivingStart: IAutoMovieMotionFrameSample | null = read(onto[lead], start);
+  const trailReception: IAutoMovieMotionFrameSample | null = read(onto[trail], trailOff);
+  const receivingEnd: IAutoMovieMotionFrameSample | null = onto[lead] === onto[trail] ? landAtTrail : read(onto[lead], end);
+  if (trailingLaunch === null || landAtTrail === null || receivingStart === null || trailReception === null || receivingEnd === null)
+    return { success: false, value: null, errors, warnings };
   const maxStep: number = 0.45 * context.body.measure.hipHeight;
   const contacts: IAutoMovieMotionHumanPreparedContact[] = [];
   function step(
@@ -196,13 +202,13 @@ export function prepareStepBoard<Instant extends string>(
     land: number,
     launch: IAutoMovieMotionFrameSample,
     receive: IAutoMovieMotionFrameSample,
+    reception: IAutoMovieMotionFrameSample,
   ): IAutoMovieResult<IAutoMovieMotionHumanPreparedTrack[], IAutoMovieMotionError, null> {
     const pre: IBoardFrame = from[side];
     const post: IBoardFrame = onto[side];
     const sourcePose: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(launch.transform)(
       anchored[side],
     );
-    const reception: IAutoMovieMotionFrameSample = post.at(lift);
     const inDestination: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(reception.transform)(
       sourcePose,
     );
@@ -294,6 +300,7 @@ export function prepareStepBoard<Instant extends string>(
     leadOn,
     leadingLaunch,
     landAtLead,
+    receivingStart,
   );
   const trailTrack: ReturnType<typeof step> = step(
     trail,
@@ -301,12 +308,14 @@ export function prepareStepBoard<Instant extends string>(
     end,
     trailingLaunch,
     landAtTrail,
+    trailReception,
   );
   if (!leadTrack.success || !trailTrack.success)
     return {
       success: false,
       value: null,
       errors: [...(leadTrack.success ? [] : leadTrack.errors), ...(trailTrack.success ? [] : trailTrack.errors)],
+      warnings,
     };
   const entry = context.entry.posture;
   const root: IAutoMovieRigidTransform = {
@@ -320,13 +329,11 @@ export function prepareStepBoard<Instant extends string>(
   const localRoot: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(bearingReference)(
     root,
   );
-  const supportAtStart: IAutoMovieMotionFrameSample = bearing.at(start);
+  const supportAtStart: IAutoMovieMotionFrameSample = trail === "left" ? leftStart : rightStart;
   const openingRoot: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(supportAtStart.transform)(
     localRoot,
   );
   const receiving: IBoardFrame = onto[lead];
-  const receivingStart: IAutoMovieMotionFrameSample = receiving.at(start);
-  const receivingEnd: IAutoMovieMotionFrameSample = receiving.at(end);
   const fromRoot: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(receivingStart.transform)(
     openingRoot,
   );
@@ -389,8 +396,6 @@ export function prepareStepBoard<Instant extends string>(
     ends: { kind: "standing" },
   });
   const grips: IAutoMovieMotionHumanPreparedPart[] = [];
-  const errors: IAutoMovieMotionError[] = [];
-  const warnings: IAutoMovieMotionError[] = [];
   for (const side of ["left", "right"] as const) {
     const target = props.hands?.[side];
     if (target === undefined) continue;

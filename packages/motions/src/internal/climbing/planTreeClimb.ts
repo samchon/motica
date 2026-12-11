@@ -10,6 +10,7 @@ import type {
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { ISupportTrajectoryStaged } from "../locomotion/ISupportTrajectoryStaged";
 import type { ISupportContactPlaced } from "../support-contacts/ISupportContactPlaced";
 import { planSupport } from "../support-contacts/planSupport";
@@ -95,11 +96,13 @@ export function planTreeClimb(
     };
   }
   const toes: Partial<Record<AutoMovieHumanSide, IAutoMovieVector3>> = {};
+  const warnings: IAutoMovieMotionError[] = [...(pelvis.warnings ?? [])];
   if (p.kind === "climb" || departure !== undefined)
     for (const side of ["left", "right"] as const) {
       const foot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
         AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "link", link: `${side}Toes` } })(0);
-      if (!foot.success) return foot;
+      if (!foot.success) return withContactWarnings(foot, { warnings });
+      warnings.push(...(foot.warnings ?? []));
       toes[side] = foot.value.position;
     }
   const ground: IHold[] =
@@ -117,7 +120,7 @@ export function planTreeClimb(
     branch,
     context.offset,
   );
-  if (!ascent.success) return ascent;
+  if (!ascent.success) return withContactWarnings(ascent, { warnings });
   const up: IStance[] = ascent.value;
 
   let stances: IStance[] = up;
@@ -177,7 +180,7 @@ export function planTreeClimb(
     );
   }
   const bound: ReturnType<typeof bindTreeClimbRoute> = bindTreeClimbRoute(context.body, tree, stances, context.offset);
-  if (bound.value === null) return noHumanMotionValue(bound);
+  if (bound.value === null) return withContactWarnings(noHumanMotionValue(bound), { warnings }, ascent);
   const route: IRoute = bound.value;
   // The staged holds are in the order of the support stances' contacts, so each
   // distinct contact of the plan (by its identity, as the support planner
@@ -232,9 +235,9 @@ export function planTreeClimb(
     ...(bound.success ? [] : bound.errors),
     ...(fitted.success ? [] : fitted.errors),
   ];
-  const prepared: ReturnType<typeof planSupport> = bound.success
+  const prepared: ReturnType<typeof planSupport> = withContactWarnings(bound.success
     ? fitted
-    : { ...fitted, success: false, errors: findings };
+    : { ...fitted, success: false, errors: findings }, { warnings }, ascent, bound);
   const source: typeof prepared.value = prepared.value;
   if (source === null) return noHumanMotionValue(prepared);
   const plan: IAutoMovieMotionHumanActionPlan = {

@@ -45,6 +45,7 @@ import { RELEASE } from "./plan-ladder-access-bounds/RELEASE";
 import type { IEnteredHold } from "./prepare-ladder-descent/IEnteredHold";
 import { ORDER } from "./prepare-ladder-descent/ORDER";
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuse } from "./prepare-ladder-descent/refuse";
 
 /** Reverse a fixed ladder course. */
@@ -98,6 +99,7 @@ export function prepareLadderDescent(
     },
   })(0);
   if (!surface.success) return surface;
+  const warnings: IAutoMovieMotionError[] = [...(surface.warnings ?? [])];
   const floor: IAutoMovieMotionHumanPosture = prepareStandPosture(body)(
     surface.value.position,
     ladder.frame.yaw,
@@ -115,13 +117,13 @@ export function prepareLadderDescent(
   const setup: number = RELEASE;
   const beat: number = BEAT;
   const firstLeftHand: ReturnType<typeof hold> = hold("leftHand", 0);
-  if (!firstLeftHand.success) return firstLeftHand;
+  if (!firstLeftHand.success) return withContactWarnings(firstLeftHand, { warnings });
   const firstRightHand: ReturnType<typeof hold> = hold("rightHand", 0);
-  if (!firstRightHand.success) return firstRightHand;
+  if (!firstRightHand.success) return withContactWarnings(firstRightHand, { warnings });
   const firstLeftFoot: ReturnType<typeof hold> = hold("leftFoot", 0);
-  if (!firstLeftFoot.success) return firstLeftFoot;
+  if (!firstLeftFoot.success) return withContactWarnings(firstLeftFoot, { warnings });
   const firstRightFoot: ReturnType<typeof hold> = hold("rightFoot", 0);
-  if (!firstRightFoot.success) return firstRightFoot;
+  if (!firstRightFoot.success) return withContactWarnings(firstRightFoot, { warnings });
   let holds: IHangBracedStance["holds"] = {
     leftHand: firstLeftHand.value, rightHand: firstRightHand.value,
     leftFoot: firstLeftFoot.value, rightFoot: firstRightFoot.value,
@@ -152,7 +154,7 @@ export function prepareLadderDescent(
       );
     }
   }
-  if (failure !== undefined && descent.length === 1) return failure;
+  if (failure !== undefined && descent.length === 1) return withContactWarnings(failure, { warnings });
   const ground: boolean = failure === undefined && count === top;
   const stances: IHangBracedStance[] = descent.reverse().map(
     (stance: IHangBracedStance["holds"], index: number): IHangBracedStance => ({
@@ -164,7 +166,7 @@ export function prepareLadderDescent(
       phases: [{ name: "course", length: stances.at(-1)!.time, fixed: true }],
     });
   if (!clock.success)
-    return failure === undefined ? clock : { ...clock, errors: [...failure.errors, ...clock.errors] };
+    return withContactWarnings(failure === undefined ? clock : { ...clock, errors: [...failure.errors, ...clock.errors] }, { warnings }, failure);
   const source: IAutoMovieMotionHumanActionPlan = planHangBraced(
     { ...context, entry: floorEntry },
     clock.value.clock,
@@ -177,7 +179,7 @@ export function prepareLadderDescent(
     const index: number = AutoMovieEngineBoneIndex[limb];
     if (AutoMovieEngineVector3.distance(shown[index]!.worldPosition, opened[index]!.worldPosition) > AutoMovieEngineFilmTolerance.JUMP) {
       const mismatch: ReturnType<typeof refuse> = refuse("base", limb, "the displayed limb cannot continue onto the fitted descending course", context.offset);
-      return { ...clock, success: false, value: null, errors: [...(failure?.errors ?? []), ...mismatch.errors] };
+      return withContactWarnings({ ...clock, success: false, value: null, errors: [...(failure?.errors ?? []), ...mismatch.errors] }, { warnings }, failure);
     }
   }
   if (ground)
@@ -197,11 +199,11 @@ export function prepareLadderDescent(
         start: Math.min(1, (1 - window.end) * source.end / end),
         end: Math.min(1, (1 - window.start) * source.end / end),
       }),
-    ),
+    ).filter((window: IAutoMovieMotionHumanContactWindow): boolean => window.end > window.start),
     posture: (t: number): IAutoMovieMotionHumanPosture => source.posture(source.end - t),
   };
 
-  return failure === undefined ? { ...clock, value } : { ...clock, ...failure, value };
+  return withContactWarnings(failure === undefined ? { ...clock, value } : { ...failure, value }, { warnings }, failure === undefined ? undefined : clock);
 
   function groundFoot(side: AutoMovieHumanSide): IAutoMovieMotionHumanEntryState.IFoot {
     const leg: IAutoMovieHumanLimbGoal = floor.limbs[`${side}Leg`]!;
@@ -289,8 +291,9 @@ export function prepareLadderDescent(
     const site: string = rail?.id ?? rung.id;
     const checked: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
       target: { type: "site", entity: subject, site },
-    })(0);
+    })(time);
     if (!checked.success) return checked;
+    warnings.push(...(checked.warnings ?? []));
     const material: IAutoMovieRigidTransform = checked.value;
     const upper: IAutoMovieMotionHumanLadder.IRung = rungs[entered.level - 1]!;
     const lane: number = AutoMovieEngineVector3.dot(
