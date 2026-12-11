@@ -9,7 +9,6 @@ import type {
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanContactWindow,
-  IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanMountRider,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanProp,
@@ -29,8 +28,6 @@ import { SURFACE_BOARD_HANDLE_AXIS } from "./SURFACE_BOARD_HANDLE_AXIS";
 import type { IFinger } from "./prepareSurfaceBoardRide-operations/IFinger";
 import type { IHold } from "./prepareSurfaceBoardRide-operations/IHold";
 import type { IRideGrip } from "./prepareSurfaceBoardRide-operations/IRideGrip";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
-import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
 
 /**
  * Carry a planted two-foot stance on the board's film-clock trajectory.
@@ -40,57 +37,20 @@ import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound"
  * SURFACE_BOARD_GRIP_SECONDS. The board's motion then carries the grip with
  * the deck-local foot plants.
  *
- * Refuse an unsupported foot, a missing handhold or invalid duration.
+ * The caller has admitted the duration, both feet and all handholds.
  * https://pmc.ncbi.nlm.nih.gov/articles/PMC7961430/
  */
 export function prepareSurfaceBoardRide(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSurface.IBoardRideParams>,
+  support: IAutoMovieMotionHumanPropReader,
+  sides: readonly AutoMovieHumanSide[],
 ): IAutoMovieMotionHumanActionPlan {
   const { body, entry, params }: typeof context = context;
-  const end: number = HumanMotionBound.above(
-    "duration",
-    params.duration,
-    0,
-    "s",
-  );
-  const sides: readonly ["left", "right"] = ["left", "right"];
-  for (const side of sides)
-    if (
-      !entry.supports.some(
-        (support: IAutoMovieMotionHumanEntryState.ISupport): boolean =>
-          support.part === `${side}Foot` &&
-          (support.kind === "plant" ||
-            support.kind === "bear" ||
-            support.kind === "pivot") &&
-          support.support.kind === "prop" &&
-          support.support.subject === params.on,
-      )
-    )
-      throw createHumanMotionAbort({
-        kind: "affordance",
-        axis: "on",
-        value: params.on,
-        feasible: null,
-        reason: `board ride needs the ${side} foot on ${params.on} at entry`,
-        fix: "place both feet on the named board before riding it",
-      });
-  const support: IAutoMovieMotionHumanPropReader = context.prop(params.on);
+  const end: number = params.duration;
   const grips: IRideGrip[] = sides.flatMap(
     (side: AutoMovieHumanSide): IRideGrip[] => {
       const id: string | undefined = params.hands?.[side];
       if (id === undefined) return [];
-      if (!Object.hasOwn(support.prop.points, id))
-        throw createHumanMotionAbort({
-          kind: "affordance",
-          axis: `hands.${side}`,
-          value: id,
-          feasible: {
-            kind: "alternatives",
-            values: Object.keys(support.prop.points),
-          },
-          reason: `${params.on} has no point named ${id}`,
-          fix: "name a point of the support the hand holds",
-        });
       const placed: IAutoMovieMotionHumanProp.IPlacedPoint = context.prepareAim({
         kind: "prop",
         subject: params.on,
