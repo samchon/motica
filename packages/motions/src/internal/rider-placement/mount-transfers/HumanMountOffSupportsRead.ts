@@ -1,6 +1,8 @@
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieMotionHumanPropReader } from "@automovie/interface";
 
 /**
  * A support's world frame at a film second.
  */
-export type HumanMountOffSupportsRead = (film: number) => IAutoMovieRigidTransform;
+export type HumanMountOffSupportsRead = ReturnType<
+  NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>
+>;

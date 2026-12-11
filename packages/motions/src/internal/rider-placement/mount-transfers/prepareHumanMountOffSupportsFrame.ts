@@ -6,11 +6,14 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { requireHumanValidation } from "../../human-refusal-diagnostics/requireHumanValidation";
 import type { IHumanMountOffSupportsFrame } from "./IHumanMountOffSupportsFrame";
 import type { HumanMountOffSupportsRead } from "./HumanMountOffSupportsRead";
 import { HUMAN_MOUNT_OFF_SUPPORTS_STILL } from "./prepareHumanMountOffSupportsFrame-operations/HUMAN_MOUNT_OFF_SUPPORTS_STILL";
@@ -25,25 +28,51 @@ export function prepareHumanMountOffSupportsFrame(
   release: number,
   world: IAutoMovieRigidTransform,
   fixed: boolean = false,
-): IHumanMountOffSupportsFrame {
+): IAutoMovieResult<IHumanMountOffSupportsFrame, IAutoMovieMotionError, null> {
   if (fixed || release <= 0)
-    return { end: world, velocity: HUMAN_MOUNT_OFF_SUPPORTS_STILL, spin: HUMAN_MOUNT_OFF_SUPPORTS_STILL, at: () => world };
-  const local: IAutoMovieRigidTransform =
-    AutoMovieEngineRigidTransform.prepareRelative(read(start))(world);
-  function at(t: number): IAutoMovieRigidTransform {
-    return t <= 0
-      ? world
-      : AutoMovieEngineRigidTransform.prepareCompose(read(start + t))(local);
+    return {
+      success: true,
+      value: {
+        end: world,
+        velocity: HUMAN_MOUNT_OFF_SUPPORTS_STILL,
+        spin: HUMAN_MOUNT_OFF_SUPPORTS_STILL,
+        at: (): IAutoMovieRigidTransform => world,
+      },
+    };
+  const warnings: IAutoMovieMotionError[] = [];
+  function measure(t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
+    const frame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> =
+      read(start + t);
+    warnings.push(...(frame.warnings ?? []));
+    if (!frame.success) return { ...frame, value: null, warnings };
+    return { success: true, value: frame.value };
   }
-  const end: IAutoMovieRigidTransform = at(release);
+  const opening: ReturnType<typeof measure> = measure(0);
+  if (!opening.success) return opening;
+  const local: IAutoMovieRigidTransform =
+    AutoMovieEngineRigidTransform.prepareRelative(opening.value)(world);
+  function placed(t: number): ReturnType<typeof measure> {
+    if (t <= 0) return { success: true, value: world };
+    const current: ReturnType<typeof measure> = measure(t);
+    return current.success
+      ? { success: true, value: AutoMovieEngineRigidTransform.prepareCompose(current.value)(local) }
+      : current;
+  }
+  const terminal: ReturnType<typeof placed> = placed(release);
+  if (!terminal.success) return terminal;
+  const end: IAutoMovieRigidTransform = terminal.value;
   // The same left-sided derivative as motion entry, using only the named
   // material while it still bore the body. No request crosses release.
   const h: number = Math.min(
     AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep(),
     release / 2,
   );
-  const near: IAutoMovieRigidTransform = at(release - h);
-  const far: IAutoMovieRigidTransform = at(release - 2 * h);
+  const nearKey: ReturnType<typeof placed> = placed(release - h);
+  if (!nearKey.success) return nearKey;
+  const farKey: ReturnType<typeof placed> = placed(release - 2 * h);
+  if (!farKey.success) return farKey;
+  const near: IAutoMovieRigidTransform = nearKey.value;
+  const far: IAutoMovieRigidTransform = farKey.value;
   function rate(
     a: IAutoMovieVector3,
     b: IAutoMovieVector3,
@@ -68,10 +97,13 @@ export function prepareHumanMountOffSupportsFrame(
     AutoMovieEngineVector3.subtract(end.position, near.position),
     AutoMovieEngineVector3.subtract(end.position, far.position),
   );
-  return {
+  const value: IHumanMountOffSupportsFrame = {
     end,
     velocity,
     spin: rate(delta(near), delta(far)),
-    at: (t: number): IAutoMovieRigidTransform => t >= release ? end : at(t),
+    at: (t: number): IAutoMovieRigidTransform => t >= release
+      ? end
+      : t <= 0 ? world : AutoMovieEngineRigidTransform.prepareCompose(requireHumanValidation(read(start + t)))(local),
   };
+  return { success: true, value, warnings };
 }

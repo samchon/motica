@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { prepareHumanMountOffSupportsFrame } from "./prepareHumanMountOffSupportsFrame";
 
 function frame(t: number): IAutoMovieRigidTransform {
@@ -49,10 +50,35 @@ test("holds the release frame without consulting the carrier after release", ():
   const result: ReturnType<typeof prepareHumanMountOffSupportsFrame> =
     prepareHumanMountOffSupportsFrame(read, 4, 0.5, frame(7));
   assert.ok(result.success);
-  assert.deepEqual(result.value.at(0.25), frame(7.25));
+  assert.deepEqual(requireMotionValue(result.value.at(0.25)), frame(7.25));
   const count: number = times.length;
-  assert.deepEqual(result.value.at(0.5), frame(7.5));
-  assert.deepEqual(result.value.at(2), frame(7.5));
+  assert.deepEqual(requireMotionValue(result.value.at(0.5)), frame(7.5));
+  assert.deepEqual(requireMotionValue(result.value.at(2)), frame(7.5));
   assert.equal(times.length, count);
   assert.ok(times.every((time: number): boolean => time >= 4 && time <= 4.5));
+});
+
+test("keeps a moving support's partial frame and findings on the held interval", (): void => {
+  const finding: IAutoMovieMotionError = toHumanMotionError({
+    kind: "affordance", axis: "stirrup", value: "left",
+    reason: "The tread stopped before its requested travel.",
+    fix: "Shorten the requested travel.",
+  }, 4.25, frame(4.125).position);
+  function read(t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> {
+    if (t === 4.25) return { success: false, value: frame(4.125), errors: [finding] };
+    if (t === 4.375) return { success: false, value: null, errors: [finding] };
+    return { success: true, value: frame(t) };
+  }
+  const prepared: ReturnType<typeof prepareHumanMountOffSupportsFrame> =
+    prepareHumanMountOffSupportsFrame(read, 4, 0.5, frame(7));
+  assert.ok(prepared.success);
+  const partial: ReturnType<typeof prepared.value.at> = prepared.value.at(0.25);
+  assert.ok(!partial.success);
+  assert.equal(partial.errors[0], finding);
+  assert.deepEqual(partial.value, frame(7.125));
+  const missing: ReturnType<typeof prepared.value.at> = prepared.value.at(0.375);
+  assert.ok(!missing.success);
+  assert.equal(missing.errors[0], finding);
+  assert.equal(missing.value, null);
+  assert.deepEqual(requireMotionValue(prepared.value.at(0.125)), frame(7.125));
 });
