@@ -7,6 +7,7 @@ import type { IAutoMovieHumanPostureRotation } from "./IAutoMovieHumanPostureRot
 import type { IAutoMovieMotionEvent } from "./IAutoMovieMotionEvent";
 import type { IAutoMovieMotionFrameTarget } from "./IAutoMovieMotionFrameTarget";
 import type { IAutoMovieMotionFrameTargetSite } from "./IAutoMovieMotionFrameTargetSite";
+import type { IAutoMovieMotionHumanAuthoring } from "./IAutoMovieMotionHumanAuthoring";
 import type { IAutoMovieMotionHumanBase } from "./IAutoMovieMotionHumanBase";
 import type { IAutoMovieMotionHumanContactWindow } from "./IAutoMovieMotionHumanContactWindow";
 import type { IAutoMovieMotionHumanContactWindowGround } from "./IAutoMovieMotionHumanContactWindowGround";
@@ -21,6 +22,7 @@ import type { IAutoMovieMotionHumanFlightTurns } from "./IAutoMovieMotionHumanFl
 import type { IAutoMovieMotionHumanFlightVelocity } from "./IAutoMovieMotionHumanFlightVelocity";
 import type { IAutoMovieMotionHumanPhases } from "./IAutoMovieMotionHumanPhases";
 import type { IAutoMovieMotionHumanPosture } from "./IAutoMovieMotionHumanPosture";
+import type { IAutoMovieMotionHumanPrepared } from "./IAutoMovieMotionHumanPrepared";
 import type { IAutoMovieMotionHumanPreparedPart } from "./IAutoMovieMotionHumanPreparedPart";
 
 /**
@@ -620,6 +622,21 @@ export namespace IAutoMovieMotionHumanFlight {
     hold?: number;
   }
 
+  /** A push whose release is known before the flight's final duration. */
+  export interface IPreparedTakeoff {
+    /** The push on its initial clock for measuring the motion above it. */
+    part: IAutoMovieMotionHumanPreparedPart;
+
+    /**
+     * Place the same push under a flight starting at the same release second.
+     * The supplied flight parts use the final clock. If a part refuses, the
+     * action ends at the last admitted track or at release when none remain.
+     */
+    compose(
+      props: Pick<IAutoMovieMotionHumanAuthoring.IPrepareResult, "phases" | "parts" | "decisive">,
+    ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null>;
+  }
+
   /**
    * A push off the ground into the air (`AutoMovieMotionHumanFlight.takeoff`).
    *
@@ -742,6 +759,15 @@ export namespace IAutoMovieMotionHumanFlight {
 
   /** `measureRotate`'s result. */
   export type IRotateMeasure = IAutoMovieResult<IAutoMovieMotionHumanFlightRotated, IAutoMovieMotionError, null>;
+
+  /** A turning flight and the timing measured by the same solve. */
+  export interface IPreparedRotate {
+    /** Ballistic duration, momentum and rise above release. */
+    measure: IAutoMovieMotionHumanFlightRotated;
+
+    /** The solved motion on the action clock starting at release. */
+    part: IAutoMovieMotionHumanPreparedPart;
+  }
 
   /**
    * A somersaulting and twisting flight (`AutoMovieMotionHumanFlight.rotate`).
