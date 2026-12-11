@@ -1,12 +1,14 @@
 import type {
   IAutoMovieGeometryError,
   IAutoMovieHumanSurfaceContext,
+  IAutoMovieHumanWebInput,
   IAutoMovieLoftChain,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { humanBodyWebBuild } from "../../body-anatomy/body-web/humanBodyWebBuild";
 import { humanLoftMeshCreate } from "../../loft-sampling/loft-mesh/humanLoftMeshCreate";
 import { humanLoftMeshSampled } from "../../loft-sampling/loft-mesh/humanLoftMeshSampled";
 import { humanBodyRootsTrim } from "../../root-attachment/body-roots/humanBodyRootsTrim";
@@ -147,3 +149,36 @@ test("a missing projection keeps the earlier finding and produces no trim loop",
   assert.deepEqual(result.warnings, [{ ...near, value: [0, 0] }]);
   assert.equal(result.value, null);
 });
+
+for (const stage of ["parent", "child"] as const)
+  test(`a refused ${stage} section cannot publish web geometry`, (): void => {
+    const gap: IAutoMovieGeometryError = {
+      ...missing,
+      path: `$input.${stage}`,
+      reason: "The web cannot reach its adjacent section.",
+    };
+    const parent: IAutoMovieHumanSurfaceContext =
+      surface(gap, (s: number): boolean => stage === "parent" && s > 0, 0);
+    const child: IAutoMovieHumanSurfaceContext =
+      surface(gap, (_s: number, t: number): boolean => stage === "child" && t > 0, 0);
+    parent.mesh.positions.push(1, 0, 0, 1, 0, 1);
+    const input: IAutoMovieHumanWebInput = {
+      mesh: parent.mesh,
+      coordinates: [0, 0, 0, 0, 0, 1],
+      chain: (): IAutoMovieLoftChain => child.chains.get("rim")!,
+      index: (): number => 1,
+      parent: parent.chains.get("rim")!,
+      down: true,
+      phase: new Map([[0, 0], [1, 1]]),
+      shares: [{ name: "finger", arcs: [[0, 1]] }],
+    };
+    const result: ReturnType<typeof humanBodyWebBuild> = humanBodyWebBuild(input);
+    assert.ok(!result.success);
+    assert.strictEqual(result.errors[0], gap);
+    assert.deepEqual(result.warnings?.map((w: IAutoMovieGeometryError): unknown => w.value),
+      stage === "parent" ? [[0, 0]] : [[0, 0], [0.05, 0], [1, 0]]);
+    assert.equal(result.value, null);
+    assert.deepEqual(parent.mesh.positions, [1, 0, 0, 1, 0, 1]);
+    assert.deepEqual(parent.mesh.indices, []);
+    assert.deepEqual(input.coordinates, [0, 0, 0, 0, 0, 1]);
+  });
