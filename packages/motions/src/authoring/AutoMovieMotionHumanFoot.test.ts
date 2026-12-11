@@ -484,7 +484,7 @@ describe("foot bounce slide", () => {
       context,
       {
         phases,
-        base: AutoMovieMotionHumanBase.seat(context, { phases }),
+        base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
     );
@@ -583,7 +583,7 @@ describe("foot bounce slide", () => {
       requireMotionValue(AutoMovieMotionHumanFoot.bounce(context, countedProps));
     const countedMotion = AutoMovieMotionHumanAuthoring.prepare(context, {
       phases: countedPhases,
-      base: AutoMovieMotionHumanBase.seat(context, { phases: countedPhases }),
+      base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases: countedPhases })),
       parts: [counted],
     });
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, countedMotion);
@@ -845,7 +845,7 @@ describe("foot bounce slide", () => {
       context,
       {
         phases,
-        base: AutoMovieMotionHumanBase.seat(context, { phases }),
+        base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
     );
@@ -1038,7 +1038,7 @@ describe("foot bounce slide", () => {
       context,
       {
         phases,
-        base: AutoMovieMotionHumanBase.seat(context, { phases }),
+        base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
     );
