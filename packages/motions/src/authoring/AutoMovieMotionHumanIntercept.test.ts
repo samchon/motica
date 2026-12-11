@@ -365,11 +365,9 @@ describe("intercept solve", () => {
         flightApproach: (
           seconds: number,
           before: number,
-        ): IAutoMovieMotionHumanPropReader.IFlightApproach => ({
-          launch,
-          frame: frame(seconds),
-          before: frame(before),
-          sample: frame,
+        ): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> => ({
+          success: true,
+          value: { launch, frame: frame(seconds), before: frame(before), sample: frame },
         }),
       };
       // The thrower's action publishes the one launch (`pass`); another action
@@ -681,10 +679,13 @@ describe("intercept take", () => {
       flightApproach(
         t: number,
         before: number,
-      ): IAutoMovieMotionHumanPropReader.IFlightApproach | undefined {
-        return launchAt(before) === undefined
-          ? undefined
-          : { launch, frame: frame(t), before: frame(before), sample: frame };
+      ): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> {
+        return {
+          success: true,
+          value: launchAt(before) === undefined
+            ? undefined
+            : { launch, frame: frame(t), before: frame(before), sample: frame },
+        };
       },
     };
     const actions: IAutoMovieMotionHumanPlacedAction = {
@@ -955,11 +956,9 @@ describe("sport stock court receive", () => {
         flightApproach: (
           seconds: number,
           before: number,
-        ): IAutoMovieMotionHumanPropReader.IFlightApproach => ({
-          launch,
-          frame: frame(seconds),
-          before: frame(before),
-          sample: frame,
+        ): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> => ({
+          success: true,
+          value: { launch, frame: frame(seconds), before: frame(before), sample: frame },
         }),
       }),
     };
