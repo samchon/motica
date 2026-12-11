@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type { IHumanMountOffFootTarget } from "./IHumanMountOffFootTarget";
 import type { IHumanMountOffSupportsRate } from "./IHumanMountOffSupportsRate";
 
@@ -13,5 +15,5 @@ export interface IHumanMountOffFootMotion extends IHumanMountOffSupportsRate {
   /**
    * The goal at an action second.
    */
-  at(t: number): IHumanMountOffFootTarget;
+  at(t: number): IAutoMovieResult<IHumanMountOffFootTarget, IAutoMovieMotionError, IHumanMountOffFootTarget | null>;
 }

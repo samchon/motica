@@ -39,6 +39,7 @@ import { prepareHumanHangingGoals } from "../../body-kinematics/prepareHumanHang
 import { prepareArms as seatedHandsPrepareArms } from "../../body-kinematics/seated-hands/prepareArms";
 import { contact as humanSupportFrameContact } from "../../carrier-support/human-support-frame/contact";
 import { floor as humanSupportFrameFloor } from "../../carrier-support/human-support-frame/floor";
+import { readSupportObservation } from "../../carrier-support/readSupportObservation";
 import { STAND_TOE_OUT } from "../../foot-support/STAND_TOE_OUT";
 import { humanFootHeading } from "../../foot-support/humanFootHeading";
 import { prepareStandingLegs } from "../../foot-support/prepareStandingLegs";
@@ -175,7 +176,7 @@ export function humanMountOffPlan(
       (bearing): boolean =>
         bearing.part === "seat" && bearing.kind === "seat",
     );
-  const carriedSeat: IHumanMountOffSupportsFrame | undefined =
+  const seatSupport: ReturnType<typeof prepareHumanMountOffSupportsMaterial> | undefined =
     sat?.astride === true && seat?.support.kind === "prop"
       ? prepareHumanMountOffSupportsMaterial(
           context.prop(seat.support.subject),
@@ -189,6 +190,18 @@ export function humanMountOffPlan(
           },
         )
       : undefined;
+  const footSupport: ReturnType<typeof prepareHumanMountOffSupportsFeet> | undefined =
+    sat?.astride === true ? prepareHumanMountOffSupportsFeet(context, footOff) : undefined;
+  const warnings: IAutoMovieMotionError[] = [...(seatSupport?.warnings ?? []), ...(footSupport?.warnings ?? [])];
+  if (seatSupport?.success === false || footSupport?.success === false)
+    return {
+      success: false, value: null, warnings,
+      errors: [
+        ...(seatSupport?.success === false ? seatSupport.errors : []),
+        ...(footSupport?.success === false ? footSupport.errors : []),
+      ],
+    };
+  const carriedSeat: IHumanMountOffSupportsFrame | undefined = seatSupport?.value;
   const exitHeading:
     | ReturnType<typeof humanPostureHeadingAngles>
     | undefined =
@@ -207,10 +220,8 @@ export function humanMountOffPlan(
   const legged: ReturnType<ReturnType<typeof prepareStandingLegs>> =
     prepareStandingLegs(body)(yaw);
 
-  const carriedFeet: ReturnType<typeof prepareHumanMountOffSupportsFeet> =
-    sat?.astride === true
-      ? prepareHumanMountOffSupportsFeet(context, footOff)
-      : {};
+  const carriedFeet: NonNullable<ReturnType<typeof prepareHumanMountOffSupportsFeet>["value"]> =
+    footSupport?.value ?? {};
 
   // Where it stands afterwards: the pelvis clear of the seat, the feet at their rest places under it.
   const under: IAutoMovieMotionHumanFrame = {
@@ -310,7 +321,9 @@ export function humanMountOffPlan(
         );
   function frameAt(t: number): Frame {
     if (carriedSeat !== undefined && t < seatOff) {
-      const frame: IAutoMovieRigidTransform = carriedSeat.at(t);
+      const frame: IAutoMovieRigidTransform | null =
+        readSupportObservation(context, carriedSeat.at(t));
+      if (frame === null) return { ...entry.posture, joints: enteredJoints };
       return {
         root: frame.position,
         ...humanPostureHeadingAngles(frame.rotation),
@@ -583,7 +596,9 @@ export function humanMountOffPlan(
       const carried: IHumanMountOffFootMotion | undefined =
         carriedFeet[side];
       if (carried !== undefined && t < departs) {
-        lay(carried.at(t));
+        const observed: IAutoMovieHumanLimbGoal | null =
+          readSupportObservation(context, carried.at(t));
+        if (observed !== null) lay(observed);
         continue;
       }
       const plant: IPrepareMountOffFloorPlaced | undefined =
@@ -728,10 +743,9 @@ export function humanMountOffPlan(
             clamped >= on ||
             (carriedFeet[side] !== undefined && clamped <= off)
           ) {
-            if (side === "left" && at.limbs.leftLeg !== undefined)
-              traced.limbs.leftLeg = at.limbs.leftLeg;
-            if (side === "right" && at.limbs.rightLeg !== undefined)
-              traced.limbs.rightLeg = at.limbs.rightLeg;
+            const limb: "leftLeg" | "rightLeg" = side === "left" ? "leftLeg" : "rightLeg";
+            if (at.limbs[limb] !== undefined) traced.limbs[limb] = at.limbs[limb];
+            else if (clamped < off) delete traced.limbs[limb];
           }
         }
         return traced;
@@ -761,8 +775,11 @@ export function humanMountOffPlan(
         list.indexOf(value) === at,
     ),
   ];
-  const carried: ReturnType<ReturnType<typeof prepareHumanArmCarriage>> =
+  const carriage: ReturnType<ReturnType<typeof prepareHumanArmCarriage>> =
     prepareHumanArmCarriage(body, ["left", "right"])(phases, swung.posture);
+  warnings.push(...(carriage.warnings ?? []));
+  if (!carriage.success) return { ...carriage, warnings };
+  const carried: Record<AutoMovieHumanSide, number> = carriage.value;
   const palms: ReturnType<typeof prepareSeatedPalms> = prepareSeatedPalms(
     body,
     entry.posture,
@@ -866,5 +883,5 @@ export function humanMountOffPlan(
   const value: IAutoMovieMotionHumanActionPlan = returns.length === 0
     ? traced
     : { ...traced, drives: [...(traced.drives ?? []), ...returns] };
-  return { success: true, value };
+  return { success: true, value, warnings };
 }

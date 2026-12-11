@@ -31,18 +31,22 @@ export function prepareHumanMountOffSupportsFoot(goal: IHumanMountOffFootTarget,
       ),
     };
   }
-  const first: IAutoMovieRigidTransform = held.at(0);
-  const end: IHumanMountOffFootTarget = held.end === first
+  const end: IHumanMountOffFootTarget = held.end.position === goal.point && held.end.rotation === goal.rotation
     ? goal
     : place(held.end);
   return {
     end,
     velocity: held.velocity,
     spin: held.spin,
-    at: (t: number): IHumanMountOffFootTarget => {
-      if (t <= 0) return goal;
-      const ankle: IAutoMovieRigidTransform = held.at(t);
-      return ankle === held.end ? end : place(ankle);
+    at(t: number): ReturnType<IHumanMountOffFootMotion["at"]> {
+      if (t <= 0) return { success: true, value: goal };
+      const ankle: ReturnType<typeof held.at> = held.at(t);
+      if (!ankle.success)
+        return {
+          ...ankle,
+          value: ankle.value === null ? null : { ...place(ankle.value), planted: false },
+        };
+      return { ...ankle, value: ankle.value === held.end ? end : place(ankle.value) };
     },
   };
 }

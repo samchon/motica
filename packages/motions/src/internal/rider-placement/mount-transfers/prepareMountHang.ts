@@ -98,6 +98,7 @@ export function prepareMountHang(
 
   // The leathers first, on the irons hanging plumb at rest.
   const state: Record<string, number> = {};
+  const warnings: IAutoMovieMotionError[] = [];
   if (leathers.left !== undefined || leathers.right !== undefined) {
     const plumb: Record<string, number> = {
       [swings.left.id]: 0,
@@ -109,12 +110,13 @@ export function prepareMountHang(
     }
     const observed: ReturnType<typeof rebind> = rebind(plumb);
     if (!observed.success) return observed;
+    warnings.push(...(observed.warnings ?? []));
     const rest: IPrepareMountMaterialSeatContext | undefined = observed.value;
     if (rest === undefined)
       return {
         success: false,
         value: null,
-        errors: [mountFootrestError(support, "the hung irons have no material seat")],
+        errors: [mountFootrestError(support, "the hung irons have no material seat")], warnings,
       };
     const bones: IAutoMovieResolvedBones = preparePoseBones(body, [
       "leftUpperLeg",
@@ -148,6 +150,7 @@ export function prepareMountHang(
     }
     const most: number = swing.travel ?? 0;
     const parked: ReturnType<typeof material> = material(0);
+    warnings.push(...(parked.warnings ?? []));
     if (!parked.success) {
       errors.push(...parked.errors);
       continue;
@@ -157,7 +160,7 @@ export function prepareMountHang(
       errors.push(mountFootrestError(support, `the hung ${side} iron has no material seat`, side));
       continue;
     }
-    const foothold = preparePrepareCoupledMountFoothold(body, preferred, side);
+    const foothold: ReturnType<typeof preparePrepareCoupledMountFoothold> = preparePrepareCoupledMountFoothold(body, preferred, side);
     if (foothold(rest)) {
       state[swing.id] = 0;
       continue;
@@ -167,6 +170,7 @@ export function prepareMountHang(
       return observed.success && observed.value !== undefined && foothold(observed.value);
     }
     const extended: ReturnType<typeof material> = material(most);
+    warnings.push(...(extended.warnings ?? []));
     if (!extended.success) {
       errors.push(...extended.errors);
       continue;
@@ -186,24 +190,26 @@ export function prepareMountHang(
       AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE,
     );
   }
-  if (errors.length !== 0) return { success: false, value: null, errors };
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
   const observed: ReturnType<typeof rebind> = rebind(state);
-  if (!observed.success) return observed;
+  warnings.push(...(observed.warnings ?? []));
+  if (!observed.success) return { ...observed, warnings };
   const hung: IPrepareMountMaterialSeatContext | undefined = observed.value;
   if (hung === undefined)
     return {
       success: false,
       value: null,
-      errors: [mountFootrestError(support, "the hung irons have no material seat")],
+      errors: [mountFootrestError(support, "the hung irons have no material seat")], warnings,
     };
   const seated: IPrepareCoupledMountResult = prepareCoupledMount(
     body,
     hung,
     preferred,
   );
+  warnings.push(...(seated.warnings ?? []));
   return seated.success
     ? {
-        ...seated,
+        ...seated, warnings,
         value: {
           key: seated.value,
           state,
@@ -214,5 +220,5 @@ export function prepareMountHang(
           },
         },
       }
-    : seated;
+    : { ...seated, warnings };
 }

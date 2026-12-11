@@ -25,6 +25,7 @@ import { prepareAnkleRidePedalFootTurn } from "../../../bicycle-transfers/prepar
 import { humanPostureHeading } from "../../../body-kinematics/humanPostureHeading";
 import { humanPostureHeadingAngles } from "../../../body-kinematics/humanPostureHeadingAngles";
 import { prepareCarryHumanPosture } from "../../../body-kinematics/prepareCarryHumanPosture";
+import { readSupportObservation } from "../../../carrier-support/readSupportObservation";
 import { prepareHumanFootOffset } from "../../../jump/prepareHumanFootOffset";
 import type { IWorkingSeatRidePlanPlan } from "../../equestrian/IWorkingSeatRidePlanPlan";
 import { prepareHipJoints } from "../../equestrian/prepareHipJoints";
@@ -399,9 +400,12 @@ export function prepareHumanRideSeatedRide(
           point: AutoMovieEngineVector3.add(goal.point, strayed(film, now)),
         });
       }
-      for (const foot of retained)
-        if (foot.side === "left") limbs.leftLeg = foot.at(film, sample);
-        else limbs.rightLeg = foot.at(film, sample);
+      for (const foot of retained) {
+        const limb: "leftLeg" | "rightLeg" = foot.side === "left" ? "leftLeg" : "rightLeg";
+        const held: IAutoMovieHumanLimbGoal | null = readSupportObservation(context, foot.at(film, sample));
+        if (held === null) delete limbs[limb];
+        else limbs[limb] = held;
+      }
       const seat: IAutoMovieVector3 =
         saddleStrayed === undefined
           ? { x: 0, y: 0, z: 0 }

@@ -11,6 +11,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { HUMAN_FOOT_BEARING } from "../../foot-support/HUMAN_FOOT_BEARING";
 import type { IPlaceRideFeetRetained } from "./IPlaceRideFeetRetained";
 import type { IPlaceRideFeetRideFoot } from "./IPlaceRideFeetRideFoot";
@@ -31,6 +32,7 @@ export function placeRideFeetSupports(
   const { feet, on, placeFeet }: IAutoMovieMotionHumanRide.IParams =
     context.params;
   const { limbs }: IAutoMovieMotionHumanPosture = context.entry.posture;
+  const warnings: IAutoMovieMotionError[] = [];
   const pedals: IPlaceRideFeetRidePedal[] = [];
   const placed: IPlaceRideFeetRideFoot[] = [];
   const retained: IPlaceRideFeetRetained[] = [];
@@ -42,7 +44,7 @@ export function placeRideFeetSupports(
     const rest: IAutoMovieMotionHumanProp.IPointsEntry | undefined =
       support.prop.points[id];
     if (rest === undefined || goal === undefined)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "affordance",
         axis: "feet",
         value: id,
@@ -55,15 +57,16 @@ export function placeRideFeetSupports(
             ? `${on} has no point ${id} for the ${side} foot`
             : `the ${side} foot rests on nothing of ${on} when the ride begins`,
         fix: "name one of the support's points, and sit with that foot on its rest first",
-      }, context.offset);
+      }, context.offset), { warnings });
     if (placeFeet === true) {
       const foot: ReturnType<typeof placeRideFeetPlacedRideFoot> =
         placeRideFeetPlacedRideFoot(context, support, side, id, rest);
-      if (!foot.success) return foot;
+      if (!foot.success) return withContactWarnings(foot, { warnings });
+      warnings.push(...(foot.warnings ?? []));
       placed.push(foot.value);
       continue;
     }
-    const held: IPlaceRideFeetRetained | undefined = placeRideFeetRetain({
+    const held: ReturnType<typeof placeRideFeetRetain> = placeRideFeetRetain({
       entry: context.entry,
       foot: context.entry.feet[side],
       goal,
@@ -72,8 +75,10 @@ export function placeRideFeetSupports(
       id,
       start: context.offset,
     });
-    if (held !== undefined) {
-      retained.push(held);
+    if (!held.success) return withContactWarnings(held, { warnings });
+    warnings.push(...(held.warnings ?? []));
+    if (held.value !== undefined) {
+      retained.push(held.value);
       continue;
     }
     const began: IAutoMovieVector3 | undefined = support.prop.point?.(id)?.(
@@ -89,7 +94,7 @@ export function placeRideFeetSupports(
       began,
     );
     if (gap > HUMAN_FOOT_BEARING)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "reach",
         axis: "feet",
         value: gap,
@@ -101,8 +106,8 @@ export function placeRideFeetSupports(
         },
         reason: `the ${side} foot's ball rests ${(1000 * gap).toFixed(1)} mm off ${id} of ${on} when the ride begins, and the ride would keep it there`,
         fix: "sit with the ball of that foot on its rest first, on a seat whose rests that leg reaches",
-      }, context.offset, began);
+      }, context.offset, began), { warnings });
     pedals.push({ side, id, began });
   }
-  return { success: true, value: { pedals, placed, retained } };
+  return { success: true, value: { pedals, placed, retained }, warnings };
 }

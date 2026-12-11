@@ -13,7 +13,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { requireHumanValidation } from "../../human-refusal-diagnostics/requireHumanValidation";
 import type { IHumanMountOffSupportsFrame } from "./IHumanMountOffSupportsFrame";
 import type { HumanMountOffSupportsRead } from "./HumanMountOffSupportsRead";
 import { HUMAN_MOUNT_OFF_SUPPORTS_STILL } from "./prepareHumanMountOffSupportsFrame-operations/HUMAN_MOUNT_OFF_SUPPORTS_STILL";
@@ -36,7 +35,7 @@ export function prepareHumanMountOffSupportsFrame(
         end: world,
         velocity: HUMAN_MOUNT_OFF_SUPPORTS_STILL,
         spin: HUMAN_MOUNT_OFF_SUPPORTS_STILL,
-        at: (): IAutoMovieRigidTransform => world,
+        at: (): ReturnType<HumanMountOffSupportsRead> => ({ success: true, value: world }),
       },
     };
   const warnings: IAutoMovieMotionError[] = [];
@@ -101,9 +100,16 @@ export function prepareHumanMountOffSupportsFrame(
     end,
     velocity,
     spin: rate(delta(near), delta(far)),
-    at: (t: number): IAutoMovieRigidTransform => t >= release
-      ? end
-      : t <= 0 ? world : AutoMovieEngineRigidTransform.prepareCompose(requireHumanValidation(read(start + t)))(local),
+    at(t: number): ReturnType<HumanMountOffSupportsRead> {
+      if (t >= release) return { success: true, value: end };
+      if (t <= 0) return { success: true, value: world };
+      const current: ReturnType<HumanMountOffSupportsRead> = read(start + t);
+      if (current.value === null) return current;
+      return {
+        ...current,
+        value: AutoMovieEngineRigidTransform.prepareCompose(current.value)(local),
+      };
+    },
   };
   return { success: true, value, warnings };
 }
