@@ -3,8 +3,25 @@ import { test } from "vitest";
 
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IHumanFittedKeyChecked } from "./IHumanFittedKeyChecked";
 import type { IHumanFittedKeyPath } from "./IHumanFittedKeyPath";
 import { placeHumanFittedKeys } from "./placeHumanFittedKeys";
+
+test("refines a prepared opening without asking the fitter to place its keys", (): void => {
+  const placed: ReturnType<typeof placeHumanFittedKeys<number>> = placeHumanFittedKeys<number>({
+    type: "checked",
+    times: [0, 1, 2],
+    opening: [10, 11],
+    fitResult(time: number): ReturnType<IHumanFittedKeyChecked<number>["fitResult"]> {
+      return { success: true, value: 20 + time };
+    },
+    error: (): ReturnType<IHumanFittedKeyPath<number>["error"]> =>
+      (time: number): number => time === 0.5 ? 2 : 0,
+  });
+  assert.ok(placed.success);
+  assert.deepEqual(placed.value.times, [0, 0.5, 1, 2]);
+  assert.deepEqual(placed.value.keys, [10, 20.5, 11, 22]);
+});
 
 test("fits each key once, when its second is placed, and keeps keys aligned with seconds", () => {
   const fitted: number[] = [];
