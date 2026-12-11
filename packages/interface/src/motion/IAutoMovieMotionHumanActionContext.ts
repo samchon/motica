@@ -207,8 +207,7 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    * @param partner The other performer and their role, or every other one.
    * @param needs This role's least length of each phase, seconds, in the act's
    *   one phase order.
-   * @returns The agreed timing.
-   * @throws {AutoMovieMotionHumanRefusal} A `parameter` refusal on `needs` for
+   * @returns The agreed timing, or a `parameter` finding on `needs` for
    *   a negative need or phases two roles list in different orders; a
    *   `participant` refusal on `roles` when this role needs longer for a phase
    *   than the timing its partner already agreed gives it.
@@ -220,7 +219,7 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
       | IAutoMovieMotionHumanActionContext.IPartner
       | readonly IAutoMovieMotionHumanActionContext.IPartner[],
     needs: readonly IAutoMovieMotionJointTiming.INeed[],
-  ): IAutoMovieMotionJointTiming;
+  ): IAutoMovieResult<IAutoMovieMotionJointTiming, IAutoMovieMotionError, null>;
 
   /**
    * One of the film's cue tracks
