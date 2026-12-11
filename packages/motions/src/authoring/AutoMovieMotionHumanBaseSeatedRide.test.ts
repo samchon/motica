@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose } from "@automovie/config";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanRide,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../index";
+import { toHumanMotionError } from "../internal/human-refusal-diagnostics/toHumanMotionError";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { vehicleRiderFixture } from "../internal/test/motions/fixtures/vehicleRiderFixture";
@@ -15,6 +17,34 @@ import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
 
 describe("AutoMovieMotionHumanBase.seatedRide", () => {
+  test("keeps an independent stride finding and advice when the seat is absent", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const params: IAutoMovieMotionHumanRide.IParams = {
+      on: "absent", duration: 2, rising: { type: "cue", cue: "stride" },
+    };
+    const context: ReturnType<typeof motionActionContext<typeof params>> =
+      motionActionContext(body, params, { base: { kind: "seated" }, offset: 4 });
+    const error: IAutoMovieMotionError = toHumanMotionError({
+      kind: "parameter", axis: "cue", value: "stride",
+      reason: "The stride track has no landings.", fix: "Supply the diagonal landings.",
+    }, 4.5);
+    const warning: IAutoMovieMotionError = toHumanMotionError({
+      kind: "parameter", axis: "cue", value: "stride",
+      reason: "The pickup precedes the ride.", fix: "Align the pickup to the entry.",
+    }, 3.5, undefined, "warning");
+    const result: ReturnType<typeof AutoMovieMotionHumanBase.seatedRide> =
+      AutoMovieMotionHumanBase.seatedRide({
+        ...context,
+        cue: (): ReturnType<typeof context.cue> =>
+          ({ success: false, value: null, errors: [error], warnings: [warning] }),
+      }, params);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.axis, "prop");
+    assert.equal(result.errors[1], error);
+    assert.deepEqual(result.warnings, [warning]);
+  });
+
   test("locates a missing named rider support at the entry second", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const params: IAutoMovieMotionHumanRide.IParams = { on: "absent", duration: 2 };
