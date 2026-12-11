@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -10,6 +11,7 @@ import type {
 
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import { refuseHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { prepareReferenceBoardBindings } from "./prepareReferenceBoardBindings";
 import { prepareReferenceBoardEdge } from "./prepareReferenceBoardEdge";
 
@@ -118,6 +120,33 @@ test("binding failures distinguish a missing board from missing sites", (): void
     ["affordance", "board.frontBinding", "bare", 5],
     ["affordance", "board.rearBinding", "bare", 5],
   ]);
+});
+
+test("a board edge with unavailable travel keeps both site findings", (): void => {
+  const failure: IAutoMovieMotionError = toHumanMotionError({
+    kind: "affordance", axis: "rightEdge", value: "board",
+    reason: "the edge is detached", fix: "attach the edge",
+  }, 5);
+  const warning: IAutoMovieMotionError = toHumanMotionError({
+    kind: "reach", axis: "leftEdge", value: "board",
+    reason: "the edge is near its stop", fix: "ease the tilt",
+  }, 5, undefined, "warning");
+  const edge: ReturnType<typeof prepareReferenceBoardEdge> = prepareReferenceBoardEdge({
+    offset: 4,
+    prop: (): IAutoMovieMotionHumanPropReader => ({
+      ...reader,
+      prepareSite: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+        (film: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> =>
+          id === "rightEdge"
+            ? { success: false, value: null, errors: [failure] }
+            : { success: true, value: frame(film), warnings: [warning] },
+    }),
+  }, { board: "board", edge: "rightEdge" });
+  const result: ReturnType<typeof edge> = edge({ time: 1, snow: 0 });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors, [failure]);
+  assert.deepEqual(result.warnings, [warning]);
 });
 
 test("only the lower declared edge can bite within two centimetres of snow", (): void => {
