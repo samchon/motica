@@ -26,11 +26,11 @@ export function heldLine(
   axis: IAutoMovieMotionHumanEffector.IAxis,
 ): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   function site(id: string): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
-    return AutoMovieMotionHumanFrame.prepareAtResult(context, {
+    return AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "site", entity: prop, site: id },
     })(0);
   }
-  const hand: ReturnType<typeof site> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const hand: ReturnType<typeof site> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", link: side === "left" ? "leftHand" : "rightHand" },
   })(0);
   if (!hand.success) return hand;

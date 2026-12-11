@@ -32,11 +32,11 @@ export function flightSolve(
         "a flight between two points is fixed by its apex or by its time, and exactly one must be given",
       fix: "give either apex or duration",
     });
-  const origin: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.start })(0);
+  const origin: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.start })(0);
   if (!origin.success) return origin;
-  const destination: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.end })(0);
+  const destination: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.end })(0);
   if (!destination.success) return withContactWarnings(destination, origin);
   const from: IAutoMovieVector3 = origin.value.position;
   const to: IAutoMovieVector3 = destination.value.position;

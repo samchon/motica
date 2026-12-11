@@ -183,10 +183,10 @@ function plan<Instant extends string>(
           HUMAN_WARP_STEP,
         )
       : undefined;
-  const target: IHumanFrameReader["atResult"] = prepareHumanFrame(
+  const target: IHumanFrameReader["at"] = prepareHumanFrame(
     context,
     props.target,
-  )().atResult;
+  )().at;
   const targetAtLanding: ReturnType<typeof target> = target(landTime);
   if (!targetAtLanding.success) return targetAtLanding;
   const translated: IAutoMovieMotionWarp.IMask = {

@@ -38,7 +38,7 @@ export function readHumanReachEntryEffector(
       type: "segment",
       link: middleBone(arm, left),
       share,
-    })().atResult(0);
+    })().at(0);
     return segment.success ? { ...segment, value: segment.value.position } : segment;
   }
   if (arm && (effector?.type === "held" || effector?.type === "worn")) {
@@ -47,7 +47,7 @@ export function readHumanReachEntryEffector(
       effector.site === undefined
         ? { type: "root", entity: effector.prop }
         : { type: "site", entity: effector.prop, site: effector.site },
-    )().atResult(0);
+    )().at(0);
     return held.success ? { ...held, value: held.value.position } : held;
   }
   if (arm) {

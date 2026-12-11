@@ -33,7 +33,7 @@ export function prepareHint(
       posture: IAutoMovieMotionHumanPosture,
       t: number,
     ): IAutoMovieVector3 =>
-      pole((): IAutoMovieMotionHumanPosture => posture).at(t).position;
+      pole((): IAutoMovieMotionHumanPosture => posture).pose(t).position;
   }
   return AutoMovieMotionHumanBend.prepareHang(context.body, props.side);
 }

@@ -45,8 +45,8 @@ export function prepareTether(
   const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
     start,
   );
-  const pivot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.anchor })(start);
+  const pivot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.anchor })(start);
   if (!pivot.success) return pivot;
   const anchor: IAutoMovieVector3 = pivot.value.position;
   const level: number = anchor.y - length;

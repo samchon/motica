@@ -39,7 +39,7 @@ export function prepareReachObservation(
   const nominal: IAutoMovieMotionHumanActionContext =
     prepareHumanReachObservation(context, entity);
   const observed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-    prepareHumanFrame(nominal, target)().atResult(0);
+    prepareHumanFrame(nominal, target)().at(0);
   if (!observed.success) return observed;
   const reference: IAutoMovieRigidTransform = observed.value;
   const fit: IObservedReachFit | undefined =

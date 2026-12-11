@@ -49,11 +49,11 @@ export function prepare(
     "hips",
   ]);
   const hips: IAutoMovieVector3 = hipsOf(entry);
-  const pivot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.anchor })(start);
+  const pivot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.anchor })(start);
   if (!pivot.success) return pivot;
-  const arrival: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.landing })(start);
+  const arrival: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.landing })(start);
   if (!arrival.success) return withContactWarnings(arrival, pivot);
   const anchor: IAutoMovieVector3 = pivot.value.position;
   const landing: IAutoMovieRigidTransform = arrival.value;

@@ -110,7 +110,7 @@ export function recourse(
     prepareHumanBeneath(context);
   function frameAt(target: IAutoMovieMotionFrameTarget, posture: IAutoMovieMotionHumanPosture, time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     const read: ReturnType<typeof frameAt> =
-      prepareHumanFrame(context, target)((): IAutoMovieMotionHumanPosture => posture).atResult(time);
+      prepareHumanFrame(context, target)((): IAutoMovieMotionHumanPosture => posture).at(time);
     if (read.success) warnings.push(...(read.warnings ?? []));
     return read;
   }

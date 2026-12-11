@@ -76,8 +76,8 @@ export function reachPoint<Instant extends string>(
         ? AutoMovieEngineBoneIndex.leftUpperArm
         : AutoMovieEngineBoneIndex.rightUpperArm
     ]!.worldPosition;
-  const placed: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["atResult"]> =
-    prepareHumanFrame(context, props.target)().atResult(time);
+  const placed: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+    prepareHumanFrame(context, props.target)().at(time);
   if (!placed.success) return placed;
   const target: IAutoMovieVector3 = placed.value.position;
   const floor: { origin: IAutoMovieVector3; yaw: number } = {

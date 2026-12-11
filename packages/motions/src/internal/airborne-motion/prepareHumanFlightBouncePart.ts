@@ -57,7 +57,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
   const frame: IAutoMovieRigidTransform = reader.frame(context.offset + start);
   const site: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
     bed.type === "root" ? { success: true, value: frame }
-      : AutoMovieMotionHumanFrame.prepareAtResult(context, { target: bed })(start);
+      : AutoMovieMotionHumanFrame.prepareAt(context, { target: bed })(start);
   if (!site.success) return site;
   const surface: IAutoMovieRigidTransform = site.value;
   const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(

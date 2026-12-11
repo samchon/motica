@@ -2540,9 +2540,9 @@ describe("flight transitions", () => {
       body,
       {},
     );
-    const hips: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, {
+    const hips: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "link", link: "hips" },
-    })(0).position;
+    })(0)).position;
     const g: number = AutoMovieEngineGravity.STANDARD;
     const radius: number = Math.hypot(0.8, 2);
     const omega: number = Math.sqrt(g / radius);

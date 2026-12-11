@@ -264,7 +264,7 @@ export function stages(
         );
         const openedFrame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> | undefined = live
           ? undefined
-          : framed().atResult(begins);
+          : framed().at(begins);
         warnings.push(...(openedFrame?.warnings ?? []));
         if (openedFrame !== undefined && !openedFrame.success) return openedFrame;
         const frozen: IAutoMovieRigidTransform | undefined = openedFrame?.value;
@@ -277,7 +277,7 @@ export function stages(
           ): IAutoMovieHumanLimbGoal => {
             const goal: IAutoMovieHumanLimbGoal = onset(now, t);
             const frame: IAutoMovieRigidTransform =
-              frozen ?? framed((): IAutoMovieMotionHumanPosture => now).at(t);
+              frozen ?? framed((): IAutoMovieMotionHumanPosture => now).pose(t);
             const shift: IAutoMovieVector3 =
               AutoMovieEngineQuaternion.rotateVector(
                 frame.rotation,
@@ -411,7 +411,7 @@ export function stages(
           });
       }
       const located: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-        prepareHumanFrame(context, stage.goal.target)().atResult(reachTime);
+        prepareHumanFrame(context, stage.goal.target)().at(reachTime);
       warnings.push(...(located.warnings ?? []));
       if (!located.success) return located;
       const rotation: IAutoMovieQuaternion = located.value.rotation;

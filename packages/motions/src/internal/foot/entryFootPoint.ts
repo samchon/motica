@@ -1,10 +1,13 @@
+import { AutoMovieEngineBoneIndex, AutoMovieEngineKinematics } from "@automovie/engine";
 import type {
+  IAutoMovieHumanoidSurfaces,
+  IAutoMovieResolvedBones,
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 
 /** Read a material sole or ball point on the displayed entry foot. */
 export function entryFootPoint(
@@ -12,7 +15,10 @@ export function entryFootPoint(
   side: AutoMovieHumanSide,
   point: "ball" | "sole",
 ): IAutoMovieVector3 {
-  return AutoMovieMotionHumanFrame.prepareAt(context, {
-    target: { type: "site", site: `${point}${side === "left" ? "Left" : "Right"}` },
-  })(0).position;
+  const socket: IAutoMovieHumanoidSurfaces.IFrame =
+    context.body.surfaces.sockets[`${point}${side === "left" ? "Left" : "Right"}`];
+  const bones: IAutoMovieResolvedBones = preparePoseBones(context.body, [socket.bone])(context.entry.pose);
+  return AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(socket)(
+    bones[AutoMovieEngineBoneIndex[socket.bone]]!,
+  );
 }

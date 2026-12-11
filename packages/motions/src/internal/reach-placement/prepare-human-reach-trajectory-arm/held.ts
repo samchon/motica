@@ -70,7 +70,7 @@ export function held(
     rotation: shown.worldRotation,
   };
   const located: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, {
+    AutoMovieMotionHumanFrame.prepareAt(context, {
       target:
         effector.site === undefined
           ? { type: "root", entity: effector.prop }

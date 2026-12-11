@@ -97,10 +97,10 @@ function plan<Instant extends string>(
     return placed.at(t).position;
   }
   const landed: IAutoMovieRigidTransform = placed.at(landTime);
-  const point: ReturnType<IHumanFrameReader["atResult"]> | undefined =
+  const point: ReturnType<IHumanFrameReader["at"]> | undefined =
     props.point === undefined
       ? undefined
-      : prepareHumanFrame(context, props.point)(beneath).atResult(landTime);
+      : prepareHumanFrame(context, props.point)(beneath).at(landTime);
   if (point !== undefined && !point.success) return point;
   const landing: IAutoMovieRigidTransform = point?.value ?? landed;
   const pivoted: IAutoMovieVector3 | undefined =
@@ -115,10 +115,10 @@ function plan<Instant extends string>(
           HUMAN_WARP_STEP,
         )
       : undefined;
-  const target: IHumanFrameReader["atResult"] = prepareHumanFrame(
+  const target: IHumanFrameReader["at"] = prepareHumanFrame(
     context,
     props.target,
-  )(beneath).atResult;
+  )(beneath).at;
   const targetAtLanding: ReturnType<typeof target> = target(landTime);
   if (!targetAtLanding.success) return point?.warnings === undefined ? targetAtLanding : {
     ...targetAtLanding,

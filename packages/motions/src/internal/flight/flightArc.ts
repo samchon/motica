@@ -93,13 +93,13 @@ export function flightArc<Instant extends string>(
   function checkLanding(
     target: IAutoMovieMotionFrameTarget,
   ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
-    const launched: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-      prepareHumanFrame(context, props.takeoff ?? { type: "root" })(beneath).atResult(start);
+    const launched: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      prepareHumanFrame(context, props.takeoff ?? { type: "root" })(beneath).at(start);
     warnings.push(...(launched.warnings ?? []));
     if (!launched.success) return launched;
     const flying: IAutoMovieVector3 = launched.value.position;
-    const arrived: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-      AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(end);
+    const arrived: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, { target })(end);
     warnings.push(...(arrived.warnings ?? []));
     if (!arrived.success) return arrived;
     const height: number = arrived.value.position.y;

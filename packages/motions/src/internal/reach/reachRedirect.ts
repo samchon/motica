@@ -46,8 +46,8 @@ export function reachRedirect<Instant extends string>(
   );
   const old: IAutoMovieVector3 =
     beneath === undefined ? entry.point : beneath.goal(start).world;
-  const target: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["atResult"]> =
-    prepareHumanFrame(context, props.target)().atResult(start);
+  const target: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+    prepareHumanFrame(context, props.target)().at(start);
   if (!target.success) return target;
   const step: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(target.value.position, old);
   const duration: number =

@@ -78,10 +78,10 @@ export function prepareHumanFlightRotation(
   const entry: IAutoMovieMotionHumanPosture = entered.value;
   const { velocity }: IAutoMovieMotionHumanFlight.IMeasureRotate = props;
   const g: number = AutoMovieEngineGravity.STANDARD;
-  const targetOf: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> | undefined =
+  const targetOf: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined =
     props.land === undefined
       ? undefined
-      : AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.land })(start);
+      : AutoMovieMotionHumanFrame.prepareAt(context, { target: props.land })(start);
   if (targetOf?.success === false) return targetOf;
   const target: IAutoMovieVector3 | undefined = targetOf?.value.position;
 

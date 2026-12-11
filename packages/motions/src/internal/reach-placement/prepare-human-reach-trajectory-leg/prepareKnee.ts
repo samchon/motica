@@ -28,5 +28,5 @@ export function prepareKnee(
     posture: IAutoMovieMotionHumanPosture,
     t: number,
   ): IAutoMovieVector3 =>
-    framed((): IAutoMovieMotionHumanPosture => posture).at(t).position;
+    framed((): IAutoMovieMotionHumanPosture => posture).pose(t).position;
 }

@@ -112,7 +112,7 @@ export function prepareFoldHumanReach(
     const at: IAutoMovieVector3 = frame(posture, t).position;
     const shoulder: IAutoMovieVector3 = linked(
       (): IAutoMovieMotionHumanPosture => posture,
-    ).at(t).position;
+    ).pose(t).position;
     const pole: IAutoMovieVector3 | undefined = toward?.(posture, t);
     const front: IAutoMovieVector3 | undefined =
       pole === undefined

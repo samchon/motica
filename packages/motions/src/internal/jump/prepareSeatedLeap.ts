@@ -65,8 +65,8 @@ export function prepareSeatedLeap(
   );
   let entry: IAutoMovieMotionHumanPosture = beneath(time);
   let carry: ISeatedLeapCarry | undefined;
-  const opening: ReturnType<typeof carrier.atResult> | undefined =
-    time !== first && (context.beneath?.length ?? 0) === 0 ? carrier.atResult(first) : undefined;
+  const opening: ReturnType<typeof carrier.at> | undefined =
+    time !== first && (context.beneath?.length ?? 0) === 0 ? carrier.at(first) : undefined;
   if (opening !== undefined) {
     if (!opening.success) return withContactWarnings(opening, releasedAt);
     const place: (frame: IAutoMovieRigidTransform) => IAutoMovieMotionHumanPosture = prepareSeatedLeapCarriage(
@@ -75,7 +75,7 @@ export function prepareSeatedLeap(
     );
     carry = {
       start: first,
-      read: (t: number): IAutoMovieMotionHumanPosture => place(carrier.at(t)),
+      read: (t: number): IAutoMovieMotionHumanPosture => place(carrier.pose(t)),
       support: support.support,
     };
     entry = place(basis);

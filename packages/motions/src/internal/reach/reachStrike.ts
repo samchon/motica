@@ -235,7 +235,7 @@ export function reachStrike<Instant extends string>(
   }
   const aim: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> | undefined =
     props.windup?.target === undefined ? undefined :
-      prepareHumanFrame(context, props.windup.target)().atResult(windup);
+      prepareHumanFrame(context, props.windup.target)().at(windup);
   if (aim?.success === false)
     return withContactWarnings(aim, driven, goal, measure, coordination, preparation, driving);
   const wound: IAutoMovieResult<ReturnType<typeof prepareChamber>, IAutoMovieMotionError, null> = readHumanValidation(context, prepareChamber, windup);

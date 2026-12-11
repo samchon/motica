@@ -88,7 +88,7 @@ export function prepareHumanReachEffectorFrame(
     t: number,
   ): IAutoMovieRigidTransform => {
     const read: number = live ? t : props.opening;
-    const frame: IAutoMovieRigidTransform = target.at(
+    const frame: IAutoMovieRigidTransform = target.pose(
       (): IAutoMovieMotionHumanPosture => posture,
       read,
     );

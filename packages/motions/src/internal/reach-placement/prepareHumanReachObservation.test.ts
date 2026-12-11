@@ -45,8 +45,8 @@ test("an observed reach keeps its entry site and finding while the live site tra
     ...entrance, prop: (): IAutoMovieMotionHumanPropReader => prop,
   };
   const nominal: IAutoMovieMotionHumanActionContext = prepareHumanReachObservation(context, "slider");
-  function bind(source: IAutoMovieMotionHumanActionContext): ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> {
-    return AutoMovieMotionHumanFrame.prepareAtResult(source, {
+  function bind(source: IAutoMovieMotionHumanActionContext): ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> {
+    return AutoMovieMotionHumanFrame.prepareAt(source, {
       target: { type: "site", entity: "slider", site: "handle" },
     });
   }

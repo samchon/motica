@@ -114,8 +114,8 @@ export function reachSide(
       }, { warnings });
   }
   // Prefer the dominant hand on the midline (Bryden, Pryde and Roy 2000).
-  const target: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["atResult"]> =
-    prepareHumanFrame(context, props.goal.target)().atResult(time);
+  const target: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+    prepareHumanFrame(context, props.goal.target)().at(time);
   if (!target.success) return withContactWarnings(target, { warnings });
   const x: number = prepareHumanFrameLocal({
     origin: posture.root,

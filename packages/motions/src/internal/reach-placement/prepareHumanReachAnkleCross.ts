@@ -67,7 +67,7 @@ export function prepareHumanReachAnkleCross<Instant extends string>(
   const chair = readSeatedAnkleCrossChair(context, back);
   if (!chair.success) return { ...chair, value: null };
   const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-    prepareHumanFrame(context, target)().atResult(contact);
+    prepareHumanFrame(context, target)().at(contact);
   if (!placed.success) return withContactWarnings(placed, ground, chair);
   const station: IAutoMovieRigidTransform = placed.value;
   if (

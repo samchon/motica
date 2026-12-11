@@ -35,8 +35,8 @@ export function prepareFootCommandFrame(
       ? { type: "link", entity: support.subject, link: site.bone }
       : { type: "site", entity: support.subject, site: site.region };
   }
-  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target });
+  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target });
   // Bounce starts from the entry ankle. Slide starts from the displayed foot.
   const opened: ReturnType<typeof at> = at(command === "bounce" ? 0 : start);
   if (!opened.success) return opened;

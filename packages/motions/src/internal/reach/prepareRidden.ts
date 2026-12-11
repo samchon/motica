@@ -42,10 +42,11 @@ export function prepareRidden(
   }
   if (input.target.type === "site") {
     const at: (t: number) => IAutoMovieRigidTransform =
-      prepareHumanFrame(context, input.target)().at;
+      prepareHumanFrame(context, input.target)().pose;
     return { frame: (_posture, time) => at(time), local };
   }
   const prepared: ReturnType<typeof prepareHumanFrame> =
     prepareHumanFrame(context, input.target);
-  return { frame: (posture, time) => prepared(() => posture).at(time), local };
+  return { frame: (posture: IAutoMovieMotionHumanPosture, time: number): IAutoMovieRigidTransform =>
+    prepared((): IAutoMovieMotionHumanPosture => posture).pose(time), local };
 }

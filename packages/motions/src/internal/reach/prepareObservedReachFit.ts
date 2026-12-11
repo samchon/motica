@@ -37,7 +37,7 @@ export function prepareObservedReachFit(
   return {
     last,
     delta(posture, time): IAutoMovieRigidTransform | undefined {
-      const current: IAutoMovieRigidTransform = live.at(
+      const current: IAutoMovieRigidTransform = live.pose(
         (): IAutoMovieMotionHumanPosture => posture,
         time,
       );

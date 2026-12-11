@@ -507,9 +507,9 @@ describe("reach closed collar", () => {
   }
 
   function at(context: IAutoMovieMotionHumanActionContext, site: string): IAutoMovieRigidTransform {
-    return AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(
+    return requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(
       0,
-    );
+    ));
   }
 
   function sample(frame: IAutoMovieRigidTransform): IAutoMovieMotionFrameSample {
@@ -2244,9 +2244,9 @@ describe("reach neck loop", () => {
     );
     const position: IAutoMovieVector3 = { x: 0, y: -0.1, z: 0.4 };
     const partner = motionActionContext(recipient, {}, { at: position });
-    const crown = AutoMovieMotionHumanFrame.prepareAt(partner, { target: { type: "site", site: "crown" } })(
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(partner, { target: { type: "site", site: "crown" } })(
       0,
-    );
+    ));
     const prop: IAutoMovieMotionHumanProp =
       wardrobeTemplatePlanFixtures.stagedWardrobeNeckLoop(crown);
     const params = {
@@ -2392,9 +2392,9 @@ describe("reach neck loop", () => {
     const show: (t: number) => IAutoMovieRigidTransform = film.prop(prop.subject);
     const dresser: (t: number) => IAutoMovieResolvedBones = film.bones(DRESSER);
     const head: IAutoMovieResolvedBones = film.bones(params.partner)(0);
-    const nape = AutoMovieMotionHumanFrame.prepareAt(partner, {
+    const nape: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(partner, {
       target: { type: "site", site: "nape" },
-    })(0);
+    })(0));
     const wear: IAutoMovieVector3 = prop.affordances!
       .find(({ id }) => id === "wear")!.frame.translation;
     const errors: string[] = [];
@@ -2625,9 +2625,9 @@ describe("reach over head", () => {
   test("A held helmet clears the crown and seats between its two side grips", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const origin = motionActionContext(body, {});
-    const crown: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(origin, {
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(origin, {
       target: { type: "site", site: "crown" },
-    })(0);
+    })(0));
     const helmet: IAutoMovieMotionHumanProp = stagedWardrobeHelmet(crown);
     const context: IAutoMovieMotionHumanActionContext = heldHelmet(body, helmet);
     const input = { prop: helmet.subject, wear: "wear" } as const;
@@ -3244,9 +3244,9 @@ describe("reach remove closed collar", () => {
   }
 
   function region(context: IAutoMovieMotionHumanActionContext, site: string): IAutoMovieVector3 {
-    return AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(
+    return requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(
       0,
-    ).position;
+    )).position;
   }
 
   const ACTOR: string = "actor";
@@ -3517,9 +3517,9 @@ describe("reach remove helmet", () => {
       {},
       { subject: ACTOR },
     );
-    const crown: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(entry, {
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(entry, {
       target: { type: "site", site: "crown" },
-    })(0);
+    })(0));
     const stage: IAutoMovieMotionHumanProp = wardrobeTemplatePlanFixtures.stagedWardrobeHelmet(
       crown,
     );
@@ -7010,9 +7010,9 @@ describe("reach trace", () => {
     const close: number = phases.time("back");
     const first: number = limb.position.times.indexOf(open);
     const lastKey: number = limb.position.times.indexOf(close);
-    const traceFrame: (t: number) => IAutoMovieRigidTransform =
+    const traceFrame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
       AutoMovieMotionHumanFrame.prepareAt(context, { target: frame });
-    const start: IAutoMovieVector3 = traceFrame(open).position;
+    const start: IAutoMovieVector3 = requireMotionValue(traceFrame(open)).position;
     const last: IAutoMovieVector3 = path.points[path.points.length - 1]!;
     const end: IAutoMovieVector3 = {
       x: start.x + size! * last.x,

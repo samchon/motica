@@ -43,8 +43,8 @@ export function prepareHumanReachMeasuredTarget(
     const laid: ReturnType<NonNullable<typeof lay>> | undefined = lay?.(target);
     if (laid?.success === false)
       return (): Measured => withContactWarnings(laid, measure);
-    const frameAt: ReturnType<ReturnType<typeof prepareHumanFrame>>["atResult"] =
-      prepareHumanFrame(context, target)().atResult;
+    const frameAt: ReturnType<ReturnType<typeof prepareHumanFrame>>["at"] =
+      prepareHumanFrame(context, target)().at;
     return (t: number): Measured => {
       const frame: ReturnType<typeof frameAt> = frameAt(t);
       if (!frame.success) return withContactWarnings(frame, measure, laid);

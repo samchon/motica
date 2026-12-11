@@ -78,7 +78,7 @@ export function prepareHumanWarpRootRootAt(
       const frame: (t: number) => IAutoMovieRigidTransform = prepareHumanFrame(
         context,
         input.target,
-      )().at;
+      )().pose;
       const delay: number = input.delay ?? 0;
       return [
         {

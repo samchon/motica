@@ -44,8 +44,8 @@ export function footPlant<Instant extends string>(
     props.side,
     props.point ?? "sole",
   )();
-  const target: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.target });
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target });
   const opened: ReturnType<typeof target> = target(start);
   if (!opened.success) return opened;
   const opening: IAutoMovieRigidTransform = opened.value;
