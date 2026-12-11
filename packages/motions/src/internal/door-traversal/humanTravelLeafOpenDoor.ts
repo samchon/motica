@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -87,12 +88,13 @@ export function humanTravelLeafOpenDoor(
     door.prop.affordances?.find(
       (a: IAutoMovieAffordance): boolean => a.id === p.handle,
     );
-  const reach: number = AutoMovieEngineVector3.distance(
-    AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: { type: "link", link: `${side}Hand` },
-    })(0).position,
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: handle })(0).position,
-  );
+  const handAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
+    target: { type: "link", link: `${side}Hand` },
+  })(0);
+  if (!handAt.success) return handAt;
+  const handleAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, { target: handle })(0);
+  if (!handleAt.success) return withContactWarnings(handleAt, handAt);
+  const reach: number = AutoMovieEngineVector3.distance(handAt.value.position, handleAt.value.position);
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Instant>> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
@@ -109,9 +111,9 @@ export function humanTravelLeafOpenDoor(
         { name: "held", length: { type: "at", time: p.duration } },
       ],
     });
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, handAt, handleAt);
   const phases: IAutoMovieMotionHumanPhases<Instant> = timed.value;
-  const warnings: IAutoMovieMotionError[] = [...(timed.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(handAt.warnings ?? []), ...(handleAt.warnings ?? []), ...(timed.warnings ?? [])];
   if (!(phases.time("held") < p.duration))
     return { ...refuseHumanMotion({
       kind: "parameter",

@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineKeyframeSearch,
@@ -62,9 +63,12 @@ export function humanTravelLeafWalkPlan(
   props: IHumanTravelLeafWalkProps,
 ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan | null, IAutoMovieMotionError> {
   const take: number = Math.min(props.take, props.duration);
-  const site: (t: number) => IAutoMovieRigidTransform =
+  const site: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
     AutoMovieMotionHumanFrame.prepareAt(context, { target: props.handle });
-  const taken: IAutoMovieRigidTransform = site(take);
+  const opening: ReturnType<typeof site> = site(take);
+  if (!opening.success) return opening;
+  const taken: IAutoMovieRigidTransform = opening.value;
+  const observations: IAutoMovieMotionError[] = [...(opening.warnings ?? [])];
   const unturned: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     taken.rotation,
   );
@@ -87,8 +91,7 @@ export function humanTravelLeafWalkPlan(
 
   // The stance the take relation asks at a second: the leaf's turn about
   // the vertical since the take, and the pelvis's floor point carried with it.
-  function asked(t: number): IHumanTravelLeafWalkStance {
-    const now: IAutoMovieRigidTransform = site(Math.max(take, t));
+  function asked(now: IAutoMovieRigidTransform): IHumanTravelLeafWalkStance {
     const turn: number = twist(
       AutoMovieEngineQuaternion.multiply(now.rotation, unturned),
     );
@@ -109,7 +112,10 @@ export function humanTravelLeafWalkPlan(
       1 / HUMAN_TRAVEL_LEAF_WALK_TICK,
     );
   for (const [i, time] of times.entries()) {
-    const stance: IHumanTravelLeafWalkStance = asked(time);
+    const sampled: ReturnType<typeof site> | undefined = time <= take ? undefined : site(time);
+    if (sampled?.success === false) return withContactWarnings(sampled, { warnings: observations });
+    observations.push(...(sampled?.warnings ?? []));
+    const stance: IHumanTravelLeafWalkStance = asked(sampled?.value ?? taken);
     readings.push({
       ...stance,
       time,
@@ -125,7 +131,7 @@ export function humanTravelLeafWalkPlan(
     if (AutoMovieEngineVector3.horizontalDistance(readings[i]!.at, readings[i - 1]!.at) > 1e-4) rests = i;
   const last: IHumanTravelLeafWalkReading = readings[rests]!;
   if (last.time <= take || Math.abs(last.turn) < HUMAN_TRAVEL_LEAF_WALK_TURN)
-    return { success: true, value: null };
+    return withContactWarnings({ success: true, value: null }, { warnings: observations });
   // Standing while the arm holds the handle from there throughout.
   const lost: ReturnType<typeof humanTravelLeafHoldsLost> = humanTravelLeafHoldsLost(context, {
     side: props.side,
@@ -135,8 +141,8 @@ export function humanTravelLeafWalkPlan(
     tick: HUMAN_TRAVEL_LEAF_WALK_TICK,
     standing: props.standing,
   });
-  if (!lost.success) return lost;
-  if (lost.value === undefined) return { ...lost, value: null };
+  if (!lost.success) return withContactWarnings(lost, { warnings: observations });
+  if (lost.value === undefined) return withContactWarnings({ ...lost, value: null }, { warnings: observations });
 
   // The way, its points a spacing apart along the handle's path.
   const way: IAutoMovieVector3[] = [];
@@ -193,7 +199,7 @@ export function humanTravelLeafWalkPlan(
     },
     { gait: paced.gait },
   );
-  const warnings: readonly IAutoMovieMotionError[] = [...(lost.warnings ?? []), ...(planned.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...observations, ...(lost.warnings ?? []), ...(planned.warnings ?? [])];
   const notices: Pick<ReturnType<typeof humanTravelLeafWalkPlan>, "warnings"> =
     warnings.length === 0 ? {} : { warnings };
   if (!planned.success) return { ...planned, ...notices };
