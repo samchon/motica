@@ -62,7 +62,20 @@ void test("the bake holds out every scene set aside and bakes every other shown 
       .map((job: IBakeJob): string => job.id),
   );
   assert.ok(baked.has("waiting-room"), "the waiting-room scene must bake");
-  assert.ok(!baked.has("meeting"), "the marked meeting must stay out of the bake");
+  assert.ok(baked.has("meeting"), "the playable meeting must bake");
+  const meeting: IScene | undefined = SCENES.find(
+    (scene: IScene): boolean => scene.id === "meeting",
+  );
+  assert.ok(meeting);
+  assert.deepEqual(
+    BakeJobs.scenes([
+      { ...meeting, refusedUntil: 4912 },
+      { ...meeting, hidden: true },
+      { ...meeting, composition: null },
+    ]),
+    [],
+    "a marked, hidden or planned meeting must stay out of the bake",
+  );
   const wrong: string[] = [];
   for (const scene of SCENES) {
     if (scene.composition === null || scene.hidden === true) continue;

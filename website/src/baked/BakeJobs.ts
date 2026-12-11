@@ -15,12 +15,13 @@ import type { IBakeJob } from "./IBakeJob";
  */
 export namespace BakeJobs {
   /**
-   * Every job, scenes first, in the order the pages list them.
+   * First published takes of the visible scenes that play.
    *
-   * @returns The jobs.
+   * @param catalog Scenes in page order.
+   * @returns The scene jobs in the same order.
    */
-  export function list(): IBakeJob[] {
-    const scenes: IBakeJob[] = SCENES.filter(
+  export function scenes(catalog: readonly IScene[]): IBakeJob[] {
+    return catalog.filter(
       (scene: IScene): boolean =>
         scene.hidden !== true && SceneStatus.of(scene).kind === "plays",
     ).map((scene: IScene): IBakeJob => {
@@ -34,6 +35,14 @@ export namespace BakeJobs {
         from: 0,
       };
     });
+  }
+
+  /**
+   * Every job, scenes first, in the order the pages list them.
+   *
+   * @returns The jobs.
+   */
+  export function list(): IBakeJob[] {
     const reference: IMotionReference = MotionReference.read();
     const motions: IBakeJob[] = [];
     const seen: Set<string> = new Set<string>();
@@ -56,7 +65,7 @@ export namespace BakeJobs {
         from: MotionUsage.OPENING,
       });
     }
-    return [...scenes, ...motions];
+    return [...scenes(SCENES), ...motions];
   }
 
   /**
