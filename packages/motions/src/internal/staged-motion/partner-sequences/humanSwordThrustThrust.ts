@@ -49,7 +49,7 @@ import { humanSwordTimingTimed } from "./humanSwordTimingTimed";
 import { humanSwordTimingTravel } from "./humanSwordTimingTravel";
 import { humanSwordWeak } from "./humanSwordWeak";
 import { isTakenSwordAttack } from "./isTakenSwordAttack";
-import { createHumanMotionAbort, isHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Thrust: the point driven straight onto the target at the decisive instant
@@ -81,44 +81,41 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
           AutoMovieEngineVector3.subtract(a.target, a.reach),
           HUMAN_SWORD_CONE,
         )(a.target, a.posture);
-      if (context.params.target !== undefined)
-        try {
-          prepareReachableStrikingRoll(
+      const checked: ReturnType<ReturnType<typeof prepareReachableStrikingRoll>> | undefined =
+        context.params.target === undefined ? undefined : prepareReachableStrikingRoll(
             context,
             s.tool,
             0,
             HUMAN_SWORD_FIX,
-          )(least, a.posture);
-        } catch (error) {
-          // A pose the arm cannot hold with the hand folded in against the
-          // shoulder fails for one cause: the target stands inside the
-          // tool's own length, and no turn of the wrist makes room.
-          // The room is what the tool leaves of the line from the shoulder
-          // to the target: where the hand stands before the shoulder with
-          // the tool on that line, behind it when negative.
-          const room: number =
-            AutoMovieEngineVector3.length(
-              AutoMovieEngineVector3.subtract(a.target, a.reach),
-            ) - s.tool.length;
-          if (
-            !(isHumanMotionAbort(error)) ||
-            room >= HUMAN_SWORD_THRUST_NEAR * s.arm
-          )
-            throw error;
-          throw createHumanMotionAbort({
-            kind: "reach",
-            axis: "target",
-            value: room,
-            feasible: {
-              kind: "range",
-              minimum: HUMAN_SWORD_THRUST_NEAR * s.arm,
-              maximum: HUMAN_SWORD_REACH * s.arm,
-              unit: "m",
-            },
-            reason: `the target is ${(room + s.tool.length).toFixed(3)} m from the ${s.tool.side} shoulder and the tool is ${s.tool.length.toFixed(2)} m long, so the hand would stand ${room.toFixed(3)} m before its shoulder (behind it when negative), and the arm cannot hold the tool there`,
-            fix: "step back first (a retreat or a void), thrust from farther away, or answer with a cut",
-          });
-        }
+          )(least, a.posture, context.offset);
+      if (checked?.success === false) {
+        // A pose the arm cannot hold with the hand folded in against the
+        // shoulder fails for one cause: the target stands inside the
+        // tool's own length, and no turn of the wrist makes room.
+        // The room is what the tool leaves of the line from the shoulder
+        // to the target: where the hand stands before the shoulder with
+        // the tool on that line, behind it when negative.
+        const room: number =
+          AutoMovieEngineVector3.length(
+            AutoMovieEngineVector3.subtract(a.target, a.reach),
+          ) - s.tool.length;
+        if (checked.errors.length !== 1 || room >= HUMAN_SWORD_THRUST_NEAR * s.arm)
+          return withContactWarnings(checked, measured);
+        return withContactWarnings(refuseHumanMotion({
+          source: checked.errors[0]!,
+          kind: "reach",
+          axis: "target",
+          value: room,
+          feasible: {
+            kind: "range",
+            minimum: HUMAN_SWORD_THRUST_NEAR * s.arm,
+            maximum: HUMAN_SWORD_REACH * s.arm,
+            unit: "m",
+          },
+          reason: `the target is ${(room + s.tool.length).toFixed(3)} m from the ${s.tool.side} shoulder and the tool is ${s.tool.length.toFixed(2)} m long, so the hand would stand ${room.toFixed(3)} m before its shoulder (behind it when negative), and the arm cannot hold the tool there`,
+          fix: "step back first (a retreat or a void), thrust from farther away, or answer with a cut",
+        }, context.offset, checked.errors[0]!.location?.point), measured, checked);
+      }
 
       // The chamber: the hilt drawn back by the side, the upper arm held
       // out from the trunk by `CHAMBER` so it never lies inside it, and the
@@ -330,7 +327,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
       // trajectory, the blade's turn about the stroke's line the planner's to
       // choose (the stroke's `family`); where no turn's trajectory is admitted,
       // the least-strained roll's refusal stands.
-      return withContactWarnings(lay(least), measured);
+      return withContactWarnings(lay(checked?.value ?? least), measured, checked);
     },
   };
 
