@@ -443,19 +443,19 @@ describe("intercept solve", () => {
       return (
         reading.slack + RADIUS >= 0 &&
         seconds >=
-          AutoMovieMotionHumanVariation.accuracy(context, {
+          requireMotionValue(AutoMovieMotionHumanVariation.accuracy(context, {
             distance: travel,
             target: 2 * RADIUS,
-          }).duration
+          })).duration
       );
     }
     assert.ok(vclose(met.point, path(1, met.time), 1e-9) &&
         measured(met.side, met.time).slack + RADIUS >= -1e-9 &&
         met.time + 1e-9 >=
-          AutoMovieMotionHumanVariation.accuracy(context, {
+          requireMotionValue(AutoMovieMotionHumanVariation.accuracy(context, {
             distance: met.reach,
             target: 2 * RADIUS,
-          }).duration &&
+          })).duration &&
         vclose(
           met.velocity,
           { x: 0, y: rise - G * met.time, z: -SPEED },

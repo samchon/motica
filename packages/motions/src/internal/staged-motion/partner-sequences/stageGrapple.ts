@@ -15,6 +15,7 @@ import {
   AutoMovieMotionHumanTrunk,
 } from "../../../authoring/index";
 import { isPerformer } from "../../bearing/isPerformer";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareStageGrappleContact } from "./prepareStageGrappleContact";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
@@ -102,7 +103,11 @@ export function stageGrapple(
       ? { success: true, value: AutoMovieMotionHumanBase.entered(context, { phases }) }
       : AutoMovieMotionHumanBase.lieDown(context, { phases, start: "accent", route });
   if (!prepared.success)
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base: prepared, parts: [] });
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base: withContactWarnings(prepared, met, clock),
+      parts: [],
+    });
   const base: IAutoMovieMotionHumanPreparedPart = prepared.value;
   const parts: Array<Parameters<typeof AutoMovieMotionHumanAuthoring.prepareResult>[1]["parts"][number]> = [];
   if (contact !== undefined) parts.push(contact.prepare(phases, base));

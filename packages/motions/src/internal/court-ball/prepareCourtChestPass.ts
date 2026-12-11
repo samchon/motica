@@ -57,6 +57,7 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Prepare a planted chest push and release toward the requested world target. */
 export function prepareCourtChestPass(
@@ -135,7 +136,9 @@ export function prepareCourtChestPass(
     phases, start: "start", end: "end", target, recruit: "head", track: "frozen",
   });
   const arms: IAutoMovieMotionHumanPreparedPart[] = [];
-  const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = watch.success ? [crouch] : [crouch, watch];
+  const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = watch.success
+    ? [crouch.value]
+    : [crouch, watch];
   if (watch.success) for (const side of SIDES) {
       const grip: IChestPassGrip | undefined = carrying.includes(side) ? heldGrip : undefined;
       const arm: ReturnType<typeof AutoMovieMotionHumanReach.prepareArm> = AutoMovieMotionHumanReach.prepareArm(crouched, {
@@ -174,7 +177,7 @@ export function prepareCourtChestPass(
       parts.push({ ...arm, value });
       arms.push(value);
   }
-  if (arms.length === SIDES.length) {
+  if (watch.success && arms.length === SIDES.length) {
     parts.push(...SIDES.map(
       (side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedPart =>
         AutoMovieMotionHumanHand.shape(context, {
@@ -184,7 +187,7 @@ export function prepareCourtChestPass(
           start: carrying.includes(side) ? "stroke" : "start",
         }),
     ));
-    parts.push(watch, AutoMovieMotionHumanCustody.prepareLaunch(
+    parts.push(watch.value, AutoMovieMotionHumanCustody.prepareLaunch(
       AutoMovieMotionHumanAuthoring.over(crouched, arms),
       {
         phases,
@@ -207,8 +210,7 @@ export function prepareCourtChestPass(
     decisive: "stroke",
     interrupts: COURT_CONTEST_CUTS,
   });
-  return clock.warnings === undefined ? prepared : {
-    ...prepared,
-    warnings: [...clock.warnings, ...(prepared.warnings ?? [])],
-  };
+  return watch.success
+    ? withContactWarnings(prepared, clock, crouch, watch)
+    : withContactWarnings(prepared, clock);
 }

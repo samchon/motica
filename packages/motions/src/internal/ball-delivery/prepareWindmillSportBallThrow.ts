@@ -288,7 +288,9 @@ export function prepareWindmillSportBallThrow(
       reason: "the aimed flight must travel forward from the ball's release",
       fix: "place the aim farther ahead of the pitcher",
     }], phases.time("release"), target);
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, delivery, balance, refused] });
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases, base, parts: [trunk, delivery, balance, withContactWarnings(refused, launch)],
+    });
   }
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,

@@ -74,7 +74,7 @@ export function prepareDeclinedHandshake(
     phases,
     base: AutoMovieMotionHumanBase.entered(context, {
       phases,
-      ...(offered?.value != null ? { releaseArm: side } : {}),
+      ...(offered !== undefined && offered.value !== null ? { releaseArm: side } : {}),
     }),
     parts: offered === undefined ? [] : [offered],
     interrupts: HANDSHAKE_INTERRUPTS,

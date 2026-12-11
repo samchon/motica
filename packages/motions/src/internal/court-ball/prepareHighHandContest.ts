@@ -84,7 +84,7 @@ export function prepareHighHandContest(
     track: "frozen",
   });
   if (watch?.success === false) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases, base, parts: [crouch, watch],
+    phases, base: { ...clock, value: base }, parts: [crouch, watch],
   });
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,

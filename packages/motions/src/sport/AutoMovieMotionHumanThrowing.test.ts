@@ -489,8 +489,13 @@ describe("sport stride ball display", () => {
       }
     }
 
-    const [refusal] = film(cases[0]!, { ...origin, y: 8, z: origin.z + 1.55 }).errors;
-    assert.deepStrictEqual([refusal?.kind, refusal?.axis], ["reach", "target"], "unreachable world point");
+    const missed: AutoMovieMotionHumanPerformance = film(cases[0]!, { ...origin, y: 8, z: origin.z + 1.55 });
+    const [refusal]: typeof missed.errors = missed.errors;
+    assert.deepStrictEqual(
+      [refusal?.kind, refusal?.axis],
+      ["reach", "target"],
+      `unreachable world point: ${JSON.stringify(missed.errors)}`,
+    );
 
     function film(row: IDelivery, target: IAutoMovieVector3): AutoMovieMotionHumanPerformance {
       return new AutoMovieMotionHumanPerformance({
@@ -883,7 +888,7 @@ describe("throwing release drop", () => {
             props: [ball],
             composition: AutoMovieMotionHumanChain.subject("a").play(release).node,
           }),
-        { act: "dropObject", kind: "affordance", axis: "target.prop" },
+        { act: "dropObject", kind: "affordance", axis: "prop" },
       ), "the empty hand has no ball to drop");
   });
 });

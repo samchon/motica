@@ -59,11 +59,8 @@ import {
 import {
   AutoMovieArchetypeDrinkware,
 } from "@automovie/archetypes";
-import {
-  captureRefusal,
-} from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { syntheticHumanPlan } from "../internal/test/motions/synthetic/syntheticHumanPlan";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /*
  * The pump frequency of a greeting handshake, hertz (Tagne et al. 2016),
@@ -761,15 +758,16 @@ describe("handling receive kept offer", () => {
         assert.ok(cut?.[0]?.window.start === "offerEnd" && cut[0].keep?.includes("grip") === true, `${outcome} cut preserves custody from offerEnd`);
       if (withdrawing)
         assert.ok(receiver.defaults.some(({ key }) => key === "place.setback"), "withdrawal reports its short reach");
-      const missing: HumanMotionAbort | null = captureRefusal(
-        isHumanMotionAbort,
-        () =>
-          AutoMovieMotionHumanExchange.handOver({
-            ...from,
-            params: { ...from.params, handle: "missing" },
-          }),
-      );
-      assert.ok(missing?.kind === "affordance" && missing.axis === "handle", "a missing grip is refused on handle");
+      const declined: ReturnType<typeof AutoMovieMotionHumanExchange.handOver> =
+        AutoMovieMotionHumanExchange.handOver({
+          ...from,
+          params: { ...from.params, handle: "missing" },
+        });
+      const missing: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
+      assert.equal(declined.value, null);
+      assert.equal(missing.value, "missing");
+      assert.equal(missing.location?.filmTime, from.offset);
+      assert.ok(missing.kind === "affordance" && missing.axis === "handle", "a missing grip is refused on handle");
     }
   });
 });

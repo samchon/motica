@@ -18,7 +18,6 @@ import { CROUCH_DESCENT } from "../everyday/CROUCH_DESCENT";
 import { CROUCH_INCLINE } from "../everyday/CROUCH_INCLINE";
 import { CROUCH_KNEE } from "../everyday/CROUCH_KNEE";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { WALK_ROOT_REFERENCE_HIP } from "../locomotion/WALK_ROOT_REFERENCE_HIP";
 import type { IBaseballStance } from "./IBaseballStance";
@@ -56,8 +55,8 @@ export function prepareBaseballStance(
     });
   if (!clock.success) return clock;
   const phases: IBaseballStance["phases"] = clock.value;
-  const standing: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPreparedPart>> =
-    readHumanValidation(context, () => AutoMovieMotionHumanBase.stand(context, { phases }));
+  const standing: ReturnType<typeof AutoMovieMotionHumanBase.stand> =
+    AutoMovieMotionHumanBase.stand(context, { phases });
   if (!standing.success) return clock.warnings === undefined ? standing : {
     ...standing, warnings: [...clock.warnings, ...(standing.warnings ?? [])],
   };
@@ -76,7 +75,9 @@ export function prepareBaseballStance(
       },
       pitch: CROUCH_INCLINE[depth],
     });
-  const warnings: IAutoMovieMotionError[] = [...(clock.warnings ?? []), ...(loweredTrunk.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [
+    ...(clock.warnings ?? []), ...(standing.warnings ?? []), ...(loweredTrunk.warnings ?? []),
+  ];
   const notices: Pick<typeof clock, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!loweredTrunk.success) return { ...loweredTrunk, value: { phases, base }, ...notices };
   const crouched: IAutoMovieMotionHumanPreparedPart = loweredTrunk.value;

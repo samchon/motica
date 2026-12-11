@@ -316,9 +316,10 @@ export function sprintStartSet(
   if (!first.success) return first;
   const chain: ISprintSetChain = first.value.chain;
   let q: number = tilt(chain.hip, chain.shoulders);
-  const shoulders: ISprintSetChainPoint = plane(placed(chain));
+  const initial: IAutoMovieVector3 = placed(chain);
+  const shoulders: ISprintSetChainPoint = plane(initial);
   const pelvis: ISprintSetChainPoint = plane(
-    posed(q, placed(chain), first.value.feet).pelvis,
+    posed(q, initial, first.value.feet).pelvis,
   );
   const bent: number = tilt(pelvis, shoulders);
   const readjusted: ReturnType<typeof solve> = solve(Math.hypot(shoulders.u - pelvis.u, shoulders.v - pelvis.v));

@@ -27,7 +27,7 @@ export function prepareKeyboardClearance(
   keys: readonly IAutoMovieMotionHumanTypeText.IKeyResult[],
   home: readonly IAutoMovieVector3[],
   time: number,
-): IAutoMovieResult<void, IAutoMovieMotionError, null> {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   // The fixed deck is the intended bearing surface. A moving cover can
   // obstruct the key travel below it.
   const driven: ReadonlySet<string> = new Set((read.prop.affordances ?? [])
@@ -60,7 +60,7 @@ export function prepareKeyboardClearance(
       } else shapes = prop.shapes;
     }
   }
-  const notices: Pick<IAutoMovieResult<void, IAutoMovieMotionError, null>, "warnings"> =
+  const notices: Pick<ReturnType<typeof prepareKeyboardClearance>, "warnings"> =
     warnings.length === 0 ? {} : { warnings };
   if (errors.length > 0) return { success: false, value: null, errors, ...notices };
   const covers: IAutoMoviePhysicalShape[] = (shapes ?? []).filter(

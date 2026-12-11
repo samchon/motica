@@ -30,7 +30,7 @@ import { prepareBlendHumanJointBetween } from "../joint-interpolation/prepareBle
 import { placeHumanLeg } from "../limb-chain-placement/placeHumanLeg";
 import { prepareHumanLegArc } from "../limb-chain-placement/prepareHumanLegArc";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
-import { readMotionManner } from "../phase-clock/motionManner";
+import { readMotionManner } from "../phase-clock/readMotionManner";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanBaseStill } from "../stance-preparation/humanBaseStill";
 import type { IPlacedSprintStartBlocks } from "./IPlacedSprintStartBlocks";

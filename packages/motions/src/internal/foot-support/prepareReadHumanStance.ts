@@ -33,19 +33,29 @@ export function prepareReadHumanStance(
     prepareHumanLimbBeneath(context, "rightLeg");
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
+  const entry: IAutoMovieMotionHumanPosture["limbs"] =
+    (context.beneath?.length ?? 0) === 0 ? context.entry.posture.limbs : {};
   return (t: number): IAutoMovieMotionHumanPosture => {
     const posture: IAutoMovieMotionHumanPosture = read(t);
+    // A direct-joint assembly omits the world-space anchors of a planted leg.
+    // Keep the authored anchor while the root moves over it.
+    const leftAnchor: IAutoMovieHumanLimbGoal | undefined =
+      posture.limbs.leftLeg ?? (leftPlanted ? entry.leftLeg : undefined);
+    const rightAnchor: IAutoMovieHumanLimbGoal | undefined =
+      posture.limbs.rightLeg ?? (rightPlanted ? entry.rightLeg : undefined);
+    if (leftAnchor?.planted && rightAnchor?.planted)
+      return { ...posture, limbs: { leftLeg: leftAnchor, rightLeg: rightAnchor } };
     const bones: IAutoMovieSkeletonPoseResolution.IReading =
       body.poseResolution.read(assemble(posture).pose);
     const left: boolean = leftPlanted || leftBeneath(t) !== undefined;
-    const leftLeg: IAutoMovieHumanLimbGoal | undefined = left
+    const leftLeg: IAutoMovieHumanLimbGoal | undefined = leftAnchor?.planted ? leftAnchor : left
       ? goal(
           bones.bone(bones.index("leftFoot")),
           bones.bone(bones.index("leftLowerLeg")),
         )
       : undefined;
     const right: boolean = rightPlanted || rightBeneath(t) !== undefined;
-    const rightLeg: IAutoMovieHumanLimbGoal | undefined = right
+    const rightLeg: IAutoMovieHumanLimbGoal | undefined = rightAnchor?.planted ? rightAnchor : right
       ? goal(
           bones.bone(bones.index("rightFoot")),
           bones.bone(bones.index("rightLowerLeg")),

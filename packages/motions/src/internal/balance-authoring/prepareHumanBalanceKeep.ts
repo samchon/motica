@@ -96,12 +96,18 @@ export function prepareHumanBalanceKeep<Instant extends string>(
   const { window, influence }: ITiming = timed.value;
   const stance: (t: number) => IAutoMovieMotionHumanPosture =
     prepareReadHumanStance(context);
+  const admitted: Map<number, IAutoMovieMotionHumanPosture> = new Map();
   const admitKept: ReturnType<typeof prepareAdmitHumanBalanceKeep> = prepareAdmitHumanBalanceKeep(
     context,
     window,
-    stance,
+    (time: number): IAutoMovieMotionHumanPosture => {
+      const posture: IAutoMovieMotionHumanPosture = stance(time);
+      admitted.set(time, posture);
+      return posture;
+    },
   );
   for (const t of [window.start, (window.start + window.end) / 2, window.end]) {
+    if (admitted.has(t)) continue;
     const kept: ReturnType<typeof admitKept> = admitKept(t);
     if (!kept.success) return kept;
   }
@@ -112,12 +118,12 @@ export function prepareHumanBalanceKeep<Instant extends string>(
       ...window,
       ramp: { in: 0, out: 0 },
     });
-  return readHumanValidation(context, () => prepareHumanPart({
-    tracks: prepareHumanChange(
-      context,
-      influenceKeyTimes(influence, true).map(
-        (key: IInfluenceKeyTime): IHumanChangeKey => {
-          const beneath: IAutoMovieMotionHumanPosture = stance(key.time);
+  const keys: IHumanChangeKey[] = [];
+  const times: readonly IInfluenceKeyTime[] = influenceKeyTimes(influence, true);
+  for (const key of times) {
+    const read: ReturnType<typeof readHumanValidation<IHumanChangeKey>> =
+      readHumanValidation(context, (): IHumanChangeKey => {
+          const beneath: IAutoMovieMotionHumanPosture = admitted.get(key.time) ?? stance(key.time);
           context.work?.({
             kind: "solve",
             operation: "humanBalanceShift",
@@ -133,10 +139,11 @@ export function prepareHumanBalanceKeep<Instant extends string>(
             beneath,
             changed: prepareMixHumanPosture(beneath, settled)(weigh(key.time)),
           };
-        },
-      ),
-      influence.start,
-      influence.end,
-    ),
+      }, key.time);
+    if (!read.success) return read;
+    keys.push(read.value);
+  }
+  return readHumanValidation(context, (): IAutoMovieMotionHumanPreparedPart => prepareHumanPart({
+    tracks: prepareHumanChange(context, keys, influence.start, influence.end),
   }), influence.start);
 }

@@ -47,10 +47,10 @@ export function prepareSprintStart(
   const base: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(start);
   function partial(): IAutoMovieMotionHumanPreparedPart {
     return {
-    ...base,
-    events: [],
-    contacts: base.contacts.filter(({ part }: IAutoMovieMotionHumanPreparedPart["contacts"][number]): boolean =>
-      part !== "leftHand" && part !== "rightHand"),
+      ...base,
+      events: [],
+      contacts: base.contacts.filter(({ part }: IAutoMovieMotionHumanPreparedPart["contacts"][number]): boolean =>
+        part !== "leftHand" && part !== "rightHand"),
     };
   }
   if (!result.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
