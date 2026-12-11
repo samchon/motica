@@ -12,6 +12,7 @@ import { holds } from "./holds";
 import { local } from "./local";
 import { outside } from "./outside";
 import { prepareSurfaces } from "./prepareSurfaces";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /** Rounding of a quarter turn, metres. */
 const ROUNDING: number = 1e-12;
@@ -84,6 +85,36 @@ const TREAD: ISurface = {
 };
 
 describe("prepareSurfaces", () => {
+  test("keeps a displayed tread and its warning alongside a lost neighboring face", (): void => {
+    const warning: IAutoMovieMotionError = toHumanMotionError({
+      kind: "affordance", axis: "front", value: "front",
+      reason: "the tread is at its travel limit", fix: "leave room for the tread",
+    }, 3, undefined, "warning");
+    const failure: IAutoMovieMotionError = toHumanMotionError({
+      kind: "affordance", axis: "rear", value: "rear",
+      reason: "the rear tread has no pose", fix: "attach the rear tread",
+    }, 3);
+    const context: ISurfacesContext = support([
+      affordance("front", "surface", {}), affordance("rear", "surface", {}),
+    ]).context;
+    const read: ReturnType<typeof prepareSurfaces> = prepareSurfaces({
+      ...context,
+      prop: (subject: string): ReturnType<ISurfacesContext["prop"]> => ({
+        ...context.prop(subject),
+        prepareSite: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+          (): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =>
+            id === "rear"
+              ? { success: false, value: null, errors: [failure] }
+              : { success: true, value: { position: TREAD.origin, rotation: QUARTER }, warnings: [warning] },
+      }),
+    }, "stairs");
+    const result: ReturnType<typeof read> = read(0);
+    assert.equal(result.success, false);
+    assert.deepEqual(result.errors, [failure]);
+    assert.deepEqual(result.warnings, [warning]);
+    assert.deepEqual(result.value.map((face: ISurface): string | undefined => face.id), ["front"]);
+  });
+
   test("places each upward surface by the prop's frame at the step's second", () => {
     const { context, reads } = support([
       affordance("tread", "surface", { width: 0.4, depth: 1 }),
