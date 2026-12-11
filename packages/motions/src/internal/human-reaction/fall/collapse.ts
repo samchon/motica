@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
@@ -58,8 +59,8 @@ export function collapse(
     });
     if (!admitted.success) return admitted;
   }
-  const phases: IAutoMovieMotionHumanPhases<CollapseInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<CollapseInstant, "stroke">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       names: { knees: "stroke" },
       phases: [
         { name: "sagging", length: sag, event: false },
@@ -82,10 +83,12 @@ export function collapse(
         { name: "down", length: hold, still: true },
       ],
     });
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<CollapseInstant> = clock.value;
   const side: AutoMovieHumanSide = p.side ?? away(context);
   const size: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range: SIZE });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base:
       direction === "inPlace"
@@ -125,5 +128,5 @@ export function collapse(
         ? [braced(context, phases, direction, side, size.value)]
         : []),
     ],
-  });
+  }), clock);
 }

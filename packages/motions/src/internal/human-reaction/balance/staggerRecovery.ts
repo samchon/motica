@@ -51,16 +51,16 @@ export function staggerRecovery(
 
   // The push, read where its source is as the plan begins, the causal read
   // a reaction makes (`ReactionSource`), and the recovery it asks for.
-  const reading: ReturnType<typeof readHumanValidation<IAutoMovieVector3>> = readHumanValidation(
-    context, (): IAutoMovieVector3 => prepareReactionSourceAt(
-    context,
-    p.target,
-    HUMAN_TARGET_DEFAULTS.ahead,
-    )(context.offset - STRIKING_TARGET_LOOK_BACK, entry).point,
-    -STRIKING_TARGET_LOOK_BACK,
-  );
-  if (!reading.success) return withContactWarnings(reading, manner);
-  const source: IAutoMovieVector3 = reading.value;
+  const reading: ReturnType<typeof readHumanValidation<ReturnType<ReturnType<typeof prepareReactionSourceAt>>>> =
+    readHumanValidation(context, (): ReturnType<ReturnType<typeof prepareReactionSourceAt>> =>
+      prepareReactionSourceAt(context, p.target, HUMAN_TARGET_DEFAULTS.ahead)(
+        context.offset - STRIKING_TARGET_LOOK_BACK, entry,
+      ),
+    -STRIKING_TARGET_LOOK_BACK);
+  if (!reading.success) return withContactWarnings(reading, manner, duration);
+  const target: ReturnType<ReturnType<typeof prepareReactionSourceAt>> = reading.value;
+  if (!target.success) return withContactWarnings(target, manner, duration, reading);
+  const source: IAutoMovieVector3 = target.value.point;
   const away: IAutoMovieVector3 = {
     x: entry.root.x - source.x,
     y: 0,
@@ -90,5 +90,5 @@ export function staggerRecovery(
       true,
       fixed,
     );
-  return withContactWarnings({ success: true, value: { push, righting, fixed, recovery: catches(speed.value), catches } }, manner, reading);
+  return withContactWarnings({ success: true, value: { push, righting, fixed, recovery: catches(speed.value), catches } }, manner, duration, reading, target);
 }

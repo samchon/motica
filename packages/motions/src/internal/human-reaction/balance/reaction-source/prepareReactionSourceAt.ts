@@ -3,12 +3,10 @@ import type {
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformerReader,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanTarget,
   IAutoMovieMotionTarget,
 } from "@automovie/interface";
 
-import { requireHumanValidation } from "../../../human-refusal-diagnostics/requireHumanValidation";
 import {
   prepareResolveHumanTarget,
 } from "../../../reference-frames/prepareResolveHumanTarget";
@@ -48,15 +46,8 @@ export function prepareReactionSourceAt(
   context: Pick<IAutoMovieMotionHumanActionContext, AtContext>,
   from: IAutoMovieMotionTarget | undefined,
   place: IAutoMovieMotionHumanTarget.IDefault,
-): (
-  t: number,
-  posture: IAutoMovieMotionHumanPosture,
-) => IAutoMovieMotionHumanTarget.IPlace {
-  if (from?.kind !== "person") {
-    const source: ReturnType<typeof prepareResolveHumanTarget> = prepareResolveHumanTarget(context, from, place);
-    return (film: number, posture: IAutoMovieMotionHumanPosture): IAutoMovieMotionHumanTarget.IPlace =>
-      requireHumanValidation(source(film, posture));
-  }
+): ReturnType<typeof prepareResolveHumanTarget> {
+  if (from?.kind !== "person") return prepareResolveHumanTarget(context, from, place);
   const other: IAutoMovieMotionHumanPerformerReader = context.performer(
     from.subject,
   );
@@ -67,8 +58,8 @@ export function prepareReactionSourceAt(
     prepareStrikingRegionPlacement(frame);
   const bones: ReturnType<IAutoMovieMotionHumanPerformerReader["prepareBones"]> =
     other.prepareBones(requested);
-  return (t: number): IAutoMovieMotionHumanTarget.IPlace => ({
-    ...read(bones(t)),
-    solid: true,
+  return (t: number): ReturnType<ReturnType<typeof prepareResolveHumanTarget>> => ({
+    success: true,
+    value: { ...read(bones(t)), solid: true },
   });
 }

@@ -1,5 +1,8 @@
 import type {
   IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieResult,
@@ -15,7 +18,7 @@ import type {
 import { admitHumanEntryBase } from "../../action-entry/requireHumanEntryBase";
 import { admitHumanEntryPlanted } from "../../action-entry/requireHumanEntryPlanted";
 import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 /**
  * Regain balance on the feet after a bump or sudden movement underfoot.
@@ -30,59 +33,60 @@ export function balanceRecovery(
   IAutoMovieMotionError,
   IAutoMovieMotionHumanPrepared | null
 > {
-  const entered = admitHumanEntryBase(context, ["standing"]);
+  const entered: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
   if (!entered.success) return entered;
-  const planted = admitHumanEntryPlanted(context);
+  const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
   if (!planted.success) return planted;
   const { impulse, wait, recover }: AutoMovieMotionHumanReaction.IBalanceRecovery = context.params;
-  const duration = admitHumanNumericRange("recover", recover, {
+  const duration: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("recover", recover, {
     kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
   });
   if (!duration.success) return duration;
-  const schedule = readHumanValidation(context, () => AutoMovieMotionHumanPhases.sequence(context, {
+  const schedule: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"wait" | "disturbed">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "wait", length: wait, fixed: true, event: false },
       { name: "disturbed", length: duration.value, fixed: true },
     ],
-  }));
+  });
   if (!schedule.success) return schedule;
-  const phases = schedule.value;
-  const capture = AutoMovieMotionHumanStep.capture(context, {
+  const phases: typeof schedule.value = schedule.value;
+  const capture: ReturnType<typeof AutoMovieMotionHumanStep.capture<"start" | "wait" | "disturbed" | "end">> = AutoMovieMotionHumanStep.capture(context, {
     phases, impulse, time: "disturbed",
   });
   if (capture.success) {
-    const prepared = readHumanValidation(context, () => AutoMovieMotionHumanAuthoring.prepare(context, {
+    const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [capture.value],
       decisive: "disturbed",
-    }));
-    return capture.warnings === undefined ? prepared : { ...prepared, warnings: capture.warnings };
+    });
+    return withContactWarnings(prepared, schedule, capture);
   }
-  const captured = capture.value;
-  const end = captured?.events.at(-1)?.time ?? phases.time("disturbed");
-  if (end <= 0) return { ...capture, value: null };
-  const prefix = {
+  const captured: typeof capture.value = capture.value;
+  const end: number = captured?.events.at(-1)?.time ?? phases.time("disturbed");
+  if (end <= 0) return withContactWarnings({ ...capture, value: null }, schedule);
+  const prefix: typeof phases = {
     ...phases,
     end,
-    events: () => phases.events().filter((event) => event.time < end),
+    events: (): IAutoMovieMotionEvent[] => phases.events().filter((event: IAutoMovieMotionEvent): boolean => event.time < end),
   };
-  const parts = captured === null ? [] : [{
+  const parts: IAutoMovieMotionHumanPreparedPart[] = captured === null ? [] : [{
     ...captured,
-    contacts: captured.contacts.map((contact) => ({
+    contacts: captured.contacts.map((contact: IAutoMovieMotionHumanPreparedContact): IAutoMovieMotionHumanPreparedContact => ({
       ...contact,
       start: (contact.start * phases.end) / end,
       end: (contact.end * phases.end) / end,
     })),
   }];
-  const prepared = readHumanValidation(context, () => AutoMovieMotionHumanAuthoring.prepare(context, {
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases: prefix,
     base: AutoMovieMotionHumanBase.entered(context, { phases: prefix }),
     parts,
-  }));
-  return {
+  });
+  return withContactWarnings({
     ...capture,
     value: prepared.value,
+    warnings: [...(capture.warnings ?? []), ...(prepared.warnings ?? [])],
     errors: prepared.success ? capture.errors : [...capture.errors, ...prepared.errors],
-  };
+  }, schedule);
 }
