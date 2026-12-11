@@ -25,6 +25,8 @@ import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleH
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { flightBounceBedRefusal } from "./flightBounceBedRefusal";
 import type { IHumanFlightBounceSpan as IPrepareHumanFlightBounceHumanFlightBounceSpan } from "./prepare-human-flight-bounce/IHumanFlightBounceSpan";
 import { prepare as prepareHumanFlightBouncePrepare } from "./prepare-human-flight-bounce/prepare";
@@ -41,7 +43,9 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
   const end: number = phases.time(props.end);
   if ((bed.type !== "root" && bed.type !== "site") || bed.entity === undefined)
     return flightBounceBedRefusal("the bed must name an independent prop root or site", context.offset + start);
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(bed.entity);
+  const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, bed.entity);
+  if (reader === undefined)
+    return flightBounceBedRefusal("the bed is absent from the scene", context.offset + start);
   if (
     reader.prop.fixed === true ||
     reader.prop.soft !== undefined ||
@@ -51,15 +55,17 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
     reader.prop.worn !== undefined
   ) return flightBounceBedRefusal("the bed must have a movable rigid frame", context.offset + start);
   const frame: IAutoMovieRigidTransform = reader.frame(context.offset + start);
-  const surface: IAutoMovieRigidTransform = bed.type === "root"
-    ? frame
-    : AutoMovieMotionHumanFrame.prepareAt(context, { target: bed })(start);
+  const site: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
+    bed.type === "root" ? { success: true, value: frame }
+      : AutoMovieMotionHumanFrame.prepareAtResult(context, { target: bed })(start);
+  if (!site.success) return site;
+  const surface: IAutoMovieRigidTransform = site.value;
   const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     surface.rotation,
     { x: 0, y: 1, z: 0 },
   );
   if (up.y < Math.cos((AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180))
-    return flightBounceBedRefusal("the bed must face upward and be level at rest", context.offset + start, surface.position);
+    return withContactWarnings(flightBounceBedRefusal("the bed must face upward and be level at rest", context.offset + start, surface.position), site);
   const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
     start,
   );
@@ -72,13 +78,13 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
     const index: number = AutoMovieEngineBoneIndex[side];
     const height: number = bones[index]!.worldPosition.y - body.rest[index]!.y;
     if (Math.abs(height - surface.position.y) > AutoMovieEngineFilmTolerance.SITE)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "base",
         axis: "bed",
         value: height,
         reason: "both displayed feet must begin at the bed's rest height",
         fix: "stage the performer standing on the bed at start",
-      }, context.offset + start, bones[index]!.worldPosition);
+      }, context.offset + start, bones[index]!.worldPosition), site);
   }
 
   const spans: IPrepareHumanFlightBounceHumanFlightBounceSpan[] = [];
@@ -89,7 +95,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
       spans.push(span);
     },
   );
-  if (!prepared.success) return prepared;
+  if (!prepared.success) return withContactWarnings(prepared, site);
   const timing = prepared.value;
   const shortest: number = start + timing.duration;
   const window = end + 16 * Number.EPSILON * Math.max(1, end) < shortest
@@ -102,7 +108,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
       fix: "end the window at or after the duration from bounced",
     }, context.offset + end, surface.position)
     : undefined;
-  if (end <= start && window !== undefined) return window;
+  if (end <= start && window !== undefined) return withContactWarnings(window, site, prepared);
 
   const times: number[] = [start];
   const root: number[] = [];
@@ -147,7 +153,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
     writeFlightBounceJoint(root, entry.root);
     writeFlightBounceJoint(prop, frame.position);
   }
-  if (times.length < 2 && refusal !== undefined) return refusal;
+  if (times.length < 2 && refusal !== undefined) return withContactWarnings(refusal, site, prepared);
   const until = times.at(-1)!;
   function position(coefficients: readonly number[]): IAutoMovieMotionHumanPreparedCurve {
     return { times, width: 3, degree: 3, coefficients };
@@ -204,5 +210,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
     ...(refusal === undefined ? { ends: { kind: "standing" as const } } : {}),
     flights: timing.takeoffs.filter((time) => start + time < until).length,
   });
-  return refusal === undefined ? { ...prepared, value } : { ...refusal, value };
+  return refusal === undefined
+    ? withContactWarnings({ ...prepared, value }, site)
+    : withContactWarnings({ ...refusal, value }, site, prepared);
 }

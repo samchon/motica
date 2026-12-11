@@ -10,6 +10,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { IElastic as IPrepareHumanFlightTetherElastic } from "./IElastic";
 import type { ISpan as IPrepareHumanFlightTetherSpan } from "./ISpan";
 import type { IState as IPrepareHumanFlightTetherState } from "./IState";
@@ -63,11 +64,11 @@ export function prepare<Instant extends string>(
     const next: number = prepared.recapture(leaving);
     const caught: number = detached + next;
     if (detached <= cursor || caught <= detached) {
-      refused ??= refuseHumanMotion({
+      refused ??= withContactWarnings(refuseHumanMotion({
         kind: "parameter", axis: "stiffness", value: props.stiffness,
         reason: "slack and taut cannot be ordered on the action clock",
         fix: "use a slower virtual cord response",
-      }, context.offset + start + detached, { ...prepared.entry.root, y: prepared.level - leaving.extension });
+      }, context.offset + start + detached, { ...prepared.entry.root, y: prepared.level - leaving.extension }), tether);
       duration = detached;
       break;
     }
@@ -112,5 +113,5 @@ export function prepare<Instant extends string>(
     ...(refused === undefined ? { ends: { kind: "airborne" as const } } : {}),
     flights: 1,
   });
-  return refused === undefined ? { success: true, value } : { ...refused, value };
+  return refused === undefined ? withContactWarnings({ success: true, value }, tether) : { ...refused, value };
 }

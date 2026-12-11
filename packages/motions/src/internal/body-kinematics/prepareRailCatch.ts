@@ -65,10 +65,10 @@ export function prepareRailCatch<Instant extends string>(
   const { end } = phases;
   const start: number = phases.time(caught.start);
   const stop: number = phases.time(caught.end);
-  if (!(0 <= start && start < stop && stop <= end && Number.isFinite(end)))
+  if (!(0 <= start && start < stop && stop <= end))
     return humanValidationFailure(context, [{
       kind: "parameter", axis: "catch.end", value: stop,
-      reason: "the arrest must advance from contact to rest within the finite act",
+      reason: "the arrest must advance from contact to rest within the act",
       fix: "set catch.end after catch.start and within the act",
     }], 0, pose.root);
   const velocity: IAutoMovieVector3 = entry.velocity.linear;

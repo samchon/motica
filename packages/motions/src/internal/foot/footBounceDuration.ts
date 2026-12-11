@@ -9,8 +9,8 @@ export function footBounceDuration(count: number, rate: number): IAutoMovieResul
     kind: "range", minimum: 1, maximum: null, whole: true, unit: "",
   });
   if (!beats.success) return beats;
-  const duration: number = beats.value / rate;
-  if (!(duration > 0 && Number.isFinite(duration)))
+  // Even the longest representable action must have room for every beat.
+  if (rate * Number.MAX_VALUE < beats.value)
     return refuseHumanMotion({
       kind: "parameter",
       axis: "rate",
@@ -18,5 +18,5 @@ export function footBounceDuration(count: number, rate: number): IAutoMovieResul
       reason: "the bounce rate must yield a finite positive duration",
       fix: "give a positive number of beats per second",
     });
-  return { success: true, value: duration };
+  return { success: true, value: beats.value / rate };
 }

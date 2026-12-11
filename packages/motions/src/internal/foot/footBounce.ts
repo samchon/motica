@@ -80,7 +80,7 @@ export function footBounce<Instant extends string>(
   }
   const period: number = counted ? (end - start) / props.count : 1 / props.rate;
   const beats: number = count ?? Math.floor((end - start) / period);
-  if (!(period > 0 && Number.isFinite(period)) || !Number.isInteger(beats) || beats < 1)
+  if (period <= 0 || !Number.isInteger(beats) || beats < 1)
     return humanValidationFailure(context, [{
       kind: "parameter",
       axis: counted ? "count" : "rate",

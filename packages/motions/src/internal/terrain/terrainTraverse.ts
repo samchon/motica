@@ -1,11 +1,9 @@
 import type {
   IAutoMovieMotionError,
-  IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedContact,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -15,6 +13,7 @@ import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import type { AutoMovieMotionHumanTerrain } from "../../terrain/AutoMovieMotionHumanTerrain";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Traverse terrain over authored footfalls, then hold the last stance.
@@ -25,7 +24,7 @@ export function terrainTraverse(
   const { steps, settle, lift, on }: AutoMovieMotionHumanTerrain.ITraverse = context.params;
   if (!(settle > 0)) return refuseDuration("settle", settle);
   for (const [index, step] of steps.entries())
-    if (step.seconds < 0) return refuseDuration(`steps[${index}].seconds`, step.seconds);
+    if (step.seconds <= 0) return refuseDuration(`steps[${index}].seconds`, step.seconds);
 
   const movement: readonly IAutoMovieMotionHumanPhases.IPhase[] = steps.map(
     (
@@ -38,8 +37,8 @@ export function terrainTraverse(
       fixed: true,
     }),
   );
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         ...movement,
         {
@@ -49,7 +48,9 @@ export function terrainTraverse(
         },
       ],
     });
-  const footwork = AutoMovieMotionHumanBase.footwork(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
+  const footwork: ReturnType<typeof AutoMovieMotionHumanBase.footwork<string>> = AutoMovieMotionHumanBase.footwork(context, {
     phases,
     start: "start",
     end: "arrived",
@@ -65,40 +66,12 @@ export function terrainTraverse(
     ...(lift === undefined ? {} : { lift }),
     ...(on === undefined ? {} : { on }),
   });
-  if (!footwork.success) {
-    const prefix = footwork.value;
-    if (prefix === null) return { ...footwork, value: null };
-    const end: number = prefix.end;
-    const ratio: number = end / phases.end;
-    const contacts: IAutoMovieMotionHumanPreparedContact[] = [];
-    if (ratio > 0)
-      for (const contact of prefix.contacts)
-        if (contact.start < ratio)
-          contacts.push({
-            ...contact,
-            start: contact.start / ratio,
-            end: Math.min(contact.end / ratio, 1),
-          });
-    return {
-      ...footwork,
-      value: AutoMovieMotionHumanAuthoring.prepare(context, {
-        phases: {
-          ...phases,
-          end,
-          events: () => phases.events().filter(
-            (event: IAutoMovieMotionEvent): boolean =>
-              event.time <= end && event.name !== "arrived",
-          ),
-        },
-        base: { ...prefix, contacts },
-        parts: [],
-        family: "traverseTerrain",
-      }),
-    };
-  }
-  const value: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases,
-    base: footwork.value,
+  // Footwork already normalizes each plant to the admitted interval.
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases: footwork.success || footwork.value === null
+      ? phases
+      : { ...phases, end: footwork.value.end },
+    base: footwork,
     parts: [],
     decisive: "arrived",
     family: "traverseTerrain",
@@ -113,8 +86,7 @@ export function terrainTraverse(
       ],
     }),
     yields: ["head", "leftArm", "rightArm", "leftHand", "rightHand"],
-  });
-  return { ...footwork, value };
+  }), clock);
 
   function refuseDuration(axis: string, value: number): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
     return refuseHumanMotion({

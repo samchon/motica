@@ -87,24 +87,22 @@ export function flightArc<Instant extends string>(
       z: (last.z - origin.z) / span,
     };
   }
+  const warnings: IAutoMovieMotionError[] = [];
   const landing: ReturnType<typeof checkLanding> =
     props.land === undefined ? undefined : checkLanding(props.land);
   function checkLanding(
     target: IAutoMovieMotionFrameTarget,
   ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
-    const launched: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> =
-      readHumanValidation(context, (): IAutoMovieVector3 => prepareHumanFrame(
-        context,
-        props.takeoff ?? { type: "root" },
-      )(beneath).at(start).position, start);
+    const launched: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
+      prepareHumanFrame(context, props.takeoff ?? { type: "root" })(beneath).atResult(start);
+    warnings.push(...(launched.warnings ?? []));
     if (!launched.success) return launched;
-    const flying: IAutoMovieVector3 = launched.value;
-    const arrived: IAutoMovieResult<number, IAutoMovieMotionError, null> =
-      readHumanValidation(context, (): number => AutoMovieMotionHumanFrame.prepareAt(
-        context, { target },
-      )(end).position.y, end);
+    const flying: IAutoMovieVector3 = launched.value.position;
+    const arrived: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
+      AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(end);
+    warnings.push(...(arrived.warnings ?? []));
     if (!arrived.success) return arrived;
-    const height: number = arrived.value;
+    const height: number = arrived.value.position.y;
     const reached: number = flying.y + (v.y - halfGravity * span) * span;
     if (Math.abs(reached - height) > LAND_TOLERANCE)
       return refuseHumanMotion({
@@ -139,8 +137,9 @@ export function flightArc<Instant extends string>(
     ...(landing?.errors ?? []),
     ...(rotation.success ? [] : rotation.errors),
   ];
+  warnings.push(...(rotation.warnings ?? []));
   const metadata: Pick<IAutoMovieResult<never, IAutoMovieMotionError>, "warnings"> =
-    rotation.warnings === undefined ? {} : { warnings: rotation.warnings };
+    warnings.length === 0 ? {} : { warnings };
   if (rotation.value === null)
     return { success: false, value: null, errors, ...metadata };
   const complete: boolean = errors.length === 0;

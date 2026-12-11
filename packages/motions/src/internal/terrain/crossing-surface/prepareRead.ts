@@ -15,6 +15,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanFrameProp } from "../../reference-frames/readHumanFrameProp";
 import type { IHumanFramePrepared } from "../../stair-contact/IHumanFramePrepared";
 import type { IExtent as ICrossingSurfaceExtent } from "./IExtent";
 import { refusal as crossingSurfaceRefusal } from "./refusal";
@@ -39,7 +40,9 @@ export function prepareRead(
   frame: IHumanFramePrepared,
 ): (ref: IAutoMovieMotionHumanCrossing.ISurface) => IAutoMovieResult<ICrossingSurfaceExtent, IAutoMovieMotionError, null> {
   return (ref: IAutoMovieMotionHumanCrossing.ISurface): IAutoMovieResult<ICrossingSurfaceExtent, IAutoMovieMotionError, null> => {
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(ref.prop);
+    const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, ref.prop);
+    if (reader === undefined)
+      return crossingSurfaceRefusal(context, "surface.prop", ref.prop, "the crossing surface has no prop in the scene");
     const prop: IAutoMovieMotionHumanProp = reader.prop;
     const surface: IAutoMovieAffordance | undefined = prop.affordances?.find(
     (item: IAutoMovieAffordance): boolean =>

@@ -20,6 +20,7 @@ import { AutoMovieMotionHumanSignature } from "../../audit/AutoMovieMotionHumanS
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanCollidersPlaced } from "../collider-placement/prepareHumanCollidersPlaced";
 import { prepareFitHumanPlants } from "../foot-support/prepareFitHumanPlants";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { CONTACT as CROSSING_CLEARANCE_DATA_CONTACT } from "./crossing-clearance-data/CONTACT";
 import { ROOM as CROSSING_CLEARANCE_DATA_ROOM } from "./crossing-clearance-data/ROOM";
 import type { IOptions as ICrossingClearanceOptions } from "./crossing-clearance/IOptions";
@@ -59,9 +60,9 @@ export function prepareCrossingClearance(
 > {
   const fixtures: IFixture[] = [];
   for (const subject of subjects.filter(first)) {
-    const fixture: IAutoMovieMotionHumanPropReader = context.prop(subject);
+    const fixture: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, subject);
     if (
-      fixture.prop.fixed !== true ||
+      fixture?.prop.fixed !== true ||
       fixture.prop.motion !== undefined ||
       fixture.prop.hasArticulations === true ||
       !fixture.prop.shapes?.length

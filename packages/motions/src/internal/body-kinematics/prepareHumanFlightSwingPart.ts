@@ -51,6 +51,8 @@ import { preparePoseBones } from "./preparePoseBones";
 import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 
 /** Prepare a virtual pivoted rope, the attached performer and the landing. */
 export function prepareHumanFlightSwingPart<Instant extends string>(
@@ -93,7 +95,7 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
   if (!landing.success) return withPrefix(landing, { ...swing, through: swing.timing.release });
   const support = landing.value;
   const anchor = admitRope(swing);
-  if (!anchor.success) return anchor;
+  if (!anchor.success) return withContactWarnings(anchor, measured, landing);
   const ropeFrame = anchor.value;
   const axis: IAutoMovieVector3 = {
     x: -swing.direction.z,
@@ -205,18 +207,19 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
     ends: { kind: "standing" },
     flights: 1,
   });
-  return { ...measured, value };
+  return withContactWarnings({ success: true, value }, measured, landing, anchor);
 
   function withPrefix(
     refused: IAutoMovieResult.IFailure<unknown, IAutoMovieMotionError>,
     motion: ISwingPrefix | null,
   ): IAutoMovieResult.IFailure<IAutoMovieMotionHumanPreparedPart | null, IAutoMovieMotionError> {
-    if (motion === null) return { ...refused, value: null };
+    const cause: typeof refused = measured.success ? withContactWarnings(refused, measured) : refused;
+    if (motion === null) return { ...cause, value: null };
     const through = Math.min(end, start + motion.through);
-    if (!(through > start)) return { ...refused, value: null };
+    if (!(through > start)) return { ...cause, value: null };
     const admitted = admitRope(motion);
-    const warnings = [...(refused.warnings ?? []), ...(admitted.warnings ?? [])];
-    const result = { ...refused, ...(warnings.length === 0 ? {} : { warnings }) };
+    const warnings: IAutoMovieMotionError[] = [...(cause.warnings ?? []), ...(admitted.warnings ?? [])];
+    const result: typeof refused = warnings.length === 0 ? cause : { ...cause, warnings };
     if (!admitted.success) return {
       ...result, value: null, errors: [...refused.errors, ...admitted.errors],
     };
@@ -322,9 +325,9 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
         props.landing.entity !== undefined
       ) {
         const subject: string = props.landing.entity;
-        const reader: IAutoMovieMotionHumanPropReader = context.prop(subject);
+        const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, subject);
         if (
-          reader.restsThrough?.(context.offset + end) === true ||
+          reader !== undefined && (reader.restsThrough?.(context.offset + end) === true ||
           (reader.prop.fixed === true &&
             reader.prop.motion === undefined &&
             reader.prop.soft === undefined &&
@@ -332,7 +335,7 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
             reader.prop.worn === undefined &&
             reader.prop.point === undefined &&
             reader.prop.tracks === undefined &&
-            (reader.prop.articulate === undefined || reader.prop.hasArticulations === false))
+            (reader.prop.articulate === undefined || reader.prop.hasArticulations === false)))
         )
           return { success: true, value: {
             kind: "prop",
@@ -353,7 +356,8 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
   function admitRope(swing: Pick<IPrepareHumanFlightSwingHumanSwingFlight, "entry" | "anchor">): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     if (rope.entity === undefined)
       return ropeRefusal("the rope must name a movable prop with a bar site");
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(rope.entity);
+    const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, rope.entity);
+    if (reader === undefined) return ropeRefusal("the rope is absent from the scene");
     const bar: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(
       (item): boolean => item.id === rope.site && item.kind === "bar",
     );

@@ -14,6 +14,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { ZERO } from "../../reference-frames/ZERO";
 import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
 import type { IElastic as IPrepareHumanFlightTetherElastic } from "./IElastic";
@@ -44,30 +45,31 @@ export function prepareTether(
   const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
     start,
   );
-  const anchor: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
-    context, { target: props.anchor },
-  )(start).position;
+  const pivot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
+    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.anchor })(start);
+  if (!pivot.success) return pivot;
+  const anchor: IAutoMovieVector3 = pivot.value.position;
   const level: number = anchor.y - length;
   const initial: number = level - entry.root.y;
   if (Math.hypot(anchor.x - entry.root.x, anchor.z - entry.root.z) > AutoMovieEngineFilmTolerance.REFINEMENT ||
       anchor.y < entry.root.y || initial > 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach", axis: "anchor", value: props.anchor,
       reason: "the root must start directly beneath the fixed anchor within the slack length",
       fix: "place the virtual anchor over the starting root and leave the cord slack",
-    }, context.offset + start, anchor);
+    }, context.offset + start, anchor), pivot);
   if (velocity.x !== 0 || velocity.z !== 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter", axis: "velocity", value: velocity,
       reason: "the prepared cord accepts vertical motion only",
       fix: "use a vertical root velocity",
-    }, context.offset + start, entry.root);
+    }, context.offset + start, entry.root), pivot);
   if (velocity.y > 0 && velocity.y ** 2 / (2 * AutoMovieEngineGravity.STANDARD) > anchor.y - entry.root.y)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach", axis: "anchor", value: props.anchor,
       reason: "the rising virtual root crosses above the anchor",
       fix: "start lower or reduce the upward animation rate",
-    }, context.offset + start, anchor);
+    }, context.offset + start, anchor), pivot);
   const omegaSquared: number = stiffness / context.body.massModel.mass;
   const omega: number = Math.sqrt(omegaSquared);
   const equilibrium: number = AutoMovieEngineGravity.STANDARD / omegaSquared;
@@ -120,9 +122,9 @@ export function prepareTether(
       reason: "the virtual root's lowest point passes the scene floor",
       fix: "raise the staged root and anchor or revise the virtual cord",
     }, context.offset + start + (Number.isFinite(lowest) ? lowest : limit), { ...entry.root, y: level - deepest });
-    return { ...rejected, value: limit > 0 ? { ...prepared, limit } : null };
+    return withContactWarnings({ ...rejected, value: limit > 0 ? { ...prepared, limit } : null }, pivot);
   }
-  return { success: true, value: prepared };
+  return { ...pivot, value: prepared };
 
   function elastic(state: IPrepareHumanFlightTetherState): IPrepareHumanFlightTetherElastic {
     const advance: ReturnType<typeof AutoMovieEngineMotionOscillator.prepareAdvance> =

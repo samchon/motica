@@ -31,6 +31,7 @@ import { prepareHumanMaterialContactArrival } from "../material-contact/timing/p
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { FLIGHT_MAT_AXES } from "./FLIGHT_MAT_AXES";
 import { FLIGHT_MAT_LAND_BONES } from "./FLIGHT_MAT_LAND_BONES";
 import type { IFlightMatArrival } from "./IFlightMatArrival";
@@ -59,7 +60,9 @@ export function prepareHumanFlightMatArrival(
     if (!admitted.success) return admitted;
   }
   if (mat.entity === undefined) return flightMatArrivalRefusal("mat", mat, "the finite face must be a named mat prop site");
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(mat.entity);
+  const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, mat.entity);
+  if (reader === undefined)
+    return flightMatArrivalRefusal("mat", mat.entity, "the landing mat is absent from the scene", offset + start);
   const { prop }: IAutoMovieMotionHumanPropReader = reader;
   if (prop.fixed === true || prop.soft !== undefined || prop.motion !== undefined ||
       prop.mounted !== undefined || prop.held !== undefined || prop.worn !== undefined ||

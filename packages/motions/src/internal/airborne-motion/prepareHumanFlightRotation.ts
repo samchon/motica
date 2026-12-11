@@ -21,6 +21,7 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
   IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -31,6 +32,7 @@ import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleH
 import { prepareHumanFloorRest } from "../body-kinematics/prepareHumanFloorRest";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareExerciseKeyFrom } from "../exercise-keys/prepareExerciseKeyFrom";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanShapeBlend } from "../pose-shape-blend/prepareHumanShapeBlend";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
@@ -120,33 +122,33 @@ export function prepareHumanFlightRotation(
   const drop: number =
     target === undefined ? 0 : origin.y - target.y + lower!(requested());
   const discriminant: number = velocity.y ** 2 + 2 * g * drop;
-  if (discriminant < 0) return refuseLanding(discriminant, start, target ?? origin);
+  if (discriminant < 0) return withContactWarnings(refuseLanding(discriminant, start, target ?? origin), targetOf);
   const landingSpeed: number = Math.sqrt(discriminant);
   const duration: number = velocity.y < 0 && drop > 0
     ? (2 * drop) / (landingSpeed - velocity.y)
     : (velocity.y + landingSpeed) / g;
-  if (!(duration > 0) || !Number.isFinite(duration)) return refuseLanding(duration, start, target ?? origin);
+  if (duration <= 0) return withContactWarnings(refuseLanding(duration, start, target ?? origin), targetOf);
   const end: number = window?.end ?? start + duration;
   const expected: number = start + duration;
   if (Math.abs(end - expected) > 16 * Number.EPSILON * Math.max(1, end, expected))
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "end",
       value: end,
       feasible: { kind: "range", minimum: expected, maximum: expected, unit: "s" },
       reason: "the rotation window must end at the ballistic touchdown second",
       fix: "use the duration returned by measureRotate",
-    }, context.offset + end);
+    }, context.offset + end), targetOf);
   const closed: number = window?.closed ?? start + duration / 5;
   const open: number = window?.open ?? end - duration / 5;
   const close = admitHumanNumericRange("closed", closed, {
     kind: "range", minimum: start, maximum: end, unit: "s", open: "both",
   });
-  if (!close.success) return close;
+  if (!close.success) return withContactWarnings(close, targetOf);
   const reopen = admitHumanNumericRange("open", open, {
     kind: "range", minimum: closed, maximum: end, unit: "s", open: "maximum",
   });
-  if (!reopen.success) return reopen;
+  if (!reopen.success) return withContactWarnings(reopen, targetOf);
 
   const apex: number = Math.max(0, Math.min(duration, velocity.y / g));
   const projectile: ReturnType<typeof AutoMovieEngineAir.prepareProjectile> =
@@ -167,11 +169,11 @@ export function prepareHumanFlightRotation(
         )
       : undefined;
   const intervalCount: number = Math.max(4, Math.ceil(duration * 120));
-  if (!Number.isSafeInteger(intervalCount)) return refuseHumanMotion({
+  if (!Number.isSafeInteger(intervalCount)) return withContactWarnings(refuseHumanMotion({
     kind: "parameter", axis: "duration", value: duration,
     reason: "the turning flight has no representable pose sample count",
     fix: "shorten the ballistic flight",
-  }, context.offset + start, origin);
+  }, context.offset + start, origin), targetOf);
   const step: number = (end - start) / intervalCount;
   const centres: IAutoMovieVector3[] = [];
   const history: IAutoMovieIntegrateAirborneRotation.IHistory = initial ??
@@ -235,12 +237,22 @@ export function prepareHumanFlightRotation(
       };
     },
   };
+  function finding(source: IAutoMovieTrajectoryIntegrationError): IAutoMovieMotionError {
+    return toHumanMotionError({
+      kind: "reach", axis: "rotation", value: source.time, reason: source.reason, fix: source.fix, source,
+    }, context.offset + source.time, value.read(source.time).root, source.severity);
+  }
+  const warnings: IAutoMovieMotionError[] = [
+    ...(targetOf?.warnings ?? []),
+    ...(solution.warnings?.map(finding) ?? []),
+  ];
+  const notices: Pick<ReturnType<typeof prepareHumanFlightRotation>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
   if (!solution.success) return {
     success: false,
     value: value.end > start ? value : null,
-    errors: solution.errors.map((source) => toHumanMotionError({
-      kind: "reach", axis: "rotation", value: source.time, reason: source.reason, fix: source.fix, source,
-    }, context.offset + source.time, value.read(source.time).root)),
+    errors: solution.errors.map(finding),
+    ...notices,
   };
   if (!solution.value.met) {
     const { residual } = solution.value;
@@ -251,16 +263,17 @@ export function prepareHumanFlightRotation(
       reason: "the take-off solver could not reach the requested terminal attitude",
       fix: "reduce the turns or increase the flight duration",
     }, context.offset + end, value.read(end).root);
-    return { ...refusal, value };
+    return { ...refusal, value, ...notices };
   }
   if (target !== undefined) {
     const arrived: IAutoMovieVector3 = projectile(duration).position;
     const orientation: IAutoMovieQuaternion = candidate.flight.orientation(end);
     const height: number = arrived.y + lower!(orientation) - target.y;
     const miss: number = props.landingPlacement === "height" ? Math.abs(height) : frameMiss(arrived, orientation, target, height);
-    if (miss > AutoMovieEngineFilmTolerance.SITE) return { ...refuseLanding(miss, end, value.read(end).root), value };
+    if (miss > AutoMovieEngineFilmTolerance.SITE)
+      return { ...refuseLanding(miss, end, value.read(end).root), value, ...notices };
   }
-  return { success: true, value };
+  return { success: true, value, ...notices };
 
   function frameMiss(
     arrived: IAutoMovieVector3,
