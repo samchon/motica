@@ -3,6 +3,8 @@ import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
@@ -35,6 +37,48 @@ describe("prepareHumanMaterialContact", () => {
       },
     ],
   };
+
+  test("follows snapshot-only articulation with its warnings and retained contact", (): void => {
+    const warning: IAutoMovieArchetypeError = {
+      domain: "archetype", archetype: "bench", kind: "articulation", severity: "warning",
+      path: "slide", axis: "slide", value: 1, feasible: null, expected: "shorter travel",
+      reason: "The seat is near the end of the rail.", fix: "Reduce the seat travel.",
+    };
+    const error: IAutoMovieArchetypeError = {
+      ...warning, severity: "error", value: 2, reason: "The seat reached the end of the rail.",
+    };
+    const reads: number[] = [];
+    const reader: IAutoMovieMotionHumanPropReader = {
+      prop: bench,
+      frame: (): IAutoMovieRigidTransform => bench.frame,
+      snapshot(t: number): IAutoMovieMotionHumanPropReader.ISnapshot {
+        reads.push(t);
+        const seat: IAutoMovieAffordance = bench.affordances![0]!;
+        return {
+          frame: bench.frame,
+          posed: { affordances: [{
+            ...seat,
+            frame: { ...seat.frame, translation: { x: Math.min(t, 1.5), y: 0.05, z: 0 } },
+          }] },
+          diagnostics: t === 1 ? [warning] : [warning, error],
+        };
+      },
+    };
+    const material: NonNullable<ReturnType<ReturnType<typeof prepareHumanMaterialContact>>> =
+      prepareHumanMaterialContact(reader, "seat")(1)!;
+    const opening: ReturnType<typeof material.opening> = material.opening();
+    assert.ok(opening.success);
+    assert.equal(opening.warnings?.[0]!.source, warning);
+    assert.equal(opening.value.frame.position.x, 2);
+    const stopped: ReturnType<typeof material.at> = material.at(2);
+    assert.ok(!stopped.success);
+    assert.equal(stopped.errors[0]!.source, error);
+    assert.equal(stopped.errors[0]!.location?.filmTime, 2);
+    assert.equal(stopped.warnings?.length, 1);
+    assert.equal(stopped.value?.frame.position.x, 2.5);
+    assert.equal(stopped.value?.outline, opening.value.outline);
+    assert.deepEqual(reads, [1, 2]);
+  });
 
   /**
    * The seat approaches its limit at one second and is refused at two.
