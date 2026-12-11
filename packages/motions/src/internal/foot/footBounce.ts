@@ -29,8 +29,8 @@ import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { HUMAN_FOOT_ROTATION_PITCH } from "../foot-support/HUMAN_FOOT_ROTATION_PITCH";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import type { IBounceKey } from "./IBounceKey";
@@ -96,10 +96,7 @@ export function footBounce<Instant extends string>(
   );
   if (!bound.success) return bound;
   const frame: IFootCommandFrame = bound.value;
-  const opened: IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => frame.at?.(0));
-  if (!opened.success) return opened;
-  const opening: IAutoMovieRigidTransform | undefined = opened.value;
+  const opening: IAutoMovieRigidTransform | undefined = frame.opening;
   const toes = `${side}Toes` as const;
   const knee = `${side}LowerLeg` as const;
   const posed: IAutoMovieResolvedBones = preparePoseBones(body, [knee])(
@@ -141,7 +138,7 @@ export function footBounce<Instant extends string>(
   if (!(counted
     ? props.angle > 0 && props.angle <= limit
     : props.lift > 0 && props.lift <= maximum))
-    return refuseRocker(true);
+    return withContactWarnings(refuseRocker(true), bound);
   const peak: number = counted
     ? props.angle
     : heelHeight.angle(heelHeight.cosine + props.lift);
@@ -177,7 +174,7 @@ export function footBounce<Instant extends string>(
       angle === 0 ? toeFlexion : (correction?.(angle, point, rotated) ?? toeFlexion);
     if (flexion > (toeRange?.maximum ?? Infinity) ||
           flexion < (toeRange?.minimum ?? -Infinity))
-      return refuseRocker();
+      return withContactWarnings(refuseRocker(), bound);
     rise.push({
       goal: {
         type: index === 0 || index === segments ? "stop" : "pass",
@@ -208,7 +205,7 @@ export function footBounce<Instant extends string>(
     frame.input,
     refuseRocker,
   );
-  if (!fitted.success) return fitted;
+  if (!fitted.success) return withContactWarnings(fitted, bound);
   const leg: IAutoMovieMotionHumanPreparedLimb = fitted.value;
   const rocked: ReturnType<typeof admitBounceRocker> = admitBounceRocker(
     context,
@@ -220,10 +217,7 @@ export function footBounce<Instant extends string>(
     heel,
     refuseRocker,
   );
-  if (!rocked.success) {
-    const warnings: IAutoMovieMotionError[] = [...(fitted.warnings ?? []), ...(rocked.warnings ?? [])];
-    return warnings.length === 0 ? rocked : { ...rocked, warnings };
-  }
+  if (!rocked.success) return withContactWarnings(rocked, bound, fitted);
   const toe: IAutoMovieMotionHumanPreparedJoint | undefined = correction === undefined
     ? undefined
     : prepareHumanJointTrack({
@@ -269,7 +263,7 @@ export function footBounce<Instant extends string>(
       { name: "heelDown", time: end },
     ] } : {}),
   });
-  return { ...fitted, value };
+  return withContactWarnings({ success: true, value }, bound, fitted, rocked);
 
   function refuseRocker(reportRange: boolean = false): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
     if (!counted)

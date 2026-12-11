@@ -27,8 +27,8 @@ import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 import type { IFootCommandFrame } from "./IFootCommandFrame";
@@ -66,10 +66,7 @@ export function footSlide<Instant extends string>(
   );
   if (!bound.success) return bound;
   const frame: IFootCommandFrame = bound.value;
-  const opened: IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => frame.at?.(start), start);
-  if (!opened.success) return opened;
-  const opening: IAutoMovieRigidTransform | undefined = opened.value;
+  const opening: IAutoMovieRigidTransform | undefined = frame.opening;
   const inverse: IAutoMovieQuaternion | undefined = opening === undefined
     ? undefined
     : AutoMovieEngineQuaternion.inverse(opening.rotation);
@@ -112,13 +109,13 @@ export function footSlide<Instant extends string>(
     ? world
     : AutoMovieEngineQuaternion.rotateVector(inverse, world);
   if (Math.abs(along.y) > AutoMovieEngineFilmTolerance.RIGID)
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "parameter",
       axis: "along",
       value: along.y,
       reason: "the travel has a component normal to the support",
       fix: "give a travel vector along the support plane",
-    }], start, displayed.worldPosition);
+    }], start, displayed.worldPosition), bound);
   const local: ((point: IAutoMovieVector3) => IAutoMovieVector3) | undefined =
     opening === undefined
       ? undefined
@@ -137,8 +134,8 @@ export function footSlide<Instant extends string>(
     reach: "exact",
   };
   const closed: IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => frame.at?.(end), end);
-  if (!closed.success) return closed;
+    frame.at?.(end) ?? { success: true, value: undefined };
+  if (!closed.success) return withContactWarnings(closed, bound);
   const closing: IAutoMovieRigidTransform | undefined = closed.value;
   const last: IAutoMoviePose =
     assemble === undefined || beneath === undefined
@@ -169,7 +166,7 @@ export function footSlide<Instant extends string>(
     frame.input,
     AutoMovieEngineVector3.length(along),
   );
-  if (!fitted.success) return fitted;
+  if (!fitted.success) return withContactWarnings(fitted, bound, closed);
   const track: IAutoMovieMotionHumanPreparedLimb = fitted.value;
   const point: IAutoMovieMotionHumanContactWindow.Socket =
     bearing === "sole" ? { type: "point", point: offset } : bearing;
@@ -197,5 +194,5 @@ export function footSlide<Instant extends string>(
       ),
     ],
   });
-  return { ...fitted, value };
+  return withContactWarnings({ ...fitted, value }, bound, closed);
 }

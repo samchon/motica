@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPreparedInput,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -8,5 +10,6 @@ import type {
 export interface IFootCommandFrame {
   support: IAutoMovieMotionHumanContactWindow.ISupport;
   input?: IAutoMovieMotionHumanPreparedInput;
-  at?(t: number): IAutoMovieRigidTransform;
+  opening?: IAutoMovieRigidTransform;
+  at?(t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
 }

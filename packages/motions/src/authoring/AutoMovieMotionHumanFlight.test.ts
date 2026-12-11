@@ -1754,10 +1754,10 @@ describe("flight neutral", () => {
       kind: "affordance", axis: "seat", value: seat,
       reason: "the carrier lost its seat", fix: "release before detachment",
     }, offset + start);
-    type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>;
+    type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
     const carrier: IAutoMovieMotionHumanPropReader = {
       ...context.prop("seat"),
-      prepareSiteResult: (): SiteReader => (): ReturnType<SiteReader> =>
+      prepareSite: (): SiteReader => (): ReturnType<SiteReader> =>
         ({ success: false, value: null, errors: [detached] }),
     };
     const unavailable: IAutoMovieMotionHumanFlight.ILeapMeasure = AutoMovieMotionHumanFlight.measureLeap(

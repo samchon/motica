@@ -9,7 +9,6 @@ import type {
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { contact as humanSupportFrameContact } from "../carrier-support/human-support-frame/contact";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { personContactSupport } from "../law/personContactSupport";
 import type { IFootCommandFrame } from "./IFootCommandFrame";
 
@@ -36,13 +35,16 @@ export function prepareFootCommandFrame(
       ? { type: "link", entity: support.subject, link: site.bone }
       : { type: "site", entity: support.subject, site: site.region };
   }
-  const bound: IAutoMovieResult<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareAt(context, { target }), start);
-  if (!bound.success) return bound;
+  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> =
+    AutoMovieMotionHumanFrame.prepareAtResult(context, { target });
+  // Bounce starts from the entry ankle. Slide starts from the displayed foot.
+  const opened: ReturnType<typeof at> = at(command === "bounce" ? 0 : start);
+  if (!opened.success) return opened;
   const value: IFootCommandFrame = {
     support,
     input: { name: `foot.${command} ${side} ${start}`, target },
-    at: bound.value,
+    opening: opened.value,
+    ...(command === "slide" ? { at } : {}),
   };
-  return { ...bound, value };
+  return { ...opened, value };
 }

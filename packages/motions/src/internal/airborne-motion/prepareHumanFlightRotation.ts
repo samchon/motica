@@ -6,6 +6,7 @@ import {
   AutoMovieEngineKinematics,
   AutoMovieEngineMotionAirborneRotation,
   AutoMovieEngineMotionAirborneTakeoff,
+  type AutoMovieEngineMotionKeyCurve,
   AutoMovieEngineMotionSampling,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
@@ -60,11 +61,12 @@ import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionEr
 export function prepareHumanFlightRotation(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IMeasureRotate,
+  purpose: "measure" | "play",
   window?: IFlightRotationWindow,
 ): IAutoMovieResult<IFlightRotationTurn, IAutoMovieMotionError, IFlightRotationTurn | null> {
   const { body }: IAutoMovieMotionHumanActionContext = context;
   const start: number = window?.start ?? props.release ?? 0;
-  const release = admitHumanNumericRange("release", start, {
+  const release: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("release", start, {
     kind: "range", minimum: 0, maximum: null, unit: "s",
   });
   if (!release.success) return release;
@@ -141,11 +143,11 @@ export function prepareHumanFlightRotation(
     }, context.offset + end), targetOf);
   const closed: number = window?.closed ?? start + duration / 5;
   const open: number = window?.open ?? end - duration / 5;
-  const close = admitHumanNumericRange("closed", closed, {
+  const close: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("closed", closed, {
     kind: "range", minimum: start, maximum: end, unit: "s", open: "both",
   });
   if (!close.success) return withContactWarnings(close, targetOf);
-  const reopen = admitHumanNumericRange("open", open, {
+  const reopen: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("open", open, {
     kind: "range", minimum: closed, maximum: end, unit: "s", open: "maximum",
   });
   if (!reopen.success) return withContactWarnings(reopen, targetOf);
@@ -184,13 +186,14 @@ export function prepareHumanFlightRotation(
           ? first
           : bonesAt(assemble({ ...flat, joints: joints(time) }).pose),
       { start, end, step },
-      window === undefined
+      purpose === "measure"
         ? undefined
         : (index: number, centre: IAutoMovieVector3): void => {
             centres[index] = centre;
           },
     );
-  const solution = AutoMovieEngineMotionAirborneTakeoff.prepareSolve({
+  const solution: ReturnType<typeof AutoMovieEngineMotionAirborneTakeoff.prepareSolve> =
+    AutoMovieEngineMotionAirborneTakeoff.prepareSolve({
       history,
       start,
       end,
@@ -200,14 +203,14 @@ export function prepareHumanFlightRotation(
       twist,
       tolerance: (AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180,
     });
-  const candidate = solution.value;
+  const candidate: typeof solution.value = solution.value;
   const centre: (time: number) => IAutoMovieVector3 =
     centres.length === 0
       ? (): IAutoMovieVector3 => firstCentre
       : prepareReadPreparedVector(
           prepareHumanCurve({
             type: "vector",
-            keys: centres.map((value: IAutoMovieVector3, i: number) => ({
+            keys: centres.map((value: IAutoMovieVector3, i: number): AutoMovieEngineMotionKeyCurve.IVectorKey => ({
               time: i === centres.length - 1 ? end : start + i * step,
               type: "pass",
               value,

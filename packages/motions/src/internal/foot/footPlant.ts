@@ -16,9 +16,9 @@ import type {
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareLiveHumanLegGoal as prepareHumanLegGoal } from "../pool-transitions/prepareLiveHumanLegGoal";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
@@ -44,12 +44,9 @@ export function footPlant<Instant extends string>(
     props.side,
     props.point ?? "sole",
   )();
-  const bound: IAutoMovieResult<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target }), start);
-  if (!bound.success) return bound;
-  const target: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> = bound.value;
-  const opened: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => target(start), start);
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> =
+    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.target });
+  const opened: ReturnType<typeof target> = target(start);
   if (!opened.success) return opened;
   const opening: IAutoMovieRigidTransform = opened.value;
   const placed: IAutoMovieMotionHumanFoot.IPlacement = {
@@ -61,7 +58,7 @@ export function footPlant<Instant extends string>(
   };
   const reachable: ReturnType<ReturnType<typeof prepareReachable>> =
     prepareReachable(context, props.side)(placed.ankle, start);
-  if (!reachable.success) return reachable;
+  if (!reachable.success) return withContactWarnings(reachable, opened);
   const goal: IAutoMovieHumanLimbGoal = prepareHumanLegGoal(
     context.body,
     props.side,
@@ -81,8 +78,8 @@ export function footPlant<Instant extends string>(
       }
     : { ...goal, rotation: placed.rotation };
   const closed: IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> =
-    live ? readHumanValidation(context, () => target(end), end) : { success: true, value: undefined };
-  if (!closed.success) return closed;
+    live ? target(end) : { success: true, value: undefined };
+  if (!closed.success) return withContactWarnings(closed, opened, reachable);
   const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
     body: context.body,
     limb: `${props.side}Leg`,
@@ -102,7 +99,7 @@ export function footPlant<Instant extends string>(
       }),
     ),
   });
-  if (!track.success) return track;
+  if (!track.success) return withContactWarnings(track, opened, reachable, closed);
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: [track.value],
     inputs: live ? [{ name: input, target: props.target }] : [],
@@ -116,5 +113,5 @@ export function footPlant<Instant extends string>(
       },
     ],
   });
-  return { ...track, value };
+  return withContactWarnings({ ...track, value }, opened, reachable, closed);
 }

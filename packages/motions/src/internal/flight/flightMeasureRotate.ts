@@ -12,6 +12,7 @@ export function flightMeasureRotate(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IMeasureRotate,
 ): IAutoMovieMotionHumanFlight.IRotateMeasure {
-  const rotation = prepareHumanFlightRotation(context, props);
+  const rotation: ReturnType<typeof prepareHumanFlightRotation> =
+    prepareHumanFlightRotation(context, props, "measure");
   return rotation.success ? { ...rotation, value: rotation.value.measure } : { ...rotation, value: null };
 }

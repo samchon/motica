@@ -22,7 +22,7 @@ export function flightPrepareRotate(
 ): IAutoMovieResult<IAutoMovieMotionHumanFlight.IPreparedRotate, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const start: number = window?.start ?? props.release ?? 0;
   const rotation: ReturnType<typeof prepareHumanFlightRotation> =
-    prepareHumanFlightRotation(context, props, window);
+    prepareHumanFlightRotation(context, props, "play", window);
   if (rotation.value === null) return noHumanMotionValue(rotation);
   const turn: IFlightRotationTurn = rotation.value;
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({

@@ -17,6 +17,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import {
   humanPostureHeadingAngles,
@@ -62,12 +63,12 @@ export function prepareHumanFlightLeap<Instant extends string>(
   const leap: ISeatedLeap = measured.value;
   const expected: number = start + leap.measure.duration;
   if (Math.abs(time - expected) > 16 * Number.EPSILON * Math.max(1, time, expected))
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter", axis: "time", value: time,
       feasible: { kind: "range", minimum: expected, maximum: expected, unit: "s" },
       reason: "the touchdown cue does not match the measured floor crossing",
       fix: "add the seconds from measureLeap to the release cue",
-    }, context.offset + time);
+    }, context.offset + time), measured);
   const { body }: IAutoMovieMotionHumanActionContext = context;
   const { entry, geometry, approach }: ISeatedLeap = leap;
   const arrived: ReturnType<ISeatedLeap["flight"]> = leap.flight(
@@ -117,7 +118,7 @@ export function prepareHumanFlightLeap<Instant extends string>(
       }).pose,
       time,
     );
-  if (!fitted.success) return fitted;
+  if (!fitted.success) return withContactWarnings(fitted, measured);
   const joints: IAutoMovieMotionHumanPosture["joints"] = {
     ...posture.joints,
   };
@@ -203,5 +204,5 @@ export function prepareHumanFlightLeap<Instant extends string>(
     ends: { kind: landing.success ? "standing" : "airborne" },
     flights: 1,
   });
-  return { ...landing, value };
+  return withContactWarnings({ ...landing, value }, measured, fitted);
 }

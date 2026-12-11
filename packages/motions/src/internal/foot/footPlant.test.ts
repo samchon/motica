@@ -123,11 +123,11 @@ void describe("footPlant", () => {
       kind: "affordance", axis: "surface", value: "deck",
       reason: "the platform has retracted", fix: "hold on a stationary support",
     }, phases.time("off"));
-    type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>;
+    type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
     const deck: IAutoMovieMotionHumanPropReader = {
       prop: { subject: "deck", frame, points: {} },
       frame: (): IAutoMovieRigidTransform => frame,
-      prepareSiteResult: (): SiteReader => (film: number): ReturnType<SiteReader> =>
+      prepareSite: (): SiteReader => (film: number): ReturnType<SiteReader> =>
         film < phases.time("off")
           ? { success: true, value: frame, warnings: [warning] }
           : { success: false, value: null, errors: [error] },

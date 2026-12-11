@@ -16,8 +16,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { ZERO } from "../reference-frames/ZERO";
+import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 import type { ISeatedLeap } from "./ISeatedLeap";
 import type { ISeatedLeapCarry } from "./ISeatedLeapCarry";
@@ -54,27 +55,27 @@ export function prepareSeatedLeap(
       reason: "the displayed entry does not bear on this carrying seat",
       fix: "enter from a seated action that names this exact prop site",
     }, context.offset + time, context.entry.posture.root);
-  const sample: IAutoMovieMotionFrameSample = AutoMovieMotionHumanFrame.prepareSample(context, { target: seat })(
-    time,
-  );
+  const carrier: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, seat);
+  const releasedAt: ReturnType<typeof carrier.sample> = carrier.sample(time);
+  if (!releasedAt.success) return releasedAt;
+  const sample: IAutoMovieMotionFrameSample = releasedAt.value;
   const basis: IAutoMovieRigidTransform = sample.transform;
   const beneath: (t: number) => IAutoMovieMotionHumanPosture = prepareHumanBeneath(
     context,
   );
   let entry: IAutoMovieMotionHumanPosture = beneath(time);
   let carry: ISeatedLeapCarry | undefined;
-  if (time !== first && (context.beneath?.length ?? 0) === 0) {
-    const frameAt: (t: number) => IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
-      context,
-      { target: seat },
-    );
+  const opening: ReturnType<typeof carrier.atResult> | undefined =
+    time !== first && (context.beneath?.length ?? 0) === 0 ? carrier.atResult(first) : undefined;
+  if (opening !== undefined) {
+    if (!opening.success) return withContactWarnings(opening, releasedAt);
     const place: (frame: IAutoMovieRigidTransform) => IAutoMovieMotionHumanPosture = prepareSeatedLeapCarriage(
       entry,
-      frameAt(first),
+      opening.value,
     );
     carry = {
       start: first,
-      read: (t: number): IAutoMovieMotionHumanPosture => place(frameAt(t)),
+      read: (t: number): IAutoMovieMotionHumanPosture => place(carrier.at(t)),
       support: support.support,
     };
     entry = place(basis);
@@ -99,12 +100,14 @@ export function prepareSeatedLeap(
   const drop: number = entry.root.y - geometry.touched.y;
   const g: number = AutoMovieEngineGravity.STANDARD;
   const discriminant: number = velocity.y ** 2 + 2 * g * drop;
-  if (drop < 0 || discriminant <= 0) return seatedLeapNoFlight(drop, context.offset + time, entry.root);
+  if (drop < 0 || discriminant <= 0)
+    return withContactWarnings(seatedLeapNoFlight(drop, context.offset + time, entry.root), releasedAt, opening);
   const descending: number = Math.sqrt(discriminant);
   const duration: number = velocity.y < 0
     ? (2 * drop) / (descending - velocity.y)
     : (velocity.y + descending) / g;
-  if (duration <= 0) return seatedLeapNoFlight(drop, context.offset + time, entry.root);
+  if (duration <= 0)
+    return withContactWarnings(seatedLeapNoFlight(drop, context.offset + time, entry.root), releasedAt, opening);
   const flight: ISeatedLeap["flight"] = AutoMovieEngineAir.prepareProjectile({
     origin: entry.root,
     velocity,
@@ -116,7 +119,7 @@ export function prepareSeatedLeap(
     y: 0,
     z: arrived.z - geometry.touched.z,
   };
-  return { success: true, value: {
+  const value: ISeatedLeap = {
     measure: { duration, velocity, landing },
     entry,
     geometry,
@@ -128,5 +131,6 @@ export function prepareSeatedLeap(
       roll: 0,
       joints: { ...entry.joints, hips: [0, 0, 0] },
     },
-  } };
+  };
+  return withContactWarnings({ success: true, value }, releasedAt, opening);
 }

@@ -4,6 +4,8 @@ import type {
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -13,6 +15,7 @@ import {
   AutoMovieMotionHumanFlight,
   AutoMovieMotionHumanPhases,
 } from "../../authoring/index";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 
 /**
@@ -21,17 +24,17 @@ import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 export function aerialCanopyDescent(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanAerial.ICanopyDescent>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
-  const entry = admitHumanEntryBase(context, ["airborne"]);
+  const entry: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["airborne"]);
   if (!entry.success) return entry;
   const { canopy, keys }: AutoMovieMotionHumanAerial.ICanopyDescent = context.params;
-  const descent = AutoMovieMotionHumanFlight.prepareFall(context, context.params);
+  const descent: ReturnType<typeof AutoMovieMotionHumanFlight.prepareFall> = AutoMovieMotionHumanFlight.prepareFall(context, context.params);
   if (!descent.success) {
-    const base = descent.value;
+    const base: IAutoMovieMotionHumanPreparedPart | null = descent.value;
     if (base === null) return { ...descent, value: null };
     const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"descent">> =
       AutoMovieMotionHumanPhases.sequenceResult<"descent">(context, {
       phases: [{
-        name: "descent", length: Math.max(0, ...base.tracks.map(({ end }) => end)), fixed: true, event: false,
+        name: "descent", length: Math.max(0, ...base.tracks.map(({ end }: IAutoMovieMotionHumanPreparedTrack): number => end)), fixed: true, event: false,
       }],
       });
     if (!clock.success)
@@ -59,16 +62,14 @@ export function aerialCanopyDescent(
         },
       ],
     });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, entry, descent);
   const phases: IAutoMovieMotionHumanPhases<AutoMovieMotionHumanAerial.CanopyInstant | "freeFall"> =
     clock.value;
-  const placed = place({ phases, open: "deploy", end: "end", keys });
-  const warnings: readonly IAutoMovieMotionError[] | undefined =
-    descent.warnings === undefined ? placed.warnings : [...descent.warnings, ...(placed.warnings ?? [])];
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases: placed.success ? phases : { ...phases, events: () => [] },
-    base: { ...placed, ...(warnings === undefined ? {} : { warnings }) },
+  const placed: ReturnType<typeof place> = place({ phases, open: "deploy", end: "end", keys });
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base: placed,
     parts: [],
-    ...(placed.success ? { decisive: "touchdown" } : {}),
-  });
+    decisive: "touchdown",
+  }), entry, descent, clock);
 }
