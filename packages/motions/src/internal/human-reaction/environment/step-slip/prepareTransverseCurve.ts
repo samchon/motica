@@ -3,6 +3,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionTrajectoryInterval,
   IAutoMovieVector3,
@@ -18,13 +20,14 @@ export function prepareTransverseCurve(
   entered: IAutoMovieVector3,
   tangent: IAutoMovieVector3,
   world: (x: number, z: number) => IAutoMovieVector3,
-): IAutoMovieMotionHumanPreparedCurve {
+  offset: number,
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionError, null> {
   const times: number[] = [0];
   const coefficients: number[] = [];
   const tolerance: number = AutoMovieEngineFilmTolerance.REFINEMENT;
   const maximumRateError: number = tolerance / duration;
   for (let time: number = 0; time < duration; ) {
-    const { start, end, startState, endState, first, last } = interval(time);
+    const { start, end, startState, endState, first, last }: IAutoMovieMotionTrajectoryInterval = interval(time);
     const h: number = end - start;
     const from: IAutoMovieVector3 = coordinates(startState, 0);
     const to: IAutoMovieVector3 = coordinates(endState, 0);
@@ -58,8 +61,8 @@ export function prepareTransverseCurve(
       Math.abs(final.y),
     );
     if (positionError > tolerance || rateError > maximumRateError)
-      throw velocityRefusal(entered,
-        `the transverse interval exceeds the film's refinement (${positionError.toExponential(2)} m position error, ${rateError.toExponential(2)} m/s rate error)`);
+      return velocityRefusal(entered,
+        `the transverse interval exceeds the film's refinement (${positionError.toExponential(2)} m position error, ${rateError.toExponential(2)} m/s rate error)`, offset + time, AutoMovieEngineVector3.add(root, world(from.x, from.z)));
 
     const origin: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       root,
@@ -84,7 +87,7 @@ export function prepareTransverseCurve(
       );
     }
   }
-  return { times, width: 3, degree: 3, coefficients };
+  return { success: true, value: { times, width: 3, degree: 3, coefficients } };
 
   function coordinates(values: readonly number[], offset: number): IAutoMovieVector3 {
     const y: number = values[offset + 1]!;

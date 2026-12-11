@@ -13,8 +13,8 @@ import { prepareStepSlip } from "../human-reaction/environment/prepareStepSlip";
 export function stepSlip<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.ISlip<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  return prepareStepSlip(context, props, () =>
+): ReturnType<typeof prepareStepSlip<Instant>> {
+  return prepareStepSlip(context, props, (): IAutoMovieMotionHumanPreparedPart =>
     AutoMovieMotionHumanBase.entered(context, props),
   );
 }

@@ -31,7 +31,7 @@ import { stepLocomote } from "../internal/step/stepLocomote";
 import { stepMeasureLocomote } from "../internal/step/stepMeasureLocomote";
 import { stepPrepareLocomote } from "../internal/step/stepPrepareLocomote";
 import { stepPrepareWalk } from "../internal/step/stepPrepareWalk";
-import { stepShuffle } from "../internal/step/stepShuffle";
+import { stepShuffleResult } from "../internal/step/stepShuffleResult";
 import { stepSlip } from "../internal/step/stepSlip";
 import { stepStance } from "../internal/step/stepStance";
 import { stepToward } from "../internal/step/stepToward";
@@ -506,15 +506,14 @@ export namespace AutoMovieMotionHumanStep {
    * @param context The occurrence's context, whose entry stands the feet.
    * @param props The phases, the travel, the first foot, its window and the
    *   follow.
-   * @returns The part: the moving legs' tracks, the root's, the plants and the
-   *   default it read.
-   * @throws {Error} `parameter`, as above.
+   * @returns The leg and root tracks with their plants and default, or the
+   *   findings about the step and its timing.
    */
   export function shuffle<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IShuffle<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return stepShuffle<Instant>(context, props);
+  ): ReturnType<typeof stepShuffleResult<Instant>> {
+    return stepShuffleResult<Instant>(context, props);
   }
 
   /**
@@ -687,16 +686,13 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's displayed entry.
    * @param props The inclined plane, common friction, and slip clock.
-   * @returns The translated stance and its bearing windows.
-   * @throws {Error} If the entry's support or motion is
-   * incompatible, the plane changes or misses a sole, the clock or coefficient
-   * is invalid, the incline is too shallow for the coefficient, or the
-   * translation cannot meet the film's position and rate refinement.
+   * @returns The translated stance and bearing windows, or the findings
+   *   about entry, clock, plane, friction or translation accuracy.
    */
   export function slip<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.ISlip<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof stepSlip<Instant>> {
     return stepSlip<Instant>(context, props);
   }
 

@@ -89,7 +89,7 @@ import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixtur
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
-import { createHumanMotionAbort, isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
+import { createHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Called steps close on the first heel strike after the station arrives.
@@ -3448,10 +3448,10 @@ describe("step shuffle", () => {
         display(posture),
       )[AutoMovieEngineBoneIndex[`${side}Foot`]]!.worldPosition;
     }
-    const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanStep.shuffle(
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.shuffle(
       context,
       props,
-    );
+    ));
     const plan: ReadPosture = compose(part);
     const entry = context.entry;
     const ankle = (side: "left" | "right", seconds: number): IAutoMovieVector3 =>
@@ -3551,7 +3551,7 @@ describe("step shuffle", () => {
           { name: "d", length: 0.15, event: false },
         ],
       });
-    const repeated: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanStep.shuffle(
+    const repeated: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.shuffle(
       context,
       {
         phases: halves,
@@ -3562,7 +3562,7 @@ describe("step shuffle", () => {
         follow: { type: "step", start: "b", end: "c" },
         count: 2,
       },
-    );
+    ));
     const repeatedPlan = compose(repeated, halves);
     const twiceAhead = (side: "left" | "right"): IAutoMovieVector3 =>
       AutoMovieEngineVector3.add(
@@ -3575,51 +3575,29 @@ describe("step shuffle", () => {
         nclose(repeated.events[1]!.time, halves.end, 1e-12), "two steps end twice the travel ahead and step2 closes the act");
 
     const turned: ReadPosture = compose(
-      AutoMovieMotionHumanStep.shuffle(context, { ...props, turn: 30 }),
+      requireMotionValue(AutoMovieMotionHumanStep.shuffle(context, { ...props, turn: 30 })),
     );
     assert.ok(nclose(turned((rest + end) / 2).yaw, entry.posture.yaw + 30, 1e-9), "a turn of 30 degrees turns the root's heading by 30 degrees");
 
-    const refused = (task: () => unknown, axis: string): boolean => {
-      try {
-        task();
-        return false;
-      } catch (error) {
-        return (
-          isHumanMotionAbort(error) &&
-          error.kind === "parameter" &&
-          error.axis === axis
-        );
-      }
-    };
-    assert.ok(refused(
-        () => AutoMovieMotionHumanStep.shuffle(context, { ...props, travel: { x: 0, y: 0.2, z: 0 } }),
-        "travel",
-      ) &&
-        refused(
-          () =>
-            AutoMovieMotionHumanStep.shuffle(context, {
-              ...props,
-              follow: { type: "step", start: "lift", end: "rest" },
-            }),
-          "follow.from",
-        ) &&
-        refused(() => AutoMovieMotionHumanStep.shuffle(context, { ...props, count: 3 }), "count") &&
-        refused(() => AutoMovieMotionHumanStep.shuffle(context, { ...props, pivot: "right" }), "pivot"), "refusals name their axes");
-    assert.ok(((): boolean => {
-      try {
-        AutoMovieMotionHumanStep.shuffle(context, {
-          ...props,
-          travel: { x: 0, y: 0, z: 2 * (thigh + shank) },
-        });
-        return false;
-      } catch (error) {
-        return (
-          isHumanMotionAbort(error) &&
-          error.kind === "reach" &&
-          error.axis === "travel"
-        );
-      }
-    })(), "an unreachable split refuses on travel");
+    function refused(
+      result: ReturnType<typeof AutoMovieMotionHumanStep.shuffle>,
+      axis: string,
+      kind: IAutoMovieMotionError["kind"] = "parameter",
+    ): void {
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]!.kind, kind);
+      assert.equal(result.errors[0]!.axis, axis);
+    }
+    refused(AutoMovieMotionHumanStep.shuffle(context, { ...props, travel: { x: 0, y: 0.2, z: 0 } }), "travel");
+    refused(AutoMovieMotionHumanStep.shuffle(context, {
+      ...props, follow: { type: "step", start: "lift", end: "rest" },
+    }), "follow.from");
+    refused(AutoMovieMotionHumanStep.shuffle(context, { ...props, count: 3 }), "count");
+    refused(AutoMovieMotionHumanStep.shuffle(context, { ...props, pivot: "right" }), "pivot");
+    refused(AutoMovieMotionHumanStep.shuffle(context, {
+      ...props, travel: { x: 0, y: 0, z: 2 * (thigh + shank) },
+    }), "travel", "reach");
 
     // The left foot left 0.1 m in the air by an interrupted step.
     const raised: IAutoMovieMotionHumanActionContext<object> = {
@@ -3636,7 +3614,7 @@ describe("step shuffle", () => {
         },
       },
     };
-    const landing: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanStep.shuffle(
+    const landing: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.shuffle(
       raised,
       {
         phases,
@@ -3644,20 +3622,20 @@ describe("step shuffle", () => {
         start: "lift",
         end: "follow",
       },
-    );
+    ));
     const landed = compose(landing, phases, raised);
     assert.ok(nclose(foot(landed(follow), "left").y, entry.feet.right.ankle.y, 1e-9) &&
         landing.contacts!.every(
           (c: IAutoMovieMotionHumanPreparedContact): boolean => c.part !== "leftFoot" || c.start > 0,
         ), "an airborne entry foot lands first at the bearing foot's height and bears nothing before");
     const single: ReadPosture = compose(
-      AutoMovieMotionHumanStep.shuffle(context, {
+      requireMotionValue(AutoMovieMotionHumanStep.shuffle(context, {
         phases,
         travel,
         first: "left",
         start: "lift",
         end: "follow",
-      }),
+      })),
     );
     assert.ok(vclose(foot(single(follow), "left"), moved("left"), 1e-9) &&
         vclose(foot(single(follow), "right"), entry.feet.right.ankle, 1e-9), "a step without a follow keeps the trailing ankle on its plant");
@@ -4311,7 +4289,7 @@ describe("step slip", () => {
                   parts: [translatingRoot(context, phases,
                     continuation?.velocity ?? AutoMovieEngineVector3.scale(expectedRate, -1))],
                 });
-              return AutoMovieMotionHumanAuthoring.prepare(context, {
+              return AutoMovieMotionHumanAuthoring.prepareResult(context, {
                 phases,
                 base: AutoMovieMotionHumanStep.slip(context, { phases, plane: surface, friction: coefficient }),
                 parts: [],
@@ -4353,11 +4331,11 @@ describe("step slip", () => {
       length: number,
       surface: IAutoMovieRigidTransform,
       coefficient: number,
-    ): IAutoMovieMotionHumanPrepared {
+    ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
       const phases = AutoMovieMotionHumanPhases.sequence(context, {
         phases: [{ name: "continue", length, fixed: true }],
       });
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanStep.slip(context, {
           phases,

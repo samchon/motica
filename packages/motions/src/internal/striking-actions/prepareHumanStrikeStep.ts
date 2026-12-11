@@ -1,19 +1,30 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
 import { AutoMovieMotionHumanGuard } from "../../authoring/AutoMovieMotionHumanGuard";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Prepares the guard's ordered footwork and its interruption windows. */
 export function prepareHumanStrikeStep(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStep.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    ...AutoMovieMotionHumanGuard.prepareStep(context),
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const step: ReturnType<typeof AutoMovieMotionHumanGuard.prepareStep> = AutoMovieMotionHumanGuard.prepareStep(context);
+  if (!step.success) {
+    if (step.value === null) return { ...step, value: null };
+    const retained: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+      AutoMovieMotionHumanAuthoring.prepareResult(context, step.value);
+    return withContactWarnings({
+      ...retained,
+      success: false,
+      errors: [...step.errors, ...(retained.success ? [] : retained.errors)],
+    }, step);
+  }
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    ...step.value,
     interrupts: AutoMovieMotionHumanCut.table({
       rows: [
         { target: "step", window: "anytime", blend: 0.1 },
@@ -27,5 +38,5 @@ export function prepareHumanStrikeStep(
       ],
     }),
     family: "step",
-  });
+  }), step);
 }

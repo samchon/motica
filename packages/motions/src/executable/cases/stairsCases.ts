@@ -81,9 +81,14 @@ export function* stairsCases(
         );
         // The settled standing the climb reads its flight from: the entry's
         // feet set flat, as `standFootprints` gives the template.
+        const footprints: ReturnType<typeof standFootprints> = standFootprints(segment.context);
+        if (!footprints.success) {
+          out.push(FamilyCaseKit.declined(name, footprints));
+          continue;
+        }
         const flight: IAutoMovieMotionHumanClimbStairsFlight.IFlight =
           prepareClimbStairsFlightFlight(who.body)(
-            standFootprints(segment.context).standing,
+            footprints.value.standing,
             params,
             start,
           );
@@ -230,6 +235,7 @@ export function* stairsCases(
           ]),
           performers: [FamilyCaseKit.figure(performance, who.man)],
           boxes: stairsCaseBoxes(flight),
+          ...(footprints.warnings === undefined ? {} : { diagnostics: [...footprints.warnings] }),
           verdicts,
         });
       } catch (error) {

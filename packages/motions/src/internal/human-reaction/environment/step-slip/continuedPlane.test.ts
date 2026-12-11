@@ -4,7 +4,8 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type { IAutoMovieMotionHumanEntryState, IAutoMovieRigidTransform } from "@automovie/interface";
 
 import { continuedPlane } from "./continuedPlane";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../../../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../../../test/motions/requireMotionValue";
+import { readMotionFinding } from "../../../test/motions/readMotionFinding";
 
 // A 20° incline about the x axis, its origin on the floor.
 const incline: IAutoMovieRigidTransform = {
@@ -22,18 +23,9 @@ function entry(overrides: object = {}): IAutoMovieMotionHumanEntryState {
     ...overrides,
   } as unknown as IAutoMovieMotionHumanEntryState;
 }
-function refused(run: () => unknown): HumanMotionAbort {
-  try {
-    run();
-  } catch (error) {
-    if (isHumanMotionAbort(error)) return error;
-    throw error;
-  }
-  assert.fail("expected a refusal");
-}
 
 test("continues the outgoing plane both soles bear on", () => {
-  assert.equal(continuedPlane(entry(), incline, 1), incline);
+  assert.equal(requireMotionValue(continuedPlane(entry(), incline, 1)), incline);
 });
 
 test("admits a requested frame elsewhere on the same plane", () => {
@@ -41,13 +33,13 @@ test("admits a requested frame elsewhere on the same plane", () => {
     position: AutoMovieEngineQuaternion.rotateVector(incline.rotation, { x: 0.4, y: 0, z: 1.5 }),
     rotation: incline.rotation,
   };
-  assert.equal(continuedPlane(entry(), along, 1), incline);
+  assert.equal(requireMotionValue(continuedPlane(entry(), along, 1)), incline);
 });
 
 test("refuses an entry with no predecessor, then one not adjacent to it", () => {
-  assert.equal(refused(() => continuedPlane(entry({ from: undefined }), incline, 1)).axis, "slip");
-  assert.equal(refused(() => continuedPlane(entry({ time: 2.5 }), incline, 1)).axis, "end");
-  assert.equal(refused(() => continuedPlane(entry(), incline, 1.5e-3)).axis, "end");
+  assert.equal(readMotionFinding(continuedPlane(entry({ from: undefined }), incline, 1)).axis, "slip");
+  assert.equal(readMotionFinding(continuedPlane(entry({ time: 2.5 }), incline, 1)).axis, "end");
+  assert.equal(readMotionFinding(continuedPlane(entry(), incline, 1.5e-3)).axis, "end");
 });
 
 test("refuses soles that do not both bear on a framed ground", () => {
@@ -56,7 +48,7 @@ test("refuses soles that do not both bear on a framed ground", () => {
     [sole("leftFoot", incline), sole("rightFoot", incline, "touch")],
     [sole("leftFoot", incline), sole("rightFoot", undefined)],
   ])
-    assert.equal(refused(() => continuedPlane(entry({ supports }), incline, 1)).axis, "slip");
+    assert.equal(readMotionFinding(continuedPlane(entry({ supports }), incline, 1)).axis, "slip");
 });
 
 test("refuses a tilted or offset plane beyond the film's refinement", () => {
@@ -65,10 +57,10 @@ test("refuses a tilted or offset plane beyond the film's refinement", () => {
     rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(30),
   };
   const lifted: IAutoMovieRigidTransform = { position: { x: 0, y: 0.05, z: 0 }, rotation: incline.rotation };
-  assert.equal(refused(() => continuedPlane(entry(), tilted, 1)).axis, "ground");
-  assert.equal(refused(() => continuedPlane(entry(), lifted, 1)).axis, "ground");
+  assert.equal(readMotionFinding(continuedPlane(entry(), tilted, 1)).axis, "ground");
+  assert.equal(readMotionFinding(continuedPlane(entry(), lifted, 1)).axis, "ground");
   assert.equal(
-    refused(() => continuedPlane(entry({ supports: [sole("leftFoot", incline), sole("rightFoot", tilted)] }), incline, 1)).axis,
+    readMotionFinding(continuedPlane(entry({ supports: [sole("leftFoot", incline), sole("rightFoot", tilted)] }), incline, 1)).axis,
     "ground",
   );
 });

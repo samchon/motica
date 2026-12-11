@@ -2,7 +2,6 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanGuard,
   IAutoMovieMotionHumanStep,
   IAutoMovieVector3,
@@ -45,15 +44,12 @@ export namespace AutoMovieMotionHumanGuard {
    * without travel, the lead foot pivots unless the phrase changes its lead.
    *
    * @param context The occurrence and the authored steps.
-   * @returns The phrase's phases, entry base and prepared parts.
-   * @throws {Error} `parameter` for a nonpositive or
-   *   fractional step count, a turn outside ±90 degrees per step, or a length
-   *   that opens the stance past the legs' longest step. A zero length needs a
-   *   turn or a lead change.
+   * @returns The entry, clock and prepared parts. A failed guard retains
+   *   the admitted step. A rejected step has no phrase.
    */
   export function prepareStep(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStep.IParams>,
-  ): IAutoMovieMotionHumanAuthoring.IPrepare {
+  ): ReturnType<typeof prepareHumanGuardStep> {
     return prepareHumanGuardStep(context);
   }
 

@@ -116,16 +116,14 @@ export function prepareHumanStrikeKnee(
     context,
     { phases },
   );
-  const body: readonly IAutoMovieMotionHumanPreparedPart[] = steps
-    ? [
-        AutoMovieMotionHumanStep.shuffle(context, {
-          phases,
-          travel,
-          start: "start",
-          end: "drive",
-        }),
-      ]
-    : [];
+  const step: ReturnType<typeof AutoMovieMotionHumanStep.shuffle> | undefined = steps
+    ? AutoMovieMotionHumanStep.shuffle(context, {
+        phases, travel, start: "start", end: "drive",
+      })
+    : undefined;
+  if (step?.success === false)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [step] });
+  const body: readonly IAutoMovieMotionHumanPreparedPart[] = step === undefined ? [] : [step.value];
   // The step closes at most a stance length; the hips drive in over the lead
   // foot by what the knee still lacks at the contact on the stepped body,
   // and the contact's tolerance, as the trunk leans back from the target.
@@ -155,7 +153,7 @@ export function prepareHumanStrikeKnee(
       fall: AutoMovieMotionHumanPhases.span(phases, "impact", "end"),
     },
   );
-  if (!lean.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [...body, lean] });
+  if (!lean.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [...(step === undefined ? [] : [step]), lean] });
   const over: IAutoMovieMotionHumanActionContext =
     AutoMovieMotionHumanAuthoring.over(context, [base, ...body, lean.value]);
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
@@ -170,7 +168,7 @@ export function prepareHumanStrikeKnee(
     phases: { ...phases, uses: [kick.use, ...(phases.uses ?? [])] },
     base,
     parts: [
-      ...body,
+      ...(step === undefined ? [] : [step]),
       lean,
       AutoMovieMotionHumanWeapon.strike(over, {
         phases,

@@ -8,7 +8,6 @@ import type {
   IAutoMovieMotionHumanKnee,
   IAutoMovieMotionHumanLexiconBladeParams,
   IAutoMovieMotionHumanLexiconStrikeParams,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPunch,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
@@ -135,12 +134,12 @@ export namespace AutoMovieMotionHumanStrike {
    *
    * @param context The occurrence, with the direction and optional length,
    *   count, turn, lead change and guard style.
-   * @returns The prepared motion and its cuts to other guard actions.
+   * @returns The motion and its cuts, or the finding with any admitted step.
    * @mechanics delegated
    */
   export function step(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStep.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanStrikeStep> {
     return prepareHumanStrikeStep(context);
   }
 

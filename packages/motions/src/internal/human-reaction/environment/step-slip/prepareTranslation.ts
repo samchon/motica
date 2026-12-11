@@ -4,11 +4,12 @@ import {
   AutoMovieEnginePhysicalProp,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { ZERO } from "../../../reference-frames/ZERO";
 import type { ISlideTranslation } from "./ISlideTranslation";
-import { planeRefusal } from "./planeRefusal";
+import { readSlipKernel } from "./readSlipKernel";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import { prepareParabolas } from "./prepareParabolas";
 import { prepareTransverseCurve } from "./prepareTransverseCurve";
 import { velocityRefusal } from "./velocityRefusal";
@@ -20,28 +21,26 @@ export function prepareTranslation(
   friction: number,
   root: IAutoMovieVector3,
   entered: IAutoMovieVector3 | undefined,
-): ISlideTranslation {
+  offset: number,
+): IAutoMovieResult<ISlideTranslation, IAutoMovieMotionError, null> {
   if (entered === undefined) {
-    const slide: ReturnType<typeof AutoMovieEngineMotionFoothold.prepareSlide> =
+    const slide: IAutoMovieResult<(t: number) => IAutoMovieVector3, IAutoMovieMotionError, null> = readSlipKernel(
       AutoMovieEngineMotionFoothold.prepareSlide({
         foothold,
         duration,
         friction,
         velocity: ZERO,
-      });
-    if (!slide.success) {
-      const finding = slide.errors[0]!;
-      throw planeRefusal(finding.fix, finding.value);
-    }
-    return prepareParabolas(
+      }), offset, root);
+    if (!slide.success) return slide;
+    return { ...slide, value: prepareParabolas(
       root,
       duration,
       ZERO,
       AutoMovieEngineVector3.subtract(slide.value(duration), foothold.position),
-    );
+    ) };
   }
 
-  const { normal } = foothold;
+  const { normal }: AutoMovieEngineMotionFoothold.IFoothold = foothold;
   const sine: number = Math.hypot(normal.x, normal.z);
   const tangent: IAutoMovieVector3 = { x: 0, y: -sine, z: normal.y };
   const downhill: IAutoMovieVector3 = {
@@ -65,9 +64,9 @@ export function prepareTranslation(
     : AutoMovieEngineVector3.dot(entered, across);
   const normalDrift: number = Math.abs(AutoMovieEngineVector3.dot(entered, normal)) * duration;
   if (normalDrift > refinement)
-    throw velocityRefusal(entered, `the entry's normal velocity would leave the plane by ${normalDrift.toFixed(3)} m`);
+    return velocityRefusal(entered, `the entry's normal velocity would leave the plane by ${normalDrift.toFixed(3)} m`, offset, root);
   if (Math.hypot(gradeRate, acrossRate) * duration <= refinement)
-    throw velocityRefusal(entered, "the displayed entry needs a resolvable tangential speed");
+    return velocityRefusal(entered, "the displayed entry needs a resolvable tangential speed", offset, root);
 
   function world(x: number, z: number): IAutoMovieVector3 {
     return AutoMovieEngineVector3.addScaled(
@@ -79,7 +78,7 @@ export function prepareTranslation(
 
   // Use a slope frame so a negligible transverse component takes the Engine's
   // exact straight branch regardless of the world's bearing orientation.
-  const slide: ReturnType<typeof AutoMovieEnginePhysicalProp.slide> =
+  const slide: IAutoMovieResult<AutoMovieEnginePhysicalProp.ISlidePlan, IAutoMovieMotionError, null> = readSlipKernel(
     AutoMovieEnginePhysicalProp.slide({
       from: { position: ZERO, rotation: foothold.rotation },
       surface: {
@@ -95,18 +94,19 @@ export function prepareTranslation(
       },
       start: 0,
       end: duration,
-    });
-  if (!slide.success) {
-    const finding = slide.errors[0]!;
-    throw planeRefusal(finding.fix, finding.value);
-  }
+    }), offset, root);
+  if (!slide.success) return slide;
   const plan: AutoMovieEnginePhysicalProp.ISlidePlan = slide.value;
   if (plan.rest < Infinity)
-    throw velocityRefusal(entered, "the Engine's slide comes to permanent rest on this plane");
-  if (plan.interval !== undefined)
-    return { position: prepareTransverseCurve(plan.interval, root, duration, entered, tangent, world) };
+    return withContactWarnings(velocityRefusal(entered, "the Engine's slide comes to permanent rest on this plane", offset + plan.rest, root), slide);
+  if (plan.interval !== undefined) {
+    const curve: ReturnType<typeof prepareTransverseCurve> = withContactWarnings(
+      prepareTransverseCurve(plan.interval, root, duration, entered, tangent, world, offset), slide,
+    );
+    return curve.success ? { ...curve, value: { position: curve.value } } : curve;
+  }
   const delta: IAutoMovieVector3 = displacement(duration);
-  return prepareParabolas(
+  return { ...slide, value: prepareParabolas(
     root,
     duration,
     world(acrossRate, gradeRate),
@@ -117,7 +117,7 @@ export function prepareTranslation(
           time: plan.turn,
           delta: plan.turn === duration ? delta : displacement(plan.turn),
         },
-  );
+  ) };
 
   function displacement(time: number): IAutoMovieVector3 {
     const point: IAutoMovieVector3 = plan.at(time).transform.position;

@@ -9,7 +9,7 @@ import { readHumanGuardStance } from "../guard-pose/readHumanGuardStance";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareHumanGuardStep } from "./prepareHumanGuardStep";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /**
  * A guarded step opens the stance by its length before the other foot
@@ -31,13 +31,14 @@ import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbor
 describe("prepareHumanGuardStep", () => {
   test("admits a side step past the stance's width and refuses one that opens the stance past the legs' longest step", async () => {
     const body = await humanFixtureBody("m-average");
-    const step = (length: number) =>
-      prepareHumanGuardStep(
+    function step(length: number): ReturnType<typeof prepareHumanGuardStep> {
+      return prepareHumanGuardStep(
         motionActionContext<IAutoMovieMotionHumanStep.IParams>(body, {
           direction: "right",
           length,
         }),
       );
+    }
     const stance: IAutoMovieMotionHumanGuard.IStance = readHumanGuardStance(
       motionActionContext(body, {}),
     );
@@ -45,11 +46,12 @@ describe("prepareHumanGuardStep", () => {
     const longest: number =
       (degrees(28) + degrees(20)) * body.measure.hipHeight - stance.length;
     assert.ok(stance.length < 0.3 && longest > 0.3, "the dodge is wider than the square stance and within the legs' longest step");
-    assert.equal(step(0.3).parts.length, 3, "the 0.3 m side step plans its step, its guard and its defaults");
-    assert.throws(
-      () => step(longest + 0.01),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) &&
+    assert.equal(requireMotionValue(step(0.3)).parts.length, 3, "the 0.3 m side step plans its step, its guard and its defaults");
+    const declined: ReturnType<typeof prepareHumanGuardStep> = step(longest + 0.01);
+    assert.ok(!declined.success);
+    assert.equal(declined.value, null);
+    const [error]: typeof declined.errors = declined.errors;
+    assert.ok(error !== undefined &&
         error.axis === "length" &&
         error.feasible?.kind === "range" &&
         error.feasible.maximum !== null &&
@@ -77,7 +79,7 @@ describe("prepareHumanGuardStep", () => {
       },
     };
     assert.equal(readHumanGuardStance(lifted).length, 0, "a lone foot stands no length");
-    const planned = prepareHumanGuardStep(lifted);
+    const planned: NonNullable<ReturnType<typeof prepareHumanGuardStep>["value"]> = requireMotionValue(prepareHumanGuardStep(lifted));
     const read = planned.parts
       .flatMap((part) => part.variations)
       .find((use) => use.key === "guard.stance.length");

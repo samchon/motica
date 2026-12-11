@@ -689,7 +689,7 @@ describe("gesture stroke over parts beneath", () => {
           { name: "retract", length: span("retract", "end"), fixed: true },
         ],
       });
-    const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanStep.shuffle(
+    const base: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.shuffle(
       context,
       {
         phases,
@@ -700,7 +700,7 @@ describe("gesture stroke over parts beneath", () => {
         turn: 90,
         pivot: "right",
       },
-    );
+    ));
     const bound: IAutoMovieMotionHumanPreparedPart = requireMotionValue(stroke.bind(phases, [base])).part;
     const written: readonly string[] = bound.tracks.flatMap(
       (track: IAutoMovieMotionHumanPreparedTrack): readonly string[] =>

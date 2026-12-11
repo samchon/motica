@@ -2,21 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAdmission } from "./IAdmission";
 import { admit } from "./admit";
-import { isHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 const DOCK: IAdmission["from"] = { prop: "dock", surface: "deck" };
 const BOAT: IAdmission["to"] = { prop: "boat", surface: "deck" };
 
 /** The refused axis, or undefined when admitted. */
 function refused(params: IAdmission): string | undefined {
-  try {
-    admit(params);
+  const result: ReturnType<typeof admit> = admit(params);
+  if (result.success) {
+    assert.equal(result.value, undefined);
     return undefined;
-  } catch (error: unknown) {
-    assert.ok(isHumanMotionAbort(error));
-    assert.equal(error.kind, "base");
-    return error.axis;
   }
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.kind, "base");
+  return result.errors[0]!.axis;
 }
 
 test("admits a two-step interval of 1.2 to 3 s inclusive between distinct props", () => {
