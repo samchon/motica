@@ -90,11 +90,11 @@ describe("everyday lean on plan", () => {
   ): void {
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(context.body, plan);
-    const props: readonly ((time: number) => IAutoMovieMotionFrameSample)[] =
+    const props: readonly ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] =
       plan.inputs.map(
         (
           input: IAutoMovieMotionHumanPreparedInput,
-        ): ((time: number) => IAutoMovieMotionFrameSample) =>
+        ): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
           AutoMovieMotionHumanFrame.prepareSample(context, input),
       );
     const placements: readonly ISole[] = ["soleLeft", "soleRight"].map(
@@ -110,7 +110,7 @@ describe("everyday lean on plan", () => {
     function sample(time: number): IAutoMovieMotionHumanPosture {
       return read(
         time,
-        props.map((at): IAutoMovieMotionFrameSample => at(time)),
+        props.map((at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(at(time))),
         undefined,
         context.entry.posture,
       );

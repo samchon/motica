@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionFrameSample, IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeCar } from "@automovie/archetypes";
@@ -128,12 +129,12 @@ describe("AutoMovieMotionHumanCar.getIn", () => {
     const context = motionActionContext(body, params, { at: entry(body, params), yaw: 90 });
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, prepared);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
-    const inputs = prepared.inputs.map(({ target }) =>
+    const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = prepared.inputs.map(({ target }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
       AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     );
     const bonesAt = (t: number) =>
       body.poseResolution.resolveMap(
-        display(read(t, inputs.map((input) => input(t)), undefined, context.entry.posture)),
+        display(read(t, inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))), undefined, context.entry.posture)),
       );
     const { seat, through } = params;
     // The seat's frame: forward is +Z turned by the seat's yaw, and its

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionFrameSample, IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 import { AutoMovieArchetypeBar } from "@automovie/archetypes";
 import {
   AutoMovieEngineBoneIndex,
@@ -146,7 +147,7 @@ export namespace vehicleRiderFixture {
     context: IAutoMovieMotionHumanActionContext,
     plan: IAutoMovieMotionHumanPrepared,
   ): (t: number) => IAutoMovieMotionHumanPosture {
-    const inputs = plan.inputs.map(({ target, delay }) =>
+    const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = plan.inputs.map(({ target, delay }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
       AutoMovieMotionHumanFrame.prepareSample(context, {
         target,
         ...(delay === undefined ? {} : { delay }),
@@ -156,7 +157,7 @@ export namespace vehicleRiderFixture {
     return (t: number): IAutoMovieMotionHumanPosture =>
       read(
         t,
-        inputs.map((input) => input(t)),
+        inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
         undefined,
         context.entry.posture,
       );

@@ -10,7 +10,6 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanoidSurfaces,
-  IAutoMovieMotionFrameSample,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
@@ -202,7 +201,7 @@ describe("carrier moving support ride", () => {
       AutoMovieMotionHumanEvaluator.prepareRead(body, ride);
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
       AutoMovieMotionHumanPosture.prepareDisplay(body);
-    const frameAt: (t: number) => IAutoMovieMotionFrameSample =
+    const frameAt: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =
       AutoMovieMotionHumanFrame.prepareSample(context, ride.inputs[0]!);
     const soles: readonly ((pose: IAutoMoviePose) => IAutoMovieVector3)[] = [
       body.surfaces.sockets.soleLeft,
@@ -223,7 +222,7 @@ describe("carrier moving support ride", () => {
     );
     const lastSample: number = 1.5 - 1e-6;
     for (const time of [0, lastSample, 1.15, 0.025, 0.48, 1.15]) {
-      const pose: IAutoMoviePose = display(read(time, [frameAt(time)]));
+      const pose: IAutoMoviePose = display(read(time, [requireMotionValue(frameAt(time))]));
       const world: (point: IAutoMovieVector3) => IAutoMovieVector3 =
         AutoMovieEngineRigidTransform.preparePoint(deck(offset + time));
       assert.ok(soles.every((sole, index) =>

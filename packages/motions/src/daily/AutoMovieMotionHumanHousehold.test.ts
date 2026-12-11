@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionFrameSample, IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import assert from "node:assert/strict";
@@ -193,13 +194,13 @@ describe("daily household plan", () => {
       const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
         AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
       const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] =
-        plan.inputs.map(({ target }) =>
+        plan.inputs.map(({ target }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
           AutoMovieMotionHumanFrame.prepareSample(context, { target }),
         );
       return (time: number): IAutoMovieRigidTransform => {
         const shown: IAutoMovieMotionHumanPosture = read(
           time,
-          inputs.map((input) => input(time)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(time))),
           undefined,
           posture,
         );
@@ -310,7 +311,7 @@ describe("daily household plan", () => {
     const readInhaler: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, inhaler);
     const inhalerInputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] =
-      inhaler.inputs.map(({ target }) =>
+      inhaler.inputs.map(({ target }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
         AutoMovieMotionHumanFrame.prepareSample(inhalerContext, { target }),
       );
     for (const [time, flexion] of [
@@ -320,7 +321,7 @@ describe("daily household plan", () => {
     ] as const) {
       const shown: IAutoMovieMotionHumanPosture = readInhaler(
         time,
-        inhalerInputs.map((input) => input(time)),
+        inhalerInputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(time))),
         undefined,
         pressing,
       );

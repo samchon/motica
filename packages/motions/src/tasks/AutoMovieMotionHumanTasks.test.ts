@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionFrameSample, IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
@@ -235,7 +236,7 @@ describe("tasks work craft plans", () => {
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(context.body, wrapPlan);
     const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] =
-      wrapPlan.inputs.map(({ target }) =>
+      wrapPlan.inputs.map(({ target }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
         AutoMovieMotionHumanFrame.prepareSample(context, { target }),
       );
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -257,7 +258,7 @@ describe("tasks work craft plans", () => {
       return wristAt(
         read(
           t,
-          inputs.map((input) => input(t)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
           undefined,
           context.entry.posture,
         ),
