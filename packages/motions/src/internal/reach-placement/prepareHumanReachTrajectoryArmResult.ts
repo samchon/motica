@@ -24,6 +24,7 @@ import { onto } from "./prepare-human-reach-trajectory-arm/onto";
 import { prepareArmGoal } from "./prepare-human-reach-trajectory-arm/prepareArmGoal";
 import { prepareHint } from "./prepare-human-reach-trajectory-arm/prepareHint";
 import { prepareFoldHumanReach } from "./prepareFoldHumanReach";
+import { prepareHumanReachGoalSample } from "./prepareHumanReachGoalSample";
 import { prepareHumanReachEffectorFrame } from "./prepareHumanReachEffectorFrame";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -87,11 +88,12 @@ export function prepareHumanReachTrajectoryArmResult(
     const offset: Readonly<IAutoMovieVector3> = Object.freeze({
       ...rest.point,
     });
-    const read: HumanReachTrajectoryRead = (
+    const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, hint, (
       posture: IAutoMovieMotionHumanPosture,
       t: number,
-    ): IAutoMovieHumanLimbGoal => {
-      const at: IAutoMovieRigidTransform = frame(posture, t);
+      at: IAutoMovieRigidTransform,
+      bend: IAutoMovieVector3,
+      ): IAutoMovieHumanLimbGoal => {
       const rotation: IAutoMovieQuaternion = align({
         normal: AutoMovieEngineQuaternion.rotateVector(at.rotation, UP),
         forward: AutoMovieEngineQuaternion.rotateVector(at.rotation, FORWARD),
@@ -101,10 +103,10 @@ export function prepareHumanReachTrajectoryArmResult(
         shape: props.shape,
         point: at.position,
         rotation,
-        bend: hint(posture, t),
+        bend,
         offset,
       });
-    };
+    });
     return { success: true, value: read };
   }
   if (effector.type === "held" || effector.type === "worn") {
@@ -133,11 +135,12 @@ export function prepareHumanReachTrajectoryArmResult(
       context,
       props,
     );
-    const read: HumanReachTrajectoryRead = (
+    const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, hint, (
       posture: IAutoMovieMotionHumanPosture,
       t: number,
-    ): IAutoMovieHumanLimbGoal => {
-      const at: IAutoMovieRigidTransform = frame(posture, t);
+      at: IAutoMovieRigidTransform,
+      bend: IAutoMovieVector3,
+      ): IAutoMovieHumanLimbGoal => {
       // The hand's world turn that lays the held point's frame on the
       // effector frame: the frame less the point's turn in the hand.
       const whole: IAutoMovieQuaternion = AutoMovieEngineQuaternion.normalize(
@@ -164,10 +167,10 @@ export function prepareHumanReachTrajectoryArmResult(
         shape: props.shape,
         point: at.position,
         rotation,
-        bend: hint(posture, t),
+        bend,
         offset: offset.position,
       });
-    };
+    });
     return { success: true, value: read, ...(warnings.length === 0 ? {} : { warnings }) };
   }
   if (effector.type === "elbow" || effector.type === "forearm") {

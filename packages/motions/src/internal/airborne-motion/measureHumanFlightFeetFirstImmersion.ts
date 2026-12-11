@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineQuaternion,
@@ -39,7 +40,7 @@ export function measureHumanFlightFeetFirstImmersion(
         fix: "use an upward-facing horizontal bearing frame",
       }, context.offset, frame.position);
   }
-  const height = frame === undefined
+  const height: ReturnType<typeof resolveSupportHeight> = frame === undefined
     ? resolveSupportHeight()
     : { success: true as const, value: frame.position.y };
   if (!height.success) return height;
@@ -50,10 +51,10 @@ export function measureHumanFlightFeetFirstImmersion(
       height.value,
       prepareFeetFirstImmersionPath,
     );
-  if (!measured.success) return measured;
+  if (!measured.success) return withContactWarnings(measured, height);
   const { entry } = measured.value;
   const gap: number = entry.point.y - props.water.height;
   if (Math.abs(gap) > AutoMovieEngineFilmTolerance.REFINEMENT)
-    return feetFirstImmersionUnreachable(gap, context.offset + entry.time, entry.point);
-  return measured;
+    return withContactWarnings(feetFirstImmersionUnreachable(gap, context.offset + entry.time, entry.point), height, measured);
+  return withContactWarnings(measured, height);
 }

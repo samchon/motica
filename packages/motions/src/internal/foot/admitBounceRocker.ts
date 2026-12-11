@@ -17,7 +17,7 @@ import type {
 
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import { preparePlacePreparedBone } from "../prepared-track-sampling/preparePlacePreparedBone";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { humanBeneathPosed } from "../reference-frames/humanBeneathPosed";
 import type { IBounceKey } from "./IBounceKey";
 
 /** Confirm the fitted forefoot and heel at each distinct rise key. */
@@ -38,7 +38,7 @@ export function admitBounceRocker(
   const foot: ReturnType<typeof preparePlacePreparedBone> =
     preparePlacePreparedBone(context.body, `${side}Foot`);
   const neutral: IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath({ ...context, beneath: [] })(0);
+    humanBeneathPosed(context.entry.pose, context.entry.posture);
   const zero: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
   const inputs: readonly IAutoMovieMotionFrameSample[] = frame === undefined
     ? []

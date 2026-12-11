@@ -84,6 +84,7 @@ import {
   resolveMeshPhysicalVertices as resolveMeshPhysicalVerticesImplementation,
   weldMeshVertices as weldMeshVerticesImplementation,
 } from "../internal/mesh-topology/physicalMeshPartition";
+import { searchBracketedCrossing } from "../internal/numeric-search/bracketedSearch/searchBracketedCrossing";
 import {
   bracketedBisection as bracketedBisectionImplementation,
   bracketedCrossing as bracketedCrossingImplementation,
@@ -421,6 +422,16 @@ export namespace AutoMovieEngineMath {
     props: IBracketedCrossingProps,
   ): IBracketedCrossingResult {
     return bracketedCrossingImplementation(props);
+  }
+
+  /**
+   * Narrow a threshold crossing as in {@link bracketedCrossing} with a checked
+   * reading. Preserve findings in probe order and stop at the first refusal.
+   */
+  export function checkedCrossing<ErrorT extends IAutoMovieError>(
+    props: ICheckedCrossingProps<ErrorT>,
+  ): IAutoMovieResult<IBracketedCrossingResult, ErrorT, null> {
+    return searchBracketedCrossing(props);
   }
 
   /**
@@ -2077,6 +2088,12 @@ export namespace AutoMovieEngineMath {
 
     /** The least value found, `f(at)`. */
     value: number;
+  }
+
+  /** Threshold search with a checked reading at each probe. */
+  export interface ICheckedCrossingProps<ErrorT extends IAutoMovieError>
+    extends Omit<IBracketedCrossingProps, "f"> {
+    f(x: number): IAutoMovieResult<number, ErrorT, null>;
   }
 
   /** The `props` argument of `bracketedCrossing`. */

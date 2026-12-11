@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
@@ -61,7 +62,7 @@ export function prepareHumanFlightFeetFirstImmersion(
         { highestGap, startHips, rootFromHips, admitStop: admitPatch },
         context.offset,
       );
-    if (!wet.success) return { ...wet, value: dry.value };
+    if (!wet.success) return withContactWarnings({ ...wet, value: dry.value }, dry);
     const warnings = [...(dry.warnings ?? []), ...(wet.warnings ?? [])];
     return {
       success: true,

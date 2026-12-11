@@ -1,12 +1,6 @@
-import type {
-  IAutoMovieHumanLimbGoal,
-  IAutoMovieMotionHumanPosture,
-} from "@automovie/interface";
+import type { IAutoMovieHumanLimbGoal } from "@automovie/interface";
 
-/**
- * A limb goal read at a second on the posture so far there.
- */
-export type HumanReachTrajectoryRead = (
-  posture: IAutoMovieMotionHumanPosture,
-  t: number,
-) => IAutoMovieHumanLimbGoal;
+import type { IHumanReachSample } from "./IHumanReachSample";
+
+/** A limb goal on the posture carried at an action second. */
+export type HumanReachTrajectoryRead = IHumanReachSample<IAutoMovieHumanLimbGoal>;

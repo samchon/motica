@@ -41,7 +41,8 @@ import {
 } from "../hand-placement/preparePlaceHumanHandSurface";
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import { SIDES as HUMAN_HAND_SIDES } from "../reference-frames/SIDES";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
 import { keyHumanLimbPoint } from "./keyHumanLimbPoint";
@@ -55,7 +56,6 @@ import { prepareFitHumanLimbKey } from "./prepareFitHumanLimbKey";
 import { prepareHumanCurve } from "./prepareHumanCurve";
 import { prepareHumanJointTrack } from "./prepareHumanJointTrack";
 import { radiansHumanCurve } from "./radiansHumanCurve";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import type { FittedHumanLimbKey } from "./prepare-fit-human-limb-key/FittedHumanLimbKey";
@@ -101,8 +101,8 @@ export function prepareHumanReachMeet<Instant extends string>(
   }
   const retract: boolean = release < phases.end;
   const trackEnd: number = retract ? phases.end : Infinity;
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
   const readBones: ReturnType<typeof preparePoseBones> = preparePoseBones(
@@ -132,32 +132,33 @@ export function prepareHumanReachMeet<Instant extends string>(
     keys: weights,
   });
   const poses: Map<IAutoMovieMotionHumanPosture, IMeetPose> = new Map();
-  const keys: readonly IMeetKey[] = weights.map(({ time, value }): IMeetKey => {
-    const posture: IAutoMovieMotionHumanPosture = beneath(time);
+  const keys: IMeetKey[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const { time, value } of weights) {
+    const observed: ReturnType<typeof beneath> = beneath(time);
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    warnings.push(...(observed.warnings ?? []));
+    const posture: IAutoMovieMotionHumanPosture = observed.value;
     let base: IMeetPose | undefined = poses.get(posture);
     if (base === undefined) {
       const pose: IAutoMoviePose = assemble(posture).pose;
       base = { posture, pose, bones: readBones(pose) };
       poses.set(posture, base);
     }
-    return { ...base, time, resting: value === 0 };
-  });
+    keys.push({ ...base, time, resting: value === 0 });
+  }
   const arrival: IMeetKey = keys[ready === 0 ? 0 : 1]!;
-  const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = readHumanValidation(
-    context,
-    (): IAutoMovieRigidTransform => prepareHumanFrame(context, props.site)(
+  const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = prepareHumanFrame(context, props.site)(
       (): IAutoMovieMotionHumanPosture => arrival.posture,
-    ).at(ready),
-    ready,
-  );
-  if (!placed.success) return placed;
+    ).at(ready);
+  if (!placed.success) return withContactWarnings(placed, { warnings });
   const site: IAutoMovieRigidTransform = placed.value;
   const touch: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "contact.touch" });
   const shape: IAutoMovieMotionHumanHand.Shape =
     contact === "fingertips" ? "point" : "flat";
   const tracks: IAutoMovieMotionHumanPreparedTrack[] = [];
-  const warnings: IAutoMovieMotionError[] = [...(placed.warnings ?? [])];
+  warnings.push(...(placed.warnings ?? []));
   for (const side of HUMAN_HAND_SIDES) {
     const fingers: ReturnType<typeof HumanHandShape> = HumanHandShape(
       side,

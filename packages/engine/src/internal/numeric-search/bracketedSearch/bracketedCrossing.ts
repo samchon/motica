@@ -1,5 +1,7 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieEngineMath } from "../../../math/AutoMovieEngineMath";
-import { foldRootSearch } from "./foldRootSearch";
+import { searchBracketedCrossing } from "./searchBracketedCrossing";
 
 /**
  * Close a bracket onto where a continuous reading crosses its threshold.
@@ -13,50 +15,10 @@ import { foldRootSearch } from "./foldRootSearch";
 export function bracketedCrossing(
   props: AutoMovieEngineMath.IBracketedCrossingProps,
 ): AutoMovieEngineMath.IBracketedCrossingResult {
-  const first: number = props.known?.low ?? props.f(props.low);
-  const last: number = props.known?.high ?? props.f(props.high);
-  // The bracket after a reading `value` at `x` inside it.
-  function narrowed(
-    bracket: AutoMovieEngineMath.IBracketedCrossingResult,
-    x: number,
-    value: number,
-  ): AutoMovieEngineMath.IBracketedCrossingResult {
-    if (x <= bracket.low || x >= bracket.high) return bracket;
-    return props.past(value)
-      ? { low: bracket.low, high: x }
-      : { low: x, high: bracket.high };
-  }
-  const whole: AutoMovieEngineMath.IBracketedCrossingResult = {
-    low: props.low,
-    high: props.high,
-  };
-  let { low, high }: AutoMovieEngineMath.IBracketedCrossingResult =
-    first !== 0 &&
-    last !== 0 &&
-    first > 0 !== last > 0 &&
-    props.tolerance > 0
-      ? foldRootSearch<AutoMovieEngineMath.IBracketedCrossingResult>(
-          (
-            x: number,
-            bracket: AutoMovieEngineMath.IBracketedCrossingResult,
-          ): readonly [number, AutoMovieEngineMath.IBracketedCrossingResult] => {
-            if (x === props.low) return [first, bracket];
-            if (x === props.high) return [last, bracket];
-            const value: number = props.f(x);
-            return [value, narrowed(bracket, x, value)];
-          },
-          whole,
-          props.low,
-          props.high,
-          props.tolerance,
-          64,
-        ).carried
-      : whole;
-  while (high - low > props.tolerance) {
-    const mid: number = (low + high) / 2;
-    if (mid <= low || mid >= high) break;
-    if (props.past(props.f(mid))) high = mid;
-    else low = mid;
-  }
-  return { low, high };
+  const result: ReturnType<typeof searchBracketedCrossing<never>> = searchBracketedCrossing<never>({
+    ...props,
+    f: (x: number): IAutoMovieResult.ISuccess<number, never> => ({ success: true, value: props.f(x) }),
+  });
+  if (!result.success) throw new Error("A total crossing function cannot refuse a sample.");
+  return result.value;
 }

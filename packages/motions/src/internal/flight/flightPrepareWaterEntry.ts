@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -47,7 +48,7 @@ export function flightPrepareWaterEntry(
     height <= water ||
     Math.abs(ankleHeight - height) > AutoMovieEngineFilmTolerance.SITE
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "base",
       axis: "base",
       value: entry.base.kind,
@@ -55,31 +56,31 @@ export function flightPrepareWaterEntry(
       reason:
         "a dive leaves a level support above water from two planted feet",
       fix: "stage both feet on the declared launch support above water",
-    }, entry.time, entry.posture.root);
+    }, entry.time, entry.posture.root), surface);
   const gravity: number = props.gravity ?? AutoMovieEngineGravity.STANDARD;
   const downward = admitHumanNumericRange("gravity", gravity, {
     kind: "range", minimum: 0, maximum: null, unit: "m/s²", open: "minimum",
   });
-  if (!downward.success) return downward;
+  if (!downward.success) return withContactWarnings(downward, surface);
   if (release < 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "release",
       value: release,
       reason: "the feet cannot leave before the action starts",
       fix: "give a release at or after zero seconds",
-    });
+    }), surface);
   if (
     Object.values(takeoff.limbs).some((goal) => goal !== undefined) ||
     Object.values(shape.limbs).some((goal) => goal !== undefined)
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "shape",
       value: "limb goal",
       reason: "the ballistic keys move with the hips after the feet leave",
       fix: "key the release and entry limbs with direct joint angles",
-    });
+    }), surface);
 
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
@@ -120,20 +121,20 @@ export function flightPrepareWaterEntry(
       markers[AutoMovieEngineBoneIndex.rightFoot]!.worldPosition.y,
     )
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "shape",
       value: hand,
       reason:
         "both wrists leave dry and a wrist must lead the head and feet into water",
       fix: "key a dry takeoff and a hands-first entry posture",
-    });
+    }), surface);
   const drop: number = launchHips.y + (wrist.y - shapeHips.y) - water;
   const apex = admitHumanNumericRange(
     "launch apex above entry plane", drop + (velocity.y * velocity.y) / (2 * gravity),
     { kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum" },
   );
-  if (!apex.success) return apex;
+  if (!apex.success) return withContactWarnings(apex, surface);
   const speed: number = Math.sqrt(2 * gravity * apex.value);
   const duration = admitHumanNumericRange(
     "water entry after release",
@@ -142,7 +143,7 @@ export function flightPrepareWaterEntry(
       : (velocity.y + speed) / gravity,
     { kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum" },
   );
-  if (!duration.success) return duration;
+  if (!duration.success) return withContactWarnings(duration, surface);
   const time: number = release + duration.value;
   const displacement: (time: number) => IAutoMovieVector3 =
     prepareDisplacement(release, velocity, gravity);

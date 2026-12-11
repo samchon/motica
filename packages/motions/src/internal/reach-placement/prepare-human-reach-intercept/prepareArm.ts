@@ -1,6 +1,8 @@
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionGoal,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
@@ -30,7 +32,7 @@ export function prepareArm(
   side: AutoMovieHumanSide,
   flight: IFlight,
   margin: IAutoMovieMotionGoal.IMargin,
-  posture: (t: number) => IAutoMovieMotionHumanPosture | undefined,
+  posture: (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPosture | undefined, IAutoMovieMotionError, null>,
 ): IArm {
   const half: number = flight.width / 2;
   const limb: IAutoMovieMotionHumanReach.Limb =
@@ -51,7 +53,9 @@ export function prepareArm(
     side,
     read: (t: number): ReturnType<IArm["read"]> => {
       const point: IAutoMovieVector3 = flight.point(t);
-      const carried: IAutoMovieMotionHumanPosture | undefined = posture(t);
+      const observed: ReturnType<typeof posture> = posture(t);
+      if (!observed.success) return observed;
+      const carried: IAutoMovieMotionHumanPosture | undefined = observed.value;
       const judged: ReturnType<typeof measure> = measure(
         carried === undefined
           ? point
@@ -62,7 +66,7 @@ export function prepareArm(
               })(point),
             ),
       );
-      if (!judged.success) return judged;
+      if (!judged.success) return withContactWarnings(judged, observed);
       const measured: IAutoMovieMotionHumanReach.IMeasured = judged.value;
       const slack: number =
         carried === undefined
@@ -74,7 +78,7 @@ export function prepareArm(
           distance: travel,
           target: flight.width,
         });
-      if (!timing.success) return withContactWarnings(timing, judged);
+      if (!timing.success) return withContactWarnings(timing, observed, judged);
       const accurate: IAutoMovieMotionHumanVariation.IAccurate = timing.value;
       const reading: IReading = {
         slack: slack + half,
@@ -82,7 +86,7 @@ export function prepareArm(
         needed: accurate.duration,
         uses: accurate.uses,
       };
-      return withContactWarnings({ ...timing, value: reading }, judged);
+      return withContactWarnings({ ...timing, value: reading }, observed, judged);
     },
   };
 }

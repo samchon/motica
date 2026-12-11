@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedInput,
   IAutoMovieRigidTransform,
@@ -21,7 +23,7 @@ export function prepareRidden(
   context: IAutoMovieMotionHumanActionContext,
   input: IAutoMovieMotionHumanPreparedInput,
 ): {
-  frame: (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieRigidTransform;
+  frame: (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
   local: (goal: IHumanLimbKey["goal"], frame: IAutoMovieRigidTransform) => IHumanLimbKey["goal"];
 } {
   function local(
@@ -41,12 +43,12 @@ export function prepareRidden(
     };
   }
   if (input.target.type === "site") {
-    const at: (t: number) => IAutoMovieRigidTransform =
-      prepareHumanFrame(context, input.target)().pose;
-    return { frame: (_posture, time) => at(time), local };
+    const at: ReturnType<ReturnType<typeof prepareHumanFrame>>["at"] =
+      prepareHumanFrame(context, input.target)().at;
+    return { frame: (_posture: IAutoMovieMotionHumanPosture, time: number): ReturnType<typeof at> => at(time), local };
   }
   const prepared: ReturnType<typeof prepareHumanFrame> =
     prepareHumanFrame(context, input.target);
-  return { frame: (posture: IAutoMovieMotionHumanPosture, time: number): IAutoMovieRigidTransform =>
-    prepared((): IAutoMovieMotionHumanPosture => posture).pose(time), local };
+  return { frame: (posture: IAutoMovieMotionHumanPosture, time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =>
+    prepared((): IAutoMovieMotionHumanPosture => posture).at(time), local };
 }

@@ -24,7 +24,7 @@ import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { humanReachTrajectoryOwn } from "./humanReachTrajectoryOwn";
 import { BODY_ROLLS } from "./prepare-human-grip-body-goal/BODY_ROLLS";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -72,9 +72,9 @@ export function prepareHumanGripBodyGoal<Instant extends string>(
     props.beneath === undefined
       ? context
       : { ...context, beneath: [...(context.beneath ?? []), props.beneath] };
-  const posture: IAutoMovieMotionHumanPosture = prepareHumanBeneath(beneath)(
-    time,
-  );
+  const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> = prepareHumanBeneathObservation(beneath)(time);
+  if (!observed.success) return observed;
+  const posture: IAutoMovieMotionHumanPosture = observed.value;
   const pose: IAutoMoviePose = beneath.beneath?.length
     ? prepareAssembleHumanPosture(body)(posture).pose
     : entry.pose;
@@ -86,7 +86,7 @@ export function prepareHumanGripBodyGoal<Instant extends string>(
   const normalLimit: number = Math.cos(
     (AutoMovieEngineFilmTolerance.SITE_ATTITUDE * Math.PI) / 180,
   );
-  const warnings: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(observed.warnings ?? [])];
   for (const turn of BODY_ROLLS) {
     const goal: IAutoMovieMotionHumanEffectorGoal =
       turn === 0

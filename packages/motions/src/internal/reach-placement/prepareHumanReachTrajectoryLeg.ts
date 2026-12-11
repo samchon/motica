@@ -28,6 +28,7 @@ import { prepareKnee } from "./prepare-human-reach-trajectory-leg/prepareKnee";
 import { soleSocket } from "./prepare-human-reach-trajectory-leg/soleSocket";
 import { prepareFoldHumanReach } from "./prepareFoldHumanReach";
 import { prepareFreeHumanReach } from "./prepareFreeHumanReach";
+import { prepareHumanReachGoalSample } from "./prepareHumanReachGoalSample";
 import { prepareHumanReachEffectorFrame } from "./prepareHumanReachEffectorFrame";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -106,11 +107,12 @@ export function prepareHumanReachTrajectoryLeg(
   const frame: ReturnType<typeof prepareHumanReachEffectorFrame> =
     prepareHumanReachEffectorFrame(context, props);
   const free = prepareFreeHumanReach(context, props);
-  const read: HumanReachTrajectoryRead = (
+  const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, knee, (
     posture: IAutoMovieMotionHumanPosture,
     t: number,
-  ): IAutoMovieHumanLimbGoal => {
-    const at: IAutoMovieRigidTransform = frame(posture, t);
+    at: IAutoMovieRigidTransform,
+    bend: IAutoMovieVector3,
+    ): IAutoMovieHumanLimbGoal => {
     const rotation: IAutoMovieQuaternion = align({
       normal: AutoMovieEngineQuaternion.rotateVector(at.rotation, UP),
       forward: AutoMovieEngineQuaternion.rotateVector(at.rotation, FORWARD),
@@ -121,10 +123,10 @@ export function prepareHumanReachTrajectoryLeg(
         AutoMovieEngineQuaternion.rotateVector(rotation, contact),
       ),
       rotation,
-      bend: knee(posture, t),
+      bend,
       contact,
       ...free(t, at.position, rotation),
     };
-  };
+  });
   return { success: true, value: read };
 }

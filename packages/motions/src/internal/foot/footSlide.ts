@@ -30,7 +30,7 @@ import { humanValidationFailure } from "../human-refusal-diagnostics/humanValida
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IFootCommandFrame } from "./IFootCommandFrame";
 import { fitFootCommand } from "./fitFootCommand";
 import { footCommandContact } from "./footCommandContact";
@@ -70,9 +70,11 @@ export function footSlide<Instant extends string>(
   const inverse: IAutoMovieQuaternion | undefined = opening === undefined
     ? undefined
     : AutoMovieEngineQuaternion.inverse(opening.rotation);
-  const beneath: ((t: number) => IAutoMovieMotionHumanPosture) | undefined =
-    context.beneath?.length ? prepareHumanBeneath(context) : undefined;
-  const posture: IAutoMovieMotionHumanPosture = beneath?.(start) ?? context.entry.posture;
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> | undefined =
+    context.beneath?.length ? prepareHumanBeneathObservation(context) : undefined;
+  const entered: ReturnType<NonNullable<typeof beneath>> | undefined = beneath?.(start);
+  if (entered?.success === false) return withContactWarnings(entered, bound);
+  const posture: IAutoMovieMotionHumanPosture = entered?.value ?? context.entry.posture;
   const assemble = beneath === undefined
     ? undefined
     : prepareAssembleHumanPosture(context.body);
@@ -91,13 +93,13 @@ export function footSlide<Instant extends string>(
       displayed.worldPosition.y +
       AutoMovieEngineQuaternion.rotateVector(displayed.worldRotation, offset).y;
     if (Math.abs(height - elevation) > AutoMovieEngineFilmTolerance.RIGID)
-      return humanValidationFailure(context, [{
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "base",
         axis: "side",
         value: side,
         reason: `the ${side} ${bearing} is ${(height - elevation).toFixed(3)} m from its support plane`,
         fix: "start with the selected sole part on the support",
-      }], start, displayed.worldPosition);
+      }], start, displayed.worldPosition), bound, entered);
   }
   const bend: IAutoMovieVector3 =
     bones[AutoMovieEngineBoneIndex[`${side}LowerLeg`]]!.worldPosition;
@@ -115,7 +117,7 @@ export function footSlide<Instant extends string>(
       value: along.y,
       reason: "the travel has a component normal to the support",
       fix: "give a travel vector along the support plane",
-    }], start, displayed.worldPosition), bound);
+    }], start, displayed.worldPosition), bound, entered);
   const local: ((point: IAutoMovieVector3) => IAutoMovieVector3) | undefined =
     opening === undefined
       ? undefined
@@ -135,12 +137,14 @@ export function footSlide<Instant extends string>(
   };
   const closed: IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> =
     frame.at?.(end) ?? { success: true, value: undefined };
-  if (!closed.success) return withContactWarnings(closed, bound);
+  if (!closed.success) return withContactWarnings(closed, bound, entered);
   const closing: IAutoMovieRigidTransform | undefined = closed.value;
+  const exited: ReturnType<NonNullable<typeof beneath>> | undefined = beneath?.(end);
+  if (exited?.success === false) return withContactWarnings(exited, bound, entered, closed);
   const last: IAutoMoviePose =
-    assemble === undefined || beneath === undefined
+    assemble === undefined || exited === undefined
       ? first
-      : assemble(beneath(end)).pose;
+      : assemble(exited.value).pose;
   const fitted: ReturnType<typeof fitFootCommand> = fitFootCommand(
     context,
     side,
@@ -166,7 +170,7 @@ export function footSlide<Instant extends string>(
     frame.input,
     AutoMovieEngineVector3.length(along),
   );
-  if (!fitted.success) return withContactWarnings(fitted, bound, closed);
+  if (!fitted.success) return withContactWarnings(fitted, bound, entered, closed, exited);
   const track: IAutoMovieMotionHumanPreparedLimb = fitted.value;
   const point: IAutoMovieMotionHumanContactWindow.Socket =
     bearing === "sole" ? { type: "point", point: offset } : bearing;
@@ -194,5 +198,5 @@ export function footSlide<Instant extends string>(
       ),
     ],
   });
-  return withContactWarnings({ ...fitted, value }, bound, closed);
+  return withContactWarnings({ ...fitted, value }, bound, entered, closed, exited);
 }

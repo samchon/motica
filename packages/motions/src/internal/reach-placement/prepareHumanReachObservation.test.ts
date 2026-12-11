@@ -15,9 +15,8 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareHumanReachObservation } from "./prepareHumanReachObservation";
 
-type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
-
 test("an observed reach keeps its entry site and finding while the live site travels", async (): Promise<void> => {
+  type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
   const offset: number = 3;
   const entrance: IAutoMovieMotionHumanActionContext = motionActionContext(
     await humanFixtureBody("m-average"), {}, { offset },

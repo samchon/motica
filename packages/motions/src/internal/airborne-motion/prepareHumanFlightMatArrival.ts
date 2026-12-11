@@ -30,7 +30,8 @@ import { prepareHumanMaterialContact } from "../material-contact/site/prepareHum
 import { prepareHumanMaterialContactArrival } from "../material-contact/timing/prepareHumanMaterialContactArrival";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { FLIGHT_MAT_AXES } from "./FLIGHT_MAT_AXES";
 import { FLIGHT_MAT_LAND_BONES } from "./FLIGHT_MAT_LAND_BONES";
@@ -71,7 +72,9 @@ export function prepareHumanFlightMatArrival(
   const site: ReturnType<ReturnType<typeof prepareHumanMaterialContact>> =
     prepareHumanMaterialContact(reader, mat.site)(offset + start);
   if (site === undefined) return flightMatArrivalRefusal("mat", mat.site, "the mat site must provide a finite material outline", offset + start);
-  const face: IAutoMovieRigidTransform = site.opening().frame;
+  const opening: ReturnType<typeof site.opening> = site.opening();
+  if (!opening.success) return { ...opening, value: null };
+  const face: IAutoMovieRigidTransform = opening.value.frame;
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     face.rotation,
     HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -79,26 +82,35 @@ export function prepareHumanFlightMatArrival(
   const upward = admitHumanNumericRange("mat normal.y", normal.y, {
     kind: "range", minimum: 0, maximum: null, unit: "", open: "minimum",
   });
-  if (!upward.success) return upward;
-  const approach: (t: number) => IAutoMovieMotionHumanPosture = prepareHumanBeneath(
+  if (!upward.success) return withContactWarnings(upward, opening);
+  const approach: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(
     context,
   );
-  const tail = prepareHumanFlightIncoming(
+  const tail: ReturnType<typeof prepareHumanFlightIncoming> = prepareHumanFlightIncoming(
     context,
     through,
   );
-  if (!tail.success) return tail;
-  const last = tail.value.posture;
-  const exterior: ReturnType<typeof prepareHumanMaterialContactPosture> = prepareHumanMaterialContactPosture(
+  if (!tail.success) return withContactWarnings(tail, opening);
+  const last: IAutoMovieMotionHumanPosture = tail.value.posture;
+  const contact: ReturnType<typeof prepareHumanMaterialContactPosture> = prepareHumanMaterialContactPosture(
     body,
     site,
   );
+  if (!contact.success) return withContactWarnings(contact, opening, tail);
+  const exterior: typeof contact.value = contact.value;
   const span: number = through - start;
-  const arrival: ReturnType<ReturnType<typeof prepareHumanMaterialContactArrival>> =
-    prepareHumanMaterialContactArrival(span)((elapsed) =>
-      exterior(elapsed === span ? last : approach(start + elapsed), face),
-    );
-  if (arrival === undefined) return flightMatArrivalRefusal("mat", mat.site, "the displayed exterior has no downward arrival on the finite face", offset + through, face.position);
+  const search: ReturnType<typeof prepareHumanMaterialContactArrival> =
+    prepareHumanMaterialContactArrival(span);
+  const measured: ReturnType<typeof search> = search(
+    (elapsed: number): ReturnType<Parameters<typeof search>[0]> => {
+      if (elapsed === span) return { success: true, value: exterior(last, face) };
+      const observed: ReturnType<typeof approach> = approach(start + elapsed);
+      return observed.success ? { ...observed, value: exterior(observed.value, face) } : observed;
+    },
+  );
+  if (!measured.success) return withContactWarnings(measured, opening, tail, contact);
+  const arrival: typeof measured.value = measured.value;
+  if (arrival === undefined) return withContactWarnings(flightMatArrivalRefusal("mat", mat.site, "the displayed exterior has no downward arrival on the finite face", offset + through, face.position), opening, tail, contact, measured);
   const { material }: NonNullable<typeof arrival> = arrival;
   const time: number = start + arrival.time;
   const worldPoint: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
@@ -110,11 +122,11 @@ export function prepareHumanFlightMatArrival(
     material.clearance,
   );
   if (!FLIGHT_MAT_LAND_BONES[land].includes(material.bone))
-    return flightMatArrivalRefusal("land", material.bone, "a different displayed body part reaches the mat first", offset + time, worldPoint);
-  const incomingRead = prepareHumanFlightIncoming(context, time);
-  if (!incomingRead.success) return incomingRead;
+    return withContactWarnings(flightMatArrivalRefusal("land", material.bone, "a different displayed body part reaches the mat first", offset + time, worldPoint), opening, tail, contact, measured);
+  const incomingRead: ReturnType<typeof prepareHumanFlightIncoming> = time === through ? { success: true, value: tail.value } : prepareHumanFlightIncoming(context, time);
+  if (!incomingRead.success) return withContactWarnings(incomingRead, opening, tail, contact, measured);
   const { motion, posture } = incomingRead.value;
-  if (motion === undefined) return flightMatArrivalRefusal("start", time, "the contact has no incoming motion interval", offset + time, worldPoint);
+  if (motion === undefined) return withContactWarnings(flightMatArrivalRefusal("start", time, "the contact has no incoming motion interval", offset + time, worldPoint), opening, tail, contact, measured, incomingRead);
   const bone: number = AutoMovieEngineBoneIndex[material.bone];
   const assemble = prepareAssembleHumanPosture(body);
   const resolve = preparePoseBones(body, [material.bone]);
@@ -143,12 +155,12 @@ export function prepareHumanFlightMatArrival(
   const descending = admitHumanNumericRange("mat arrival speed", speed, {
     kind: "range", minimum: 0, maximum: null, unit: "m/s", open: "minimum",
   });
-  if (!descending.success) return {
+  if (!descending.success) return withContactWarnings({
     ...descending,
     errors: descending.errors.map((error) => ({
       ...error, location: { ...error.location, filmTime: offset + time, point: worldPoint },
     })),
-  };
+  }, opening, tail, contact, measured, incomingRead);
   const response: ReturnType<typeof AutoMovieEngineMotionOscillator.prepareSupport> =
     AutoMovieEngineMotionOscillator.prepareSupport({
       frequency,
@@ -156,7 +168,7 @@ export function prepareHumanFlightMatArrival(
       travel,
       acceleration: AutoMovieEngineGravity.STANDARD * normal.y,
     });
-  if (!response.success) return {
+  if (!response.success) return withContactWarnings({
     success: false,
     value: null,
     errors: response.errors.map((source) => toHumanMotionError({
@@ -167,7 +179,7 @@ export function prepareHumanFlightMatArrival(
       fix: source.fix,
       source,
     }, offset + time, worldPoint)),
-  };
+  }, opening, tail, contact, measured, incomingRead);
   if (response.value === null)
     throw new Error("An admitted mat response must provide its compression curve.");
   const { at }: AutoMovieEngineMotionOscillator.ISupportResponse = response.value;
@@ -259,5 +271,5 @@ export function prepareHumanFlightMatArrival(
     events: [{ name: "touchdown", time }],
     ...(land === "back" ? { ends: { kind: "lying" } } : {}),
   });
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, opening, tail, contact, measured, incomingRead);
 }

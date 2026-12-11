@@ -24,7 +24,7 @@ import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { flightBounceBedRefusal } from "./flightBounceBedRefusal";
@@ -66,9 +66,10 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
   );
   if (up.y < Math.cos((AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180))
     return withContactWarnings(flightBounceBedRefusal("the bed must face upward and be level at rest", context.offset + start, surface.position), site);
-  const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
-    start,
-  );
+  const entered: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(start);
+  if (!entered.success) return withContactWarnings(entered, site);
+  const entry: IAutoMovieMotionHumanPosture = entered.value;
   const { body }: IAutoMovieMotionHumanActionContext = context;
   const feet: readonly ["leftFoot", "rightFoot"] = ["leftFoot", "rightFoot"];
   const bones: IAutoMovieResolvedBones = preparePoseBones(body, feet)(
@@ -84,7 +85,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
         value: height,
         reason: "both displayed feet must begin at the bed's rest height",
         fix: "stage the performer standing on the bed at start",
-      }, context.offset + start, bones[index]!.worldPosition), site);
+      }, context.offset + start, bones[index]!.worldPosition), site, entered);
   }
 
   const spans: IPrepareHumanFlightBounceHumanFlightBounceSpan[] = [];
@@ -95,7 +96,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
       spans.push(span);
     },
   );
-  if (!prepared.success) return withContactWarnings(prepared, site);
+  if (!prepared.success) return withContactWarnings(prepared, site, entered);
   const timing = prepared.value;
   const shortest: number = start + timing.duration;
   const window = end + 16 * Number.EPSILON * Math.max(1, end) < shortest
@@ -108,7 +109,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
       fix: "end the window at or after the duration from bounced",
     }, context.offset + end, surface.position)
     : undefined;
-  if (end <= start && window !== undefined) return withContactWarnings(window, site, prepared);
+  if (end <= start && window !== undefined) return withContactWarnings(window, site, entered, prepared);
 
   const times: number[] = [start];
   const root: number[] = [];
@@ -153,7 +154,7 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
     writeFlightBounceJoint(root, entry.root);
     writeFlightBounceJoint(prop, frame.position);
   }
-  if (times.length < 2 && refusal !== undefined) return withContactWarnings(refusal, site, prepared);
+  if (times.length < 2 && refusal !== undefined) return withContactWarnings(refusal, site, entered, prepared);
   const until = times.at(-1)!;
   function position(coefficients: readonly number[]): IAutoMovieMotionHumanPreparedCurve {
     return { times, width: 3, degree: 3, coefficients };
@@ -211,6 +212,6 @@ export function prepareHumanFlightBouncePart<Instant extends string>(
     flights: timing.takeoffs.filter((time) => start + time < until).length,
   });
   return refusal === undefined
-    ? withContactWarnings({ ...prepared, value }, site)
-    : withContactWarnings({ ...refusal, value }, site, prepared);
+    ? withContactWarnings({ ...prepared, value }, site, entered)
+    : withContactWarnings({ ...refusal, value }, site, entered, prepared);
 }

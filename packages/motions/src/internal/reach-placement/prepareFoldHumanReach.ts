@@ -19,6 +19,7 @@ import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHuman
 import { DOWN } from "../reference-frames/DOWN";
 import { FORWARD } from "../reference-frames/FORWARD";
 import { ZERO } from "../reference-frames/ZERO";
+import { prepareHumanReachGoalSample } from "./prepareHumanReachGoalSample";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import type { IHumanReachTrajectoryGoal } from "./IHumanReachTrajectoryGoal";
@@ -105,15 +106,16 @@ export function prepareFoldHumanReach(
   );
   const swing: (target: IAutoMovieVector3) => IAutoMovieQuaternion =
     AutoMovieEngineMath.prepareRotationBetween(DOWN);
-  function read(
+  function place(
     posture: IAutoMovieMotionHumanPosture,
     t: number,
+    target: IAutoMovieRigidTransform,
+    pole: IAutoMovieVector3 | undefined,
   ): IAutoMovieHumanLimbGoal {
-    const at: IAutoMovieVector3 = frame(posture, t).position;
+    const at: IAutoMovieVector3 = target.position;
     const shoulder: IAutoMovieVector3 = linked(
       (): IAutoMovieMotionHumanPosture => posture,
     ).pose(t).position;
-    const pole: IAutoMovieVector3 | undefined = toward?.(posture, t);
     const front: IAutoMovieVector3 | undefined =
       pole === undefined
         ? prepareHumanFramePoint({ origin: ZERO, yaw: posture.yaw })(FORWARD)
@@ -173,5 +175,8 @@ export function prepareFoldHumanReach(
       ...placement,
     };
   }
+  const read: ReturnType<typeof prepareHumanReachGoalSample> = prepareHumanReachGoalSample<IAutoMovieVector3 | undefined>(
+    frame, toward ?? ((): undefined => undefined), place,
+  );
   return { read, uses: least === undefined ? [] : [least.use] };
 }

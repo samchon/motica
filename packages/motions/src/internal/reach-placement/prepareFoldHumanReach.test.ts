@@ -2,10 +2,11 @@ import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieMotionHumanPosture, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareFoldHumanReach } from "./prepareFoldHumanReach";
@@ -91,9 +92,9 @@ describe("prepareFoldHumanReach", async () => {
   });
 
   test("hangs a raised knee goal's shank at a stated fold below the thigh and reads no margin for a folded shin goal", () => {
-    const hip = prepareHumanFrame(context, { type: "link", link: "rightUpperLeg" })(
-      () => context.entry.posture,
-    ).at(0.5).position;
+    const hip: IAutoMovieVector3 = requireMotionValue(prepareHumanFrame(context, { type: "link", link: "rightUpperLeg" })(
+      (): IAutoMovieMotionHumanPosture => context.entry.posture,
+    ).at(0.5)).position;
     // The knee a thigh ahead of the hip, level with it, as a check raises it.
     const kneeAt = { ...hip, z: hip.z + body.measure.thigh };
     const kneeFrame = (): IAutoMovieRigidTransform => ({

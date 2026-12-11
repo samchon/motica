@@ -19,7 +19,7 @@ import type {
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { ZERO } from "../reference-frames/ZERO";
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { ISeatedLeap } from "./ISeatedLeap";
 import type { ISeatedLeapCarry } from "./ISeatedLeapCarry";
 import { prepareJumpLanding } from "./prepareJumpLanding";
@@ -60,15 +60,15 @@ export function prepareSeatedLeap(
   if (!releasedAt.success) return releasedAt;
   const sample: IAutoMovieMotionFrameSample = releasedAt.value;
   const basis: IAutoMovieRigidTransform = sample.transform;
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture = prepareHumanBeneath(
-    context,
-  );
-  let entry: IAutoMovieMotionHumanPosture = beneath(time);
+  const entered: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(time);
+  if (!entered.success) return withContactWarnings(entered, releasedAt);
+  let entry: IAutoMovieMotionHumanPosture = entered.value;
   let carry: ISeatedLeapCarry | undefined;
   const opening: ReturnType<typeof carrier.at> | undefined =
     time !== first && (context.beneath?.length ?? 0) === 0 ? carrier.at(first) : undefined;
   if (opening !== undefined) {
-    if (!opening.success) return withContactWarnings(opening, releasedAt);
+    if (!opening.success) return withContactWarnings(opening, releasedAt, entered);
     const place: (frame: IAutoMovieRigidTransform) => IAutoMovieMotionHumanPosture = prepareSeatedLeapCarriage(
       entry,
       opening.value,
@@ -101,13 +101,13 @@ export function prepareSeatedLeap(
   const g: number = AutoMovieEngineGravity.STANDARD;
   const discriminant: number = velocity.y ** 2 + 2 * g * drop;
   if (drop < 0 || discriminant <= 0)
-    return withContactWarnings(seatedLeapNoFlight(drop, context.offset + time, entry.root), releasedAt, opening);
+    return withContactWarnings(seatedLeapNoFlight(drop, context.offset + time, entry.root), releasedAt, entered, opening);
   const descending: number = Math.sqrt(discriminant);
   const duration: number = velocity.y < 0
     ? (2 * drop) / (descending - velocity.y)
     : (velocity.y + descending) / g;
   if (duration <= 0)
-    return withContactWarnings(seatedLeapNoFlight(drop, context.offset + time, entry.root), releasedAt, opening);
+    return withContactWarnings(seatedLeapNoFlight(drop, context.offset + time, entry.root), releasedAt, entered, opening);
   const flight: ISeatedLeap["flight"] = AutoMovieEngineAir.prepareProjectile({
     origin: entry.root,
     velocity,
@@ -132,5 +132,5 @@ export function prepareSeatedLeap(
       joints: { ...entry.joints, hips: [0, 0, 0] },
     },
   };
-  return withContactWarnings({ success: true, value }, releasedAt, opening);
+  return withContactWarnings({ success: true, value }, releasedAt, entered, opening);
 }

@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -57,10 +58,10 @@ export function prepare(
     takeoff,
     velocity,
   });
-  if (!measured.success) return measured;
+  if (!measured.success) return withContactWarnings(measured, arrived);
   const entry = measured.value;
   const prepared = prepareHumanFlightDiveLineupDirect(entry.posture);
-  if (!prepared.success) return prepared;
+  if (!prepared.success) return withContactWarnings(prepared, arrived, measured);
   const shape = prepared.value;
   const finalOffset: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     shape.root,
@@ -69,7 +70,7 @@ export function prepare(
   const longest: number = Math.max(
     ...PREPARE_HUMAN_FLIGHT_DIVE_LINEUP_MARKERS.map(lever),
   );
-  return { ...measured, value: {
+  return withContactWarnings({ ...prepared, value: {
     entry,
     prepareLineup: prepareLineupReader(
       {
@@ -84,7 +85,7 @@ export function prepare(
       offset.pose,
       clear,
     ),
-  } };
+  } }, arrived, measured);
 
   function lever(marker: AutoMovieHumanoidBone): number {
     let length: number = 0;

@@ -7,14 +7,13 @@ import type {
 import { prepareFirstHumanBinding } from "../reference-frames/prepareFirstHumanBinding";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 
-type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
-type SitesReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>>;
-
 /** Bind the observed prop's entry geometry for the nominal reach. */
 export function prepareHumanReachObservation(
   context: IAutoMovieMotionHumanActionContext,
   entity: string,
 ): IAutoMovieMotionHumanActionContext {
+  type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
+  type SitesReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>>;
   const time: number = context.offset;
   const prop: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, entity);
   if (prop === undefined) return context;

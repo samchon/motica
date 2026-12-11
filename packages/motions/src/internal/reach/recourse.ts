@@ -33,7 +33,7 @@ import { humanReachTrajectoryLive } from "../reach-placement/humanReachTrajector
 import { humanReachTrajectoryPartner } from "../reach-placement/humanReachTrajectoryPartner";
 import { prepareCheckHumanReach } from "../reach-placement/prepareCheckHumanReach";
 import { prepareFixedHumanReachLower } from "../reach-placement/prepareFixedHumanReachLower";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { humanTracePlace } from "../trace-placement/humanTracePlace";
 import { prepareHumanTrunkReachLower } from "../trunk-pose/prepareHumanTrunkReachLower";
@@ -106,8 +106,8 @@ export function recourse(
     (rung: IAutoMovieMotionHumanDefault.Recourse): boolean => rung === "lean",
   );
   const uprightName: string = props.upright ?? props.back ?? "end";
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
   function frameAt(target: IAutoMovieMotionFrameTarget, posture: IAutoMovieMotionHumanPosture, time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     const read: ReturnType<typeof frameAt> =
       prepareHumanFrame(context, target)((): IAutoMovieMotionHumanPosture => posture).at(time);
@@ -165,7 +165,10 @@ export function recourse(
           openedName: stage.end,
         };
         if (!(stated && leanable)) {
-          const posture: IAutoMovieMotionHumanPosture = beneath(trace.start);
+          const observed: ReturnType<typeof beneath> = beneath(trace.start);
+          if (!observed.success) return observed;
+          warnings.push(...(observed.warnings ?? []));
+          const posture: IAutoMovieMotionHumanPosture = observed.value;
           const located: ReturnType<typeof frameAt> = frameAt(trace.frame, posture, trace.start);
           if (!located.success) return located;
           const frame: IAutoMovieRigidTransform = located.value;
@@ -266,11 +269,14 @@ export function recourse(
             ? passed
             : { ...passed, leans: [...passed.leans, ...offered] };
         }
-        const posture: IAutoMovieMotionHumanPosture = (
+        const observed: ReturnType<typeof beneath> = (
           so.fixedLower === undefined
             ? beneath
-            : prepareHumanBeneath(withParts(context, [so.fixedLower]))
+            : prepareHumanBeneathObservation(withParts(context, [so.fixedLower]))
         )(reachTime);
+        if (!observed.success) return observed;
+        warnings.push(...(observed.warnings ?? []));
+        const posture: IAutoMovieMotionHumanPosture = observed.value;
         const misses: IStrokeMiss[] = [];
         for (const { axis, goal } of endpoints) {
           const located: ReturnType<typeof frameAt> = frameAt(goal.target, posture, reachTime);
@@ -484,11 +490,14 @@ export function recourse(
       const baseTime: number = fixedWrist
         ? humanOutgoingTrackSecond(reachTime, props.phases.end)
         : reachTime;
-      const posture: IAutoMovieMotionHumanPosture = (
+      const observed: ReturnType<typeof beneath> = (
         so.fixedLower === undefined
           ? beneath
-          : prepareHumanBeneath(withParts(context, [so.fixedLower]))
+          : prepareHumanBeneathObservation(withParts(context, [so.fixedLower]))
       )(baseTime);
+      if (!observed.success) return observed;
+      warnings.push(...(observed.warnings ?? []));
+      const posture: IAutoMovieMotionHumanPosture = observed.value;
       const fixed: IAutoMovieHumanLimbGoal | undefined = fixedWrist
         ? trajectory.read(posture, reachTime)
         : undefined;

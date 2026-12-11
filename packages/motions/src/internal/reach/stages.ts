@@ -23,7 +23,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { observeHumanReach } from "../reach-placement/observeHumanReach";
 import type { HumanReachTrajectoryRead } from "../reach-placement/HumanReachTrajectoryRead";
 import type { IHumanReachTrajectoryGoal } from "../reach-placement/IHumanReachTrajectoryGoal";
 import type { IHumanReachTrajectoryHold } from "../reach-placement/IHumanReachTrajectoryHold";
@@ -384,14 +384,14 @@ export function stages(
       if (!planned.success) return planned;
       const nominal: HumanReachTrajectoryRead = planned.value;
       const held: IHumanReachTrajectoryHold | undefined = approached.at(-1);
-      const preceding: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> | undefined = held === undefined
-        ? undefined
-        : readHumanValidation(context, (): IAutoMovieVector3 => held.read(posture, held.end).point, held.end);
+      type Reading = ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>>;
+      const preceding: Reading | undefined = held === undefined
+        ? undefined : observeHumanReach(held.read, posture, held.end);
+      warnings.push(...(preceding?.warnings ?? []));
       if (preceding !== undefined && !preceding.success) return preceding;
-      const before: IAutoMovieVector3 = preceding?.value ?? entry;
-      const reached: IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> = readHumanValidation(
-        context, (): IAutoMovieHumanLimbGoal => nominal(posture, reachTime), reachTime,
-      );
+      const before: IAutoMovieVector3 = preceding?.value.point ?? entry;
+      const reached: Reading = observeHumanReach(nominal, posture, reachTime);
+      warnings.push(...(reached.warnings ?? []));
       if (!reached.success) return reached;
       const reachedGoal: IAutoMovieHumanLimbGoal = reached.value;
       const arrival: IAutoMovieVector3 = reachedGoal.point;
@@ -471,28 +471,25 @@ export function stages(
       uses.push(...aimed.value.uses);
       variations.push(...aimed.value.variations);
       const progress: (ratio: number) => number = aimed.value.progress;
+      function adjust(placed: IAutoMovieHumanLimbGoal, t: number): IAutoMovieHumanLimbGoal {
+        if (touch) return t === reachTime ? { ...placed, touch: true } : placed;
+        return {
+          ...placed,
+          point: AutoMovieEngineVector3.add(placed.point, shift),
+          bend: AutoMovieEngineVector3.add(placed.bend, shift),
+        };
+      }
+      function read(now: IAutoMovieMotionHumanPosture, t: number): IAutoMovieHumanLimbGoal {
+        return adjust(nominal(now, t), t);
+      }
+      function observe(now: IAutoMovieMotionHumanPosture, t: number): Reading {
+        const result: Reading = observeHumanReach(nominal, now, t);
+        return result.success ? { ...result, value: adjust(result.value, t) } : result;
+      }
       const hold: IHumanReachTrajectoryHold = {
         start: reachTime,
         end: leaveTime,
-        read: touch
-          ? (
-              now: IAutoMovieMotionHumanPosture,
-              t: number,
-            ): IAutoMovieHumanLimbGoal => {
-              const placed: IAutoMovieHumanLimbGoal = nominal(now, t);
-              return t === reachTime ? { ...placed, touch: true } : placed;
-            }
-          : (
-              now: IAutoMovieMotionHumanPosture,
-              t: number,
-            ): IAutoMovieHumanLimbGoal => {
-              const placed: IAutoMovieHumanLimbGoal = nominal(now, t);
-              return {
-                ...placed,
-                point: AutoMovieEngineVector3.add(placed.point, shift),
-                bend: AutoMovieEngineVector3.add(placed.bend, shift),
-              };
-            },
+        read: Object.assign(read, { observe }),
         progress,
       };
       const retreat: number = stage.goal.retreat ?? 0;

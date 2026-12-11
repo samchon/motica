@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -90,14 +91,14 @@ export function prepareHumanFlightLanding<Instant extends string>(
     prepareAssembleHumanPosture(body)(posture).pose,
   );
   const leftReading = foot("left");
-  if (!leftReading.success) return leftReading;
+  if (!leftReading.success) return withContactWarnings(leftReading, incoming);
   const rightReading = foot("right");
-  if (!rightReading.success) return rightReading;
+  if (!rightReading.success) return withContactWarnings(rightReading, incoming, leftReading);
   const left = leftReading.value;
   const right = rightReading.value;
   if (Math.abs(left.height - right.height) > AutoMovieEngineFilmTolerance.SITE)
-    return refuseFlightLanding("target", left.height - right.height, "both soles must touch the same level plane", context.offset + start);
-  return prepareFlightLandingPart(context, {
+    return withContactWarnings(refuseFlightLanding("target", left.height - right.height, "both soles must touch the same level plane", context.offset + start), incoming, leftReading, rightReading);
+  return withContactWarnings(prepareFlightLandingPart(context, {
     start,
     end,
     clockEnd: phases.end,
@@ -105,7 +106,7 @@ export function prepareHumanFlightLanding<Instant extends string>(
     speed,
     feet: { left, right },
     ...(props.depth === undefined ? {} : { depth: props.depth }),
-  });
+  }), incoming, leftReading, rightReading);
 
   function foot(side: AutoMovieHumanSide): IAutoMovieResult<IFlightLandingFoot, IAutoMovieMotionError, null> {
     const bone: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[`${side}Foot`]]!;

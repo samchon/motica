@@ -38,7 +38,6 @@ import {
 import {
   resolve as humanSkillResolve,
 } from "../internal/striking-timing/human-skill/resolve";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -46,7 +45,6 @@ import {
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * A prepared head clearance keeps its margin by turning free joints.
@@ -489,12 +487,15 @@ describe("walk arm swing clearance", () => {
   test("Walk carriage and kept clearances are prepared before display", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const walk = motionActionContext(body, { to: { x: 0, y: 0, z: 1.5 } });
-    function prepareWalk(value: number): ReturnType<typeof AutoMovieMotionHumanGait.walk> {
-      const override: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanDefaults.override(walk, {
+    function overrideCap(value: number): ReturnType<typeof AutoMovieMotionHumanDefaults.override> {
+      return AutoMovieMotionHumanDefaults.override(walk, {
         overrides: [
           { key: "clearance.armSwing", value, citation: "walk fixture" },
         ],
-      }));
+      });
+    }
+    function prepareWalk(value: number): ReturnType<typeof AutoMovieMotionHumanGait.walk> {
+      const override: IAutoMovieMotionHumanPreparedPart = requireMotionValue(overrideCap(value));
       return AutoMovieMotionHumanGait.walk({
         ...AutoMovieMotionHumanAuthoring.over(walk, [override]),
         params: walk.params,
@@ -526,11 +527,8 @@ describe("walk arm swing clearance", () => {
               distance >= -AutoMovieEngineFilmTolerance.REFINEMENT,
           ), `both hands clear the thighs at ${t} s`);
     }
-    const failure: HumanMotionAbort | null = captureRefusal(
-      isHumanMotionAbort,
-      () => prepareWalk(-1),
-    );
-    assert.ok(failure?.kind === "parameter" && failure.axis === "clearance.armSwing", "a negative cap is refused when authoring the override");
+    const failure: IAutoMovieMotionError = readMotionFinding(overrideCap(-1));
+    assert.ok(failure.kind === "parameter" && failure.path === "clearance.armSwing", "a negative cap is refused when authoring the override");
 
     const standing: IAutoMovieMotionHumanPosture = walk.entry.posture;
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =

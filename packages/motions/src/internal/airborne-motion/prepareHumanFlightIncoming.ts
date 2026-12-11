@@ -8,7 +8,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { FlightIncomingPoint } from "./FlightIncomingPoint";
 import type { IFlightIncoming } from "./IFlightIncoming";
 import { flightIncomingUnsupported } from "./flightIncomingUnsupported";
@@ -34,31 +35,37 @@ export function prepareHumanFlightIncoming(
       ),
     }),
   );
-  const read: (t: number) => IAutoMovieMotionHumanPosture = prepareHumanBeneath(
+  const read: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(
     { ...context, beneath },
   );
-  const posture: IAutoMovieMotionHumanPosture = read(time);
+  const entered: ReturnType<typeof read> = read(time);
+  if (!entered.success) return entered;
+  const posture: IAutoMovieMotionHumanPosture = entered.value;
   if (!active) {
     if (time !== context.entry.time - context.offset)
-      return flightIncomingUnsupported(time, context.offset + time, posture.root);
-    return { success: true, value: { posture, motion: undefined } };
+      return withContactWarnings(flightIncomingUnsupported(time, context.offset + time, posture.root), entered);
+    return { ...entered, value: { posture, motion: undefined } };
   }
   // The quadratic one-sided difference used by readHumanEntry keeps the
   // exact tangent of a ballistic root. Stay inside the incoming display.
   const step: number = Math.min(0.0001, (time - latest) / 3);
   if (time - step === time || time - 2 * step === time - step)
-    return flightIncomingUnsupported(time, context.offset + time, posture.root);
-  return { success: true, value: {
+    return withContactWarnings(flightIncomingUnsupported(time, context.offset + time, posture.root), entered);
+  const previous: ReturnType<typeof read> = read(time - step);
+  if (!previous.success) return withContactWarnings(previous, entered);
+  const first: ReturnType<typeof read> = read(time - 2 * step);
+  if (!first.success) return withContactWarnings(first, entered, previous);
+  return withContactWarnings({ success: true, value: {
     posture,
     motion: (point: FlightIncomingPoint): IAutoMovieVector3 => {
       const end: IAutoMovieVector3 = point(posture);
-      const prior: IAutoMovieVector3 = point(read(time - step));
-      const start: IAutoMovieVector3 = point(read(time - 2 * step));
+      const prior: IAutoMovieVector3 = point(previous.value);
+      const start: IAutoMovieVector3 = point(first.value);
       const inverse: number = 0.5 / step;
       function rate(axis: keyof IAutoMovieVector3): number {
         return (3 * (end[axis] - prior[axis]) - (prior[axis] - start[axis])) * inverse;
       }
       return { x: rate("x"), y: rate("y"), z: rate("z") };
     },
-  } };
+  } }, entered, previous, first);
 }

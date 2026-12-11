@@ -33,7 +33,7 @@ import { prepareHumanFootPivot } from "../foot-support/prepareHumanFootPivot";
 import { prepareHumanLegReader } from "../limb-swivel/prepareHumanLegReader";
 import { SIDES } from "../reference-frames/SIDES";
 import { ZERO } from "../reference-frames/ZERO";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { humanBeneathPosed } from "../reference-frames/humanBeneathPosed";
 import { prepareHipJoints } from "../rider-placement/equestrian/prepareHipJoints";
 import type { IFlightTakeoffPushFoot } from "./IFlightTakeoffPushFoot";
 import { JUMP_PUSH_DESCENT } from "./JUMP_PUSH_DESCENT";
@@ -158,9 +158,7 @@ export function prepareHumanFlightTakeoff<Instant extends string>(
   const propulsion: number = end - start - descent;
   const bottom: number = start + descent;
   const { body }: IAutoMovieMotionHumanActionContext = context;
-  const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
-    start,
-  );
+  const entry: IAutoMovieMotionHumanPosture = humanBeneathPosed(context.entry.pose, context.entry.posture);
   const leftReading = prepareFoot("left");
   if (!leftReading.success) return leftReading;
   const rightReading = prepareFoot("right");

@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieError,
   IAutoMovieMotionWarp,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
@@ -123,16 +124,20 @@ export namespace AutoMovieEngineMotionWarp {
    * Cumulative chord lengths follow Godot 7c97c297793c,
    * `scene/resources/curve.cpp`, `Curve3D::_bake`.
    *
-   * @throws {Error} If end does not follow start or step is nonpositive.
+   * @returns The weight reader or findings from the clock or a declined
+   *   path sample. A partial length cannot normalize the whole path.
    */
-  export function prepareSkew(
-    path: (t: number) => IAutoMovieVector3,
+  export function prepareSkew<ErrorT extends IAutoMovieError = never>(
+    path: (t: number) => IAutoMovieVector3 | IAutoMovieResult<IAutoMovieVector3, ErrorT, null>,
     start: number,
     end: number,
     step: number,
-  ): (t: number) => number {
+  ): IAutoMovieResult<(t: number) => number, ErrorT | ISkewError, null> {
     return warpPrepareSkew(path, start, end, step);
   }
+
+  /** The skew clock does not advance or its sampling interval is not positive. */
+  export type ISkewError = IAutoMovieEngineKernelError<"end" | "step">;
 
   /**
    * The per-axis scale that maps a path's travel from its opening point to its

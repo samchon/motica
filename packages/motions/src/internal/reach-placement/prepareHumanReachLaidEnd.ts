@@ -15,12 +15,6 @@ import { prepareHumanReachTrajectoryLeg } from "./prepareHumanReachTrajectoryLeg
 
 import { readHumanReachDistalShare as distalShare } from "./readHumanReachDistalShare";
 
-type ILaid = IAutoMovieResult<
-  (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3,
-  IAutoMovieMotionError,
-  null
->;
-
 /**
  * Where an aligned goal on a target lays the limb's end joint, by the target
  * and then the posture and second: the wrist or the ankle behind the
@@ -34,7 +28,16 @@ type ILaid = IAutoMovieResult<
 export function prepareHumanReachLaidEnd(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
-): ((target: IAutoMovieMotionFrameTarget) => ILaid) | undefined {
+): ((target: IAutoMovieMotionFrameTarget) => IAutoMovieResult<
+  (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3,
+  IAutoMovieMotionError,
+  null
+>) | undefined {
+  type ILaid = IAutoMovieResult<
+  (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3,
+  IAutoMovieMotionError,
+  null
+>;
   if (props.align === undefined || distalShare(props.effector) !== undefined)
     return undefined;
   const align: "contact" | "frame" = props.align;

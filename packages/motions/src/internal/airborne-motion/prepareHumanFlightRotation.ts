@@ -37,7 +37,7 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanShapeBlend } from "../pose-shape-blend/prepareHumanShapeBlend";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { FLIGHT_ROTATION_SHAPES } from "./FLIGHT_ROTATION_SHAPES";
 import { FLIGHT_ROTATION_SIDEWAYS } from "./FLIGHT_ROTATION_SIDEWAYS";
 import { FLIGHT_ROTATION_SOMERSAULT } from "./FLIGHT_ROTATION_SOMERSAULT";
@@ -45,7 +45,6 @@ import { FLIGHT_ROTATION_TWIST } from "./FLIGHT_ROTATION_TWIST";
 import type { IFlightRotationTurn } from "./IFlightRotationTurn";
 import type { IFlightRotationWindow } from "./IFlightRotationWindow";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
@@ -71,9 +70,7 @@ export function prepareHumanFlightRotation(
   });
   if (!release.success) return release;
   const entered: IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPosture =>
-      prepareHumanBeneath(context)(start), start,
-    );
+    prepareHumanBeneathObservation(context)(start);
   if (!entered.success) return entered;
   const entry: IAutoMovieMotionHumanPosture = entered.value;
   const { velocity }: IAutoMovieMotionHumanFlight.IMeasureRotate = props;
@@ -82,7 +79,7 @@ export function prepareHumanFlightRotation(
     props.land === undefined
       ? undefined
       : AutoMovieMotionHumanFrame.prepareAt(context, { target: props.land })(start);
-  if (targetOf?.success === false) return targetOf;
+  if (targetOf?.success === false) return withContactWarnings(targetOf, entered);
   const target: IAutoMovieVector3 | undefined = targetOf?.value.position;
 
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
@@ -124,12 +121,12 @@ export function prepareHumanFlightRotation(
   const drop: number =
     target === undefined ? 0 : origin.y - target.y + lower!(requested());
   const discriminant: number = velocity.y ** 2 + 2 * g * drop;
-  if (discriminant < 0) return withContactWarnings(refuseLanding(discriminant, start, target ?? origin), targetOf);
+  if (discriminant < 0) return withContactWarnings(refuseLanding(discriminant, start, target ?? origin), entered, targetOf);
   const landingSpeed: number = Math.sqrt(discriminant);
   const duration: number = velocity.y < 0 && drop > 0
     ? (2 * drop) / (landingSpeed - velocity.y)
     : (velocity.y + landingSpeed) / g;
-  if (duration <= 0) return withContactWarnings(refuseLanding(duration, start, target ?? origin), targetOf);
+  if (duration <= 0) return withContactWarnings(refuseLanding(duration, start, target ?? origin), entered, targetOf);
   const end: number = window?.end ?? start + duration;
   const expected: number = start + duration;
   if (Math.abs(end - expected) > 16 * Number.EPSILON * Math.max(1, end, expected))
@@ -140,17 +137,17 @@ export function prepareHumanFlightRotation(
       feasible: { kind: "range", minimum: expected, maximum: expected, unit: "s" },
       reason: "the rotation window must end at the ballistic touchdown second",
       fix: "use the duration returned by measureRotate",
-    }, context.offset + end), targetOf);
+    }, context.offset + end), entered, targetOf);
   const closed: number = window?.closed ?? start + duration / 5;
   const open: number = window?.open ?? end - duration / 5;
   const close: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("closed", closed, {
     kind: "range", minimum: start, maximum: end, unit: "s", open: "both",
   });
-  if (!close.success) return withContactWarnings(close, targetOf);
+  if (!close.success) return withContactWarnings(close, entered, targetOf);
   const reopen: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("open", open, {
     kind: "range", minimum: closed, maximum: end, unit: "s", open: "maximum",
   });
-  if (!reopen.success) return withContactWarnings(reopen, targetOf);
+  if (!reopen.success) return withContactWarnings(reopen, entered, targetOf);
 
   const apex: number = Math.max(0, Math.min(duration, velocity.y / g));
   const projectile: ReturnType<typeof AutoMovieEngineAir.prepareProjectile> =
@@ -175,7 +172,7 @@ export function prepareHumanFlightRotation(
     kind: "parameter", axis: "duration", value: duration,
     reason: "the turning flight has no representable pose sample count",
     fix: "shorten the ballistic flight",
-  }, context.offset + start, origin), targetOf);
+  }, context.offset + start, origin), entered, targetOf);
   const step: number = (end - start) / intervalCount;
   const centres: IAutoMovieVector3[] = [];
   const history: IAutoMovieIntegrateAirborneRotation.IHistory = initial ??
@@ -246,6 +243,7 @@ export function prepareHumanFlightRotation(
     }, context.offset + source.time, value.read(source.time).root, source.severity);
   }
   const warnings: IAutoMovieMotionError[] = [
+    ...(entered.warnings ?? []),
     ...(targetOf?.warnings ?? []),
     ...(solution.warnings?.map(finding) ?? []),
   ];

@@ -6,7 +6,7 @@ import type {
 
 import type { AutoMovieMotionHumanCrossing } from "../../authoring/AutoMovieMotionHumanCrossing";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareCrossingClearance } from "./prepareCrossingClearance";
 
 /** Check an uncontacted crossing on the action's displayed posture. */
@@ -21,6 +21,6 @@ export function checkHumanCrossing(
     end: props.end,
     contacts: [],
     events: [],
-    posture: prepareHumanBeneath(context, props.end),
+    posture: prepareHumanBeneathObservation(context, props.end),
   }), prepared);
 }

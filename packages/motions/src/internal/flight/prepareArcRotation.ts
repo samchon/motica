@@ -15,7 +15,7 @@ import type {
 
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareReadPreparedRotation } from "../prepared-track-sampling/prepareReadPreparedRotation";
-import { placeHumanKeys } from "../prepared-tracks/placeHumanKeys";
+import { placeHumanFittedKeys } from "../prepared-tracks/placeHumanFittedKeys";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 
 /** Refine the inherited attitude against the rotation the root track displays. */
@@ -23,18 +23,19 @@ export function prepareArcRotation(
   start: number,
   end: number,
   heading: IAutoMovieQuaternion,
-  beneath: (t: number) => IAutoMovieMotionHumanPosture,
+  beneath: (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null>,
   parts: readonly IAutoMovieMotionHumanPreparedPart[],
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedCurve | null> {
-  function at(t: number): IAutoMovieQuaternion {
-    return humanPostureHeading(beneath(t));
-  }
   // At the end the arc stops writing. Use its side of any change there.
   const insideEnd: number =
     end === Infinity
       ? Number.MAX_VALUE
       : AutoMovieEngineMath.adjacentFloat64(end, false);
-  const arrival: IAutoMovieQuaternion = at(insideEnd);
+  function at(t: number): IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null> {
+    if (t === start) return { success: true, value: heading };
+    const pose: ReturnType<typeof beneath> = beneath(t === end ? insideEnd : t);
+    return pose.success ? { ...pose, value: humanPostureHeading(pose.value) } : pose;
+  }
   const bound: number =
     (AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180;
   // A short turn can lie between the arc's initial quarter points.
@@ -61,29 +62,28 @@ export function prepareArcRotation(
     }
   instants.sort((a: number, b: number): number => a - b);
   let rotation!: IAutoMovieMotionHumanPreparedCurve;
-  const fitted = placeHumanKeys({
+  const fitted: ReturnType<typeof placeHumanFittedKeys<IAutoMovieQuaternion>> = placeHumanFittedKeys({
+    type: "checked",
+    fitResult: at,
     times: instants.filter(
       (time: number, i: number): boolean => time !== instants[i - 1],
     ),
-    error: (times: readonly number[]): ((t: number) => number) => {
+    error: (keys: readonly IAutoMovieQuaternion[], times: readonly number[]): ((t: number) => IAutoMovieResult<number, IAutoMovieMotionError, null>) => {
       rotation = prepareHumanCurve({
         type: "rotation",
         keys: times.map(
           (time: number, i: number): AutoMovieEngineMotionKeyCurve.IRotationKey =>
-            i === 0
-              ? { type: "stop", time, value: heading }
-              : i === times.length - 1
-                ? { type: "stop", time, value: time === end ? arrival : at(time) }
-                : { type: "pass", time, value: at(time) },
+            ({ type: i === 0 || i === times.length - 1 ? "stop" : "pass", time, value: keys[i]! }),
         ),
       });
       const read: (t: number) => IAutoMovieQuaternion =
         prepareReadPreparedRotation(rotation);
-      return (t: number): number =>
-        AutoMovieEngineQuaternion.angle(
-          read(t),
-          t === end ? arrival : at(t),
-        ) / bound;
+      return (t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+        const actual: ReturnType<typeof at> = at(t);
+        return actual.success
+          ? { ...actual, value: AutoMovieEngineQuaternion.angle(read(t), actual.value) / bound }
+          : actual;
+      };
     },
   });
   if (!fitted.success && fitted.value === null) return { ...fitted, value: null };

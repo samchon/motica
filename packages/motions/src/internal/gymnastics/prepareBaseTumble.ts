@@ -20,7 +20,8 @@ import type {
 import { prepareScalarProgress } from "../phase-clock/prepareScalarProgress";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareHumanMaterialContactFloor } from "../material-contact/posture/prepareHumanMaterialContactFloor";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 type ISpinResult = IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>;
@@ -65,7 +66,9 @@ export function prepareBaseTumble<Instant extends string>(
     );
   if (bearing === undefined || bearing.support.kind !== "ground") return refusePivot();
   const height: number = bearing.support.height ?? 0;
-  const pose: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+  const entered: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> = prepareHumanBeneathObservation(context)(0);
+  if (!entered.success) return entered;
+  const pose: IAutoMovieMotionHumanPosture = entered.value;
   const bones: readonly AutoMovieHumanoidBone[] =
     bearing.region !== undefined
       ? [body.surfaces.regions[bearing.region].bone]
@@ -75,7 +78,7 @@ export function prepareBaseTumble<Instant extends string>(
   const material: IAutoMovieMotionHumanContactWindow.IMaterial | undefined =
     prepareHumanMaterialContactFloor(body, bones)(pose, height);
   if (material === undefined || Math.abs(material.clearance) > AutoMovieEngineFilmTolerance.SITE)
-    return refusePivot();
+    return withContactWarnings(refusePivot(), entered);
   const about: IAutoMovieVector3 = { ...material.point, y: height };
   const progress: (time: number) => number =
     prepareScalarProgress({ from: start, to: end });
@@ -112,7 +115,7 @@ export function prepareBaseTumble<Instant extends string>(
           ? terminal
           : turned(degrees * progress(time)),
   });
-  return { success: true, value };
+  return { ...entered, value };
 
   function turned(angle: number): IAutoMovieMotionHumanPosture {
     return { ...pose, rotation: { about, turn: rotation(angle) } };

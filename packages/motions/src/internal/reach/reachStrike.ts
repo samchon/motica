@@ -30,7 +30,7 @@ import { prepareHumanReachTrajectoryArmResult } from "../reach-placement/prepare
 import { prepareHumanReachTrajectoryLeg } from "../reach-placement/prepareHumanReachTrajectoryLeg";
 import { readHumanReachMiddleBone as middleBone } from "../reach-placement/readHumanReachMiddleBone";
 import { ZERO } from "../reference-frames/ZERO";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { prepareHumanStrikeCorrection } from "../striking-target/prepareHumanStrikeCorrection";
 import { CHANNELS } from "./CHANNELS";
@@ -227,9 +227,11 @@ export function reachStrike<Instant extends string>(
   // authored chamber against that same carried frame at the wind-up second.
   const check: ReturnType<typeof prepareCheckHumanReach> =
     prepareCheckHumanReach(context.body, props.limb);
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
-  const contactRoot: IAutoMovieVector3 = check(beneath(time), ZERO).root;
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
+  const touching: ReturnType<typeof beneath> = beneath(time);
+  if (!touching.success) return withContactWarnings(touching, driven, goal, measure, coordination, preparation, driving);
+  const contactRoot: IAutoMovieVector3 = check(touching.value, ZERO).root;
   function ride(posture: IAutoMovieMotionHumanPosture, point: IAutoMovieVector3): IAutoMovieVector3 {
     return AutoMovieEngineVector3.subtract(check(posture, point).root, contactRoot);
   }
@@ -237,14 +239,16 @@ export function reachStrike<Instant extends string>(
     props.windup?.target === undefined ? undefined :
       prepareHumanFrame(context, props.windup.target)().at(windup);
   if (aim?.success === false)
-    return withContactWarnings(aim, driven, goal, measure, coordination, preparation, driving);
+    return withContactWarnings(aim, driven, goal, measure, coordination, preparation, driving, touching);
+  const winding: ReturnType<typeof beneath> | undefined = aim === undefined ? undefined : beneath(windup);
+  if (winding?.success === false) return withContactWarnings(winding, driven, goal, measure, coordination, preparation, driving, touching, aim);
   const wound: IAutoMovieResult<ReturnType<typeof prepareChamber>, IAutoMovieMotionError, null> = readHumanValidation(context, prepareChamber, windup);
-  if (!wound.success) return withContactWarnings(wound, driven, goal, measure, coordination, preparation, driving, aim);
+  if (!wound.success) return withContactWarnings(wound, driven, goal, measure, coordination, preparation, driving, touching, aim, winding);
   const chamber: ((t: number) => IAutoMovieVector3) | undefined = wound.value;
   function prepareChamber(): ((t: number) => IAutoMovieVector3) | undefined {
-    if (aim?.success !== true) return undefined;
+    if (aim?.success !== true || winding?.success !== true) return undefined;
     const mark: IAutoMovieVector3 = aim.value.position;
-    const posture: IAutoMovieMotionHumanPosture = beneath(windup);
+    const posture: IAutoMovieMotionHumanPosture = winding.value;
     const goal: IAutoMovieHumanLimbGoal = read(posture, windup);
     const localOrigin: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       surfaceOf(goal),
@@ -374,7 +378,7 @@ export function reachStrike<Instant extends string>(
   const warnings: readonly IAutoMovieMotionError[] = [
     ...(driven.warnings ?? []), ...(goal.warnings ?? []), ...(measure.warnings ?? []),
     ...(coordination.warnings ?? []), ...(preparation?.warnings ?? []), ...(driving.warnings ?? []),
-    ...(aim?.warnings ?? []), ...(wound.warnings ?? []), ...(fitted.warnings ?? []),
+    ...(touching.warnings ?? []), ...(aim?.warnings ?? []), ...(winding?.warnings ?? []), ...(wound.warnings ?? []), ...(fitted.warnings ?? []),
   ];
   const notes: Pick<typeof fitted, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!fitted.success) return { ...fitted, ...notes };

@@ -3,7 +3,6 @@ import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanPosture,
@@ -20,6 +19,8 @@ import { AutoMovieMotionHumanSignature } from "../../audit/AutoMovieMotionHumanS
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanCollidersPlaced } from "../collider-placement/prepareHumanCollidersPlaced";
 import { prepareFitHumanPlants } from "../foot-support/prepareFitHumanPlants";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { ICrossingPlan } from "./ICrossingPlan";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { CONTACT as CROSSING_CLEARANCE_DATA_CONTACT } from "./crossing-clearance-data/CONTACT";
 import { ROOM as CROSSING_CLEARANCE_DATA_ROOM } from "./crossing-clearance-data/ROOM";
@@ -54,7 +55,7 @@ export function prepareCrossingClearance(
   subjects: readonly string[],
   options: ICrossingClearanceOptions = {},
 ): IAutoMovieResult<
-  (plan: IAutoMovieMotionHumanActionPlan) => IAutoMovieResult<undefined, IAutoMovieMotionError, null>,
+  (plan: ICrossingPlan) => IAutoMovieResult<undefined, IAutoMovieMotionError, null>,
   IAutoMovieMotionError,
   null
 > {
@@ -129,7 +130,7 @@ export function prepareCrossingClearance(
   const room: number = options.allowance ?? CROSSING_CLEARANCE_DATA_ROOM;
   return { success: true, value: check };
 
-  function check(plan: IAutoMovieMotionHumanActionPlan): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+  function check(plan: ICrossingPlan): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
     const barriers: readonly {
       fixture: IFixture;
       bearing: ReturnType<typeof prepareBearing>;
@@ -143,10 +144,10 @@ export function prepareCrossingClearance(
     );
     function deepest(
       t: number,
+      posture: IAutoMovieMotionHumanPosture,
       before: ICollision | undefined,
     ): ICollision | undefined {
       const ratio: number = t / plan.end;
-      const posture: IAutoMovieMotionHumanPosture = plan.posture(t);
       const posed: IAutoMoviePose = plant(
         body.projection(resolve(posture).pose),
         posture.limbs,
@@ -176,21 +177,22 @@ export function prepareCrossingClearance(
       }
       return collision;
     }
-    const collision: ICollision | undefined = [
+    const warnings: IAutoMovieMotionError[] = [];
+    let collision: ICollision | undefined;
+    for (const t of [
       ...AutoMovieMotionHumanSignature.times(0, plan.end, options.rate),
       ...(options.marks ?? []),
       plan.end,
-    ]
-      .filter(first)
-      .reduce(
-        (
-          before: ICollision | undefined,
-          t: number,
-        ): ICollision | undefined => deepest(t, before),
-        undefined,
-      );
+    ].filter(first)) {
+      const observed: ReturnType<ICrossingPlan["posture"]> = plan.posture(t);
+      if ("success" in observed) {
+        if (!observed.success) return withContactWarnings(observed, { warnings });
+        warnings.push(...(observed.warnings ?? []));
+        collision = deepest(t, observed.value, collision);
+      } else collision = deepest(t, observed, collision);
+    }
     if (collision !== undefined)
-      return humanValidationFailure(context, [{
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "reach",
         axis: "obstacle",
         value: collision.subject,
@@ -204,7 +206,7 @@ export function prepareCrossingClearance(
           collision.time.toFixed(3) +
           " s",
         fix: "change the approach, crossing clearance or staging of the supports",
-      }], collision.time);
-    return { success: true, value: undefined };
+      }], collision.time), { warnings });
+    return { success: true, value: undefined, ...(warnings.length ? { warnings } : {}) };
   }
 }

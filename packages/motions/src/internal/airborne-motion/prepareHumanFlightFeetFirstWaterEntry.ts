@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -82,7 +83,7 @@ export function prepareHumanFlightFeetFirstWaterEntry(
   const atRelease: IAutoMovieResolvedBones = bonesAt(assemble(takeoff).pose);
   const origin: IAutoMovieVector3 = atRelease[AutoMovieEngineBoneIndex.hips]!.worldPosition;
   if (markers.height(atRelease) <= height)
-    return feetFirstWaterRefusal("reach", "release", release, "a displayed marker is already at or below water when the flight starts", context.offset + release, origin);
+    return withContactWarnings(feetFirstWaterRefusal("reach", "release", release, "a displayed marker is already at or below water when the flight starts", context.offset + release, origin), releasePose);
   const velocity: IAutoMovieVector3 = { ...releaseVelocity() };
 
   // Only the top-level angles, root and turn change, so a shallow copy keeps
@@ -107,7 +108,7 @@ export function prepareHumanFlightFeetFirstWaterEntry(
     (bone) => atShape[AutoMovieEngineBoneIndex[bone]]!.worldPosition,
   );
   if (other.some((point) => point.y <= first.y))
-    return feetFirstWaterRefusal("reach", "shape", socket, "a non-sole body marker reaches the surface before or with the lowest foot marker");
+    return withContactWarnings(feetFirstWaterRefusal("reach", "shape", socket, "a non-sole body marker reaches the surface before or with the lowest foot marker"), releasePose);
 
   const shapeHips: IAutoMovieVector3 = atShape[AutoMovieEngineBoneIndex.hips]!.worldPosition;
   const drop: number = origin.y + (first.y - shapeHips.y) - height;
@@ -118,16 +119,16 @@ export function prepareHumanFlightFeetFirstWaterEntry(
     velocity,
     acceleration.value,
   );
-  if (!solved.success) return {
+  if (!solved.success) return withContactWarnings({
     ...solved,
     errors: solved.errors.map((error) => ({
       ...error,
       location: { filmTime: context.offset + release, point: origin, ...error.location },
     })),
-  };
+  }, releasePose);
   const path: IFeetFirstWaterPath = solved.value;
   if (path.time <= release)
-    return feetFirstWaterRefusal("reach", "water", path.time, "the entry does not have a descending crossing after release", context.offset + path.time, path.hips);
+    return withContactWarnings(feetFirstWaterRefusal("reach", "water", path.time, "the entry does not have a descending crossing after release", context.offset + path.time, path.hips), releasePose, solved);
   const delta: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     path.hips,
     shapeHips,
@@ -151,7 +152,7 @@ export function prepareHumanFlightFeetFirstWaterEntry(
     ],
   };
   const boundary = admitPatch(delta, path.time);
-  if (boundary !== undefined) return boundary;
+  if (boundary !== undefined) return withContactWarnings(boundary, releasePose, solved);
 
   const foot: "leftFoot" | "rightFoot" = lowest < FEET_FIRST_WATER_FEET.length / 2
     ? "leftFoot"
@@ -181,7 +182,7 @@ export function prepareHumanFlightFeetFirstWaterEntry(
       },
     ],
   };
-  return { ...solved, value: { entry: measurement, takeoff, highestGap, admitPatch, certifyLineup } };
+  return withContactWarnings({ ...solved, value: { entry: measurement, takeoff, highestGap, admitPatch, certifyLineup } }, releasePose);
 
   function releaseVelocity(): IAutoMovieVector3 {
     if (props.velocity !== undefined) return props.velocity;

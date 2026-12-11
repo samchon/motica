@@ -10,7 +10,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IArm } from "./prepare-human-reach-intercept/IArm";
 import type { IFlight } from "./prepare-human-reach-intercept/IFlight";
 import { SIDES } from "./prepare-human-reach-intercept/SIDES";
@@ -34,17 +34,17 @@ export function prepareHumanReachIntercept(
     props.beneath === undefined || placed.includes(props.beneath)
       ? placed
       : [...placed, props.beneath];
-  const posture: ((t: number) => IAutoMovieMotionHumanPosture) | undefined =
-    beneath.length === 0
-      ? context.carrier?.posture
-      : prepareHumanBeneath({ ...context, beneath });
+  type Observation = IAutoMovieResult<IAutoMovieMotionHumanPosture | undefined, IAutoMovieMotionError, null>;
+  const posture: ReturnType<typeof prepareHumanBeneathObservation> | undefined =
+    beneath.length === 0 ? undefined : prepareHumanBeneathObservation({ ...context, beneath });
   let previous: number | undefined;
-  let posed: IAutoMovieMotionHumanPosture | undefined;
-  function carriedAt(t: number): IAutoMovieMotionHumanPosture | undefined {
-    if (previous !== t) {
-      previous = t;
-      posed = posture?.(t);
-    }
+  let posed: Observation;
+  function carriedAt(t: number): Observation {
+    if (previous === t) return posed.success ? { success: true, value: posed.value } : posed;
+    previous = t;
+    posed = posture === undefined
+      ? { success: true, value: context.carrier?.posture(t) }
+      : posture(t);
     return posed;
   }
   // A catching arm meets the prop with the elbow kept bent at least the

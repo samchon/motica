@@ -12,7 +12,8 @@ import type {
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -32,9 +33,10 @@ export function prepareHumanFlightArrest<Instant extends string>(
   const g: number = AutoMovieEngineGravity.STANDARD;
   const bound: number = props.deceleration ?? 2 * g;
   const hold: number = props.hold ?? 0.4;
-  const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
-    start,
-  );
+  const entered: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(start);
+  if (!entered.success) return entered;
+  const entry: IAutoMovieMotionHumanPosture = entered.value;
   const stopMaximum: number = entry.root.y - drop;
   const room: number = stopMaximum - stop;
   for (const [axis, value, unit, open] of [
@@ -44,7 +46,7 @@ export function prepareHumanFlightArrest<Instant extends string>(
     const admitted = admitHumanNumericRange(axis, value, {
       kind: "range", minimum: 0, maximum: null, unit, ...(open === undefined ? {} : { open }),
     });
-    if (!admitted.success) return admitted;
+    if (!admitted.success) return withContactWarnings(admitted, entered);
   }
   const { x, y, z } = entry.root;
   const times: number[] = [start];
@@ -63,19 +65,19 @@ export function prepareHumanFlightArrest<Instant extends string>(
       reason: "the virtual root has no braking interval left after the drop",
       fix: "set a lower stop or a shorter drop in the animation",
     }, context.offset + caught, { x, y: stopMaximum, z });
-    return { ...finding, value: prefixFall() };
+    return withContactWarnings({ ...finding, value: prefixFall() }, entered);
   }
   const braking: number = (g * drop) / room;
   const admitted = admitHumanNumericRange("deceleration", braking, {
     kind: "range", minimum: 0, maximum: bound, unit: "m/s²",
   });
-  if (!admitted.success) return { ...admitted, value: prefixFall() };
+  if (!admitted.success) return withContactWarnings({ ...admitted, value: prefixFall() }, entered);
   const stopped: number = caught + speed / braking;
   const lowering: number = stopped + hold;
   const finishes = admitHumanNumericRange("end", end, {
     kind: "range", minimum: lowering, maximum: null, unit: "s", open: "minimum",
   });
-  if (!finishes.success && end <= caught) return { ...finishes, value: prefixFall() };
+  if (!finishes.success && end <= caught) return withContactWarnings({ ...finishes, value: prefixFall() }, entered);
   times.push(caught, Math.min(stopped, end));
   segment(y, 0, -g / 2);
   segment(stopMaximum, -speed, braking / 2);
@@ -85,7 +87,7 @@ export function prepareHumanFlightArrest<Instant extends string>(
     times.push(Math.min(lowering, end));
     segment(stop);
   }
-  if (!finishes.success) return { ...finishes, value: place(false) };
+  if (!finishes.success) return withContactWarnings({ ...finishes, value: place(false) }, entered);
   times.push(end);
   // Flash and Hogan (1985), minimum jerk between two stops. Express the
   // quintic in seconds, in the same power basis as the fall and brake.
@@ -100,7 +102,7 @@ export function prepareHumanFlightArrest<Instant extends string>(
   );
 
   events.push({ name: "land", time: end });
-  return { success: true, value: place(true) };
+  return withContactWarnings({ success: true, value: place(true) }, entered);
 
   function prefixFall(): IAutoMovieMotionHumanPreparedPart | null {
     const until = Math.min(end, caught, start + Math.sqrt(2 * Math.max(0, y) / g));

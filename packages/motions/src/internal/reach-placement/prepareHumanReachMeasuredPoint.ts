@@ -27,12 +27,6 @@ import {
 
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
-type MeasurePoint = (
-  point: IAutoMovieVector3,
-  under?: IAutoMovieMotionHumanPosture,
-  laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
-) => IMeasuredPoint;
-
 /**
  * The measurement that both declared targets and sampled points use: from the
  * limb's root on the entry posture, or on the posture a caller gives (the body
@@ -45,7 +39,13 @@ type MeasurePoint = (
 export function prepareHumanReachMeasuredPoint(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
-): IAutoMovieResult<MeasurePoint, IAutoMovieMotionError, null> {
+): IAutoMovieResult<
+  (
+    point: IAutoMovieVector3,
+    under?: IAutoMovieMotionHumanPosture,
+    laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
+  ) => IMeasuredPoint,
+   IAutoMovieMotionError, null> {
   const arm: boolean = props.limb === "leftArm" || props.limb === "rightArm";
   const { limb }: IMeasuring = props;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
@@ -67,11 +67,11 @@ export function prepareHumanReachMeasuredPoint(
     : undefined;
   const uses: readonly IAutoMovieMotionHumanDefault.IUse[] =
     leaned === undefined ? read : [...read, leaned.use];
-  const value: MeasurePoint = (
+  function value(
     point: IAutoMovieVector3,
     under?: IAutoMovieMotionHumanPosture,
     laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
-  ): IMeasuredPoint => {
+  ): IMeasuredPoint {
     const body: IAutoMovieMotionHumanPosture = under ?? posture;
     const end: IAutoMovieVector3 = laid?.(body) ?? point;
     const root: IAutoMovieVector3 =
@@ -129,6 +129,6 @@ export function prepareHumanReachMeasuredPoint(
       end,
       uses,
     };
-  };
+  }
   return withContactWarnings({ success: true, value }, entry, extent);
 }
