@@ -1,3 +1,5 @@
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineMotionChain,
   AutoMovieEngineQuaternion,
@@ -86,7 +88,7 @@ export function prepareHumanLookAim<Instant extends string>(
     props.effector.type === "held"
       ? prepareHeldSite(context, chain, props.effector, entry, influence.start)
       : undefined;
-  if (attached?.success === false) return attached;
+  if (attached?.success === false) return withContactWarnings(noHumanMotionValue(attached), timed);
   const offset: IAutoMovieRigidTransform | undefined = attached?.value;
   const full: number = influence.start + influence.rise;
   const back: number = influence.end - influence.fall;
@@ -110,13 +112,13 @@ export function prepareHumanLookAim<Instant extends string>(
     readHumanValidation(context, (): IFrameAt => AutoMovieMotionHumanFrame.prepareAt(context, {
       target: props.target, delay: props.delay,
     }), influence.start);
-  if (!target.success) return target;
+  if (!target.success) return withContactWarnings(target, timed, attached);
   const sampleTarget: IFrameAt = target.value;
   function readTarget(time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     return readHumanValidation(context, (): IAutoMovieRigidTransform => sampleTarget(time), time);
   }
   const frozen: ReturnType<typeof readTarget> | undefined = live ? undefined : readTarget(influence.start);
-  if (frozen?.success === false) return frozen;
+  if (frozen?.success === false) return withContactWarnings(frozen, timed, attached, target);
   // The chain solved once per key on the entry posture, refused where the
   // axis cannot come within the tolerance of the target.
   const turning: ReturnType<typeof AutoMovieEngineMotionChain.prepareAim> =
@@ -129,10 +131,15 @@ export function prepareHumanLookAim<Instant extends string>(
         tolerance: AutoMovieEngineMotionChain.AIM_TOLERANCE,
       },
     });
+  const warnings: IAutoMovieMotionError[] = [
+    ...(timed.warnings ?? []), ...(attached?.warnings ?? []),
+    ...(target.warnings ?? []), ...(frozen?.warnings ?? []),
+  ];
   const fitted: IFitted[] = [];
   for (const time of times) {
       const goal: ReturnType<typeof readTarget> = frozen ?? readTarget(time);
-      if (!goal.success) return goal;
+      if (!goal.success) return withContactWarnings(goal, { warnings });
+      if (frozen === undefined) warnings.push(...(goal.warnings ?? []));
       const result: IAutoMovieMotionChain.IAimResult = turning({
         base: placed.base,
         parent: placed.parent,
@@ -140,14 +147,14 @@ export function prepareHumanLookAim<Instant extends string>(
         up,
       });
       if (result.residual > tolerance.value)
-        return refuseHumanMotion({
+        return withContactWarnings(refuseHumanMotion({
           kind: "reach",
           performer: context.subject,
           axis: "target",
           value: result.residual,
           reason: `at ${time.toFixed(3)} s the chain from ${props.root} turns the axis no nearer than ${result.residual.toFixed(1)} degrees of the target`,
           fix: "start the chain from a joint nearer the trunk, or turn the body toward the target first",
-        }, context.offset + time, goal.value.position);
+        }, context.offset + time, goal.value.position), { warnings });
       fitted.push({
         time,
         posture: write(entry, placed, result.rotations),
@@ -160,7 +167,7 @@ export function prepareHumanLookAim<Instant extends string>(
   // A live target is followed at every sample: each bone takes an even share
   // of the turn that remains to it, the last one all of it.
   if (live)
-    return { success: true, value: prepareHumanPart({
+    return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: prepareHumanPart({
       tracks: [
         prepareHumanAimTrack({
           ...window,
@@ -186,7 +193,7 @@ export function prepareHumanLookAim<Instant extends string>(
       ],
       defaults: [tolerance.use],
     }) };
-  return { success: true, value: prepareHumanPart({
+  return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: prepareHumanPart({
     tracks: bones.map(
       (bone: AutoMovieHumanoidBone): IAutoMovieMotionHumanPreparedJoint =>
         prepareHumanJointTrack({

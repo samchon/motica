@@ -1,3 +1,4 @@
+import { prepareMovingFrame } from "../../../carrier-support/human-support-frame/prepareMovingFrame";
 import {
   AutoMovieEngineKinematics,
   AutoMovieEngineVector3,
@@ -321,14 +322,8 @@ export function preparePerturb(
     motion: IAutoMovieMotionHumanPrepared,
   ): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> {
     if (material.kind !== "prop") return finished(motion);
-    const reader: ReturnType<typeof context.prop> = context.prop(
-      material.subject,
-    );
-    const site = material.point === undefined
-      ? undefined
-      : reader.prepareSite?.(material.point);
-    const world = (t: number): IAutoMovieRigidTransform =>
-      site?.(t) ?? reader.frame(t);
+    const world: (t: number) => IAutoMovieRigidTransform =
+      prepareMovingFrame(context, material);
     const carryAt: ReturnType<typeof prepareOf> =
       prepareOf(world(context.offset), world);
     function placed(

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -577,13 +578,13 @@ describe("riding rows", () => {
     };
     const riderOnPedals = motionActionContext(body, pedalling, seated);
     const prop = riderOnPedals.prop("carrier");
-    const makeSite =
-      (name: string) =>
-      (film: number): IAutoMovieRigidTransform => {
+    const makeSite: NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]> =
+      (name: string): ((film: number) => IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError>) =>
+      (film: number): IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError> => {
         const t: number = film - vehicleRiderFixture.OFFSET;
         const point: IAutoMovieVector3 = prop.prop.points[name]!.point;
         const swing: number = Math.sin(2 * Math.PI * t) * 0.025;
-        return {
+        const value: IAutoMovieRigidTransform = {
           position: {
             ...point,
             y:
@@ -597,6 +598,7 @@ describe("riding rows", () => {
           },
           rotation,
         };
+        return { success: true, value };
       };
     const movingProp: IAutoMovieMotionHumanPropReader = {
       ...prop,
