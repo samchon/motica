@@ -14,7 +14,6 @@ import type {
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanDefaults,
-  AutoMovieMotionHumanEntry,
   AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanGrip,
   AutoMovieMotionHumanPhases,
@@ -27,21 +26,38 @@ import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { ICartHandle } from "./ICartHandle";
+
 /** Fit a standing arrival, then time and close the two real grips. */
 export function carrierApproachCart(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanCarrier.IApproachCart>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
-  AutoMovieMotionHumanEntry.base(context, ["standing"]);
-  AutoMovieMotionHumanEntry.planted(context);
+  const standing: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
+  if (!standing.success) return standing;
+  const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
+  if (!planted.success) return withContactWarnings(planted, standing);
+  const observations: IAutoMovieMotionError[] = [...(standing.warnings ?? []), ...(planted.warnings ?? [])];
+  const issues: IAutoMovieMotionError[] = [];
   const { cart, left = "leftHandle", right = "rightHandle" } = context.params;
   if (left === right) return refused("handles", [left, right], "both hands need distinct cart handles");
-  const handles = (["left", "right"] as const).map((side) => {
-    AutoMovieMotionHumanEntry.free(context, { side, axis: side });
+  const handles: ICartHandle[] = [];
+  for (const side of ["left", "right"] as const) {
+    const hand: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side, axis: side });
     const target: IAutoMovieMotionFrameTargetSite = {
       type: "site", entity: cart, site: side === "left" ? left : right,
     };
-    return { side, target, frame: AutoMovieMotionHumanFrame.prepareAt(context, { target })(0) };
-  });
+    const initial: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
+    observations.push(...(hand.warnings ?? []), ...(initial.warnings ?? []));
+    if (!hand.success) issues.push(...hand.errors);
+    if (!initial.success) issues.push(...initial.errors);
+    else handles.push({ side, target, frame: initial.value });
+  }
+  if (issues.length !== 0) return { success: false, value: null, errors: issues, warnings: observations };
   const bar: IAutoMovieVector3 = Vector.scale(Vector.add(handles[0]!.frame.position, handles[1]!.frame.position), 0.5);
   const feet: IAutoMovieVector3 = Vector.scale(Vector.add(context.entry.feet.left.ankle, context.entry.feet.right.ankle), 0.5);
   const delta: IAutoMovieVector3 = { x: bar.x - feet.x, y: 0, z: bar.z - feet.z };
@@ -51,8 +67,8 @@ export function carrierApproachCart(
   const available: number = distance - lead;
   const forward: IAutoMovieVector3 = Vector.scale(delta, 1 / distance);
   const yaw: number = Math.atan2(forward.x, forward.z) / AutoMovieEngineQuaternion.DEG2RAD;
-  const stand = prepareStandPosture(context.body);
-  const pose = preparePosedHumanFrame(context.body);
+  const stand: ReturnType<typeof prepareStandPosture> = prepareStandPosture(context.body);
+  const pose: ReturnType<typeof preparePosedHumanFrame> = preparePosedHumanFrame(context.body);
   const floor: IAutoMovieVector3 = { ...bar, y: 0 };
   function point(gap: number): IAutoMovieVector3 {
     return Vector.addScaled(floor, forward, -(lead + gap));
@@ -63,12 +79,21 @@ export function carrierApproachCart(
       ...context,
       entry: { ...context.entry, posture, pose: pose(posture) },
     };
-    return handles.map(({ side, target }) => AutoMovieMotionHumanReach.prepareMeasure(virtual, {
-      limb: `${side}Arm`, side, target, effector: { type: "hand", side, surface: "grip" }, align: "frame",
-    })(0));
+    const measurements: IAutoMovieMotionHumanReach.IMeasured[] = [];
+    for (const { side, target } of handles) {
+      const result: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
+        AutoMovieMotionHumanReach.prepareMeasure(virtual, {
+          limb: `${side}Arm`, side, target, effector: { type: "hand", side, surface: "grip" }, align: "frame",
+        })(0);
+      observations.push(...(result.warnings ?? []));
+      if (!result.success) issues.push(...result.errors);
+      else measurements.push(result.value);
+    }
+    return measurements;
   }
-  const close = measureFrom(0);
-  const far = measureFrom(available);
+  const close: IAutoMovieMotionHumanReach.IMeasured[] = measureFrom(0);
+  const far: IAutoMovieMotionHumanReach.IMeasured[] = measureFrom(available);
+  if (issues.length !== 0) return { success: false, value: null, errors: issues, warnings: observations };
   let minimum: number = 0;
   let maximum: number = available;
   for (const [i, start] of close.entries()) {
@@ -83,60 +108,65 @@ export function carrierApproachCart(
   }
   if (maximum <= minimum) return refused("handles", { minimum, maximum }, "the handles have no common standing reach along this approach");
   const gap: number = (minimum + maximum) / 2;
-  const walk = AutoMovieMotionHumanStep.prepareLocomote(context, {
+  const walk: ReturnType<typeof AutoMovieMotionHumanStep.prepareLocomote> = AutoMovieMotionHumanStep.prepareLocomote(context, {
     mode: "walk", path: [point(gap)], speed: "normal", facing: { type: "yaw", yaw },
   });
-  if (walk.value === null) return noHumanMotionValue(walk);
+  if (walk.value === null) return withContactWarnings(noHumanMotionValue(walk), { warnings: observations });
   const widths: readonly ReturnType<typeof AutoMovieMotionHumanGrip.width>[] = walk.success
-    ? handles.map(({ side, target }) => AutoMovieMotionHumanGrip.width(context, { side, target }))
+    ? handles.map(({ side, target }: ICartHandle): ReturnType<typeof AutoMovieMotionHumanGrip.width> => AutoMovieMotionHumanGrip.width(context, { side, target }))
     : [];
-  const widthErrors: readonly IAutoMovieMotionError[] = widths.flatMap((width) => width.success ? [] : width.errors);
-  const earlierWarnings: readonly IAutoMovieMotionError[] = [
-    ...(walk.warnings ?? []),
-    ...widths.flatMap((width) => width.warnings ?? []),
-  ];
-  if (!walk.success || widthErrors.length !== 0) {
-    const errors: readonly IAutoMovieMotionError[] = walk.success ? widthErrors : walk.errors;
+  const widthErrors: readonly IAutoMovieMotionError[] = widths.flatMap((width: ReturnType<typeof AutoMovieMotionHumanGrip.width>): readonly IAutoMovieMotionError[] => width.success ? [] : width.errors);
+  observations.push(...(walk.warnings ?? []), ...widths.flatMap((width: ReturnType<typeof AutoMovieMotionHumanGrip.width>): readonly IAutoMovieMotionError[] => width.warnings ?? []));
+  const reached: IAutoMovieMotionHumanReach.IMeasured[] = walk.success && widthErrors.length === 0
+    ? measureFrom(gap) : [];
+  const earlierWarnings: readonly IAutoMovieMotionError[] = observations;
+  if (!walk.success || widthErrors.length !== 0 || issues.length !== 0) {
+    const errors: readonly IAutoMovieMotionError[] = walk.success ? [...widthErrors, ...issues] : walk.errors;
     if (walk.value.end <= 0)
       return { success: false, value: null, errors, warnings: earlierWarnings };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const prefix: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"walk">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "walk", length: walk.value.end, fixed: true, event: false }],
     });
-    const placed = walk.value.place({ phases, start: "walk", end: "end" });
-    const warnings: IAutoMovieMotionError[] = [...new Set([...earlierWarnings, ...(placed.warnings ?? [])])];
-    if (!placed.success)
-      return {
-        success: false,
-        value: null,
-        errors: [...new Set([...errors, ...placed.errors])],
-        warnings,
-      };
-    const value: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases, base: placed.value, parts: [],
-    });
-    return { success: false, value, errors, warnings };
+    if (!prefix.success) return withContactWarnings({
+      ...prefix, errors: [...errors, ...prefix.errors],
+    }, { warnings: earlierWarnings });
+    const placed: ReturnType<typeof walk.value.place> = walk.value.place({ phases: prefix.value, start: "walk", end: "end" });
+    const warnings: IAutoMovieMotionError[] = [...earlierWarnings, ...(prefix.warnings ?? [])];
+    const partial: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+      AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases: prefix.value, base: placed, parts: [],
+      });
+    return {
+      success: false, value: partial.value,
+      errors: partial.success ? errors : [...new Set([...errors, ...partial.errors])],
+      warnings: [...warnings, ...(partial.warnings ?? [])],
+    };
   }
-  const reached = measureFrom(gap);
-  const load = AutoMovieMotionHumanDefaults.number(context, { key: "grip.load" });
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const load: ReturnType<typeof AutoMovieMotionHumanDefaults.number> = AutoMovieMotionHumanDefaults.number(context, { key: "grip.load" });
+  const schedule: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"walk" | "reachHandles" | "handlesOn">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "walk", length: walk.value.end, fixed: true, event: false },
       { name: "reachHandles", length: {
-        type: "aimed", reach: Math.max(...reached.map(({ travel }) => travel)),
-        target: Math.min(...widths.flatMap((width) => width.success ? [width.value] : [])),
+        type: "aimed", reach: Math.max(...reached.map(({ travel }: IAutoMovieMotionHumanReach.IMeasured): number => travel)),
+        target: Math.min(...widths.flatMap((width: ReturnType<typeof AutoMovieMotionHumanGrip.width>): number[] => width.success ? [width.value] : [])),
       } },
       { name: "handlesOn", length: load.value, still: true },
     ],
   });
-  const placed = walk.value.place({ phases, start: "start", end: "reachHandles" });
-  const warnings: IAutoMovieMotionError[] = [...earlierWarnings, ...(placed.warnings ?? [])];
-  if (!placed.success) return { ...placed, value: null, warnings };
+  if (!schedule.success) return withContactWarnings(schedule, { warnings: earlierWarnings });
+  const phases: typeof schedule.value = schedule.value;
+  const placed: ReturnType<typeof walk.value.place> = walk.value.place({ phases, start: "start", end: "reachHandles" });
+  const warnings: IAutoMovieMotionError[] = [...earlierWarnings, ...(schedule.warnings ?? []), ...(placed.warnings ?? [])];
+  if (!placed.success) return withContactWarnings(
+    AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base: placed, parts: [] }),
+    { warnings: earlierWarnings }, schedule,
+  );
   const base: IAutoMovieMotionHumanPreparedPart = placed.value;
-  const arrived = AutoMovieMotionHumanAuthoring.over(context, [base]);
+  const arrived: IAutoMovieMotionHumanActionContext = AutoMovieMotionHumanAuthoring.over(context, [base]);
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: { ...base, defaults: [...base.defaults, load.use] },
-    parts: handles.map(({ side, target }) => AutoMovieMotionHumanGrip.on(arrived, {
+    parts: handles.map(({ side, target }: ICartHandle): ReturnType<typeof AutoMovieMotionHumanGrip.on> => AutoMovieMotionHumanGrip.on(arrived, {
       phases, target, side, start: "reachHandles", time: "handlesOn", take: false,
     })),
     decisive: "handlesOn",
@@ -149,6 +179,6 @@ export function carrierApproachCart(
     const finding: IAutoMovieMotionError = toHumanMotionError({
       kind: "reach", axis, value, reason, fix: "stage the performer within reach of two separate cart handles",
     }, context.offset);
-    return { success: false, value: null, errors: [finding] };
+    return withContactWarnings({ success: false, value: null, errors: [finding] }, { warnings: observations });
   }
 }
