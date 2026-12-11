@@ -552,13 +552,13 @@ describe("look tilt", () => {
       posture: IAutoMovieMotionHumanPosture;
     } {
       const part: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanLook.tilt(performer, {
+        requireMotionValue(AutoMovieMotionHumanLook.tilt(performer, {
           phases,
           start: "start",
           end: "end",
           roll,
           ...(toward === undefined ? {} : { toward }),
-        });
+        }));
       const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
         AutoMovieMotionHumanAuthoring.prepareResult(performer, {
           phases,

@@ -17,9 +17,12 @@ export function prepareHumanLiveGazeKeys<Key extends Pick<IHumanGazeFittedTrack,
   times: readonly number[],
   fit: (t: number) => IAutoMovieResult<Key, IAutoMovieMotionError, null>,
   value: (bone: AutoMovieHumanoidBone, key: Key) => IAutoMovieVector3,
+  opening?: Key,
 ): ReturnType<typeof placeHumanFittedKeys<Key>> {
   if (times.length === 1) {
-    const only: ReturnType<typeof fit> = fit(times[0]!);
+    const only: ReturnType<typeof fit> = opening === undefined
+      ? fit(times[0]!)
+      : { success: true, value: opening };
     if (!only.success) return only;
     const value: IHumanFittedKeys<Key> = { times: [...times], keys: [only.value] };
     return { ...only, value };
@@ -29,6 +32,7 @@ export function prepareHumanLiveGazeKeys<Key extends Pick<IHumanGazeFittedTrack,
     type: "checked",
     times,
     fitResult: fit,
+    ...(opening === undefined ? {} : { opening: [opening] }),
     error(keys: readonly Key[]): (t: number) => IAutoMovieResult<number, IAutoMovieMotionError, null> {
       const reads: readonly ((t: number) => IAutoMovieVector3)[] = bones.map(
         (bone: AutoMovieHumanoidBone): (t: number) => IAutoMovieVector3 =>

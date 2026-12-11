@@ -1,3 +1,4 @@
+import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGaze,
@@ -52,6 +53,8 @@ export function prepareHumanGazeShift(
       direction.pitch,
     );
     const value: IShift = {
+      posture,
+      point: AutoMovieEngineVector3.copy(frame.value.position),
       measured: {
         yaw: direction.yaw,
         pitch: direction.pitch,

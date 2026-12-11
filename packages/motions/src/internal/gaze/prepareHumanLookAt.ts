@@ -1,4 +1,4 @@
-import { AutoMovieEngineQuaternion, AutoMovieEngineVector3, type AutoMovieEngineMotionKeyCurve } from "@automovie/engine";
+import type { AutoMovieEngineMotionKeyCurve } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
@@ -13,7 +13,6 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionInfluence,
   IAutoMovieResult,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -49,7 +48,7 @@ export function prepareHumanLookAt<Instant extends string>(
   IAutoMovieMotionHumanPreparedPart | null
 > {
   const timed: IAutoMovieResult<IAutoMovieMotionInfluence, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IAutoMovieMotionInfluence => props.phases.influence(props));
+    props.phases.influence(props);
   if (!timed.success) return timed;
   const given: IAutoMovieMotionInfluence = timed.value;
   const recruit: IAutoMovieMotionHumanGaze.Recruit = props.recruit ?? "auto";
@@ -61,23 +60,11 @@ export function prepareHumanLookAt<Instant extends string>(
     target: props.target,
     delay: props.delay,
   });
-  const frames: Map<number, IAutoMovieRigidTransform> = new Map();
-  // A provider can reuse its storage. Keep only the one or two opening
-  // samples whose positions may also be needed by the fitted keys.
-  function measure(t: number): ReturnType<Frame> {
-    const result: ReturnType<Frame> = readFrame(t);
-    if (result.success)
-      frames.set(t, {
-        position: AutoMovieEngineVector3.copy(result.value.position),
-        rotation: AutoMovieEngineQuaternion.copy(result.value.rotation),
-      });
-    return result;
-  }
   const shift: ReturnType<typeof prepareShift> = prepareShift(
     context,
     { target: props.target, recruit },
     read,
-    props.delay === undefined ? measure : undefined,
+    props.delay === undefined ? readFrame : undefined,
   );
   const turnsTrunk: boolean = recruit === "auto" || recruit === "trunk";
   // Gaze forward kinematics uses the carrier, trunk and head only. An arm
@@ -86,11 +73,9 @@ export function prepareHumanLookAt<Instant extends string>(
     turnsTrunk && props.hanging?.length ? undefined : ["root", "trunk", "head"];
   const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
     prepareHumanBeneathObservation(context, props.phases.end, gazeChannels);
-  const postures: Map<number, IAutoMovieMotionHumanPosture> = new Map();
   function measureShift(t: number): ReturnType<typeof shift> {
     const pose: ReturnType<typeof beneath> = beneath(t);
     if (!pose.success) return pose;
-    postures.set(t, pose.value);
     return withContactWarnings(shift(t, pose.value), pose);
   }
   const first: ReturnType<typeof shift> = measureShift(given.start);
@@ -108,7 +93,8 @@ export function prepareHumanLookAt<Instant extends string>(
     window.start === given.start ? undefined : measureShift(window.start);
   if (adjusted?.success === false)
     return withContactWarnings(adjusted, timed, first, quieted);
-  const opening: IShift = adjusted?.value ?? first.value;
+  const givenShift: IShift = first.value;
+  const opening: IShift = adjusted?.value ?? givenShift;
   const turns: IAutoMovieMotionHumanLook.IMeasured = opening.measured;
   // The head and the trunk wait after the eyes for a target the performer
   // could not foresee, never past the window's close.
@@ -160,24 +146,21 @@ export function prepareHumanLookAt<Instant extends string>(
   interface Key extends IFitted {
     base: IAutoMovieMotionHumanPosture;
   }
-  const fitsByTime: Map<number, Key> = new Map();
   function fit(t: number): IAutoMovieResult<Key, IAutoMovieMotionError, null> {
-    const known: Key | undefined = fitsByTime.get(t);
-    if (known !== undefined) return { success: true, value: known };
-    const previous: IAutoMovieMotionHumanPosture | undefined = postures.get(t);
-    const pose: ReturnType<typeof beneath> =
-      previous === undefined ? beneath(t) : { success: true, value: previous };
+    // Only the two measured openings can coincide with a fitted landmark.
+    // Their findings already precede this fit in the preparation result.
+    const landmark: IShift | undefined =
+      t === window.start ? opening : t === given.start ? givenShift : undefined;
+    const pose: ReturnType<typeof beneath> = landmark === undefined
+      ? beneath(t)
+      : { success: true, value: landmark.posture };
     if (!pose.success) return pose;
     const entry: IAutoMovieMotionHumanPosture = pose.value;
-    const prior: IAutoMovieRigidTransform | undefined = frames.get(t);
-    const frame: ReturnType<Frame> =
-      prior === undefined ? readFrame(t) : { success: true, value: prior };
-    if (!frame.success) return withContactWarnings(frame, pose);
-    const point: IAutoMovieVector3 = frame.value.position;
-    const now: IAutoMovieMotionHumanGaze.IDirectionResult = direction(
-      entry,
-      point,
-    );
+    const measured: IShift | undefined = props.delay === undefined ? landmark : undefined;
+    const frame: ReturnType<Frame> | undefined = measured === undefined ? readFrame(t) : undefined;
+    if (frame?.success === false) return withContactWarnings(frame, pose);
+    const point: IAutoMovieVector3 = measured?.point ?? frame!.value.position;
+    const now: IAutoMovieMotionHumanGaze.IDirectionResult = measured?.measured ?? direction(entry, point);
     const aimed: IAutoMovieMotionHumanPosture = aim(
       entry,
       point,
@@ -192,8 +175,7 @@ export function prepareHumanLookAt<Instant extends string>(
       base: entry,
       posture: swing === undefined ? aimed : swing(aimed),
     };
-    fitsByTime.set(t, key);
-    return withContactWarnings({ ...frame, value: key }, pose);
+    return withContactWarnings({ success: true, value: key }, pose, frame);
   }
   // The tracked joints share the same fits while each retains its own ramps.
   const channels: readonly IAutoMovieMotionInfluence[] = [
@@ -237,7 +219,7 @@ export function prepareHumanLookAt<Instant extends string>(
   }
   const fitted: ReturnType<typeof prepareHumanLiveGazeKeys<Key>> = withContactWarnings(
     live
-      ? prepareHumanLiveGazeKeys<Key>([...absolute, ...additive], times, fit, value)
+      ? prepareHumanLiveGazeKeys<Key>([...absolute, ...additive], times, fit, value, firstFit)
       : { success: true, value: { times: [firstFit.time], keys: [firstFit] } },
     timed, first, quieted, adjusted, initial,
   );

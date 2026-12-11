@@ -236,8 +236,7 @@ export namespace AutoMovieMotionHumanLook {
    *
    * @param context The occurrence's proficiency and variation streams.
    * @param props The phases, the window and the roll.
-   * @returns The part.
-   * @throws {Error} `parameter`, as the phases' influence
+   * @returns The part, or a `parameter` finding when the phases' influence
    *   refuses its window: on `to` when it does not follow `from`, on `rise` or
    *   `fall` when the ramps exceed the window, on `peak` outside 0 to 1 (fix:
    *   close the window after it opens, with ramps that fit and a peak from 0 to
@@ -246,7 +245,7 @@ export namespace AutoMovieMotionHumanLook {
   export function tilt<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanLook.ITilt<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanLookTilt> {
     return prepareHumanLookTilt<Instant>(context, props);
   }
 
@@ -366,8 +365,8 @@ export namespace AutoMovieMotionHumanLook {
    * nothing.
    *
    * @param props The layers and the window.
-   * @returns The share in [0, 1], or a `parameter` finding on a nonfinite `start`
-   *   or an `end` outside the finite seconds after `start`.
+   * @returns The share in [0, 1], or a `parameter` finding when `end`
+   *   does not follow `start`.
    */
   export function share(
     props: IAutoMovieMotionHumanLook.IShare,

@@ -26,7 +26,6 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareHumanChainPlace } from "../body-kinematics/prepareHumanChainPlace";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IHumanChainPlaced } from "../limb-chain-placement/IHumanChainPlaced";
 import type { IHumanChainPrepared } from "../limb-chain-placement/IHumanChainPrepared";
@@ -52,15 +51,17 @@ export function prepareHumanLookAim<Instant extends string>(
   props: IAutoMovieMotionHumanLook.IAim<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const timed: IAutoMovieResult<IAutoMovieMotionInfluence, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IAutoMovieMotionInfluence => props.phases.influence(props));
+    props.phases.influence(props);
   if (!timed.success) return timed;
   const influence: IAutoMovieMotionInfluence = timed.value;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
+  const warnings: IAutoMovieMotionError[] = [...(timed.warnings ?? [])];
   let carrier: AutoMovieHumanoidBone;
   if (props.effector.type === "bone") carrier = props.effector.bone;
   else {
     const hand: ReturnType<typeof holdingSide> = holdingSide(context, props.effector.prop);
-    if (!hand.success) return hand;
+    if (!hand.success) return withContactWarnings(hand, timed);
+    if (hand.warnings !== undefined) warnings.push(...hand.warnings);
     carrier = hand.value === "left" ? "leftHand" : "rightHand";
   }
   const bones: AutoMovieHumanoidBone[] | null = humanChainBetween(
@@ -69,14 +70,14 @@ export function prepareHumanLookAim<Instant extends string>(
     carrier,
   );
   if (bones === null)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       performer: context.subject,
       axis: "root",
       value: props.root,
       reason: `${carrier} does not descend from ${props.root}, so no chain from it turns the axis`,
       fix: `name ${carrier} or one of its ancestors as the root`,
-    }, context.offset + influence.start);
+    }, context.offset + influence.start), { warnings });
   const chain: IHumanChainPrepared = prepareHumanChain(body, bones);
   const tolerance: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "contact.turn" });
@@ -88,7 +89,8 @@ export function prepareHumanLookAim<Instant extends string>(
     props.effector.type === "held"
       ? prepareHeldSite(context, chain, props.effector, entry, influence.start)
       : undefined;
-  if (attached?.success === false) return withContactWarnings(noHumanMotionValue(attached), timed);
+  if (attached?.success === false) return withContactWarnings(noHumanMotionValue(attached), { warnings });
+  if (attached?.warnings !== undefined) warnings.push(...attached.warnings);
   const offset: IAutoMovieRigidTransform | undefined = attached?.value;
   const full: number = influence.start + influence.rise;
   const back: number = influence.end - influence.fall;
@@ -113,7 +115,8 @@ export function prepareHumanLookAim<Instant extends string>(
       delay: props.delay,
     });
   const frozen: ReturnType<typeof readTarget> | undefined = live ? undefined : readTarget(influence.start);
-  if (frozen?.success === false) return withContactWarnings(frozen, timed, attached);
+  if (frozen?.success === false) return withContactWarnings(frozen, { warnings });
+  if (frozen?.warnings !== undefined) warnings.push(...frozen.warnings);
   // The chain solved once per key on the entry posture, refused where the
   // axis cannot come within the tolerance of the target.
   const turning: ReturnType<typeof AutoMovieEngineMotionChain.prepareAim> =
@@ -126,34 +129,30 @@ export function prepareHumanLookAim<Instant extends string>(
         tolerance: AutoMovieEngineMotionChain.AIM_TOLERANCE,
       },
     });
-  const warnings: IAutoMovieMotionError[] = [
-    ...(timed.warnings ?? []), ...(attached?.warnings ?? []),
-    ...(frozen?.warnings ?? []),
-  ];
   const fitted: IFitted[] = [];
   for (const time of times) {
-      const goal: ReturnType<typeof readTarget> = frozen ?? readTarget(time);
-      if (!goal.success) return withContactWarnings(goal, { warnings });
-      if (frozen === undefined) warnings.push(...(goal.warnings ?? []));
-      const result: IAutoMovieMotionChain.IAimResult = turning({
-        base: placed.base,
-        parent: placed.parent,
-        target: goal.value.position,
-        up,
-      });
-      if (result.residual > tolerance.value)
-        return withContactWarnings(refuseHumanMotion({
-          kind: "reach",
-          performer: context.subject,
-          axis: "target",
-          value: result.residual,
-          reason: `at ${time.toFixed(3)} s the chain from ${props.root} turns the axis no nearer than ${result.residual.toFixed(1)} degrees of the target`,
-          fix: "start the chain from a joint nearer the trunk, or turn the body toward the target first",
-        }, context.offset + time, goal.value.position), { warnings });
-      fitted.push({
-        time,
-        posture: write(entry, placed, result.rotations),
-      });
+    const goal: ReturnType<typeof readTarget> = frozen ?? readTarget(time);
+    if (!goal.success) return withContactWarnings(goal, { warnings });
+    if (frozen === undefined) warnings.push(...(goal.warnings ?? []));
+    const result: IAutoMovieMotionChain.IAimResult = turning({
+      base: placed.base,
+      parent: placed.parent,
+      target: goal.value.position,
+      up,
+    });
+    if (result.residual > tolerance.value)
+      return withContactWarnings(refuseHumanMotion({
+        kind: "reach",
+        performer: context.subject,
+        axis: "target",
+        value: result.residual,
+        reason: `at ${time.toFixed(3)} s the chain from ${props.root} turns the axis no nearer than ${result.residual.toFixed(1)} degrees of the target`,
+        fix: "start the chain from a joint nearer the trunk, or turn the body toward the target first",
+      }, context.offset + time, goal.value.position), { warnings });
+    fitted.push({
+      time,
+      posture: write(entry, placed, result.rotations),
+    });
   }
   const window: IHumanTrackKeys = humanInfluenceKeys(influence);
   // The live input is this aim's own: its chain, which no other aim of the act
