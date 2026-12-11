@@ -1456,14 +1456,14 @@ describe("step follow timed link", () => {
       joints: { leftLowerArm: [65, 0, 0] },
       limbs: {},
     };
-    const arm = AutoMovieMotionHumanPose.keys(leader, {
+    const arm: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(leader, {
       phases: leaderPhases,
       channels: ["leftArm"],
       keys: [
         { time: "start", posture: raised },
         { time: "end", posture: raised },
       ],
-    });
+    }));
     const leaderMotion = AutoMovieMotionHumanAuthoring.prepare(leader, {
       phases: leaderPhases,
       base: leaderBase,
@@ -1588,14 +1588,14 @@ describe("step follow timed link", () => {
     function approachAt(
       posture: IAutoMovieMotionHumanPosture,
     ): IAutoMovieMotionHumanPreparedPart {
-      return AutoMovieMotionHumanPose.keys(follower, {
+      return requireMotionValue(AutoMovieMotionHumanPose.keys(follower, {
         phases,
         channels: ["rightArm"],
         keys: [
           { time: "start", posture },
           { time: "end", posture },
         ],
-      });
+      }));
     }
     const bentLink: IAutoMovieMotionHumanActionContext =
       AutoMovieMotionHumanAuthoring.over(follower, [approachAt(bent)]);
@@ -1708,14 +1708,14 @@ describe("step follow timed link", () => {
       start: "walk",
       end: "settle",
     }));
-    const pairedArm = AutoMovieMotionHumanPose.keys(leader, {
+    const pairedArm: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(leader, {
       phases: leaderPairedClock,
       channels: ["leftArm"],
       keys: [
         { time: "start", posture: raised },
         { time: "end", posture: raised },
       ],
-    });
+    }));
     const followerPairedClock = AutoMovieMotionHumanPhases.sequence(follower, {
       phases: [
         { name: "wait", length: 0.25, fixed: true },
@@ -4373,7 +4373,7 @@ describe("step slip", () => {
       velocity: IAutoMovieVector3,
     ): IAutoMovieMotionHumanPreparedPart {
       const { translation, rotation } = context.entry.pose.root!;
-      return AutoMovieMotionHumanPose.root(context, {
+      return requireMotionValue(AutoMovieMotionHumanPose.root(context, {
         phases,
         frame: "world",
         keys: [
@@ -4391,7 +4391,7 @@ describe("step slip", () => {
             velocity,
           },
         ],
-      });
+      }));
     }
   });
 });
