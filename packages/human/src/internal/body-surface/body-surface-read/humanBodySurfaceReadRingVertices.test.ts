@@ -26,8 +26,8 @@ function surface(
     rule: "polar",
     samples: 4,
     layers: [
-      { y: 0, coefficients: [1, 1], slopes: [0, 0] },
-      { y: 1, coefficients: [1, 1], slopes: [0, 0] },
+      { y: 0, coefficients: [0, 1, 0, 0, 0, 1], slopes: [0, 0, 0, 0, 0, 0] },
+      { y: 1, coefficients: [0, 1, 0, 0, 0, 1], slopes: [0, 0, 0, 0, 0, 0] },
     ],
     solid: {
       stations: [0, 1],
@@ -106,6 +106,21 @@ test("a refused midpoint keeps both endpoint findings and emits no part of a lof
   assert.deepEqual(context.coordinates, []);
   assert.deepEqual(context.mesh.positions, []);
   assert.deepEqual(context.mesh.indices, []);
+});
+
+test("a complete grid keeps its warning order and its original triangle diagonals", (): void => {
+  const context: IAutoMovieHumanSurfaceContext =
+    surface(missing, (): boolean => false, 0);
+  const result: ReturnType<typeof humanLoftMeshSampled> =
+    humanLoftMeshSampled(context.chains.get("rim")!, [0, 1], 4);
+  assert.ok(result.success);
+  assert.deepEqual(result.warnings?.map((w: IAutoMovieGeometryError): unknown => w.value), [[0, 0], [1, 0]]);
+  assert.deepEqual(result.value.indices, [
+    0, 4, 5, 0, 5, 1,
+    1, 5, 6, 1, 6, 2,
+    2, 6, 7, 2, 7, 3,
+    3, 7, 4, 3, 4, 0,
+  ]);
 });
 
 test("a grid stops before the missing row and retains its completed bands", (): void => {
