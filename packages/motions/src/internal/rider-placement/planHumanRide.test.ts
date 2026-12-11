@@ -2,6 +2,7 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
+  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
@@ -111,7 +112,13 @@ test("retains the displayed deck without certifying a blocked opening or double-
   assert.ok(!partial.success);
   assert.equal(partial.errors[0], blocked);
   assert.ok(partial.value !== null);
-  assert.equal(partial.value.tracks.length, 1);
+  // Lowering pairs one displayed posture with its goal track.
+  assert.deepEqual(partial.value.tracks.map(
+    (track: IAutoMovieMotionHumanPreparedTrack): string => track.type,
+  ), ["posture", "goals"]);
+  const displayed: IAutoMovieMotionHumanPreparedTrack = partial.value.tracks[0]!;
+  assert.ok(displayed.type === "posture");
+  assert.deepEqual(displayed.read(0).root, context.entry.posture.root);
   assert.deepEqual(partial.value.contacts, []);
   const plan: ReturnType<typeof planHumanRide> = planHumanRide(placed, {
     ...ride,
