@@ -5,6 +5,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanBeneathObservation } from "./prepareHumanBeneathObservation";
+import { readAdmittedHumanPosture } from "./readAdmittedHumanPosture";
 
 /**
  * Play the admitted lower tracks at an action second.
@@ -17,12 +18,5 @@ export function prepareHumanBeneath(
   end: number = Infinity,
   channels?: readonly AutoMovieMotionHumanChannel[],
 ): (t: number) => IAutoMovieMotionHumanPosture {
-  const observe: ReturnType<typeof prepareHumanBeneathObservation> =
-    prepareHumanBeneathObservation(context, end, channels);
-  return (t: number): IAutoMovieMotionHumanPosture => {
-    const admitted: ReturnType<typeof observe> = observe(t);
-    if (!admitted.success)
-      throw new Error("Playback lost an admitted lower posture.", { cause: admitted });
-    return admitted.value;
-  };
+  return readAdmittedHumanPosture(prepareHumanBeneathObservation(context, end, channels));
 }

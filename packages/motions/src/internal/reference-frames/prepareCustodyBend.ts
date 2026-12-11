@@ -33,6 +33,7 @@ import { ORIGIN } from "./ORIGIN";
 import { ZERO } from "./ZERO";
 import { custodyBendTrackTimes } from "./custodyBendTrackTimes";
 import { prepareHumanBeneathObservation } from "./prepareHumanBeneathObservation";
+import { readAdmittedHumanPosture } from "./readAdmittedHumanPosture";
 import { prepareLiveHumanFrame } from "./prepareLiveHumanFrame";
 import { prepareHumanPostureLinkFrame } from "./prepareHumanPostureLinkFrame";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -108,12 +109,7 @@ export function prepareCustodyBend<Instant extends string>(
     return state;
   }
   const observe: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
-  function beneath(t: number): IAutoMovieMotionHumanPosture {
-    const admitted: ReturnType<typeof observe> = observe(t);
-    if (!admitted.success)
-      throw new Error("The admitted pole bend lost its supporting posture.", { cause: admitted });
-    return admitted.value;
-  }
+  const beneath: ReturnType<typeof readAdmittedHumanPosture> = readAdmittedHumanPosture(observe);
   const wrist: ReturnType<typeof prepareHumanPostureLinkFrame> =
     prepareHumanPostureLinkFrame(context.body, `${side}Hand`);
   const socket: IAutoMovieVector3 = humanHandPrepareOffset(context.body, side, "grip")().point;
