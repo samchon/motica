@@ -8,8 +8,10 @@ import type {
   IAutoMovieMotionError,
   AutoMovieHumanoidSocket,
   IAutoMovieMotionFrameTargetWorld,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
@@ -20,6 +22,31 @@ import {
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+
+/** A missing named deck and an inadmissible foot are independent findings. */
+test("keeps the missing support and the other foot's invalid bearing", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 5 });
+  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "end"> =
+    AutoMovieMotionHumanPhases.sequence(context, {
+      phases: [{ name: "hold", length: 1, still: true }],
+    });
+  const result: ReturnType<typeof AutoMovieMotionHumanBase.support<"start" | "hold" | "end">> =
+    AutoMovieMotionHumanBase.support(context, {
+      phases,
+      contacts: [
+        { effector: { type: "foot", side: "left" }, target: { type: "site", entity: "cart", site: "deck" } },
+        { effector: { type: "foot", side: "right", point: "instep" }, target: { type: "root" } },
+      ],
+    });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.axis), [
+    "prop", "contacts[1].effector.point",
+  ]);
+  assert.equal(result.errors[0]?.value, "cart");
+  assert.equal(result.errors[0]?.location.filmTime, 5);
+});
 
 describe("AutoMovieMotionHumanBase.support instep", () => {
   /**
