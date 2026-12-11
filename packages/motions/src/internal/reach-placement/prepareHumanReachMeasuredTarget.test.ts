@@ -53,6 +53,45 @@ test("aligned wrist measurement uses one external site through every lean trial"
   assert.deepEqual(times, [2.5]);
 });
 
+test("the carried point supplies both the travel origin and its wrist offset", async (): Promise<void> => {
+  type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
+  const entry: IAutoMovieMotionHumanActionContext = motionActionContext(
+    await humanFixtureBody("m-average"), {}, {
+      offset: 4,
+      props: [{ subject: "brush", frame: ORIGIN, points: {} }],
+      holds: { right: "brush" },
+    },
+  );
+  const tip: IAutoMovieRigidTransform = {
+    ...ORIGIN, position: { x: 0.2, y: 1.2, z: 0.3 },
+  };
+  const samples: number[] = [];
+  const warning: IAutoMovieMotionError = toHumanMotionError({
+    kind: "reach", axis: "brush", value: "tip",
+    reason: "the brush is close to the wrist", fix: "hold the other end",
+  }, 4, undefined, "warning");
+  const brush: IAutoMovieMotionHumanPropReader = {
+    ...entry.prop("brush"),
+    prepareSite: (): SiteReader => (t: number): ReturnType<SiteReader> => {
+      samples.push(t);
+      return { success: true, value: tip, warnings: [warning] };
+    },
+  };
+  const measure: ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure> =
+    AutoMovieMotionHumanReach.prepareMeasure({
+      ...entry, prop: (): IAutoMovieMotionHumanPropReader => brush,
+    }, {
+      limb: "rightArm", side: "right", align: "frame",
+      effector: { type: "held", prop: "brush", site: "tip" },
+      target: { type: "world", transform: tip },
+    });
+  const result: ReturnType<typeof measure> = measure(0.5);
+  assert.ok(result.success);
+  assert.ok(nclose(result.value.travel, 0));
+  assert.deepEqual(result.warnings, [warning]);
+  assert.deepEqual(samples, [4]);
+});
+
 test("a reach retains a delayed support's warnings and refuses its missing velocity sample", async (): Promise<void> => {
   const entry: IAutoMovieMotionHumanActionContext = motionActionContext(
     await humanFixtureBody("m-average"), {}, { offset: 2 },
