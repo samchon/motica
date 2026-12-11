@@ -2177,9 +2177,9 @@ describe("meeting share", () => {
     // 4. A cue to an entity, and waiting on an entity's instant.
     const cued: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanMeeting.cue(context, {
-        phases: AutoMovieMotionHumanPhases.of(context, {
+        phases: requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
           approach: { type: "at", time: 1.25 },
-        }),
+        })),
         entity: "horse",
         name: "legAid",
         at: "contact",

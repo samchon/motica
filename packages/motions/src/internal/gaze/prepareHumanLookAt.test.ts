@@ -45,7 +45,7 @@ function look(
   target: IAutoMovieMotionFrameTarget,
   props: { recruit?: IAutoMovieMotionHumanGaze.Recruit; hanging?: readonly AutoMovieHumanSide[]; cue?: "seen" } = {},
 ): IAutoMovieMotionHumanPreparedPart {
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, { approach: 0.6, hold: 0.5, release: 0.4 });
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 0.6, hold: 0.5, release: 0.4 }));
   return requireMotionValue(prepareHumanLookAt(context, { phases, start: "start", end: "end", target, ...props }));
 }
 
@@ -116,7 +116,7 @@ test("rests a quiet eye on the target its duration before the aimed movement ope
   const { context, target } = await scene(30);
   const quiet = (level: "novice" | "elite") => {
     const skilled: IAutoMovieMotionHumanActionContext = { ...context, skill: resolveHumanSkill({ type: "level", level }, "unit") };
-    const phases = AutoMovieMotionHumanPhases.of(skilled, { delay: 1.5, approach: 0.8, hold: 0.3, release: 0.4 });
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(skilled, { delay: 1.5, approach: 0.8, hold: 0.3, release: 0.4 }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanLookAt(skilled, {
       phases,
       start: "approach",

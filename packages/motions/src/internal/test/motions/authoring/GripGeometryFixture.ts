@@ -38,11 +38,11 @@ export namespace GripGeometryFixture {
   export function phasesOf(
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPhases {
-    return AutoMovieMotionHumanPhases.of(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.6,
       hold: 0.5,
       release: 0.4,
-    });
+    }));
   }
 
   /** Display a grip over the entered body and its input frames. */

@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -46,7 +47,7 @@ test("reads the deck on its film clock and forwards independent foot findings", 
     notice: (finding: IAutoMovieMotionError): void => { notices.push(finding); },
   };
   const ride: IAutoMovieMotionHumanBase.IRide<string> = {
-    phases: AutoMovieMotionHumanPhases.of(context, { approach: 1, hold: 1, release: 1 }),
+    phases: requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 1, hold: 1, release: 1 })),
     site: { type: "site", site: "deck", entity: "deck" },
     posture: "stand",
     share: 0,
@@ -103,7 +104,7 @@ test("retains the displayed deck without certifying a blocked opening or double-
     notice: (issue: IAutoMovieMotionError): void => { notices.push(issue); },
   };
   const ride: IAutoMovieMotionHumanBase.IRide<string> = {
-    phases: AutoMovieMotionHumanPhases.of(placed, { approach: 1, hold: 1, release: 1 }),
+    phases: requireMotionValue(AutoMovieMotionHumanPhases.of(placed, { approach: 1, hold: 1, release: 1 })),
     site: { type: "site", entity: "deck", site: "centre" },
     posture: "stand",
     share: 0,

@@ -25,11 +25,11 @@ type ICrouchProps = Omit<IAutoMovieMotionHumanTrunk.ICrouch<IAutoMovieMotionHuma
 describe("prepareAuthoredHumanTrunkCrouch", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.6,
     hold: 0.5,
     release: 0.4,
-  });
+  }));
   function crouch(props: ICrouchProps): ReturnType<typeof prepareAuthoredHumanTrunkCrouch> {
     return prepareAuthoredHumanTrunkCrouch(context, { phases, start: "start", end: "end", ...props });
   }

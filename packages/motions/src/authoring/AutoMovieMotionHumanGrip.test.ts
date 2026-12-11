@@ -291,10 +291,10 @@ describe("grip drive", () => {
       {},
       { props: [carton] },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const knob = {
       type: "world",
       transform: {
@@ -932,10 +932,10 @@ describe("grip freedom", () => {
       ["hook", false, false],
     ] as const) {
       const entered = context(still);
-      const phases = AutoMovieMotionHumanPhases.of(entered, {
+      const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(entered, {
         approach: 0.6,
         hold: 0.5,
-      });
+      }));
       const take: Extract<ReturnType<typeof AutoMovieMotionHumanGrip.on>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanGrip.on(entered, {
         phases,
         target: { type: "site", entity: "crate", site: "handle" },
@@ -1019,11 +1019,11 @@ describe("grip on", () => {
   function phasesOf(
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPhases {
-    return AutoMovieMotionHumanPhases.of(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.6,
       hold: 0.5,
       release: 0.4,
-    });
+    }));
   }
 
   test("`AutoMovieMotionHumanGrip.on` grips a site: it reaches it, closes the digits on it, claims it, and either takes the prop into custody or lets it go", async () => {

@@ -1635,10 +1635,10 @@ describe("custody launch", () => {
         carried: { right: carried },
       },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.5, hold: 0.2, release: 0.4 },
-    );
+    ));
     const release: number = 0.5;
     const target: IAutoMovieVector3 = { x: 0, y: 1, z: 6 };
 
@@ -2046,10 +2046,10 @@ describe("custody place hold", () => {
         carried: { right: prop.frame },
       },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const chest: IAutoMovieMotionFrameTargetLink = {
       type: "link",
       link: "chest",
@@ -2198,10 +2198,10 @@ describe("custody place rest", () => {
         carried: { right: carried },
       },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.3, release: 0.4 },
-    );
+    ));
     const placement: IAutoMovieMotionHumanCustody.IPlace = {
       phases,
       prop: box.subject,
@@ -2420,10 +2420,10 @@ describe("custody push", () => {
         props: [prop],
       },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.4, hold: 1, release: 0.2 },
-    );
+    ));
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
     const over: IAutoMovieMotionHumanActionContext =
@@ -2719,10 +2719,10 @@ describe("custody refusal", () => {
       {},
       { props: [cup()], holds: { right: "cup" }, carried: { right: carried } },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const rest = {
       type: "rest" as const,
       on: {
@@ -2840,10 +2840,10 @@ describe("custody regrip", () => {
         carried: { right: carried },
       },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.4, hold: 0.6, release: 0.4 },
-    );
+    ));
     const pastArc: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanCustody.regrip(context, {
         phases,
@@ -3332,7 +3332,7 @@ describe("custody share", () => {
     holders: readonly IAutoMovieMotionHumanCustody.IHolder[],
   ): IAutoMovieMotionHumanCustody.IShare {
     return {
-      phases: AutoMovieMotionHumanPhases.of(context, { approach: 0.2, hold: 1, release: 0.2 }),
+      phases: requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 0.2, hold: 1, release: 0.2 })),
       prop: prop.subject,
       // A translated frame takes the authored endpoints into the world once.
       frame: { type: "world", transform: {
@@ -4452,7 +4452,7 @@ describe("compose human held", () => {
         qclose(held.offset.rotation, offset.rotation, ROUNDING), "right grip keeps the glass offset at entry");
 
     const phases: IAutoMovieMotionHumanPhases =
-      AutoMovieMotionHumanPhases.of(context, { approach: 1 });
+      requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 1 }));
     const carry: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanCustody.prepareCarry(context, {
         phases,

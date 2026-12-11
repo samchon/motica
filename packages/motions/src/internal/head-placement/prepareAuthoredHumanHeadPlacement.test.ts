@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type {
@@ -50,7 +51,7 @@ test("tries each tip attitude once on an overlapping key and never solves its fr
       work.push(item);
     },
   };
-  const phases = AutoMovieMotionHumanPhases.of(context, { approach: 0.4, hold: 0.4, release: 0.4 });
+  const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 0.4, hold: 0.4, release: 0.4 }));
   const result: ReturnType<typeof prepareAuthoredHumanHeadPlacement> =
       prepareAuthoredHumanHeadPlacement(context, {
         phases,

@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionFrameTargetSite,
@@ -45,7 +46,7 @@ test("the last live stroke key refuses a lost slider after an unchanged frame wa
   const target: IAutoMovieMotionFrameTargetSite = { type: "site", entity: "slider", site: "handle" };
   const fit: ReturnType<typeof prepareObservedReachFit> = prepareObservedReachFit(
     context, target, ORIGIN,
-    AutoMovieMotionHumanPhases.of(context, { approach: 0.25, hold: 0.5, release: 0.25 }),
+    requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 0.25, hold: 0.5, release: 0.25 })),
   );
   assert.ok(fit !== undefined);
   const goal: ReturnType<typeof goalAtEntry> = goalAtEntry(context, "rightArm", "right");

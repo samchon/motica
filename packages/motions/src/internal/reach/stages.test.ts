@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -20,9 +21,9 @@ test("a trace preserves the refusal of its moving hand goal", async (): Promise<
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(
     await humanFixtureBody("m-average"), {},
   );
-  const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.of(
+  const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.of(
     context, { approach: 0.5, hold: 1.5, release: 0.5 },
-  );
+  ));
   const goal: ReturnType<typeof goalAtEntry> = goalAtEntry(context, "rightArm", "right");
   const lost: IAutoMovieMotionError = toHumanMotionError({
     kind: "affordance", axis: "target", value: "panel",

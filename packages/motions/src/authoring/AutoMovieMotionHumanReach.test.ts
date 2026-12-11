@@ -307,11 +307,11 @@ describe("reach ankle cross", () => {
   test("A seated leg reaches the named point of the other thigh and returns", async () => {
     const { body, seat } = ankleCrossFixture();
     const context = afterSeating(body, seat, "slump");
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.85,
       hold: 0.3,
       release: 0.85,
-    });
+    }));
     const target: IAutoMovieMotionFrameTargetSegment = {
       type: "segment",
       link: "leftUpperLeg",
@@ -568,7 +568,7 @@ describe("reach closed collar", () => {
         offset: 4,
       },
     );
-    const stand = AutoMovieMotionHumanPhases.of(raw, { approach: 1, release: 0 });
+    const stand: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(raw, { approach: 1, release: 0 }));
     const place: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanCustody.share(
       raw,
       {
@@ -762,11 +762,11 @@ describe("reach elbow", () => {
     const shoulder = demand.map(
       context.entry.pose,
     )[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 1,
       hold: 0.5,
       release: 1,
-    });
+    }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const rotation = AutoMovieEngineQuaternion.identity();
@@ -875,11 +875,11 @@ describe("reach leg fold", () => {
     const hip: IAutoMovieVector3 = demand.map(
       context.entry.pose,
     )[AutoMovieEngineBoneIndex.rightUpperLeg]!.worldPosition;
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 1,
       hold: 0.5,
       release: 1,
-    });
+    }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const knee: IAutoMovieVector3 = { ...hip, z: hip.z + body.measure.thigh };
@@ -1536,10 +1536,10 @@ describe("reach keep", () => {
         ],
       },
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.8, hold: 0.4 },
-    );
+    ));
     const arm: IAutoMovieMotionHumanReach.IArm<string> = {
       phases,
       side: "right",
@@ -1615,11 +1615,11 @@ describe("reach leg shift", () => {
       body,
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 1,
       hold: 0.5,
       release: 1,
-    });
+    }));
     const bones: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
       context.entry.pose,
     );
@@ -2510,11 +2510,11 @@ describe("reach over head", () => {
     const context: IAutoMovieMotionHumanActionContext =
       motionActionContext(body, {}, { props: [helmet] });
     const phases: ReturnType<typeof AutoMovieMotionHumanPhases.of> =
-      AutoMovieMotionHumanPhases.of(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
         approach: 1,
         hold: 0.2,
         release: 0,
-      });
+      }));
     const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanCustody.share(context, {
       phases,
@@ -2801,11 +2801,11 @@ describe("reach point", () => {
     );
     const shoulder: IAutoMovieVector3 =
       entered[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 1,
       hold: 0.5,
       release: 1,
-    });
+    }));
     const target: IAutoMovieMotionFrameTargetWorld = {
       type: "world",
       transform: {
@@ -2908,10 +2908,10 @@ describe("reach posture beneath", () => {
       body,
       {},
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.8, hold: 0.6, release: 0.8 },
-    );
+    ));
     const thigh: IAutoMovieMotionFrameTarget = {
       type: "segment",
       link: "rightUpperLeg",
@@ -2991,11 +2991,11 @@ describe("reach recourse lower", () => {
       body,
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.8,
       hold: 0.5,
       release: 0.8,
-    });
+    }));
     const shoulder = body.poseResolution.prepareBones(["rightUpperArm"])
       .map(context.entry.pose)[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
     const point: IAutoMovieVector3 = {
@@ -3090,10 +3090,10 @@ describe("reach redirect", () => {
       body,
       {},
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.5, hold: 1.0, release: 0.5 },
-    );
+    ));
     const old = { x: -0.2, y: 1.2, z: 0.4 };
     const step = { x: -0.2, y: 0.1, z: 0 };
     const aim = AutoMovieEngineVector3.add(old, step);
@@ -7466,11 +7466,11 @@ describe("compose bend default replay", () => {
           ++fits;
       },
     };
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.6,
       hold: 0.5,
       release: 0.6,
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanReach.arm(context, {
       phases,
       side: "right",

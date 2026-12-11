@@ -178,10 +178,10 @@ describe("duck", () => {
 
       assert.deepEqual(refusal(depth(edge(0.05)), 0.05), ["reach", "edge", true], `${name}: an edge 5 cm above the floor refuses on the edge, a passable height above it`);
 
-      const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+      const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
         context,
         { approach: 0.6, hold: 0.5, release: 0.4 },
-      );
+      ));
       const part: IAutoMovieMotionHumanPreparedPart =
         requireMotionValue(AutoMovieMotionHumanDuck.under(context, {
           phases,

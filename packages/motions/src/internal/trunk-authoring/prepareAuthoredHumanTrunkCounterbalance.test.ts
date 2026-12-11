@@ -23,11 +23,11 @@ describe("prepareAuthoredHumanTrunkCounterbalance", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.5,
     hold: 0.4,
     release: 0.5,
-  });
+  }));
 
   test("emits no tracks when the stance at the target instant is already balanced over the feet", () => {
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareAuthoredHumanTrunkCounterbalance(context, {

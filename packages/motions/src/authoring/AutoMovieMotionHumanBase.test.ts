@@ -161,10 +161,10 @@ describe("base", () => {
         {},
         { yaw: 30 },
       );
-      const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+      const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
         context,
         { approach: 0.5, hold: 0.3 },
-      );
+      ));
 
       function observe(
         base: IAutoMovieMotionHumanPreparedPart,

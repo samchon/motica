@@ -88,7 +88,7 @@ describe("frame place body", () => {
     palm: IAutoMovieVector3,
   ): number {
     const { body, entry } = context;
-    const phases = AutoMovieMotionHumanPhases.of(context, { approach: 1 });
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 1 }));
     const flat: ReturnType<typeof AutoMovieMotionHumanHand.shape> = AutoMovieMotionHumanHand.shape(context, {
       phases,
       side,

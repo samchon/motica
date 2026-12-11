@@ -23,7 +23,7 @@ describe("poseKeys", () => {
   beforeAll(async () => {
     const body = await humanFixtureBody("m-average");
     context = motionActionContext(body, {});
-    phases = AutoMovieMotionHumanPhases.of(context, { approach: 0.6, hold: 0.5, release: 0.4 });
+    phases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 0.6, hold: 0.5, release: 0.4 }));
     end = AutoMovieEngineKinematics.getConstraint("spine", readHumanBone(body, "spine")?.constraint ?? null)!
       .flexion!.max;
   });

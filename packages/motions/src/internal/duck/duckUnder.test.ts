@@ -19,11 +19,11 @@ import { duckUnder } from "./duckUnder";
 describe("duckUnder", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.6,
     hold: 0.5,
     release: 0.4,
-  });
+  }));
   function under(
     height: number,
     extra: Pick<IAutoMovieMotionHumanDuck.IUnder<string>, "margin" | "lead"> = { margin: 0.05, lead: 0.2 },

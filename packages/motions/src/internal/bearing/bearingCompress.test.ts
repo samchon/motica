@@ -21,11 +21,11 @@ async function scene() {
   const context = motionActionContext(body, {}, {
     partners: [{ subject: "b", body, plan: { end: 2, events: [], contacts: [], posture: () => posture } }],
   });
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.5,
     hold: 0.5,
     release: 0.5,
-  });
+  }));
   const most: number =
     AutoMovieMotionHumanDefaults.number(context, { key: "compress.limit" }).value * body.measure.chestDepth;
   return { body, context, phases, most };

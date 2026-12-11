@@ -40,11 +40,11 @@ describe("prepareAuthoredHumanTrunkLean", async () => {
   // phases with the default ramps, read on the plateau at contact.
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.6,
     hold: 0.5,
     release: 0.4,
-  });
+  }));
   const contact: number = phases.time("contact");
   const part = (props: ILeanProps): ReturnType<typeof prepareAuthoredHumanTrunkLean> =>
     prepareAuthoredHumanTrunkLean(context, { phases, start: "start", end: "end", ...props });
@@ -149,12 +149,12 @@ describe("prepareAuthoredHumanTrunkLean", async () => {
 
   test("opens its track by the led influence and reports the lead it read", () => {
     // How far the lead opens it is prepareHumanTrunkLedInfluence's.
-    const waiting: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+    const waiting: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       delay: 0.8,
       approach: 0.6,
       hold: 0.5,
       release: 0.4,
-    });
+    }));
     const approach: number = waiting.time("approach");
     const props = { phases: waiting, start: "approach", end: "end", toward: heading(0), angle: 10, share: "hips" } as const;
     const skilled: IAutoMovieMotionHumanActionContext = { ...context, skill: resolveHumanSkill({ type: "level", level: "novice" }, "unit") };

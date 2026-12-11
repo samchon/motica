@@ -41,11 +41,11 @@ describe("handShape", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.6,
     hold: 0.5,
     release: 0.4,
-  });
+  }));
   const fist: Joints = HumanHandShape("right", "fist");
   const bones: readonly AutoMovieHumanoidBone[] = Object.keys(fist) as AutoMovieHumanoidBone[];
   const peak: number = phases.time("contact");

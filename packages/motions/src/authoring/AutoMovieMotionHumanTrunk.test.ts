@@ -98,11 +98,11 @@ describe("trunk clearance prepared work", () => {
         if (work.kind === "solve") solved.push(work.command);
       },
     };
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.6,
       hold: 0.5,
       release: 0.4,
-    });
+    }));
     const held: number = (phases.time("contact") + phases.time("release")) / 2;
     const [flexion, abduction, twist] = entry.joints.neck ?? [0, 0, 0];
     const target: IAutoMovieVector3 = temple({
@@ -196,10 +196,10 @@ describe("trunk head", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const tolerance: number = AutoMovieMotionHumanDefaults.number(context, {
       key: "contact.point",
     }).value;
@@ -491,11 +491,11 @@ describe("trunk head partner clearance", () => {
         ],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.4,
       hold: 0.4,
       release: 0.4,
-    });
+    }));
     const refused: IAutoMovieMotionError = readMotionFinding(
       AutoMovieMotionHumanTrunk.head(context, {
         phases,
@@ -583,11 +583,11 @@ describe("trunk head partner clearance", () => {
       };
     }
     const liveContext = setup(() => apart);
-    const hold = AutoMovieMotionHumanPhases.of(liveContext, {
+    const hold: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(liveContext, {
       approach: 0.4,
       hold: 0.55,
       release: 0.4,
-    });
+    }));
     const contact: number = hold.time("contact");
     const release: number = hold.time("release");
     const window = {
@@ -681,11 +681,11 @@ describe("trunk head rise", () => {
       },
     };
     const context = motionActionContext(rigid, {}, { posture });
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.4,
       hold: 0.4,
       release: 0.4,
-    });
+    }));
     const display = AutoMovieMotionHumanPosture.prepareDisplay(rigid);
     const bones = rigid.poseResolution.prepareBones([
       "head",
@@ -812,10 +812,10 @@ describe("trunk refusal", () => {
       body,
       {},
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const window = { phases, start: "start", end: "end" } as const;
     function refused(
       title: string,
@@ -1061,10 +1061,10 @@ describe("trunk shape", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const contact: number = phases.time("contact");
     const window = { phases, start: "start", end: "end" } as const;
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);

@@ -202,10 +202,10 @@ describe("pose", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     function reader(part: IAutoMovieMotionHumanPreparedPart) {
       const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
@@ -779,10 +779,10 @@ describe("pose support", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.8, hold: 0.2, release: 0.4 },
-    );
+    ));
     function reader(part: IAutoMovieMotionHumanPreparedPart) {
       const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,

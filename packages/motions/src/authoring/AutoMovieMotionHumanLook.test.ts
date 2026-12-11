@@ -87,10 +87,10 @@ describe("look aim", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const tolerance: number = AutoMovieMotionHumanDefaults.number(context, {
       key: "contact.turn",
     }).value;
@@ -295,10 +295,10 @@ describe("look at", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const contact: number = phases.time("contact");
 
     const bones = body.poseResolution.prepareBones(["leftEye", "rightEye"]).map(
@@ -469,10 +469,10 @@ describe("look at", () => {
 
     // A quiet eye rests the gaze on the target its duration before the aimed
     // movement opens, an elite's longer, and reports that one reading.
-    const aimed: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const aimed: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { delay: 2, approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const quiet = (level: "novice" | "elite") => {
       const skilled: IAutoMovieMotionHumanActionContext = {
         ...context,
@@ -539,10 +539,10 @@ describe("look tilt", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     function tilted(
       roll: IAutoMovieMotionHumanLook.ITilt["roll"],
       performer: IAutoMovieMotionHumanActionContext = context,
@@ -707,13 +707,13 @@ describe("sdk published mz", () => {
       by: "hipHeight",
       reference: 0.92,
     };
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       {
         approach: scaled,
         release: 0,
       },
-    );
+    ));
     assert.ok(nclose(
         phases.time("contact"),
         0.6 * Math.sqrt(body.measure.hipHeight / 0.92),

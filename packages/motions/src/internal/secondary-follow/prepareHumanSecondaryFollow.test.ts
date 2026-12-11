@@ -22,11 +22,11 @@ describe("prepareHumanSecondaryFollow", async (): Promise<void> => {
     {},
   );
   const props: IAutoMovieMotionHumanSecondary.IFollow = {
-    phases: AutoMovieMotionHumanPhases.of(context, {
+    phases: requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.6,
       hold: 0.8,
       release: 0.6,
-    }),
+    })),
     chain: ["leftHand"],
     driver: "leftLowerArm",
     frequency: 2,

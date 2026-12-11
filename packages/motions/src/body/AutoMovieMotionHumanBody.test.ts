@@ -385,10 +385,10 @@ function motionHandShape(
     body,
     {},
   );
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
     context,
     { approach: 1, hold: 1, release: 1 },
-  );
+  ));
   const part: IAutoMovieMotionHumanPreparedPart =
     requireMotionValue(AutoMovieMotionHumanHand.shape(context, {
       phases,

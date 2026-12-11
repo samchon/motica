@@ -50,11 +50,11 @@ function world(point: IAutoMovieVector3): IAutoMovieMotionFrameTarget {
 describe("reachArm", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.6,
     hold: 0.5,
     release: 0.6,
-  });
+  }));
   const demand = body.poseResolution.prepareBones(["rightUpperArm", "rightHand"]);
   const bones = demand.map(context.entry.pose);
   const shoulder: IAutoMovieVector3 =

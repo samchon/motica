@@ -29,11 +29,11 @@ describe("prepareHumanTrunkStatedLean", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const phases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.4,
     hold: 0.4,
     release: 0.4,
-  });
+  }));
 
   function props(angle: number): IAuthoredHumanTrunkLean {
     return {

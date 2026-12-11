@@ -146,10 +146,10 @@ describe("bearing compress", () => {
       {},
     );
     const rest: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.5, hold: 2, release: 0.5 },
-    );
+    ));
     function world(x: number, y: number): IAutoMovieMotionFrameTarget {
       return {
         type: "world",
@@ -1335,10 +1335,10 @@ describe("interfaces published", () => {
       chest.y - hips.y,
     );
     const expected: number = upperShare * Math.tan(angle);
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.5, hold: 1, release: 0.5 },
-    );
+    ));
     const [contact]: readonly IAutoMovieMotionHumanPreparedContact[] =
       requireMotionValue(AutoMovieMotionHumanBearing.bear(context, {
         effector: { type: "back" },

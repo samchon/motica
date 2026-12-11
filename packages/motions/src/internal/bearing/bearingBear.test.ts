@@ -22,11 +22,11 @@ const SEAT = { type: "site", entity: "chair", site: "seat" } as const;
 
 async function scene() {
   const context = motionActionContext(await humanFixtureBody("m-average"), {});
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.5,
     hold: 0.5,
     release: 0.5,
-  });
+  }));
   return { context, phases };
 }
 

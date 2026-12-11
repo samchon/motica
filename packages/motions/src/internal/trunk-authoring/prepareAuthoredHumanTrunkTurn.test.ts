@@ -20,11 +20,11 @@ describe("prepareAuthoredHumanTrunkTurn", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   // A trained performer standing facing +Z, over a reach's phases.
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.6,
     hold: 0.5,
     release: 0.4,
-  });
+  }));
   const turn = (degrees: number, righting?: boolean): ReturnType<typeof prepareAuthoredHumanTrunkTurn> =>
     prepareAuthoredHumanTrunkTurn(context, {
       phases,
