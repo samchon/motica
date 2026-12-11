@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieHumanLimb } from "./AutoMovieHumanLimb";
 import type { AutoMovieMotionHumanChannel } from "./AutoMovieMotionHumanChannel";
 import type { IAutoMovieMotionHumanPosture } from "./IAutoMovieMotionHumanPosture";
@@ -112,6 +114,9 @@ export namespace IAutoMovieMotionHumanComposed {
 
     /** The carried arms. */
     carried: Seeds;
+
+    /** The carried hand fits' findings at this film second, when any. */
+    admission?: IAutoMovieResult<null, IAutoMovieMotionError>;
 
     /** The pose with the overlay written over it. */
     over?: IFits | undefined;
