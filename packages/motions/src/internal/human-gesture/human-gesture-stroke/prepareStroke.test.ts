@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { AutoMovieMotionHumanGesture } from "../../../authoring/AutoMovieMotionHumanGesture";
+import { delayedHumanInput } from "../../test/motions/delayedHumanInput";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 
@@ -53,3 +54,17 @@ test("retimes the stop-palm transports while preserving its expressive stroke", 
 function strokeLength(phases: Phases): number {
   return phases.time("strokeEnd") - phases.time("strokeStart");
 }
+
+test("refuses a gesture when the delayed starting posture is absent", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const params: IAutoMovieMotionHumanGesture.IParams = { kind: "stopPalm", hand: "right" };
+  const result: ReturnType<typeof AutoMovieMotionHumanGesture.prepareStroke> =
+    AutoMovieMotionHumanGesture.prepareStroke(
+      delayedHumanInput(motionActionContext(body, params), 1.75), params,
+    );
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.axis, "carrier.handle");
+  assert.equal(result.errors[0]!.location?.filmTime, 1.75);
+  assert.equal(result.warnings?.[0]?.axis, "rail.stop");
+});

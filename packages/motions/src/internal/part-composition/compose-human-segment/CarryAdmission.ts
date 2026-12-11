@@ -2,6 +2,8 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanSegment,
   IAutoMoviePose,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 /**
@@ -11,4 +13,5 @@ export type CarryAdmission = (
   side: AutoMovieHumanSide,
   carry: Pick<IAutoMovieMotionHumanSegment.ICarry, "frame" | "position">,
   pose: IAutoMoviePose,
-) => void;
+  filmTime?: number,
+) => IAutoMovieResult<null, IAutoMovieMotionError>;

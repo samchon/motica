@@ -8,6 +8,7 @@ import type {
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanSecondary,
 } from "@automovie/interface";
+import { delayedHumanInput } from "../test/motions/delayedHumanInput";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
@@ -33,6 +34,20 @@ describe("prepareHumanSecondaryFollow", async (): Promise<void> => {
     start: "contact",
     end: "end",
   };
+
+  test("retains the solved swing before a delayed driver disappears", (): void => {
+    const result: ReturnType<typeof prepareHumanSecondaryFollow> =
+      prepareHumanSecondaryFollow(delayedHumanInput(context, 2.75), props);
+    assert.ok(!result.success);
+    assert.equal(result.errors[0]!.axis, "carrier.handle");
+    assert.equal(result.warnings?.[0]?.axis, "rail.stop");
+    assert.ok(result.value !== null);
+    assert.deepEqual(result.value.events, []);
+    assert.equal(result.value.tracks.length, 1);
+    const track: IAutoMovieMotionHumanPreparedTrack = result.value.tracks[0]!;
+    assert.equal(track.start, 0.6);
+    assert.ok(track.end > 0.95 && track.end < 1);
+  });
 
   test("drives each chain bone and reports exactly the defaults it read", (): void => {
     const given: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanSecondaryFollow(

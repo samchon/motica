@@ -1,25 +1,29 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieSkeletonPoseResolution,
 } from "@automovie/interface";
 
 import {
   prepareAssembleHumanPosture,
 } from "../body-kinematics/prepareAssembleHumanPosture";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 
 /**
  * The body beneath placed at a second.
  */
 export function preparePlaceHumanBeneath(
   context: IAutoMovieMotionHumanActionContext,
-): (t: number) => IAutoMovieSkeletonPoseResolution.IReading {
+): (t: number) => IAutoMovieResult<IAutoMovieSkeletonPoseResolution.IReading, IAutoMovieMotionError, null> {
   const { body }: IAutoMovieMotionHumanActionContext = context;
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
-  return (t: number): IAutoMovieSkeletonPoseResolution.IReading =>
-    body.poseResolution.read(assemble(beneath(t)).pose);
+  return (t: number): IAutoMovieResult<IAutoMovieSkeletonPoseResolution.IReading, IAutoMovieMotionError, null> => {
+    const observed: ReturnType<typeof beneath> = beneath(t);
+    if (!observed.success) return observed;
+    return { ...observed, value: body.poseResolution.read(assemble(observed.value).pose) };
+  };
 }

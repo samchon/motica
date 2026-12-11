@@ -14,6 +14,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { IGestureBase } from "./IGestureBase";
 import type { IAdmittedGesture } from "./IAdmittedGesture";
 import type { IGestureStrokeInput } from "./IGestureStrokeInput";
 import type { IMovingGestureArm } from "./IMovingGestureArm";
@@ -106,7 +107,7 @@ export interface IGesturePlanningScope {
   /**
    * The body under the gesture.
    */
-  base: IAutoMovieMotionHumanActionPlan;
+  base: IGestureBase;
 
   /**
    * The direct bones the gesture's kind claims.

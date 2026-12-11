@@ -70,7 +70,8 @@ export namespace AutoMovieMotionHumanSecondary {
    * @param context The occurrence's context.
    * @param props The phases, the chain, the driver, the frequency, the damping
    *   and the window.
-   * @returns The prepared part or the findings that prevented the swing.
+   * @returns The prepared part, or the observed prefix and the findings that
+   *   interrupted the swing. A refusal before a playable interval has no part.
    */
   export function follow<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,

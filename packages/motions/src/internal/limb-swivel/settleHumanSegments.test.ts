@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanAuthoring,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanSegment,
@@ -163,4 +164,35 @@ test("reading the settled action builds no composition stage", async () => {
     segment.composed.read(START + u * DURATION);
   for (const u of [1, 0, 0.5]) segment.composed.leaf(START + u * DURATION);
   assert.equal(reads.count, 0);
+});
+
+test("reports the fitted carry miss without publishing the attempted action's events", async (): Promise<void> => {
+  const { view, segment }: Awaited<ReturnType<typeof carrier>> = await carrier();
+  const person: IAutoMovieMotionHumanSegment.IPerson = view.people[0]!;
+  const held: IAutoMovieMotionHumanSegment.IHeld = person.holds[0]!;
+  const carry: IAutoMovieMotionHumanSegment.ICarry = held.carry!;
+  person.holds = [{
+    ...held,
+    carry: { ...carry, position: { ...carry.position, x: carry.position.x + 2 } },
+  }];
+  segment.motion = {
+    ...segment.motion,
+    events: [{ name: "delivered", time: DURATION }],
+  };
+  const diagnostics: IAutoMovieMotionError[] = [];
+  settleHumanSegments({ ...view, diagnostics });
+  const miss: IAutoMovieMotionError | undefined =
+    diagnostics.find((error: IAutoMovieMotionError): boolean => error.axis === "carry");
+  assert.ok(miss !== undefined);
+  assert.equal(miss.kind, "reach");
+  assert.equal(miss.performer, person.performer.subject);
+  assert.equal(miss.act, segment.name);
+  assert.equal(miss.location?.filmTime, START);
+  assert.ok(miss.location?.point !== undefined);
+  assert.ok(typeof miss.value === "number" && miss.value > 1);
+  assert.equal(segment.attempted, true);
+  assert.deepEqual(segment.motion.events, []);
+  assert.ok(segment.motion.tracks.some((track: typeof segment.motion.tracks[number]): boolean =>
+    track.type === "posture" && track.name === "carrier"));
+  assert.ok(segment.composed.read(START).fits.admission?.success === false);
 });

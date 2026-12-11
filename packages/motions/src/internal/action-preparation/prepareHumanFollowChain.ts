@@ -8,7 +8,7 @@ import type {
   IAutoMovieRigidTransform,
   IAutoMovieSecondaryChain,
   IAutoMovieSkeletonPoseResolution,
-  IAutoMovieTransform,
+  IAutoMovieMotionError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -23,14 +23,14 @@ import { prepareReadHumanChainTip } from "./prepareReadHumanChainTip";
 export function prepareHumanFollowChain(
   body: IAutoMovieMotionHumanBody,
   props: IHumanFollow,
-  driver: (t: number) => IAutoMovieRigidTransform,
+  observeAnchor: AutoMovieEngineMotionSecondary.IObservedProps<IAutoMovieMotionError>["observeAnchor"],
   opening: IAutoMovieSkeletonPoseResolution.IReading,
   opened: IAutoMovieRigidTransform,
   links: readonly IAutoMovieRigidTransform[],
-): IAutoMovieSecondaryChain.IResult {
+): AutoMovieEngineMotionSecondary.IObservedResult<IAutoMovieMotionError> {
   const local: (point: IAutoMovieVector3) => IAutoMovieVector3 =
     AutoMovieEngineRigidTransform.prepareLocalPoint(opened);
-  return AutoMovieEngineMotionSecondary.prepare({
+  return AutoMovieEngineMotionSecondary.prepareObserved({
     root: local(links[0]!.position),
     joints: props.chain.map(
       (
@@ -48,14 +48,7 @@ export function prepareHumanFollowChain(
         radius: 0,
       }),
     ),
-    anchor: (t: number): IAutoMovieTransform => {
-      const frame: IAutoMovieRigidTransform = driver(t);
-      return {
-        translation: frame.position,
-        rotation: frame.rotation,
-        scale: { x: 1, y: 1, z: 1 },
-      };
-    },
+    observeAnchor,
     start: props.window.start,
     end: props.window.end,
     step: HUMAN_KEY_FINEST,

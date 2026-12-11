@@ -10,6 +10,7 @@ import type {
   IAutoMovieJointPose,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedTrack,
+  IAutoMovieTransform,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieSecondaryChain,
@@ -40,9 +41,9 @@ import { prepareSwingHumanChain } from "./prepareSwingHumanChain";
 export function prepareHumanFollow(
   context: IAutoMovieMotionHumanActionContext,
   props: IHumanFollow,
-): IAutoMovieResult<IAutoMovieMotionHumanPreparedTrack[], IAutoMovieMotionError, null> {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedTrack[], IAutoMovieMotionError, IAutoMovieMotionHumanPreparedTrack[] | null> {
   const { start, end }: IHumanFollow["window"] = props.window;
-  const place: (t: number) => IAutoMovieSkeletonPoseResolution.IReading =
+  const place: ReturnType<typeof preparePlaceHumanBeneath> =
     preparePlaceHumanBeneath(context);
   const frame: (
     bones: IAutoMovieSkeletonPoseResolution.IReading,
@@ -50,10 +51,20 @@ export function prepareHumanFollow(
     context.body,
     props.driver,
   );
-  const opening: IAutoMovieSkeletonPoseResolution.IReading = place(start);
+  const first: ReturnType<typeof place> = place(start);
+  if (!first.success) return first;
+  const opening: IAutoMovieSkeletonPoseResolution.IReading = first.value;
   const opened: IAutoMovieRigidTransform = frame(opening);
-  function driver(t: number): IAutoMovieRigidTransform {
-    return t === start ? opened : frame(place(t));
+  function driver(t: number): IAutoMovieResult<IAutoMovieTransform, IAutoMovieMotionError, null> {
+    const read: ReturnType<typeof place> = t === start ? first : place(t);
+    if (!read.success) return read;
+    const current: IAutoMovieRigidTransform = t === start ? opened : frame(read.value);
+    const value: IAutoMovieTransform = {
+      translation: current.position,
+      rotation: current.rotation,
+      scale: { x: 1, y: 1, z: 1 },
+    };
+    return { success: true, value, ...(t === start || read.warnings === undefined ? {} : { warnings: read.warnings }) };
   }
   const carried: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     opened.rotation,
@@ -66,15 +77,24 @@ export function prepareHumanFollow(
     (link: IAutoMovieRigidTransform): IAutoMovieQuaternion =>
       AutoMovieEngineQuaternion.multiply(carried, link.rotation),
   );
-  const chain: IAutoMovieSecondaryChain.IResult = prepareHumanFollowChain(
+  // The engine lays down the driver knots in chronological order. Retain
+  // those inputs for output keys that coincide with a driver knot.
+  const knots: [number, IAutoMovieTransform][] = [];
+  function observe(t: number): ReturnType<typeof driver> {
+    const anchor: ReturnType<typeof driver> = driver(t);
+    if (anchor.success) knots.push([t, anchor.value]);
+    return anchor;
+  }
+  const chain: ReturnType<typeof prepareHumanFollowChain> = prepareHumanFollowChain(
     context.body,
     props,
-    driver,
+    observe,
     opening,
     opened,
     links,
   );
-  function locate(source: IAutoMovieConstraintError): IAutoMovieMotionError {
+  function locate(source: IAutoMovieConstraintError | IAutoMovieMotionError): IAutoMovieMotionError {
+    if (source.domain === "motion") return source;
     return toHumanMotionError({
       performer: context.subject,
       kind: "parameter",
@@ -86,9 +106,10 @@ export function prepareHumanFollow(
       feasible: source.feasible ?? null,
     }, context.offset + (source.location?.filmTime ?? start), source.location?.point, source.severity);
   }
-  const warnings: readonly IAutoMovieMotionError[] | undefined = chain.warnings?.map(locate);
-  if (!chain.success)
-    return { success: false, value: null, errors: chain.errors.map(locate), ...(warnings === undefined ? {} : { warnings }) };
+  const warnings: IAutoMovieMotionError[] = [...(first.warnings ?? []), ...(chain.warnings?.map(locate) ?? [])];
+  const errors: IAutoMovieMotionError[] = chain.success ? [] : chain.errors.map(locate);
+  if (chain.value === null)
+    return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
   const swing: (
     driver: IAutoMovieQuaternion,
     pose: IAutoMovieSecondaryChain.IPose,
@@ -99,16 +120,33 @@ export function prepareHumanFollow(
   );
   const span: number = end - start;
   const count: number = Math.max(1, Math.ceil(span / (2 * HUMAN_KEY_FINEST)));
-  const keys: readonly IHumanFollowKey[] = Array.from(
-    { length: count + 1 },
-    (_unused: unknown, i: number): IHumanFollowKey => {
-      const time: number = start + (span * i) / count;
-      return {
-        time,
-        joints: swing(driver(time).rotation, chain.value.sample(time)),
-      };
-    },
-  );
+  const keys: IHumanFollowKey[] = [];
+  let knot: number = 0;
+  for (let i: number = 0; i <= count; ++i) {
+    const time: number = i === count ? chain.value.end : Math.min(chain.value.end, start + (span * i) / count);
+    while (knots[knot]![0] < time) ++knot;
+    const [at, fixed]: [number, IAutoMovieTransform] = knots[knot]!;
+    let transform: IAutoMovieTransform = fixed;
+    if (at !== time) {
+      // An odd number of driver intervals puts interior output keys
+      // between the knots. Read the actual anchor at those seconds.
+      const anchor: ReturnType<typeof driver> = driver(time);
+      if (anchor.warnings !== undefined) warnings.push(...anchor.warnings);
+      if (!anchor.success) {
+        errors.push(...anchor.errors);
+        break;
+      }
+      transform = anchor.value;
+    }
+    keys.push({
+      time,
+      joints: swing(transform.rotation, chain.value.sample(time, transform)),
+    });
+    if (time === chain.value.end) break;
+  }
+  const notices: Pick<ReturnType<typeof prepareHumanFollow>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (keys.length < 2) return { success: false, value: null, errors, ...notices };
+  const last: number = keys.at(-1)!.time;
   const value: IAutoMovieMotionHumanPreparedTrack[] = props.chain.map(
     (
       bone: AutoMovieHumanoidBone,
@@ -116,6 +154,7 @@ export function prepareHumanFollow(
     ): IAutoMovieMotionHumanPreparedTrack =>
       prepareHumanJointTrack({
         ...props.window,
+        end: last,
         bone,
         blend: "replace",
         angles: keys.map(
@@ -137,5 +176,7 @@ export function prepareHumanFollow(
         ),
       }),
   );
-  return { success: true, value, ...(warnings === undefined ? {} : { warnings }) };
+  return errors.length === 0
+    ? { success: true, value, ...notices }
+    : { success: false, value, errors, ...notices };
 }

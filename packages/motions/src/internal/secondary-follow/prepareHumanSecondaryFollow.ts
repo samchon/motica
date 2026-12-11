@@ -23,7 +23,7 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
 export function prepareHumanSecondaryFollow<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanSecondary.IFollow<Instant>,
-): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const chain: ReturnType<typeof requireHumanSecondaryChain> =
     requireHumanSecondaryChain(context, props.driver, props.chain);
   const findings: IHumanMotionFinding[] = [];
@@ -84,9 +84,9 @@ export function prepareHumanSecondaryFollow<Instant extends string>(
     damping: ratio,
     window: humanInfluenceKeys(influence.value),
   });
-  if (!tracks.success) return withContactWarnings(tracks, chain, influence);
+  if (tracks.value === null) return withContactWarnings({ ...tracks, value: null }, chain, influence);
   return withContactWarnings({
-    success: true,
+    ...tracks,
     value: prepareHumanPart({
       tracks: tracks.value,
       defaults: [
@@ -94,5 +94,5 @@ export function prepareHumanSecondaryFollow<Instant extends string>(
         ...(damping === undefined ? [] : [damping.use]),
       ],
     }),
-  }, chain, influence, tracks);
+  }, chain, influence);
 }

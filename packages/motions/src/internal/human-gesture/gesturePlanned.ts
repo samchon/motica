@@ -113,6 +113,14 @@ export function gesturePlanned(
   const finalPoint: IAutoMovieVector3 | undefined = terminal?.value.point;
   const warnings: IAutoMovieMotionError[] = [...(terminal?.warnings ?? [])];
   const errors: IAutoMovieMotionError[] = [];
+  const opened: ReturnType<NonNullable<typeof base.observe>> | undefined =
+    base.observe?.(0);
+  if (opened?.success === false) return withContactWarnings(opened, terminal);
+  warnings.push(...(opened?.warnings ?? []));
+  const closed: ReturnType<NonNullable<typeof base.observe>> | undefined =
+    base.observe?.(duration);
+  if (closed?.success === false) return withContactWarnings(closed, terminal, opened);
+  warnings.push(...(closed?.warnings ?? []));
   function target(t: number): IAutoMovieVector3 | undefined {
     if (scope.aim === undefined || t === 0) return undefined;
     if (t === duration) return finalPoint;
@@ -130,10 +138,13 @@ export function gesturePlanned(
     geometry: boolean = true,
     projection?: IAutoMovieMotionHumanPosture.Projection,
     evaluation?: IAutoMovieMotionHumanEvaluation,
+    observed?: IAutoMovieMotionHumanPosture,
   ): IGestureHandsPrior {
     const envelope: number = weight(t);
     const u: number = stroking(t);
-    let posture: IAutoMovieMotionHumanPosture = base.posture(
+    let posture: IAutoMovieMotionHumanPosture = observed ??
+      (t === 0 ? opened?.value : t === duration ? closed?.value : undefined) ??
+      base.posture(
       t,
       projection,
       evaluation,
@@ -179,7 +190,18 @@ export function gesturePlanned(
           (
             t: number,
             projection?: IAutoMovieMotionHumanPosture.Projection,
-          ): IGestureHandsPrior => prior(t, true, projection),
+          ): IGestureHandsPrior => {
+            if (base.observe === undefined || t === 0 || t === duration)
+              return prior(t, true, projection);
+            // A rejected trial cannot publish its trajectory. Complete the
+            // synchronous solver on the admitted opening posture only.
+            if (errors.length > 0)
+              return prior(t, true, projection, undefined, opened!.value);
+            const lower: ReturnType<typeof base.observe> = base.observe(t);
+            warnings.push(...(lower.warnings ?? []));
+            if (!lower.success) errors.push(...lower.errors);
+            return prior(t, true, projection, undefined, lower.value ?? opened!.value);
+          },
           weight,
           humanArmPlannedTogether(context.handover, stretches, context.tempo),
         );

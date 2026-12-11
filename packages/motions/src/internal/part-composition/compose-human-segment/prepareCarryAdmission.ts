@@ -2,6 +2,7 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanBody,
+  IAutoMoviePose,
   IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
 
@@ -23,7 +24,7 @@ export function prepareCarryAdmission(
     carry?: Pick<IAutoMovieMotionHumanSegment.ICarry, "frame">;
   }[],
 ): CarryAdmission {
-  if (holds.length === 0) return (): void => undefined;
+  if (holds.length === 0) return (): ReturnType<CarryAdmission> => ({ success: true, value: null });
   // The distinct frames each hand carries on, then one reader per frame.
   function demanded(
     side: AutoMovieHumanSide,
@@ -53,6 +54,11 @@ export function prepareCarryAdmission(
   const demands: ISided<
     Partial<Record<AutoMovieHumanoidBone, ReturnType<typeof preparePoseBones>>>
   > = { left: demanded("left"), right: demanded("right") };
-  return (side: AutoMovieHumanSide, carry, pose): void =>
-    admitCarry(side, carry, demands[side][carry.frame]!(pose));
+  return (
+    side: AutoMovieHumanSide,
+    carry: Parameters<CarryAdmission>[1],
+    pose: IAutoMoviePose,
+    filmTime?: number,
+  ): ReturnType<CarryAdmission> =>
+    admitCarry(side, carry, demands[side][carry.frame]!(pose), filmTime);
 }

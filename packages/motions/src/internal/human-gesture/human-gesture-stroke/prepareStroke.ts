@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionEvent,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEffort,
@@ -45,7 +44,9 @@ import { humanValidationFailure } from "../../human-refusal-diagnostics/humanVal
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { humanBaseUnder } from "../../partner-contact/humanBaseUnder";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
+import { readAdmittedHumanPosture } from "../../reference-frames/readAdmittedHumanPosture";
+import type { IGestureBase } from "../IGestureBase";
 import { motionHumanVariation } from "../../seeded-variation/motionHumanVariation";
 import { prepareHumanVariationDuration } from "../../seeded-variation/prepareHumanVariationDuration";
 import { prepareVaryHumanVariationPlace } from "../../seeded-variation/prepareVaryHumanVariationPlace";
@@ -181,7 +182,7 @@ export function prepareStroke(
   // are as named until then.
   const variation: ReturnType<typeof motionHumanVariation> =
     motionHumanVariation(context, p.manner);
-  if (!variation.success) return variation;
+  if (!variation.success) return withContactWarnings(variation, admitted, initial);
   const source: IAutoMovieMotionHumanVariation.ISource | undefined = variation.value;
   // A moving hand's stroke input at a second, for the arrival the place
   // offset is read from (absent: the places as named).
@@ -260,7 +261,7 @@ export function prepareStroke(
     : AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "probe", length: 1, fixed: true }],
       });
-  if (probe?.success === false) return probe;
+  if (probe?.success === false) return withContactWarnings(probe, admitted, initial, variation);
   const stand: ReturnType<typeof prepareStand> | undefined =
     context.carrier === undefined && over.length === 0 && standing
       ? prepareStand({ ...context, params: {} }, sides[0])
@@ -270,15 +271,15 @@ export function prepareStroke(
   function beneathOf(
     parts: readonly IAutoMovieMotionHumanPreparedPart[],
     end: number,
-  ): IAutoMovieMotionHumanActionPlan {
-    const read: (t: number) => IAutoMovieMotionHumanPosture =
-      prepareHumanBeneath({ ...context, beneath: parts }, end);
-    return { end, events: [], contacts: [], posture: (t: number) => read(t) };
+  ): IGestureBase {
+    const observe: ReturnType<typeof prepareHumanBeneathObservation> =
+      prepareHumanBeneathObservation({ ...context, beneath: parts }, end);
+    return { end, events: [], contacts: [], observe, posture: readAdmittedHumanPosture(observe) };
   }
   function under(
     end: number,
     parts: readonly IAutoMovieMotionHumanPreparedPart[] = over,
-  ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
+  ): IAutoMovieResult<IGestureBase, IAutoMovieMotionError, null> {
     return context.carrier === undefined && parts.length > 0
       ? { success: true, value: beneathOf(parts, end) }
       : stand === undefined
@@ -286,9 +287,13 @@ export function prepareStroke(
         : stand(end);
   }
   const starting: ReturnType<typeof under> | undefined = probe === undefined ? undefined : under(probe.value.end);
-  if (starting?.success === false) return starting;
+  if (starting?.success === false) return withContactWarnings(starting, admitted, initial, variation, probe);
+  const entry: ReturnType<NonNullable<IGestureBase["observe"]>> | undefined =
+    starting?.value.observe?.(0);
+  if (entry?.success === false)
+    return withContactWarnings(entry, admitted, initial, variation, probe, starting);
   const at0: IAutoMovieMotionHumanPosture =
-    starting?.value.posture(0) ?? context.entry.posture;
+    entry?.value ?? starting?.value.posture(0) ?? context.entry.posture;
   // The bend of the trunk the gesture is entered on, read once: the places
   // of the air ride it (`gestureStroke.bend`).
   const bent: IGestureStrokeBend | undefined =
@@ -400,7 +405,7 @@ export function prepareStroke(
     arcs(0, "begin"),
   );
   const period: ReturnType<typeof humanTimingSeconds> = humanTimingSeconds(rhythm.period);
-  if (!period.success) return period;
+  if (!period.success) return withContactWarnings(period, admitted, initial, variation, probe, starting, entry);
   const stroke: number = mods.tempo * cycles * period.value;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<IAutoMovieMotionHumanGesture.Instant>> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
@@ -413,7 +418,7 @@ export function prepareStroke(
     });
   const warnings: readonly IAutoMovieMotionError[] = [
     ...(admitted.warnings ?? []), ...(initial?.warnings ?? []), ...(variation.warnings ?? []),
-    ...(probe?.warnings ?? []), ...(starting?.warnings ?? []), ...(period.warnings ?? []), ...(clock.warnings ?? []),
+    ...(probe?.warnings ?? []), ...(starting?.warnings ?? []), ...(entry?.warnings ?? []), ...(period.warnings ?? []), ...(clock.warnings ?? []),
   ];
   const notices: Pick<ReturnType<typeof prepareStroke>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!clock.success) return { ...clock, ...notices };
@@ -460,7 +465,7 @@ export function prepareStroke(
     }
     const supported: ReturnType<typeof under> = under(phases.end, beneath);
     if (!supported.success) return supported;
-    const base: IAutoMovieMotionHumanActionPlan = supported.value;
+    const base: IGestureBase = supported.value;
 
     const direct: readonly AutoMovieHumanoidBone[] = Object.keys(
       gestureJointsPrepareAt(p.kind, cycles, 1)(0, 1),

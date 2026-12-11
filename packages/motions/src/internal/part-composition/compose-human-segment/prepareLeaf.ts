@@ -1,6 +1,7 @@
 import type {
   AutoMovieHumanLimb,
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanComposed,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
@@ -123,6 +124,8 @@ export function prepareLeaf(
       // A carrying hand keeps the grasp it took hold with.
       joints,
     };
+    const errors: IAutoMovieMotionError[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
     const seeds: Partial<
       Record<AutoMovieHumanLimb, IAutoMovieSwivelSeed | null>
     > = {};
@@ -142,9 +145,15 @@ export function prepareLeaf(
             : continued(near.fits.carried, near.tolerance)[limb],
       );
       seeds[limb] = fitted.seed;
-      admitCarry(side, carry, fitted.pose);
+      const checked: ReturnType<typeof admitCarry> = admitCarry(side, carry, fitted.pose, t);
+      if (!checked.success) errors.push(...checked.errors);
+      if (checked.warnings !== undefined) warnings.push(...checked.warnings);
       posture = written(posture, fitted.pose);
     }
+    const admission: IAutoMovieMotionHumanComposed.IFits["admission"] =
+      errors.length > 0
+        ? { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) }
+        : warnings.length > 0 ? { success: true, value: null, warnings } : undefined;
     return {
       posture,
       closed: evaluated.closed,
@@ -152,6 +161,7 @@ export function prepareLeaf(
       fits: {
         leaf,
         carried: seeds,
+        ...(admission === undefined ? {} : { admission }),
       },
     };
   };
