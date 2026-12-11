@@ -1,5 +1,5 @@
 import { requireMotionValue } from "../test/motions/requireMotionValue";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanPosture, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -38,7 +38,7 @@ describe("prepareLeantHumanBalance", () => {
           },
         },
       },
-      () => posture,
+      (): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> => ({ success: true, value: posture }),
     ))(0)).shift;
 
     assert.ok(nclose(shift.x, 0, 1e-12));

@@ -6,8 +6,9 @@ import {
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanStrikingHeld,
@@ -15,6 +16,10 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import type { IStagedBladeLaw } from "../../weapon/IStagedBladeLaw";
+
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
@@ -53,16 +58,18 @@ import { createHumanMotionAbort, isHumanMotionAbort } from "../../human-refusal-
  * within `NEAR` of the arm from the shoulder in a pose the arm cannot hold,
  * is refused on `target`.
  */
-export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanSword.IAttack> =
+export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.IAttack> =
   {
     name: "swordThrust",
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.IAttack>,
-    ): IAutoMovieMotionHumanActionPlan => {
+    ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
       const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       // A thrust lands the working point itself.
-      const a: IAutoMovieMotionHumanSword.IAim = humanSwordAim(context, s, 0);
+      const measured: ReturnType<typeof humanSwordAim> = humanSwordAim(context, s, 0);
+      if (!measured.success) return measured;
+      const a: IAutoMovieMotionHumanSword.IAim = measured.value;
 
       // A thrust states no edge, so the blade is turned about its own line
       // the way the arm holds it with the least strain.
@@ -180,7 +187,7 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
       // The thrust laid from a landing: its chamber, timing and traced plan.
       function lay(
         landed: IAutoMovieMotionHumanStrikingHeld.IHandFrame,
-      ): IAutoMovieMotionHumanActionPlan {
+      ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
         const reached: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
           landed.point,
           travel,
@@ -257,11 +264,13 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
         );
 
         // The landing follows a target that moves after the start.
-        const follow: IHumanSwordFollowFollower = HumanSwordFollow(
+        const followed: ReturnType<typeof HumanSwordFollow> = HumanSwordFollow(
           context,
           a.target,
           clock.time("stroke"),
         );
+        if (!followed.success) return followed;
+        const follow: IHumanSwordFollowFollower = followed.value;
         const drawing: (ratio: number) => IAutoMovieVector3 =
           AutoMovieEngineVector3.prepareLerp(drawn.point, landed.point);
         const turning: (ratio: number) => IAutoMovieQuaternion =
@@ -314,14 +323,14 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
           },
           armTravel,
         );
-        return planned;
+        return withContactWarnings({ success: true, value: planned }, followed);
       }
 
       // The arm lays the thrust from its chamber to its landing as one
       // trajectory, the blade's turn about the stroke's line the planner's to
       // choose (the stroke's `family`); where no turn's trajectory is admitted,
       // the least-strained roll's refusal stands.
-      return lay(least);
+      return withContactWarnings(lay(least), measured);
     },
   };
 

@@ -4,14 +4,19 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanStrikingHeld,
   IAutoMovieMotionHumanSword,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import type { IStagedBladeLaw } from "../../weapon/IStagedBladeLaw";
+
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 import { HUMAN_ARM_TRAJECTORY_TOLERANCE } from "../../body-kinematics/HUMAN_ARM_TRAJECTORY_TOLERANCE";
 import { prepareTurnedHandFrame } from "../../rider-placement/riding/prepareTurnedHandFrame";
@@ -53,13 +58,13 @@ import { isTakenSwordAttack } from "./isTakenSwordAttack";
  */
 export function HumanSwordCutAt(
   speed: readonly [number, number],
-): IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanSword.ICut> {
+): IStagedBladeLaw<IAutoMovieMotionHumanSword.ICut> {
   return {
     name: "swordCut",
     interrupts: readStrikingHeldInterrupts("strokeEnd"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.ICut>,
-    ): IAutoMovieMotionHumanActionPlan => {
+    ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
       const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       // What lands is the held thing's own striking part: `LANDS.cut` along
       // its edge from the hand's end, or its working point when it declares
@@ -69,11 +74,13 @@ export function HumanSwordCutAt(
           ? 0
           : s.tool.span[1] -
             HUMAN_SWORD_LANDS.cut * (s.tool.span[1] - s.tool.span[0]);
-      const a: IAutoMovieMotionHumanSword.IAim = humanSwordAim(
+      const measured: ReturnType<typeof humanSwordAim> = humanSwordAim(
         context,
         s,
         back,
       );
+      if (!measured.success) return measured;
+      const a: IAutoMovieMotionHumanSword.IAim = measured.value;
       const [out, up]: readonly [number, number] =
         HUMAN_SWORD_LINES[context.params.from ?? "above"];
       const origin: IAutoMovieVector3 = s.world({ out, up, forward: 0 }, a.yaw);
@@ -127,7 +134,7 @@ export function HumanSwordCutAt(
           AutoMovieEngineVector3.scale(origin, context.body.measure.forearm),
         ),
       );
-      return lay(chosen);
+      return withContactWarnings(lay(chosen), measured);
 
       // The cut's path from the chamber through a landing: the blade turned
       // back `SWING` about the cut's own axis at the chamber, and past the
@@ -179,7 +186,7 @@ export function HumanSwordCutAt(
       // leaned paths keep its timing.
       function lay(
         landed: IAutoMovieMotionHumanStrikingHeld.IHandFrame,
-      ): IAutoMovieMotionHumanActionPlan {
+      ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
         const about: IAutoMovieVector3 = aboutOf(landed);
         const path: (
           ratio: number,
@@ -232,12 +239,14 @@ export function HumanSwordCutAt(
         );
 
         // The landing follows a target that moves after the start.
-        const follow: IHumanSwordFollowFollower = HumanSwordFollow(
+        const followed: ReturnType<typeof HumanSwordFollow> = HumanSwordFollow(
           context,
           a.target,
           clock.time("stroke"),
         );
-        return planTracedStrikingBlade(
+        if (!followed.success) return followed;
+        const follow: IHumanSwordFollowFollower = followed.value;
+        const planned: IAutoMovieMotionHumanActionPlan = planTracedStrikingBlade(
           context,
           {
             tool: s.tool,
@@ -286,6 +295,7 @@ export function HumanSwordCutAt(
           },
           armTravel,
         );
+        return withContactWarnings({ success: true, value: planned }, followed);
       }
     },
   };

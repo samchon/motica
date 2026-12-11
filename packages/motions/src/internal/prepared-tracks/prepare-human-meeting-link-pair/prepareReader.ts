@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformerReader,
   IAutoMovieMotionHumanPosture,
@@ -11,22 +13,42 @@ import {
   prepareAssembleHumanPosture,
 } from "../../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+
+interface ILeaderReader extends IAutoMovieMotionHumanPerformerReader {
+  observe(film: number): ReturnType<ReturnType<typeof prepareHumanBeneathObservation>>;
+  prepareObservedBones(requested: readonly AutoMovieHumanoidBone[]): (film: number) =>
+    IAutoMovieResult<IAutoMovieResolvedBones, IAutoMovieMotionError, null>;
+}
 
 /** Read the paired leader's actual authored tracks while fitting the follower. */
 export function prepareReader(
   context: IAutoMovieMotionHumanActionContext,
   part: IAutoMovieMotionHumanPreparedPart,
   end: number,
-): IAutoMovieMotionHumanPerformerReader {
-  const read = prepareHumanBeneath({ ...context, beneath: [part] }, end);
-  const assemble = prepareAssembleHumanPosture(context.body);
+): ILeaderReader {
+  const placed: IAutoMovieMotionHumanActionContext = { ...context, beneath: [part] };
+  const read: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(placed, end);
+  const checked: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(placed, end);
+  const assemble: ReturnType<typeof prepareAssembleHumanPosture> = prepareAssembleHumanPosture(context.body);
+  function observe(film: number): ReturnType<typeof checked> {
+    return checked(film - context.offset);
+  }
   function posture(film: number): IAutoMovieMotionHumanPosture {
     return read(film - context.offset);
   }
   return {
     body: context.body,
     posture,
+    observe,
+    prepareObservedBones(requested: readonly AutoMovieHumanoidBone[]): ReturnType<ILeaderReader["prepareObservedBones"]> {
+      const bones: ReturnType<typeof preparePoseBones> = preparePoseBones(context.body, requested);
+      return (film: number): IAutoMovieResult<IAutoMovieResolvedBones, IAutoMovieMotionError, null> => {
+        const sampled: ReturnType<typeof observe> = observe(film);
+        return sampled.success ? { ...sampled, value: bones(assemble(sampled.value).pose) } : sampled;
+      };
+    },
     root(film: number): IAutoMovieMotionHumanActionContext.IRoot {
       const { root, yaw } = posture(film);
       return { position: root, yaw };

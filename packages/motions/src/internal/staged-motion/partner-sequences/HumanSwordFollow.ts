@@ -6,13 +6,17 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanoidSurfaces,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPerformerReader,
   IAutoMovieMotionHumanSword,
   IAutoMovieMotionTarget,
   IAutoMovieSuperposeMinimumJerk,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 import type { IHumanSwordFollowFollower } from "./IHumanSwordFollowFollower";
 
@@ -53,20 +57,23 @@ export function HumanSwordFollow(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.IAttack>,
   planned: IAutoMovieVector3,
   contact: number,
-): IHumanSwordFollowFollower {
+): IAutoMovieResult<IHumanSwordFollowFollower, IAutoMovieMotionError, null> {
   const target: IAutoMovieMotionTarget | undefined = context.params.target;
   if (target === undefined || target.kind === "point" || target.kind === "none")
     return {
-      at: (): IAutoMovieVector3 => ({ x: 0, y: 0, z: 0 }),
+      success: true,
+      value: { at: (): IAutoMovieVector3 => ({ x: 0, y: 0, z: 0 }) },
     };
 
   // The target where it is at the decisive instant, read once as the plan is
   // made: a person's region on their displayed bones (the read places that
   // person first in the schedule's demand order), a prop's point through the
   // context.
+  const observed: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
+    target.kind === "person" ? undefined : context.prepareAim(target)(context.offset + contact);
+  if (observed?.success === false) return observed;
   const point: IAutoMovieVector3 = ((): IAutoMovieVector3 => {
-    if (target.kind !== "person")
-      return context.prepareAim(target)(context.offset + contact).point;
+    if (target.kind !== "person") return observed!.value.point;
     const other: IAutoMovieMotionHumanPerformerReader = context.performer(
       target.subject,
     );
@@ -90,8 +97,9 @@ export function HumanSwordFollow(
   > = AutoMovieEngineMotionTrajectory.prepareSuperposeMinimumJerkPosition([
     unit,
   ]);
-  return {
+  const value: IHumanSwordFollowFollower = {
     at: (t: number): IAutoMovieVector3 =>
       t < unit.start ? { x: 0, y: 0, z: 0 } : course({ x: 0, y: 0, z: 0 }, t),
   };
+  return withContactWarnings({ success: true, value }, observed);
 }

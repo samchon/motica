@@ -17,7 +17,6 @@ describe("prepareHumanBalanceForces", () => {
   test("resolves direct forces and splits body-weight loads evenly across application points", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const stance = () => context.entry.posture;
 
     const direct: IHumanBalanceAppliedForce[] = requireMotionValue(requireMotionValue(prepareHumanBalanceForces(
       context,
@@ -26,8 +25,7 @@ describe("prepareHumanBalanceForces", () => {
         newtons: { x: 0, y: 0, z: 80 },
         at: { type: "world", transform: { position: { x: 0, y: 1.2, z: 0.3 }, rotation: ID } },
       },
-      stance,
-    ))(0));
+    ))(0, context.entry.posture));
     assert.equal(direct.length, 1);
     assert.ok(vclose(direct[0]!.force, { x: 0, y: 0, z: 80 }, 1e-12));
     assert.ok(vclose(direct[0]!.at, { x: 0, y: 1.2, z: 0.3 }, 1e-12));
@@ -42,8 +40,7 @@ describe("prepareHumanBalanceForces", () => {
           { type: "world", transform: { position: { x: -0.2, y: 1.0, z: 0 }, rotation: ID } },
         ],
       },
-      stance,
-    ))(0));
+    ))(0, context.entry.posture));
     assert.equal(weighted.length, 2);
     const expectedEach: number =
       (0.5 * body.massModel.mass * AutoMovieEngineGravity.STANDARD) / 2;

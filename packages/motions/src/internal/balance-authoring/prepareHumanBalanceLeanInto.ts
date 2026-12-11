@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBalance,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionInfluence,
   IAutoMovieResult,
@@ -11,7 +10,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
+import { prepareReadHumanStanceObservation } from "../foot-support/prepareReadHumanStanceObservation";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -45,8 +44,8 @@ export function prepareHumanBalanceLeanInto<Instant extends string>(
   }));
   if (!timed.success) return timed;
   const influence: IAutoMovieMotionInfluence = timed.value;
-  const stance: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareReadHumanStance(context);
+  const stance: ReturnType<typeof prepareReadHumanStanceObservation> =
+    prepareReadHumanStanceObservation(context);
   const leant: ReturnType<typeof prepareLeantHumanBalance> = prepareLeantHumanBalance(
     context,
     props.force,

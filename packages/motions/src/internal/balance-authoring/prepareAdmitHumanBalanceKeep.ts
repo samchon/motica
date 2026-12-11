@@ -19,16 +19,15 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
 export function prepareAdmitHumanBalanceKeep(
   context: IAutoMovieMotionHumanActionContext,
   window: IAutoMovieMotionHumanBalanceWindow,
-  stance: (t: number) => IAutoMovieMotionHumanPosture,
-): (t: number) => IAutoMovieResult<null, IAutoMovieMotionError> {
+): (t: number, posture: IAutoMovieMotionHumanPosture) => IAutoMovieResult<null, IAutoMovieMotionError> {
   const placedCentre: (
     posture: IAutoMovieMotionHumanPosture,
   ) => [IAutoMovieVector3, IAutoMovieVector3[]] = preparePlacedHumanBalanceCentre(
     context,
   );
-  return (t: number): IAutoMovieResult<null, IAutoMovieMotionError> => {
+  return (t: number, posture: IAutoMovieMotionHumanPosture): IAutoMovieResult<null, IAutoMovieMotionError> => {
     const measured: ReturnType<typeof readHumanValidation<ReturnType<typeof placedCentre>>> =
-      readHumanValidation(context, (): ReturnType<typeof placedCentre> => placedCentre(stance(t)), t);
+      readHumanValidation(context, (): ReturnType<typeof placedCentre> => placedCentre(posture), t);
     if (!measured.success) return measured;
     const [centre, base]: ReturnType<typeof placedCentre> = measured.value;
     const margin: number =

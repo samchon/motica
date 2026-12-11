@@ -14,8 +14,8 @@ import type {
 
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import type { IHumanFrameReader } from "../reference-frames/IHumanFrameReader";
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import type { IHumanLiveFrameReader } from "../reference-frames/IHumanLiveFrameReader";
+import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import type { IHumanBalanceAppliedForce } from "./IHumanBalanceAppliedForce";
 
 import type { ForceRead } from "./ForceRead";
@@ -26,19 +26,18 @@ import type { ForceRead } from "./ForceRead";
 export function prepareHumanBalanceForces(
   context: IAutoMovieMotionHumanActionContext,
   force: IAutoMovieMotionHumanBalance.IForce,
-  before: (t: number) => IAutoMovieMotionHumanPosture,
   opening: number = 0,
-): IAutoMovieResult<(t: number) => ForceRead, IAutoMovieMotionError, null> {
+): IAutoMovieResult<(t: number, posture: IAutoMovieMotionHumanPosture) => ForceRead, IAutoMovieMotionError, null> {
   function prepareFrame(
     target: IAutoMovieMotionFrameTarget,
-  ): IAutoMovieResult<IHumanFrameReader, IAutoMovieMotionError, null> {
-    return readHumanValidation(context, (): IHumanFrameReader => prepareHumanFrame(context, target)(before), opening);
+  ): IAutoMovieResult<IHumanLiveFrameReader, IAutoMovieMotionError, null> {
+    return readHumanValidation(context, (): IHumanLiveFrameReader => prepareLiveHumanFrame(context, target), opening);
   }
   if (force.type === "force") {
     const at: ReturnType<typeof prepareFrame> = prepareFrame(force.at);
     if (!at.success) return at;
-    return { ...at, value: (t: number): ForceRead => {
-      const point: ReturnType<IHumanFrameReader["at"]> = at.value.at(t);
+    return { ...at, value: (t: number, posture: IAutoMovieMotionHumanPosture): ForceRead => {
+      const point: ReturnType<IHumanLiveFrameReader["at"]> = at.value.at((): IAutoMovieMotionHumanPosture => posture, t);
       return point.success
         ? { ...point, value: [{ force: force.newtons, at: point.value.position }] }
         : point;
@@ -50,18 +49,18 @@ export function prepareHumanBalanceForces(
         context.body.massModel.mass *
         AutoMovieEngineGravity.STANDARD) /
       Math.max(1, force.at.length);
-    const frames: IHumanFrameReader[] = [];
+    const frames: IHumanLiveFrameReader[] = [];
     for (const target of force.at) {
       const frame: ReturnType<typeof prepareFrame> = prepareFrame(target);
       if (!frame.success) return frame;
       frames.push(frame.value);
     }
     const load: IAutoMovieVector3 = { x: 0, y: -each, z: 0 };
-    return { success: true, value: (t: number): ForceRead => {
+    return { success: true, value: (t: number, posture: IAutoMovieMotionHumanPosture): ForceRead => {
       const applied: IHumanBalanceAppliedForce[] = [];
       const warnings: IAutoMovieMotionError[] = [];
       for (const frame of frames) {
-        const point: ReturnType<IHumanFrameReader["at"]> = frame.at(t);
+        const point: ReturnType<IHumanLiveFrameReader["at"]> = frame.at((): IAutoMovieMotionHumanPosture => posture, t);
         if (!point.success) return withContactWarnings(point, { warnings });
         warnings.push(...(point.warnings ?? []));
         applied.push({ force: load, at: point.value.position });
@@ -79,10 +78,10 @@ export function prepareHumanBalanceForces(
   const load: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, (): number =>
     context.performer(force.subject).body.massModel.mass * AutoMovieEngineGravity.STANDARD, opening);
   if (!load.success) return load;
-  return { success: true, value: (t: number): ForceRead => {
-    const grip: ReturnType<IHumanFrameReader["at"]> = held.value.at(t);
+  return { success: true, value: (t: number, posture: IAutoMovieMotionHumanPosture): ForceRead => {
+    const grip: ReturnType<IHumanLiveFrameReader["at"]> = held.value.at((): IAutoMovieMotionHumanPosture => posture, t);
     if (!grip.success) return grip;
-    const body: ReturnType<IHumanFrameReader["at"]> = root.value.at(t);
+    const body: ReturnType<IHumanLiveFrameReader["at"]> = root.value.at((): IAutoMovieMotionHumanPosture => posture, t);
     if (!body.success) return withContactWarnings(body, grip);
     const through: IAutoMovieVector3 = grip.value.position;
     const partner: IAutoMovieVector3 = body.value.position;

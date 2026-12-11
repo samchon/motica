@@ -111,7 +111,30 @@ export function planCatchObject(
   const contact: number = timing.contact;
   // A staged overlay may meet the ball from a carrier such as an immersed
   // body. Read its shoulders and elbow geometry at the interception.
-  const prepared = interception?.posture;
+  const staged: ICatchObjectInterception["staged"] = timing.staged;
+  const observed: Map<number, IAutoMovieMotionHumanPosture> = new Map();
+  const warnings: IAutoMovieMotionError[] = [...(approached.warnings ?? [])];
+  function admit(times: readonly number[]): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+    if (staged === undefined) return { success: true, value: undefined };
+    const errors: IAutoMovieMotionError[] = [];
+    for (const t of times) {
+      if (observed.has(t)) continue;
+      const sample: ReturnType<typeof staged.observe> = staged.observe(t);
+      warnings.push(...(sample.warnings ?? []));
+      if (sample.success) observed.set(t, sample.value);
+      else errors.push(...sample.errors);
+    }
+    return errors.length === 0
+      ? { success: true, value: undefined }
+      : { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
+  }
+  const entryRead: ReturnType<typeof admit> = admit([
+    contact, contact + HUMAN_SEGMENT_CLOCK_STEP, Math.max(0, contact - HUMAN_SEGMENT_CLOCK_STEP),
+  ]);
+  if (!entryRead.success) return entryRead;
+  const prepared: ((t: number) => IAutoMovieMotionHumanPosture) | undefined = staged === undefined
+    ? undefined
+    : (t: number): IAutoMovieMotionHumanPosture => observed.get(t) ?? staged.posture(t);
   const moving = prepared === undefined
     ? interception === undefined ? undefined : context.carrier
     : { posture: prepared };
@@ -195,7 +218,7 @@ export function planCatchObject(
       value: context.params.partner,
       reason: `the object passes ${distance.toFixed(2)} m from the shoulders, beyond the arms`,
       fix: "stand on the throw's path, or aim the throw at the catcher",
-    }, context.offset + contact, meet), approached);
+    }, context.offset + contact, meet), { warnings });
 
   const travel: number = prepareHumanTimingAimed(2 * radius)(distance);
   // The give's length and time, this catcher's at this catch.
@@ -215,11 +238,14 @@ export function planCatchObject(
     errors: timed.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => ({
       ...error, location: { ...error.location, filmTime: context.offset + contact, point: meet },
     })),
-  }, approached);
+  }, { warnings });
+  warnings.push(...(timed.warnings ?? []));
   const clock: IAutoMovieMotionClock = timed.value;
   const reach: number = clock.time("reach");
   const secured: number = clock.time("secured");
   const duration: number = clock.end;
+  const heldRead: ReturnType<typeof admit> = admit([reach, clock.time("prepare"), secured, clock.time("held")]);
+  if (!heldRead.success) return heldRead;
 
   // The object: on its path before contact, given with after it, then
   // carried to before the sternum. The give comes to rest on the body, which
@@ -260,7 +286,7 @@ export function planCatchObject(
     context.params.glove === undefined
       ? undefined
       : prepareCatchGlovePocket(context, context.params.glove, sides);
-  if (pocketRead?.success === false) return withContactWarnings(pocketRead, approached, timed);
+  if (pocketRead?.success === false) return withContactWarnings(pocketRead, { warnings });
   const pocket: IAutoMovieVector3 | undefined = pocketRead?.value;
   const resolveBefore = prepareResolveHumanPosture(body);
   const reachingFrom: IAutoMovieMotionHumanPosture | undefined =
@@ -390,7 +416,7 @@ export function planCatchObject(
         value: context.params.ball,
         reason: "the palm material has no measured tangent along its normal",
         fix: "use a catcher with an exterior palm surface for this ball",
-      }, context.offset + contact, meet), approached, timed, pocketRead);
+      }, context.offset + contact, meet), { warnings }, pocketRead);
     supports[side] = support;
   }
   // A spherical reception centers each hand's rolling band halfway between
@@ -965,7 +991,7 @@ export function planCatchObject(
     // Each arm's move owns its hand channel and shapes its palm.
     primitives: palms.map(hand),
   });
-  if (!assembled.success) return withContactWarnings(assembled, approached, timed, pocketRead);
+  if (!assembled.success) return withContactWarnings(assembled, { warnings }, pocketRead);
   const goals: IAutoMovieMotionHumanActionPlan = assembled.value;
   const composed: IAutoMovieMotionHumanActionPlan = spherical
     ? trajectoryArmAtPace(
@@ -1004,5 +1030,5 @@ export function planCatchObject(
     variations: [...(composed.variations ?? []), giveLength.use, giveTime.use],
     object: path,
   };
-  return withContactWarnings({ ...assembled, value }, approached, timed, pocketRead);
+  return withContactWarnings({ ...assembled, value }, { warnings }, pocketRead);
 }

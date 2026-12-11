@@ -4,6 +4,7 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMoviePose,
   IAutoMovieResult,
@@ -12,10 +13,11 @@ import type {
 
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import { prepareHumanPostureLinkFrame } from "../reference-frames/prepareHumanPostureLinkFrame";
 import { readHeldFrameTarget } from "../reference-frames/readHeldFrameTarget";
 
@@ -24,37 +26,48 @@ export function prepareHeldTextWrist(
   context: IAutoMovieMotionHumanActionContext,
   { holding, typing, prop, phases, screen, wrist, heldTimes }: IHeldTextWrist,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const beneath: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
   const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
     AutoMovieMotionHumanPosture.prepareDisplay(context.body, context.entry.pose);
   const attached: ReturnType<typeof readHeldFrameTarget> = readHeldFrameTarget(context, prop, holding);
   if (!attached.success) return attached;
   const carrier: typeof attached.value = attached.value;
-  const anchor: (time: number) => IAutoMovieRigidTransform = prepareHumanFrame(context, carrier.of)(beneath).at;
-  const rest: (time: number) => IAutoMovieRigidTransform = prepareHumanFrame(context, { type: "link", link: `${typing}Hand` })(beneath).at;
+  const anchor: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, carrier.of);
+  const rest: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, { type: "link", link: `${typing}Hand` });
   const elbow: ReturnType<typeof prepareHumanPostureLinkFrame> = prepareHumanPostureLinkFrame(context.body, `${typing}LowerArm`);
   const inScreen: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(screen)(wrist);
   const held: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(carrier.transform)(inScreen);
-  const keys: readonly IHumanLimbKey[] = [0, ...heldTimes, phases.end].map(
-    (time: number): IHumanLimbKey => {
-      const frame: IAutoMovieRigidTransform = anchor(time);
-      const active: boolean = time !== 0 && time !== phases.end;
-      const goal: IAutoMovieRigidTransform = active
-        ? held
-        : AutoMovieEngineRigidTransform.prepareRelative(frame)(rest(time));
-      const posture: ReturnType<typeof beneath> = beneath(time);
-      const pose: IAutoMoviePose = display(posture);
-      return {
-        type: "stop", time, frame, pose,
-        goal: {
-          point: goal.position,
-          rotation: goal.rotation,
-          bend: AutoMovieEngineRigidTransform.prepareLocalPoint(frame)(elbow(posture).position),
-        },
-        ...(active ? { fixedWrist: true, placed: [holding] } as const : {}),
-      };
-    },
-  );
+  const keys: IHumanLimbKey[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(attached.warnings ?? [])];
+  for (const time of [0, ...heldTimes, phases.end]) {
+    const observed: ReturnType<typeof beneath> = beneath(time);
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    warnings.push(...(observed.warnings ?? []));
+    const posture: IAutoMovieMotionHumanPosture = observed.value;
+    const before: () => IAutoMovieMotionHumanPosture = (): IAutoMovieMotionHumanPosture => posture;
+    const anchored: ReturnType<typeof anchor.at> = anchor.at(before, time);
+    if (!anchored.success) return withContactWarnings(anchored, { warnings });
+    warnings.push(...(anchored.warnings ?? []));
+    const frame: IAutoMovieRigidTransform = anchored.value;
+    const active: boolean = time !== 0 && time !== phases.end;
+    let goal: IAutoMovieRigidTransform = held;
+    if (!active) {
+      const resting: ReturnType<typeof rest.at> = rest.at(before, time);
+      if (!resting.success) return withContactWarnings(resting, { warnings });
+      warnings.push(...(resting.warnings ?? []));
+      goal = AutoMovieEngineRigidTransform.prepareRelative(frame)(resting.value);
+    }
+    const pose: IAutoMoviePose = display(posture);
+    keys.push({
+      type: "stop", time, frame, pose,
+      goal: {
+        point: goal.position,
+        rotation: goal.rotation,
+        bend: AutoMovieEngineRigidTransform.prepareLocalPoint(frame)(elbow(posture).position),
+      },
+      ...(active ? { fixedWrist: true, placed: [holding] } as const : {}),
+    });
+  }
   const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
     body: context.body,
     limb: `${typing}Arm`,
@@ -64,9 +77,9 @@ export function prepareHeldTextWrist(
     command: "AutoMovieMotionHumanFingerActs.text",
     ...(context.work === undefined ? {} : { work: context.work }),
   });
-  return fitted.success
+  return withContactWarnings(fitted.success
     ? { ...fitted, value: prepareHumanPart({ tracks: [{ ...fitted.value, on: `${holding}Hand` }] }) }
-    : fitted;
+    : fitted, { warnings });
 }
 
 interface IHeldTextWrist {

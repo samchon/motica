@@ -11,7 +11,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanBalanceAppliedForce } from "./IHumanBalanceAppliedForce";
 import { prepareHumanBalanceForces } from "./prepareHumanBalanceForces";
 import { readHumanBalanceFeetCentre } from "./readHumanBalanceFeetCentre";
@@ -25,7 +25,7 @@ import type { ILeantBalance } from "./ILeantBalance";
 export function prepareLeantHumanBalance(
   context: IAutoMovieMotionHumanActionContext,
   force: IAutoMovieMotionHumanBalance.IForce,
-  stance: (t: number) => IAutoMovieMotionHumanPosture,
+  stance: (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null>,
   opening: number = 0,
 ): IAutoMovieResult<(t: number) => IAutoMovieResult<ILeantBalance, IAutoMovieMotionError, null>, IAutoMovieMotionError, null> {
   const weight: number =
@@ -33,18 +33,17 @@ export function prepareLeantHumanBalance(
   const forces: ReturnType<typeof prepareHumanBalanceForces> = prepareHumanBalanceForces(
     context,
     force,
-    stance,
     opening,
   );
   if (!forces.success) return forces;
   const readForces: typeof forces.value = forces.value;
   function sample(t: number): IAutoMovieResult<ILeantBalance, IAutoMovieMotionError, null> {
-    const stood: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPosture>> = readHumanValidation(context, (): IAutoMovieMotionHumanPosture => stance(t), t);
+    const stood: ReturnType<typeof stance> = stance(t);
     if (!stood.success) return stood;
     const posture: IAutoMovieMotionHumanPosture = stood.value;
     const base: IAutoMovieVector3 = readHumanBalanceFeetCentre(posture);
-    const applied: ReturnType<typeof readForces> = readForces(t);
-    if (!applied.success) return applied;
+    const applied: ReturnType<typeof readForces> = readForces(t, posture);
+    if (!applied.success) return withContactWarnings(applied, stood);
     const moment: IAutoMovieVector3 = applied.value.reduce(
       (sum: IAutoMovieVector3, applied: IHumanBalanceAppliedForce): IAutoMovieVector3 =>
         AutoMovieEngineVector3.add(
@@ -56,7 +55,7 @@ export function prepareLeantHumanBalance(
         ),
       { x: 0, y: 0, z: 0 },
     );
-    return { ...applied, value: { beneath: posture, shift: { x: moment.z / weight, y: 0, z: -moment.x / weight } } };
+    return withContactWarnings({ ...applied, value: { beneath: posture, shift: { x: moment.z / weight, y: 0, z: -moment.x / weight } } }, stood);
   }
   return { ...forces, value: sample };
 }

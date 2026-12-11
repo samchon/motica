@@ -1,6 +1,8 @@
 import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanIntercept,
@@ -13,6 +15,7 @@ import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { planHumanAction } from "../action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareStageCatch } from "../prop-interception/prepareStageCatch";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -28,10 +31,15 @@ export function interceptTakeGloved<Instant extends string>(
   const free: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side, axis: "side" });
   if (!free.success) return free;
   const beneath: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(context, phases.end);
+  const observed: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context, phases.end);
   const staged: ReturnType<typeof prepareStageCatch> = prepareStageCatch({
     ...context,
     params: { ball, partner, glove, hands: "one", hand: side },
-  }, { time: contact, posture: (t) => beneath(Math.min(t, phases.end)) });
+  }, {
+    time: contact,
+    observe: (t: number): ReturnType<typeof observed> => observed(Math.min(t, phases.end)),
+    posture: (t: number): IAutoMovieMotionHumanPosture => beneath(Math.min(t, phases.end)),
+  });
   if (!staged.success) return {
     ...staged,
     value: staged.value === null ? null : prepareHumanPlan(planHumanAction(staged.value, context), {
@@ -42,13 +50,13 @@ export function interceptTakeGloved<Instant extends string>(
     }),
   };
   const { plan }: typeof staged.value = staged.value;
-  const secured: number = plan.events.find(({ name }) => name === "secured")!.time;
+  const secured: number = plan.events.find(({ name }: IAutoMovieMotionEvent): boolean => name === "secured")!.time;
   const end: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("phases.end", phases.end, {
     kind: "range", minimum: secured, maximum: null, unit: "s",
   });
   if (!end.success) return withContactWarnings(end, staged);
   const fitted: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanActionPlan>> =
-    readHumanValidation(context, () => plan.prepare?.() ?? plan, contact);
+    readHumanValidation(context, (): IAutoMovieMotionHumanActionPlan => plan.prepare?.() ?? plan, contact);
   if (!fitted.success) return withContactWarnings(fitted, staged);
   const motion: IHumanPlan = planHumanAction({
     ...fitted.value,
@@ -72,5 +80,5 @@ export function interceptTakeGloved<Instant extends string>(
     name: "intercept.glove", channels,
     start: plan.events[0]!.time, end: phases.end,
   });
-  return { ...staged, value };
+  return withContactWarnings({ ...fitted, value }, staged);
 }

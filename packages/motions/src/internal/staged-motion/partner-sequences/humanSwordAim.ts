@@ -1,10 +1,14 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
   IAutoMovieMotionHumanStrikingAdvance,
   IAutoMovieMotionHumanSword,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 import { prepareOffset } from "../../hand-placement/human-hand/prepareOffset";
 import { prepareStrikingBladeShoulder } from "../../striking-blade/prepareStrikingBladeShoulder";
@@ -26,13 +30,13 @@ export function humanSwordAim(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.IAttack>,
   s: IAutoMovieMotionHumanSword.ISetup,
   back: number,
-): IAutoMovieMotionHumanSword.IAim {
+): IAutoMovieResult<IAutoMovieMotionHumanSword.IAim, IAutoMovieMotionError, null> {
   const p: IAutoMovieMotionHumanSword.IAttack = context.params;
   const root: IAutoMovieVector3 = context.entry.posture.root;
-  const given: IAutoMovieVector3 | undefined =
-    p.target === undefined
-      ? undefined
-      : context.prepareAim(p.target)(context.offset).point;
+  const observed: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
+    p.target === undefined ? undefined : context.prepareAim(p.target)(context.offset);
+  if (observed?.success === false) return observed;
+  const given: IAutoMovieVector3 | undefined = observed?.value.point;
   const line: IAutoMovieVector3 = readStrikingTargetLine(
     root,
     given ??
@@ -119,7 +123,7 @@ export function humanSwordAim(
     context.body.measure;
   const drop: number = m.chestHeight - m.shoulderHeight;
   const far: number = along + Math.sqrt(Math.max(0, arm * arm - aside * aside));
-  return {
+  const value: IAutoMovieMotionHumanSword.IAim = {
     target:
       given ??
       AutoMovieEngineVector3.add(
@@ -143,6 +147,7 @@ export function humanSwordAim(
         ? context.entry.posture
         : prepareStrikingAdvanceStance(context, s.tool.side, line)(travel, null),
   };
+  return withContactWarnings({ success: true, value }, observed);
 }
 
 /**

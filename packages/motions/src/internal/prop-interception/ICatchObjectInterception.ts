@@ -1,4 +1,6 @@
-import type { IAutoMovieMotionHumanPosture, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieVector3 } from "@automovie/interface";
+
+import type { IStagedCatchTime } from "./IStagedCatchTime";
 
 /**
  * A staged intercept read from the canonical prop at one authored second.
@@ -25,5 +27,5 @@ export interface ICatchObjectInterception {
   sphereHands?: true;
 
   /** The explicitly prepared posture that carries the catch. */
-  posture?: (time: number) => IAutoMovieMotionHumanPosture;
+  staged?: IStagedCatchTime;
 }

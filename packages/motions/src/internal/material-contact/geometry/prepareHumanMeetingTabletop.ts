@@ -69,10 +69,8 @@ export function prepareHumanMeetingTabletop(
     first: select(first),
     second: select(second),
   };
-  const placed: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
-    readHumanValidation(context, (): IAutoMovieRigidTransform =>
-      AutoMovieMotionHumanFrame.prepareAt(context, { target: props.clasp })(0),
-    );
+  const placed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.clasp })(0);
   if (!placed.success) return placed;
   const clasp: IAutoMovieRigidTransform = placed.value;
   const rotation: IAutoMovieRigidTransform["rotation"] =
@@ -120,7 +118,7 @@ export function prepareHumanMeetingTabletop(
     `${kind.name}:${role(selections.first)};${role(selections.second)};` +
     `${position.x},${position.y},${position.z};` +
     `${x * sign},${y * sign},${z * sign},${w * sign}`;
-  return { success: true, value: {
+  return { ...placed, value: {
     ...kind,
     name,
     surfaces: (): IAutoMovieMotionMeetingKind.ISurfaceResult => ({ success: true, value: palms }),
@@ -222,7 +220,7 @@ export function prepareHumanMeetingTabletop(
       prepareHumanMaterialContact(prop, support.point)(instants.stroke);
     if (site === undefined)
       return refuseSupport("the declared elbow support has no finite receiving face");
-    const opening: ReturnType<typeof site.openingResult> = site.openingResult();
+    const opening: ReturnType<typeof site.opening> = site.opening();
     warnings.push(...(opening.warnings ?? []));
     if (!opening.success) return { ...opening, value: null };
     const face: IHumanMaterialContactFace = opening.value;

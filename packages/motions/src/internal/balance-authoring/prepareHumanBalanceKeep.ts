@@ -11,8 +11,9 @@ import type {
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareGroundedBalance } from "../balance-reading/prepareGroundedBalance";
-import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
+import { prepareReadHumanStanceObservation } from "../foot-support/prepareReadHumanStanceObservation";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanChangeKey } from "../prepared-tracks/IHumanChangeKey";
 import { prepareHumanChange } from "../prepared-tracks/prepareHumanChange";
 import { prepareMixHumanPosture } from "../rider-placement/equestrian/prepareMixHumanPosture";
@@ -94,22 +95,19 @@ export function prepareHumanBalanceKeep<Instant extends string>(
   });
   if (!timed.success) return timed;
   const { window, influence }: ITiming = timed.value;
-  const stance: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareReadHumanStance(context);
+  const stance: ReturnType<typeof prepareReadHumanStanceObservation> = prepareReadHumanStanceObservation(context);
   const admitted: Map<number, IAutoMovieMotionHumanPosture> = new Map();
-  const admitKept: ReturnType<typeof prepareAdmitHumanBalanceKeep> = prepareAdmitHumanBalanceKeep(
-    context,
-    window,
-    (time: number): IAutoMovieMotionHumanPosture => {
-      const posture: IAutoMovieMotionHumanPosture = stance(time);
-      admitted.set(time, posture);
-      return posture;
-    },
-  );
+  const warnings: IAutoMovieMotionError[] = [];
+  const admitKept: ReturnType<typeof prepareAdmitHumanBalanceKeep> = prepareAdmitHumanBalanceKeep(context, window);
   for (const t of [window.start, (window.start + window.end) / 2, window.end]) {
     if (admitted.has(t)) continue;
-    const kept: ReturnType<typeof admitKept> = admitKept(t);
-    if (!kept.success) return kept;
+    const observed: ReturnType<typeof stance> = stance(t);
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    warnings.push(...(observed.warnings ?? []));
+    const kept: ReturnType<typeof admitKept> = admitKept(t, observed.value);
+    if (!kept.success) return withContactWarnings(kept, { warnings });
+    warnings.push(...(kept.warnings ?? []));
+    admitted.set(t, observed.value);
   }
   const weigh: (t: number) => number =
     prepareInfluenceKeyWeight(influence);
@@ -126,9 +124,15 @@ export function prepareHumanBalanceKeep<Instant extends string>(
   const keys: IHumanChangeKey[] = [];
   const times: readonly IInfluenceKeyTime[] = influenceKeyTimes(influence, true);
   for (const key of times) {
+    const cached: IAutoMovieMotionHumanPosture | undefined = admitted.get(key.time);
+    const observed: ReturnType<typeof stance> = cached === undefined
+      ? stance(key.time)
+      : { success: true, value: cached };
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    warnings.push(...(observed.warnings ?? []));
+    const beneath: IAutoMovieMotionHumanPosture = observed.value;
     const read: ReturnType<typeof readHumanValidation<IHumanChangeKey>> =
       readHumanValidation(context, (): IHumanChangeKey => {
-        const beneath: IAutoMovieMotionHumanPosture = admitted.get(key.time) ?? stance(key.time);
         context.work?.({
           kind: "solve",
           operation: "humanBalanceShift",
@@ -145,10 +149,10 @@ export function prepareHumanBalanceKeep<Instant extends string>(
           changed: prepareMixHumanPosture(beneath, settled)(weigh(key.time)),
         };
       }, key.time);
-    if (!read.success) return read;
+    if (!read.success) return withContactWarnings(read, { warnings });
     keys.push(read.value);
   }
-  return readHumanValidation(context, (): IAutoMovieMotionHumanPreparedPart => prepareHumanPart({
+  return withContactWarnings(readHumanValidation(context, (): IAutoMovieMotionHumanPreparedPart => prepareHumanPart({
     tracks: prepareHumanChange(context, keys, influence.start, influence.end),
-  }), influence.start);
+  }), influence.start), { warnings });
 }

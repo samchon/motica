@@ -21,7 +21,8 @@ import {
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareReadPreparedVector } from "../../prepared-track-sampling/prepareReadPreparedVector";
 import { SIDES } from "../../reference-frames/SIDES";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import { polynomialThroughReads } from "../polynomialThroughReads";
 import {
   prepareBernsteinHumanSegment,
@@ -51,8 +52,10 @@ export function certifyLegs(
     return unsupported(context, "the gait has no native root over the complete link");
   const rootAt = prepareReadPreparedVector(root.position);
   const offsetAt = prepareReadPreparedVector(offset.position);
-  const poseAt = prepareHumanBeneath({ ...context, beneath: [base] }, end);
-  const opening = poseAt(offset.start);
+  const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation({ ...context, beneath: [base] }, end)(offset.start);
+  if (!observed.success) return observed;
+  const opening: typeof observed.value = observed.value;
   const pose = prepareAssembleHumanPosture(context.body)(opening).pose;
   for (const side of SIDES) {
     const limb = `${side}Leg` as const;
@@ -60,7 +63,7 @@ export function certifyLegs(
     const track: IAutoMovieMotionHumanPreparedLimb | undefined = legs[limb];
     const chain = context.body.chains[limb];
     if (track === undefined || chain === undefined || track.pivot !== undefined)
-      return unsupported(context, `the ${side} leg has no grounded native ankle path`);
+      return withContactWarnings(unsupported(context, `the ${side} leg has no grounded native ankle path`), observed);
     const hip = AutoMovieEngineVector3.subtract(
       preparePoseBones(context.body, [joint])(pose)[AutoMovieEngineBoneIndex[joint]]!.worldPosition,
       opening.root,
@@ -117,15 +120,15 @@ export function certifyLegs(
       const excursion: number = bound(0, 1);
       if (excursion <= admitted || Math.max(bound(0, 0.5), bound(0.5, 1)) <= admitted)
         continue;
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "reach",
         axis: "restOffset",
         value: excursion,
         feasible: { kind: "range", minimum: 0, maximum: admitted, unit: "m" },
         reason: `the link cannot keep ${context.subject}'s ${side} ankle in reach from ${start} to ${until} action s`,
         fix: "reduce the spring's opening extension or shorten the walk's stride",
-      });
+      }), observed);
     }
   }
-  return { success: true, value: undefined };
+  return { ...observed, value: undefined };
 }
