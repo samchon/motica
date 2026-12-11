@@ -15,6 +15,7 @@ import type {
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanTemplate,
   IAutoMovieRigidTransform,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import {
@@ -192,11 +193,17 @@ describe("AutoMovieMotionHumanAerial jump, salto and land", () => {
     const [front, stood] = travel.segments("j");
     assert.deepEqual(travel.errors, [], "the authored front tuck and landing both admit their displayed support");
     const across = travel.bones("j");
-    const floor = (t: number) => across(t)[AutoMovieEngineBoneIndex.hips]!.worldPosition;
+    function floor(t: number): IAutoMovieVector3 {
+      return across(t)[AutoMovieEngineBoneIndex.hips]!.worldPosition;
+    }
     const leaves: number = event(front!, "takeoff");
     const lands: number = front!.offset + front!.motion.end;
     assert.ok(floor(leaves).z > floor(0).z, "the planted push contributes forward travel before release");
-    assert.ok(nclose(floor(lands).z - floor(0).z, ahead, 0.005), "the jump reaches the stated mark at touchdown");
+    const advance: number = floor(lands).z - floor(0).z;
+    assert.ok(
+      nclose(advance, ahead, 0.005),
+      `the hips travelled ${advance} m to the ${ahead} m mark, from ${floor(0).z} m through ${floor(leaves).z} m at release to ${floor(lands).z} m at touchdown`,
+    );
     const flipped = (t: number): number =>
       across(t)[AutoMovieEngineBoneIndex.head]!.worldPosition.y -
       floor(t).y;

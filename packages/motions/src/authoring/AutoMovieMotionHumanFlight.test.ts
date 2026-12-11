@@ -583,7 +583,7 @@ describe("flight", () => {
       AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 });
     const forward: IAutoMovieQuaternion = facing(0);
     const turned: IAutoMovieQuaternion = facing(yaw);
-    const narrow: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.root(
+    const narrow: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(
       context,
       {
         phases,
@@ -594,7 +594,7 @@ describe("flight", () => {
           { time: "square", root: { position: entry.root, rotation: forward } },
         ],
       },
-    );
+    ));
     const inherited: (time: number) => IAutoMovieMotionHumanPosture = prepared(
       requireMotionValue(AutoMovieMotionHumanFlight.arc(
         AutoMovieMotionHumanAuthoring.over(context, [narrow]),
@@ -605,14 +605,14 @@ describe("flight", () => {
     assert.ok(nclose(inherited(phases.time("crest")).yaw, yaw, angleTolerance) &&
         nclose(inherited(start + span / 4).yaw, 0, angleTolerance), "a short turn between the arc's initial probes keeps its keyed yaw");
     const touchdown: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanPose.root(context, {
+      requireMotionValue(AutoMovieMotionHumanPose.root(context, {
         phases,
         frame: "world",
         keys: [
           { time: "contact", root: { position: entry.root, rotation: turned } },
           { time: "end", root: { position: entry.root, rotation: turned } },
         ],
-      });
+      }));
     const jumped: IAutoMovieMotionHumanActionContext =
       AutoMovieMotionHumanAuthoring.over(context, [touchdown]);
     const ending: (time: number) => IAutoMovieMotionHumanPosture = prepared(
@@ -696,14 +696,14 @@ describe("flight dive lineup", () => {
       release,
     );
     const rotation = AutoMovieEngineQuaternion.identity();
-    const launch = AutoMovieMotionHumanPose.root(context, {
+    const launch: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(context, {
       frame: "world",
       phases: before,
       keys: [
         { time: "start", root: { position: origin, rotation }, velocity },
         { time: "air", root: { position: lifted, rotation }, velocity },
       ],
-    });
+    }));
     const shape: IAutoMovieMotionHumanPosture = {
       ...context.entry.posture,
       pitch: 176,
@@ -859,7 +859,7 @@ describe("flight feet first immersion", () => {
       velocity,
       release,
     );
-    const launch: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.root(
+    const launch: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(
       context,
       {
         phases: preflight,
@@ -877,7 +877,7 @@ describe("flight feet first immersion", () => {
           },
         ],
       },
-    );
+    ));
     const beneath: IAutoMovieMotionHumanActionContext = AutoMovieMotionHumanAuthoring.over(
       context,
       [launch],
@@ -1161,14 +1161,14 @@ describe("flight feet first water entry", () => {
       release,
     );
     const rotation = AutoMovieEngineQuaternion.identity();
-    const launch = AutoMovieMotionHumanPose.root(context, {
+    const launch: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(context, {
       frame: "world",
       phases: clock,
       keys: [
         { time: "start", root: { position: root, rotation }, velocity },
         { time: "air", root: { position: end, rotation }, velocity },
       ],
-    });
+    }));
     const below = AutoMovieMotionHumanAuthoring.over(context, [launch]);
     const shape: IAutoMovieMotionHumanPosture = {
       ...context.entry.posture,
@@ -1332,7 +1332,7 @@ describe("flight mat arrival", () => {
       y: 0,
       z: 0,
     });
-    const fall = AutoMovieMotionHumanPose.root(context, {
+    const fall: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(context, {
       phases,
       frame: "world",
       keys: [
@@ -1350,7 +1350,7 @@ describe("flight mat arrival", () => {
           velocity,
         },
       ],
-    });
+    }));
     const under = AutoMovieMotionHumanAuthoring.over(context, [fall]);
     const props = {
       phases,
@@ -2836,43 +2836,53 @@ describe("flight transitions", () => {
       velocity: { x: 0, y: Math.sqrt(2 * g * 0.7), z: 0 },
       land: world({ x: root.x, y: 0, z: root.z }),
     };
-    const clock = (flight: number) =>
-      AutoMovieMotionHumanPhases.sequence<"push" | "flight">(context, {
+    function clock(flight: number): IAutoMovieMotionHumanPhases<"start" | "push" | "flight" | "end"> {
+      return AutoMovieMotionHumanPhases.sequence<"push" | "flight">(context, {
         phases: [
           { name: "push", length: 0.5, event: false },
           { name: "flight", length: flight, fixed: true, event: false },
         ],
       });
-    const launch = (flight: number): IAutoMovieMotionHumanPreparedPart =>
-      requireMotionValue(AutoMovieMotionHumanFlight.takeoff(context, {
-        phases: clock(flight),
+    }
+    function launch(phases: ReturnType<typeof clock>): IAutoMovieMotionHumanPreparedPart {
+      return requireMotionValue(AutoMovieMotionHumanFlight.takeoff(context, {
+        phases,
         start: "start",
         time: "flight",
         feet: "both",
         velocity: turning.velocity,
         depth: 90,
       }));
+    }
     const still: IAutoMovieMotionHumanFlightRotated = requireHumanValidation(
       AutoMovieMotionHumanFlight.measureRotate(context, turning),
     );
-    const early = readMotionFinding(AutoMovieMotionHumanFlight.rotate(
-        AutoMovieMotionHumanAuthoring.over(context, [launch(still.duration)]),
-        { ...turning, phases: clock(still.duration), start: "flight", end: "end" },
-      ));
-    assert.deepEqual(early?.path, "end", "the still stance's flight is not the one the push releases");
+    const initial: ReturnType<typeof clock> = clock(still.duration);
+    const pushed: IAutoMovieMotionHumanActionContext =
+      AutoMovieMotionHumanAuthoring.over(context, [launch(initial)]);
+    const early: ReturnType<typeof AutoMovieMotionHumanFlight.rotate> =
+      AutoMovieMotionHumanFlight.rotate(pushed, {
+        ...turning, phases: initial, start: "flight", end: "end",
+      });
     const released: IAutoMovieMotionHumanFlightRotated = requireHumanValidation(
       AutoMovieMotionHumanFlight.measureRotate(
-        AutoMovieMotionHumanAuthoring.over(context, [launch(still.duration)]),
-        { ...turning, release: clock(still.duration).time("flight") },
+        pushed,
+        { ...turning, release: initial.time("flight") },
       ),
     );
     assert.ok(
       released.duration > still.duration,
       `the raised heels lengthen the flight to the floor: ${released.duration} s against ${still.duration} s`,
     );
+    assert.deepEqual(
+      readMotionFinding(early).path,
+      "end",
+      "the still stance's flight is not the one the push releases",
+    );
+    const measuredClock: ReturnType<typeof clock> = clock(released.duration);
     const flown: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.rotate(
-      AutoMovieMotionHumanAuthoring.over(context, [launch(released.duration)]),
-      { ...turning, phases: clock(released.duration), start: "flight", end: "end" },
+      AutoMovieMotionHumanAuthoring.over(context, [launch(measuredClock)]),
+      { ...turning, phases: measuredClock, start: "flight", end: "end" },
     ));
     assert.deepEqual(
       flown.events.map((event) => event.name),
@@ -3527,11 +3537,11 @@ describe("perform flight successor landing", () => {
               ] as const)),
               limbs: {},
             };
-            const base = AutoMovieMotionHumanPose.keys(context, {
+            const base: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(context, {
               phases,
               channels: ["trunk", "leftLeg", "rightLeg"],
               keys: [{ time: "start", posture }, { time: "end", posture }],
-            });
+            }));
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
               base,
