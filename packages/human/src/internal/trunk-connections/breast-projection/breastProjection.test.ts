@@ -7,6 +7,8 @@ import type {
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
+import { makeCylinderPart } from "../../test/geometry/makeCylinderPart";
+import type { IHumanBreastAttachmentInput } from "./IHumanBreastAttachmentInput";
 import type { IHumanBreastAttachmentParams } from "./IHumanBreastAttachmentParams";
 import type { IHumanBreastProjectionPrepared } from "./IHumanBreastProjectionPrepared";
 import { buildHumanBreastFanFill } from "./buildHumanBreastFanFill";
@@ -17,6 +19,7 @@ import { computeHumanBreastAttachmentShare } from "./computeHumanBreastAttachmen
 import { computeHumanBreastProjectionShift } from "./computeHumanBreastProjectionShift";
 import { evaluateHumanBreastWallMask } from "./evaluateHumanBreastWallMask";
 import { mirrorHumanBreastRelief } from "./mirrorHumanBreastRelief";
+import { planHumanBreastAttachment } from "./planHumanBreastAttachment";
 
 const SYNTHETIC_ATTACHMENT: IHumanBreastAttachmentParams = {
   forwardExcessFactor: 2,
@@ -38,6 +41,42 @@ const SYNTHETIC_LOOP: IAutoMovieConstructionPortLoop = {
   sense: 1,
   shape: Array.from({ length: 16 }, (): number => 1),
 };
+
+const CYLINDERS: IHumanBreastAttachmentInput = {
+  trunk: makeCylinderPart("wall", [0, 0, 0], [0, 600, 0], [1, 0, 0], 100, [0, 300, 600]),
+  breast: makeCylinderPart("mound", [90, 500, 50], [140, 500, 50], [0, 1, 0], 25, [0, 25, 50]),
+  loop: SYNTHETIC_LOOP,
+  rail: 25,
+};
+
+test("an unavailable receiving rail retains the unshifted wall and original station finding", (): void => {
+  const plan: ReturnType<typeof planHumanBreastAttachment> =
+    planHumanBreastAttachment({ ...CYLINDERS, rail: 51 }, CYLINDERS, 450, {
+      margin: 0.5,
+      netStationMm: 2,
+      netPhaseRad: 0.01,
+      attachment: SYNTHETIC_ATTACHMENT,
+    });
+  assert.ok(!plan.success);
+  assert.deepEqual(plan.value, { advance: 0, wall: [] });
+  assert.equal(plan.errors[0]?.domain, "geometry");
+  assert.equal(plan.errors[0]?.path, "$input.station");
+  assert.equal(plan.errors[0]?.value, 51);
+});
+
+test("a negative sharing margin reports its input before measuring either wall", (): void => {
+  const plan: ReturnType<typeof planHumanBreastAttachment> =
+    planHumanBreastAttachment(CYLINDERS, CYLINDERS, 450, {
+      margin: 0.5,
+      netStationMm: 2,
+      netPhaseRad: 0.01,
+      attachment: { ...SYNTHETIC_ATTACHMENT, sharedMarginGrowth: -1 },
+    });
+  assert.ok(!plan.success);
+  assert.deepEqual(plan.value, { advance: 0, wall: [] });
+  assert.equal(plan.errors[0]?.path, "$input.params.attachment.sharedMarginGrowth");
+  assert.equal(plan.errors[0]?.value, -1);
+});
 
 describe("computeHumanBreastAttachmentShare", () => {
   test("keeps mound fixed when all chords remain positive and within excess factor", () => {

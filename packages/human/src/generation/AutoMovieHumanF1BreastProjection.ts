@@ -68,15 +68,10 @@ export namespace AutoMovieHumanF1BreastProjection {
     return humanF1BreastProjectionReliefs(prepared, lambda, axis);
   }
 
-  /** The source changes that keep the mammary attachment on the chest wall. */
-  export interface IAttachmentPlan {
-    /** Advance at the receiving rail along the unchanged mound course, mm. */
-    advance: number;
-    /** Bilateral wall controls on the current host chart. */
-    wall: IAutoMovieLoftRelief[];
-  }
-
-  /** Read the actual chord changes and distribute them across the two owners. */
+  /**
+   * Distribute measured chord changes across the two owners. If the source
+   * refuses a chord, leave the wall in place and retain the geometry findings.
+   */
   export function attachment(
     original: IAttachment,
     current: IAttachment,
@@ -85,7 +80,7 @@ export namespace AutoMovieHumanF1BreastProjection {
       IHumanBreastProjectionParams,
       "margin" | "netStationMm" | "netPhaseRad" | "attachment"
     > = HUMAN_F1_BREAST_PROJECTION_PARAMS,
-  ): IAttachmentPlan {
+  ): ReturnType<typeof humanF1BreastProjectionAttachment> {
     return humanF1BreastProjectionAttachment(
       original,
       current,

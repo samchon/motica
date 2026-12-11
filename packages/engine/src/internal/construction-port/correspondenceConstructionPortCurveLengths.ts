@@ -2,13 +2,11 @@ import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
   IAutoMovieResult,
   AutoMovieVector3Tuple,
-  IAutoMovieConstructionSplitBand,
+  IAutoMovieLoftSectionNative,
   IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
-import { railAtConstructionSplitBand } from "../construction-split/railAtConstructionSplitBand";
-import { solidSurfacePoint } from "../solid-trace/solidSurfacePoint";
 import type { ICorrespondenceConstructionPortCurveLengthsLap } from "./ICorrespondenceConstructionPortCurveLengthsLap";
 import type { ICorrespondenceConstructionPortCurveLengthsNewellResult } from "./ICorrespondenceConstructionPortCurveLengthsNewellResult";
 import type { ICorrespondenceConstructionPortCurveLengthsRim } from "./ICorrespondenceConstructionPortCurveLengthsRim";
@@ -24,7 +22,7 @@ import type { ICorrespondenceConstructionPortCurveLengthsRim } from "./ICorrespo
  * star-shaped.
  */
 export function correspondenceConstructionPortCurveLengths(
-  child: IAutoMovieConstructionSplitBand.ISide,
+  at: IAutoMovieLoftSectionNative.Reader<AutoMovieVector3Tuple>,
   loop: readonly AutoMovieVector3Tuple[],
 ): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
   const turn: number = 2 * Math.PI;
@@ -32,9 +30,7 @@ export function correspondenceConstructionPortCurveLengths(
   const ring: AutoMovieVector3Tuple[] = [];
   for (let j: number = 0; j <= samples; ++j) {
     const psi: number = (turn * j) / samples;
-    const station = railAtConstructionSplitBand(child, psi);
-    if (!station.success) return station;
-    const point = solidSurfacePoint(child.surface, station.value, psi);
+    const point: ReturnType<typeof at> = at(psi);
     if (!point.success) return point;
     ring.push([...point.value]);
   }

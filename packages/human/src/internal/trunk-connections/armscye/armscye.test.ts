@@ -1,15 +1,13 @@
 import { nclose, throwsError } from "@automovie/config";
 import type {
   AutoMovieVector3Tuple,
-  IAutoMovieHumanConicLoft,
   IAutoMovieHumanSegmentFrame,
   IAutoMovieViewPart,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
-import { AutoMovieHumanConicLoft } from "../../../generation/AutoMovieHumanConicLoft";
-import { AutoMovieHumanConicSection } from "../../../generation/AutoMovieHumanConicSection";
+import { makeCylinderPart } from "../../test/geometry/makeCylinderPart";
 import type { IHumanArmscyeContact } from "./IHumanArmscyeContact";
 import type { IHumanArmscyeParams } from "./IHumanArmscyeParams";
 import { createHumanArmscyeContact } from "./createHumanArmscyeContact";
@@ -33,42 +31,6 @@ const SYNTHETIC_PARAMS: IHumanArmscyeParams = {
     [0, -40, 100],
   ],
 };
-
-/** Build a circular cylinder loft part along an arbitrary straight segment. */
-function makeCylinderPart(
-  name: string,
-  start: AutoMovieVector3Tuple,
-  end: AutoMovieVector3Tuple,
-  up: AutoMovieVector3Tuple,
-  radiusMm: number,
-  knots: readonly number[],
-): IAutoMovieViewPart {
-  const rho: number = Math.SQRT2 - 1;
-  const values: number[][] = [
-    knots.map((): number => radiusMm),
-    knots.map((): number => 0),
-    knots.map((): number => 0),
-    knots.map((): number => radiusMm),
-    knots.map((): number => -radiusMm),
-    knots.map((): number => 0),
-    knots.map((): number => 0),
-    knots.map((): number => -radiusMm),
-    knots.map((): number => rho),
-    knots.map((): number => rho),
-    knots.map((): number => rho),
-    knots.map((): number => rho),
-  ];
-  const family: IAutoMovieHumanConicLoft.IFamily = {
-    name,
-    centres: [start, end],
-    halves: [],
-    up,
-    layout: AutoMovieHumanConicSection.limb(0),
-    knots: [...knots],
-    values,
-  };
-  return AutoMovieHumanConicLoft.part(family, [...knots]);
-}
 
 describe("fairHumanPeriodicStations", () => {
   test("preserves constants and sample mean, is circularly shift-invariant, and reduces L2 roughness", () => {

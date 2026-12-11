@@ -2,13 +2,11 @@ import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
   IAutoMovieResult,
   AutoMovieVector3Tuple,
-  IAutoMovieConstructionSplitBand,
+  IAutoMovieLoftSectionNative,
   IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
-import { railAtConstructionSplitBand } from "../construction-split/railAtConstructionSplitBand";
-import { solidSurfacePoint } from "../solid-trace/solidSurfacePoint";
 import type { ICorrespondenceConstructionPortCurveUnwrapped } from "./ICorrespondenceConstructionPortCurveUnwrapped";
 
 /**
@@ -18,20 +16,14 @@ import type { ICorrespondenceConstructionPortCurveUnwrapped } from "./ICorrespon
  * ring's centroid, in the ring's Newell plane.
  */
 export function correspondenceConstructionPortCurvePhases(
-  child: IAutoMovieConstructionSplitBand.ISide,
+  at: IAutoMovieLoftSectionNative.Reader<AutoMovieVector3Tuple>,
   loop: readonly AutoMovieVector3Tuple[],
 ): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
   const turn: number = 2 * Math.PI;
   const samples: number = 8 * loop.length;
-  function at(psi: number): ReturnType<typeof solidSurfacePoint> {
-    const station = railAtConstructionSplitBand(child, psi);
-    return station.success
-      ? solidSurfacePoint(child.surface, station.value, psi)
-      : station;
-  }
   const ring: AutoMovieVector3Tuple[] = [];
   for (let j: number = 0; j < samples; ++j) {
-    const point = at((turn * j) / samples);
+    const point: ReturnType<typeof at> = at((turn * j) / samples);
     if (!point.success) return point;
     ring.push([...point.value]);
   }
@@ -128,7 +120,7 @@ export function correspondenceConstructionPortCurvePhases(
       let hi: number = (turn * (j + 1)) / samples;
       for (let step: number = 0; step < 48; ++step) {
         const mid: number = (lo + hi) / 2;
-        const point = at(mid);
+        const point: ReturnType<typeof at> = at(mid);
         if (!point.success) return point;
         const reading: number = rim.angles[j]! + wrap(angle(point.value) - rim.angles[j]!);
         if (rim.sense * (reading - x) < 0) lo = mid;
