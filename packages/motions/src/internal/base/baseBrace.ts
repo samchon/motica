@@ -13,6 +13,7 @@ import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 import { prepareBrace } from "../floor-support/bracing/prepareBrace";
 import { createHumanRangeRefusal } from "../human-refusal-diagnostics/createHumanRangeRefusal";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { fromClock as humanPhysicsFromClock } from "../law/human-physics/fromClock";
 import { prepareBaseBracePalms } from "../material-contact/geometry/prepareBaseBracePalms";
 
@@ -69,7 +70,7 @@ export function baseBrace<Instant extends string>(
     toward: anticipation.target,
     ...(anticipation.balance === undefined ? {} : { balanceWindow: window }),
   });
-  if (!stance.success) return stance;
+  if (!stance.success) return withContactWarnings(stance, palms);
   const base: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan({
     ...stance.value,
     events: [{ name: "set", time: set }],

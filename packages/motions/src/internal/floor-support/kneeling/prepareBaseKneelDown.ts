@@ -10,6 +10,7 @@ import type {
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
 import { planHumanAction } from "../../action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareBasePhasePlan } from "../../action-preparation/prepareBasePhasePlan";
 import { admitExpectedHumanBase } from "../../entry-support/expectHumanBase";
 import { prepareBaseKneelPalm } from "../../material-contact/geometry/prepareBaseKneelPalm";
@@ -106,9 +107,9 @@ export function prepareBaseKneelDown<Instant extends string>(
       },
   }, hands === "thigh" ? "thigh" : "free");
   if (!planned.success)
-    return { ...planned, value: planned.value === null
+    return withContactWarnings({ ...planned, value: planned.value === null
       ? null
-      : prepareHumanPlan(planHumanAction(planned.value, context)) };
+      : prepareHumanPlan(planHumanAction(planned.value, context)) }, preparePalm);
   const source: IHumanPlan = planHumanAction(planned.value, context);
   const sourceContact: number = source.events.find(
     ({ name }): boolean => name === "kneeContact",
@@ -140,8 +141,8 @@ export function prepareBaseKneelDown<Instant extends string>(
   if (preparePalm !== undefined) {
     const palm: ReturnType<typeof preparePalm.value> = preparePalm.value(descent);
     const warnings: readonly IAutoMovieMotionError[] = [
-      ...(planned.warnings ?? []),
       ...(preparePalm.warnings ?? []),
+      ...(planned.warnings ?? []),
       ...(palm.warnings ?? []),
     ];
     return warnings.length === 0 ? palm : { ...palm, warnings };

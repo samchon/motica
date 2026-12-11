@@ -366,6 +366,28 @@ export namespace AutoMovieMotionHumanFrame {
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanFrame.IFaceProps, "prop" | "site">,
   ): (t: number) => IAutoMovieMotionHumanFrame.IFace | null {
+    const read: ReturnType<typeof prepareHumanReferenceFace> = prepareHumanReferenceFace(context, props);
+    return (t: number): IAutoMovieMotionHumanFrame.IFace | null => {
+      const face: ReturnType<typeof read> = read(t);
+      if (!face.success) requireHumanValidation(face);
+      return face.value;
+    };
+  }
+
+  /**
+   * Read the displayed material face and the findings from its articulation.
+   * A prop without a finite face returns a successful null. An unavailable
+   * pose returns the site's findings and no face for contact.
+   *
+   * @param context The action's context.
+   * @param props The prop and its surface.
+   * @returns The checked face reader at action seconds.
+   * @throws {Error} When the performance has no prop of that subject.
+   */
+  export function prepareFaceResult(
+    context: IAutoMovieMotionHumanActionContext,
+    props: Pick<IAutoMovieMotionHumanFrame.IFaceProps, "prop" | "site">,
+  ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanFrame.IFace | null, IAutoMovieMotionError, null> {
     return prepareHumanReferenceFace(context, props);
   }
 

@@ -35,6 +35,7 @@ import { prepareHandReach } from "../../body-kinematics/prepareHandReach";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareOffset as humanHandPrepareOffset } from "../../hand-placement/human-hand/prepareOffset";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { joinHumanParts } from "../../part-composition/joinHumanParts";
 import { prepareBasePhaseSupport } from "../../phase-clock/prepareBasePhaseSupport";
 import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
@@ -90,9 +91,12 @@ export function prepareBaseBracePalms<Instant extends string>(
   const footwork: ReturnType<typeof prepareBasePhaseSupport> = prepareBasePhaseSupport(context, end);
   if (!footwork.success) return footwork;
   const left: ReturnType<typeof bind> = bind("left");
-  if (!left.success) return left;
   const right: ReturnType<typeof bind> = bind("right");
-  if (!right.success) return right;
+  if (!left.success || !right.success)
+    return withContactWarnings({
+      success: false, value: null,
+      errors: [...(left.success ? [] : left.errors), ...(right.success ? [] : right.errors)],
+    }, footwork, left, right);
   const contacts: readonly IBracePalm[] = [left.value, right.value];
   const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
     AutoMovieMotionHumanPosture.prepareDisplay(body, context.entry.pose);
@@ -105,7 +109,7 @@ export function prepareBaseBracePalms<Instant extends string>(
   const balance: ReturnType<typeof AutoMovieMotionHumanBalance.prepareMeasure> =
     AutoMovieMotionHumanBalance.prepareMeasure(context);
 
-  return { success: true, value: fit };
+  return withContactWarnings({ success: true, value: fit }, footwork, left, right);
 
   function fit(
     stance: IAutoMovieMotionHumanPreparedPart,
@@ -197,16 +201,18 @@ export function prepareBaseBracePalms<Instant extends string>(
         reason: "a palm bearing needs a free hand and a fixture proven stationary through the hold",
         fix: "free the hand and name a stationary fixture in the performance",
       }], set);
-    const face: IAutoMovieMotionHumanFrame.IFace | null =
-      AutoMovieMotionHumanFrame.prepareFace(context, pad)(set);
+    const opening: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareFaceResult>> =
+      AutoMovieMotionHumanFrame.prepareFaceResult(context, pad)(set);
+    if (!opening.success) return opening;
+    const face: IAutoMovieMotionHumanFrame.IFace | null = opening.value;
     if (face === null)
-      return humanValidationFailure(context, [{
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "affordance",
         axis,
         value: pad,
         reason: "the named pad has no finite receiving face",
         fix: "give the pad a finite outline or positive width and depth",
-      }], set);
+      }], set), opening);
     const outward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       face.frame.rotation,
       HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -237,7 +243,7 @@ export function prepareBaseBracePalms<Instant extends string>(
       prepareHumanMaterialContactBody(body, [handBone], query);
     const fingerContact: ReturnType<typeof prepareHumanMaterialContactBody> =
       prepareHumanMaterialContactBody(body, fingers, query);
-    return { success: true, value: {
+    return { ...opening, value: {
       side,
       bones: [handBone, ...fingers],
       target: {

@@ -42,6 +42,7 @@ import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareReadHumanStance } from "../../foot-support/prepareReadHumanStance";
 import { prepareOffset as humanHandPrepareOffset } from "../../hand-placement/human-hand/prepareOffset";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { joinHumanParts } from "../../part-composition/joinHumanParts";
 import type { IBaseFootSupports } from "../../phase-clock/IBaseFootSupports";
 import { prepareHumanReachTrajectoryArm } from "../../reach-placement/prepareHumanReachTrajectoryArm";
@@ -103,12 +104,14 @@ export function prepareBaseKneelPalm<Instant extends string>(
     return refusal("affordance", "palm", pad,
       "the palm needs a free hand and a fixture proven stationary through the hold",
       "free the hand and name a fixed floor fixture");
-  const received: IAutoMovieMotionHumanFrame.IFace | null =
-    AutoMovieMotionHumanFrame.prepareFace(context, pad)(arrival);
+  const opening: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareFaceResult>> =
+    AutoMovieMotionHumanFrame.prepareFaceResult(context, pad)(arrival);
+  if (!opening.success) return opening;
+  const received: IAutoMovieMotionHumanFrame.IFace | null = opening.value;
   if (received === null || AutoMovieEngineMath.prepareConvexHull2D()(received.outline).length < 3)
-    return refusal("affordance", "palm.site", pad.site,
+    return withContactWarnings(refusal("affordance", "palm.site", pad.site,
       "the palm site has no finite receiving face",
-      "give the surface a finite outline or positive width and depth");
+      "give the surface a finite outline or positive width and depth"), opening);
   const face: IAutoMovieMotionHumanFrame.IFace = received;
   const normal: IAutoMovieVector3 =
     AutoMovieEngineQuaternion.rotateVector(
@@ -121,9 +124,9 @@ export function prepareBaseKneelPalm<Instant extends string>(
         face.frame.position.y +
         AutoMovieEngineQuaternion.rotateVectorY(face.frame.rotation, point) - height,
       ) > AutoMovieEngineFilmTolerance.RIGID))
-    return refusal("affordance", "palm.site", pad.site,
+    return withContactWarnings(refusal("affordance", "palm.site", pad.site,
       "the palm needs a finite upward face flush with the kneeling ground",
-      "place the entire palm face on the ground plane");
+      "place the entire palm face on the ground plane"), opening);
 
   const hand: "leftHand" | "rightHand" = `${side}Hand`;
   const fingers: AutoMovieHumanoidBone[] = body.colliders.bones.filter(
@@ -202,7 +205,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
   );
   const ease = AutoMovieEngineMotionSampling.prepareMinimumJerk().share;
 
-  return { success: true, value: place };
+  return { ...opening, value: place };
 
   function place(
     descent: IAutoMovieMotionHumanPreparedPart,
