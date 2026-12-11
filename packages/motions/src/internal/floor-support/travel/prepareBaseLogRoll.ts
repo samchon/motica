@@ -131,7 +131,9 @@ export function prepareBaseLogRoll(
       pivot: "hips",
     },
   );
-  const held: IAutoMovieMotionHumanLogRoll.IPrepared["base"] = prepareHeldBase(context, { phases }, "lying");
+  const resting: ReturnType<typeof prepareHeldBase> = prepareHeldBase(context, { phases }, "lying");
+  if (!resting.success) return resting;
+  const held: IAutoMovieMotionHumanLogRoll.IPrepared["base"] = resting.value;
   const warnings: readonly IAutoMovieMotionError[] = [...(clock.warnings ?? []), ...(rolled.warnings ?? [])];
   if (!rolled.success)
     return { ...rolled, value: { phases, base: held }, ...(warnings.length === 0 ? {} : { warnings }) };

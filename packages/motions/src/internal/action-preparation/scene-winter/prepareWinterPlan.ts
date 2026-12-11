@@ -26,7 +26,7 @@ export function prepareWinterPlan(
   const yields: IAutoMovieMotionHumanActionPlan["yields"] = plan.yields ?? law.yields;
   const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { ...clock.value, events: () => [] },
+      phases: { ...clock.value, events: (): [] => [] },
       base: prepareHumanPlan(
         event === undefined
           ? motion

@@ -60,7 +60,6 @@ import { prepareEnteredBase } from "../internal/entry-support/prepareEnteredBase
 import { admitStandingEntry } from "../internal/entry-support/requireStandingEntry";
 import { prepareBaseCrawlDescent } from "../internal/floor-support/crawl/prepareBaseCrawlDescent";
 import { prepareHumanCrawl } from "../internal/floor-support/crawl/prepareHumanCrawl";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 import { measureBaseKneel } from "../internal/floor-support/kneeling/measureBaseKneel";
 import {
   prepareBaseKneelDown,
@@ -735,15 +734,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases and the stance's sway, side and support.
-   * @returns The base, as data.
-   * @throws {Error} `base`, as above; `parameter` on
-   *   `sway` when it is negative.
+   * @returns The prepared stance or findings about the entry, support or sway.
    */
   export function stand(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IStand<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return requireHumanValidation(baseStand(context, props));
+  ): ReturnType<typeof baseStand> {
+    return baseStand(context, props);
   }
 
   /**
@@ -799,13 +796,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases.
-   * @returns The base, as data.
-   * @throws {Error} `base`, as above.
+   * @returns The held base or the finding for a different entry posture.
    */
   export function seat(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IProps<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseSeat> {
     return baseSeat(context, props);
   }
 
@@ -832,13 +828,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases.
-   * @returns The base, as data.
-   * @throws {Error} `base`, as above.
+   * @returns The held base or the finding for a different entry posture.
    */
   export function kneel(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IProps<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseKneel> {
     return baseKneel(context, props);
   }
 
@@ -866,13 +861,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases.
-   * @returns The base, as data.
-   * @throws {Error} `base`, as above.
+   * @returns The held base or the finding for a different entry posture.
    */
   export function lie(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IProps<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseLie> {
     return baseLie(context, props);
   }
 

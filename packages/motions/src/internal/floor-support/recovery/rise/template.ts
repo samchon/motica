@@ -32,7 +32,7 @@ export function template(
   if (!clock.success) return { ...clock, warnings };
   const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { ...clock.value, events: () => [] },
+      phases: { ...clock.value, events: (): [] => [] },
       base: prepareHumanPlan(motion),
       parts: [],
       interrupts: riseInterrupts,

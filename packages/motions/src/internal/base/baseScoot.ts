@@ -9,7 +9,7 @@ import type {
 import { prepareSeatTransitionPart } from "../action-preparation/prepareSeatTransitionPart";
 import { admitSeatTransitionTimes } from "../assisted-transitions/seat/admitSeatTransitionTimes";
 import { admitStationarySeat } from "../assisted-transitions/seat/admitStationarySeat";
-import { expectHumanBase } from "../entry-support/expectHumanBase";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 import { plan as shiftPlan } from "../foot-support/shift/plan";
 
 /**
@@ -19,7 +19,8 @@ export function baseScoot<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IScoot<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  expectHumanBase(context, "seated");
+  const entry: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "seated");
+  if (!entry.success) return entry;
   const { phases, times, side = "right" } = props;
   const seatOff: number = phases.time(times.seatOff);
   const seatContact: number = phases.time(times.seatContact);

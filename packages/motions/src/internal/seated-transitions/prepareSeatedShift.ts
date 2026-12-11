@@ -11,7 +11,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { planHumanAction } from "../action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { admitStationarySeat } from "../assisted-transitions/seat/admitStationarySeat";
-import { expectHumanBase } from "../entry-support/expectHumanBase";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 import { plan as shiftPlan } from "../foot-support/shift/plan";
 import { SHIFT_INTERRUPTS } from "./prepare-seated-shift/SHIFT_INTERRUPTS";
 
@@ -19,7 +19,8 @@ import { SHIFT_INTERRUPTS } from "./prepare-seated-shift/SHIFT_INTERRUPTS";
 export function prepareSeatedShift(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanShift.IParams>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, null> {
-  expectHumanBase(context, "seated");
+  const entry: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "seated");
+  if (!entry.success) return entry;
   const planned = shiftPlan(context);
   if (!planned.success) return planned;
   const plan = planned.value;

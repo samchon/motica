@@ -320,10 +320,12 @@ export function rest(
       : arms.map((arm: IAutoMovieMotionHumanReach.IArm<RestInstant>): ReturnType<
         typeof AutoMovieMotionHumanReach.arm<RestInstant>
       > => AutoMovieMotionHumanReach.arm(context, arm));
-  const base: IAutoMovieMotionHumanPreparedPart =
+  const standing: ReturnType<typeof AutoMovieMotionHumanBase.stand> =
     context.carrier === undefined
       ? AutoMovieMotionHumanBase.stand(context, { phases })
-      : AutoMovieMotionHumanBase.entered(context, { phases });
+      : { success: true, value: AutoMovieMotionHumanBase.entered(context, { phases }) };
+  if (!standing.success) return withContactWarnings(standing, admitted, held, timed);
+  const base: IAutoMovieMotionHumanPreparedPart = standing.value;
   // Fit both closures against the same base and reaching parts the take plays.
   // The upper arms have folded by `wrapped`, where the hand and the contacted
   // arm must be read together to preserve their relative placement.
@@ -332,7 +334,7 @@ export function rest(
     if (!part.success)
       return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases, base, decisive: "placed", parts: reaching, interrupts: INTERRUPTS, overlay: true,
-      }), admitted, held, timed);
+      }), admitted, held, timed, standing);
     reached.push(part.value);
   }
   const closing: IAutoMovieMotionHumanActionContext =
@@ -405,5 +407,5 @@ export function rest(
     ],
     interrupts: INTERRUPTS,
     overlay: true,
-  }), admitted, held, timed);
+  }), admitted, held, timed, standing);
 }

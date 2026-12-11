@@ -472,11 +472,11 @@ describe("everyday gesture standalone chin lift", () => {
         phases: [{ name: "stance", length: ORIGIN / PREFIX_CUT, fixed: true }],
       });
       const base: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanBase.stand(context, {
+        requireMotionValue(AutoMovieMotionHumanBase.stand(context, {
           phases,
           sway: 0,
           ...(deck === undefined ? {} : { on: deck.subject }),
-        });
+        }));
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
         base: { ...base, holds: [{ side: "left", prop: cup.subject, start: 0 }] },
@@ -517,7 +517,7 @@ describe("everyday gesture standalone chin lift", () => {
       requireMotionValue(AutoMovieMotionHumanGesture.prepareStroke(context, context.params));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
-      base: passiveJoints(AutoMovieMotionHumanBase.stand(context, { phases })),
+      base: passiveJoints(requireMotionValue(AutoMovieMotionHumanBase.stand(context, { phases }))),
       parts: [
         AutoMovieMotionHumanPose.add(context, {
           phases,

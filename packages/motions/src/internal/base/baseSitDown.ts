@@ -7,7 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { expectHumanBase } from "../entry-support/expectHumanBase";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 
 /**
  * Sit down from standing onto a seat.
@@ -16,7 +16,8 @@ export function baseSitDown<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ISitDown<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
-  expectHumanBase(context, "standing");
+  const entry: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "standing");
+  if (!entry.success) return entry;
   const { commit, contact } = props.times;
   const timing: IAutoMovieMotionHumanBase.ISeatClock = {
     ...(commit === undefined ? {} : { commit: props.phases.time(commit) }),

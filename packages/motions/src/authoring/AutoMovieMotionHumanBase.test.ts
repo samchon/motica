@@ -206,7 +206,7 @@ describe("base", () => {
       assert.deepEqual(entered.contacts.map((c) => [c.part, c.start, c.end]), context.entry.supports.map((s) => [s.part, 0, 1]), `${name}: the entered base stands on the entry's supports`);
 
       // 2. The standing base.
-      const stood = observe(AutoMovieMotionHumanBase.stand(context, { phases }));
+      const stood = observe(requireMotionValue(AutoMovieMotionHumanBase.stand(context, { phases })));
       assert.ok(nclose(stood.end, phases.end), `${name}: the standing base lasts the phases`);
       assert.ok(nclose(stood.posture(0).yaw, 30), `${name}: the standing base keeps the entry heading`);
       assert.deepEqual(stood.contacts.map((c) => [c.part, c.kind, c.start, c.end]), [
@@ -216,7 +216,7 @@ describe("base", () => {
       const offset: IAutoMovieVector3 = { x: 1, y: 0, z: 2 };
       const translated = motionActionContext(body, {}, { yaw: 30, at: offset });
       const moved = observe(
-        AutoMovieMotionHumanBase.stand(translated, { phases }),
+        requireMotionValue(AutoMovieMotionHumanBase.stand(translated, { phases })),
         translated,
       );
       const here: IAutoMovieVector3 = stood.posture(0).root;
@@ -239,9 +239,6 @@ describe("base", () => {
         const base: IAutoMovieMotionHumanBase =
           kind === "seated" ? { kind: "seated" } : { kind };
         return { ...context, entry: { ...context.entry, base } };
-      }
-      function refusal(run: () => unknown): HumanMotionAbort | null {
-        return captureRefusal(isHumanMotionAbort, run);
       }
       const commands = [
         ["stand", "standing", AutoMovieMotionHumanBase.stand],
@@ -379,7 +376,7 @@ describe("base", () => {
       for (const [command, accepted, build] of commands) {
         const other: IAutoMovieMotionHumanBase.Kind =
           accepted === "standing" ? "seated" : "standing";
-        const found: HumanMotionAbort | null = refusal(() =>
+        const found: IAutoMovieMotionError = readMotionFinding(
           build(on(other), { phases }),
         );
         assert.ok(found !== null &&
@@ -391,7 +388,7 @@ describe("base", () => {
             found.fix.length > 0 &&
             !found.fix.includes(". "), `${name}: ${command} refuses an entry ${other}`);
         assert.ok(nclose(
-            observe(build(on(accepted), { phases }), on(accepted)).end,
+            observe(requireMotionValue(build(on(accepted), { phases })), on(accepted)).end,
             phases.end,
           ), `${name}: ${command} accepts an entry ${accepted}`);
       }
@@ -4448,7 +4445,7 @@ describe("base kneel rise", () => {
     });
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
-      base: AutoMovieMotionHumanBase.kneel(context, { phases }),
+      base: requireMotionValue(AutoMovieMotionHumanBase.kneel(context, { phases })),
       parts: [],
     });
   }
@@ -6042,15 +6039,11 @@ describe("base seat transitions", () => {
 
   /** Verify a refusal at the authored input. */
   function refuses(
-    kind: HumanMotionAbort["kind"],
+    kind: IAutoMovieMotionError["kind"],
     axis: string,
-    task: () => unknown,
+    task: () => IAutoMovieResult<unknown, IAutoMovieMotionError>,
   ): void {
-    const refusal: HumanMotionAbort | null = captureRefusal(
-      isHumanMotionAbort,
-      task,
-    );
-    assert.ok(refusal);
+    const refusal: IAutoMovieMotionError = readMotionFinding(task());
     assert.equal(refusal.kind, kind);
     assert.equal(refusal.axis, axis);
   }
