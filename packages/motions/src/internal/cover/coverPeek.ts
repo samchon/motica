@@ -6,7 +6,7 @@ import type {
   IAutoMovieMotionHumanCoverPeek,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -65,7 +65,7 @@ export function coverPeek(
     face.center,
     AutoMovieEngineVector3.scale(out, face.half),
   );
-  function entered(link: string): IAutoMovieRigidTransform {
+  function entered(link: string): ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> {
     return AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "link", link },
     })(0);
@@ -76,14 +76,19 @@ export function coverPeek(
       out,
     );
   }
-  for (const toes of ["leftToes", "rightToes"])
-    if (past(entered(toes).position) >= 0)
-      return refuseCoverWall(
+  const warnings: IAutoMovieMotionError[] = [...(wall.warnings ?? [])];
+  for (const toes of ["leftToes", "rightToes"]) {
+    const foot: ReturnType<typeof entered> = entered(toes);
+    if (!foot.success) return withContactWarnings(foot, { warnings });
+    warnings.push(...(foot.warnings ?? []));
+    if (past(foot.value.position) >= 0)
+      return withContactWarnings(refuseCoverWall(
         "side",
         p.side,
         "a foot is already past the wall's end",
         context.offset,
-    );
+    ), { warnings });
+  }
   // The exposure and the hold the law states, or the defaults table's.
   function given(
     value: number | undefined,
@@ -96,23 +101,30 @@ export function coverPeek(
   }
   const exposed: IGiven = given(p.exposure, "cover.exposure");
   const exposure: number = exposed.value;
-  const head: IAutoMovieVector3 = entered("head").position;
+  const crown: ReturnType<typeof entered> = entered("head");
+  if (!crown.success) return withContactWarnings(crown, { warnings });
+  const left: ReturnType<typeof entered> = entered("leftUpperLeg");
+  if (!left.success) return withContactWarnings(left, { warnings }, crown);
+  const right: ReturnType<typeof entered> = entered("rightUpperLeg");
+  if (!right.success) return withContactWarnings(right, { warnings }, crown, left);
+  warnings.push(...(crown.warnings ?? []), ...(left.warnings ?? []), ...(right.warnings ?? []));
+  const head: IAutoMovieVector3 = crown.value.position;
   // The tilt turns about the line through the hip joints, the thighs' origins.
   const hips: IAutoMovieVector3 = AutoMovieEngineVector3.prepareLerp(
-    entered("leftUpperLeg").position,
-    entered("rightUpperLeg").position,
+    left.value.position,
+    right.value.position,
   )(0.5);
   const shift: number = exposure - past(head);
   if (shift <= 0)
-    return refuseCoverWall(
+    return withContactWarnings(refuseCoverWall(
       "side",
       p.side,
       "the head is already past the wall's end",
       context.offset,
-    );
+    ), { warnings });
   const height: number = head.y - hips.y;
   if (shift >= height)
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "reach",
       axis: "exposure",
       value: exposure,
@@ -125,7 +137,7 @@ export function coverPeek(
       },
       reason: "the head cannot tilt that far past the wall's end from here",
       fix: "stand nearer the end or ask less exposure",
-    }]);
+    }]), { warnings });
 
   const held: IGiven = given(p.hold, "cover.hold");
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Instant>> =
@@ -140,7 +152,7 @@ export function coverPeek(
         { name: "peekBack", length: { type: "transport", reach: shift } },
       ],
     });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, { warnings });
   const phases: IAutoMovieMotionHumanPhases<Instant> = clock.value;
   // The tilt points along the out direction from the hips; the gaze looks
   // behind the face from the end, at the head's height.
@@ -185,7 +197,7 @@ export function coverPeek(
         ],
       }),
     ],
-  }), clock);
+  }), { warnings }, clock);
 }
 
 /**

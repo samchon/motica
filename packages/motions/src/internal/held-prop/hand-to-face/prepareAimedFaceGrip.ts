@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineMath,
   AutoMovieEngineQuaternion,
@@ -36,7 +37,9 @@ export function prepareAimedFaceGrip(
   const site: ReturnType<typeof readHumanHeldPoint> = readHumanHeldPoint(holding.value);
   const heldPivot: ReturnType<typeof site> = site(pivot.site, context.offset);
   const heldRay: typeof heldPivot = pivot.site === aim.site ? heldPivot : site(aim.site, context.offset);
+  const warnings: IAutoMovieMotionError[] = [...(holding.warnings ?? []), ...(heldPivot.warnings ?? []), ...(heldRay === heldPivot ? [] : heldRay.warnings ?? [])];
   if (!heldPivot.success || !heldRay.success) return {
+    warnings,
     success: false,
     value: null,
     errors: [
@@ -50,10 +53,12 @@ export function prepareAimedFaceGrip(
     ray.point,
     anchor.point,
   );
-  const target: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+  const targetFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: aim.target },
-  )(0).position;
+  )(0);
+  if (!targetFrame.success) return withContactWarnings(targetFrame, holding, heldPivot, heldRay === heldPivot ? undefined : heldRay);
+  const target: IAutoMovieVector3 = targetFrame.value.position;
   const toward: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     target,
     pivot.place.point,
@@ -69,13 +74,13 @@ export function prepareAimedFaceGrip(
     !(forward > 0) ||
     AutoMovieEngineVector3.dot(toward, pivot.place.normal) <= 0
   )
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "reach",
       axis: "target",
       value: target,
       reason: `the ray from ${prop}.${aim.site} cannot reach that target while ${prop}.${pivot.site} stays at the face`,
       fix: "aim farther in front of the face",
-    }], 0, pivot.place.point);
+    }], 0, pivot.place.point), { warnings }, targetFrame);
   const hit: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     offset,
     AutoMovieEngineVector3.scale(ray.direction, forward),
@@ -96,6 +101,7 @@ export function prepareAimedFaceGrip(
   );
   return {
     success: true,
+    warnings: [...warnings, ...(targetFrame.warnings ?? [])],
     value: {
       posture: grip.posture,
       bend: grip.bend,

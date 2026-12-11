@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
+import { prepareReadHumanStanceObservation } from "../foot-support/prepareReadHumanStanceObservation";
 import type { IHumanForceExchangeAnswer } from "../force-exchange/IHumanForceExchangeAnswer";
 import { prepareHumanForceExchangeAnswer } from "../force-exchange/prepareHumanForceExchangeAnswer";
 import type { IHumanChangeKey } from "../prepared-tracks/IHumanChangeKey";
@@ -52,12 +52,9 @@ export function prepareAuthoredHumanForceResponse<Instant extends string>(
   // The answer is read on the body beneath at each key, the feet it
   // stands on kept, and rides that body as a change between keys.
   const decided: number = start + decisive;
-  const stance: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareReadHumanStance(context);
-  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
-    tracks: prepareHumanChange(
-      context,
-      [
+  const stance: ReturnType<typeof prepareReadHumanStanceObservation> =
+    prepareReadHumanStanceObservation(context);
+  const times: readonly IInfluenceKeyTime[] = [
         ...influenceKeyTimes(
           { start: start, end: decided, rise: 0, fall: 0, peak: 1 },
           true,
@@ -66,17 +63,23 @@ export function prepareAuthoredHumanForceResponse<Instant extends string>(
           { start: decided, end: end, rise: 0, fall: 0, peak: 1 },
           true,
         ).slice(1),
-      ].map((key: IInfluenceKeyTime): IHumanChangeKey => {
-        const beneath: IAutoMovieMotionHumanPosture = stance(key.time);
-        return {
-          ...key,
-          beneath,
-          changed: answered.move(beneath, key.time - start),
-        };
-      }),
-      start,
-      end,
-    ),
+      ];
+  const keys: IHumanChangeKey[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(answer.warnings ?? [])];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const key of times) {
+    const placed: ReturnType<typeof stance> = stance(key.time);
+    warnings.push(...(placed.warnings ?? []));
+    if (!placed.success) {
+      errors.push(...placed.errors);
+      continue;
+    }
+    const beneath: IAutoMovieMotionHumanPosture = placed.value;
+    keys.push({ ...key, beneath, changed: answered.move(beneath, key.time - start) });
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
+    tracks: prepareHumanChange(context, keys, start, end),
     events: [
       {
         name: answered.outcome === "resist" ? "braced" : "kuzushi",
@@ -84,5 +87,5 @@ export function prepareAuthoredHumanForceResponse<Instant extends string>(
       },
     ],
   });
-  return { ...answer, value };
+  return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 }
