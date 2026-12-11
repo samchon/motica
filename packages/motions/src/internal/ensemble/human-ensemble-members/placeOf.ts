@@ -1,3 +1,4 @@
+import { place } from "../human-formation/place";
 import type {
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanFormation,
@@ -7,7 +8,8 @@ import type {
  * A slot as a starting place.
  */
 export function placeOf(
-  slot: IAutoMovieMotionHumanFormation.ISlot,
+  origin: IAutoMovieMotionHumanFormation.IFrameResult,
+  slot: IAutoMovieMotionHumanFormation.ILocal,
 ): IAutoMovieMotionHumanEnsemble.IPlace {
-  return { at: slot.at, yaw: slot.heading };
+  return { at: place(origin, slot), yaw: origin.heading + slot.facing };
 }

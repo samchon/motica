@@ -1,10 +1,13 @@
 import { AutoMovieEnginePopulationFormation } from "@automovie/engine";
 import type {
   IAutoMovieFormationLayout,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanFormation,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { count as humanFormationCount } from "./count";
 
 /**
@@ -14,13 +17,12 @@ import { count as humanFormationCount } from "./count";
  *
  * @param formation The formation.
  * @param index The slot, from 0 in member order.
- * @returns The slot's local place.
- * @throws {RangeError} When the slot lies outside the formation.
+ * @returns The local place or a finding naming the unavailable slot.
  */
 export function local(
   formation: IAutoMovieMotionHumanFormation,
   index: number,
-): IAutoMovieMotionHumanFormation.ILocal {
+): IAutoMovieResult<IAutoMovieMotionHumanFormation.ILocal, IAutoMovieMotionError, null> {
   let b: number = 0;
   let within: number = index;
   while (
@@ -30,10 +32,17 @@ export function local(
     within -= formation.blocks[b]!.count;
     ++b;
   }
-  if (index < 0 || b === formation.blocks.length)
-    throw new RangeError(
-      `Slot ${index} lies outside a formation of ${humanFormationCount(formation)}`,
-    );
+  if (index < 0 || b === formation.blocks.length || !Number.isInteger(index)) {
+    const slots: number = humanFormationCount(formation);
+    return refuseHumanMotion({
+      kind: "parameter",
+      axis: "slot",
+      value: index,
+      feasible: { kind: "range", minimum: 0, maximum: slots, open: "maximum", unit: "" },
+      reason: `slot ${index} lies outside a formation of ${slots} slots`,
+      fix: "choose a whole slot index from zero to one less than the number of members",
+    });
+  }
   const block: IAutoMovieMotionHumanFormation.IBlock = formation.blocks[b]!;
 
   // The block's own point: the engine's x is lateral, and its z, which grows rank by rank, is read as the depth toward the rear, so rank 0 is the front.
@@ -72,7 +81,7 @@ export function local(
           : within;
 
   // Turned by the block's facing about its origin (a facing of 90 turns the block's front to the frame's left, as a heading of 90 turns +Z to +X), then moved by its offset.
-  return {
+  const value: IAutoMovieMotionHumanFormation.ILocal = {
     lateral: (block.offset?.lateral ?? 0) + point.x * cosine + point.z * sine,
     depth: (block.offset?.depth ?? 0) - point.x * sine + point.z * cosine,
     facing,
@@ -80,4 +89,5 @@ export function local(
     rank,
     file,
   };
+  return { success: true, value };
 }

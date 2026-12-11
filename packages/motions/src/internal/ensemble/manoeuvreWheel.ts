@@ -61,7 +61,9 @@ export function manoeuvreWheel(
 ): IAutoMovieResult<IAutoMovieMotionHumanManoeuvreWheel.IWheel, IAutoMovieMotionError, null> {
   const members: readonly IAutoMovieMotionHumanEnsemble.IMember[] =
     ensemble.members;
-  const pivot: IAutoMovieVector3 = wheelPivotOf(manoeuvre, walks);
+  const selected: ReturnType<typeof wheelPivotOf> = wheelPivotOf(manoeuvre, walks);
+  if (!selected.success) return selected;
+  const pivot: IAutoMovieVector3 = selected.value;
   const origin: IAutoMovieMotionHumanFormation.IFrameResult = column.frame(
     manoeuvre.time,
   );

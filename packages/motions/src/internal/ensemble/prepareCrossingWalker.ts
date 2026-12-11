@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
@@ -38,7 +39,9 @@ export function prepareCrossingWalker(
     const slot: ReturnType<IHumanFormationPrepared["slot"]> = prepared.slot(
       part.station.slot,
     );
-    const where: (t: number) => IAutoMovieVector3 = (t: number): IAutoMovieVector3 => slot(at + t).at;
+    if (!slot.success) return withContactWarnings(slot, admitted);
+    const read: typeof slot.value = slot.value;
+    const where: (t: number) => IAutoMovieVector3 = (t: number): IAutoMovieVector3 => read(at + t).at;
     const value: ICrossingWalker = {
       member,
       where,
@@ -46,7 +49,7 @@ export function prepareCrossingWalker(
       last,
       end: (prepared.end ?? at) - at,
     };
-    return { ...admitted, value };
+    return withContactWarnings({ ...slot, value }, admitted);
   }
   const arcs: number[] = [0];
   for (let k: number = 1; k < part.via.length; ++k)

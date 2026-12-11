@@ -39,14 +39,11 @@ export interface IPrepared {
    * a film second.
    *
    * @param index The slot.
-   * @returns The slot at film seconds `t`.
-   * @throws {RangeError} When the slot lies outside the formation.
+   * @returns A slot reader or a finding naming an unavailable slot.
    */
   slot(
     index: number,
-  ): (
-    t: number,
-  ) => IAutoMovieMotionHumanFormation.ISlot;
+  ): IAutoMovieResult<(t: number) => IAutoMovieMotionHumanFormation.ISlot, IAutoMovieMotionError, null>;
 
   /**
    * A slot's way's reader, between two film seconds, sampled every `step`
@@ -57,7 +54,7 @@ export interface IPrepared {
    * @returns The samples in time order from the first film second `start` to
    * the last, `end`, after it; `step` is seconds between samples, `SAMPLE`
    * when absent.
-   * @throws {RangeError} When the slot lies outside the formation.
+   *   Reports an invalid end or step before an unavailable slot.
    */
   path(
     index: number,
@@ -65,7 +62,7 @@ export interface IPrepared {
     start: number,
     end: number,
     step?: number,
-  ) => IAutoMovieMotionHumanFormation.ISample[];
+  ) => IAutoMovieResult<IAutoMovieMotionHumanFormation.ISample[], IAutoMovieMotionError, null>;
 
   /**
    * Which slot each member takes, read at a film second: in member order, or

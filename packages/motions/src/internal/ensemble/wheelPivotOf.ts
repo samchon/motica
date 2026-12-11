@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanManoeuvre,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -15,27 +17,27 @@ import { local as humanFormationLocal } from "./human-formation/local";
 export function wheelPivotOf(
   manoeuvre: IAutoMovieMotionHumanManoeuvre,
   walks: readonly IHumanManoeuvreWalk[],
-): IAutoMovieVector3 {
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   // The front rank of the first block, its files in order.
-  const front: IWheelFront[] = walks
-    .map(
-      (walk: IHumanManoeuvreWalk): IWheelFront => ({
-        walk,
-        place: humanFormationLocal(manoeuvre.from, walk.member.index),
-      }),
-    )
-    .filter((e: IWheelFront): boolean => e.place.rank === 0 && e.place.block === 0)
-    .sort((a: IWheelFront, b: IWheelFront): number => a.place.file - b.place.file);
-  if (front.length === 0) return walks[0]?.start ?? { x: 0, y: 0, z: 0 };
+  const front: IWheelFront[] = [];
+  for (const walk of walks) {
+    const local: ReturnType<typeof humanFormationLocal> = humanFormationLocal(manoeuvre.from, walk.member.index);
+    if (!local.success) return local;
+    if (local.value.rank === 0 && local.value.block === 0)
+      front.push({ walk, place: local.value });
+  }
+  front.sort((a: IWheelFront, b: IWheelFront): number => a.place.file - b.place.file);
+  if (front.length === 0) return { success: true, value: walks[0]?.start ?? { x: 0, y: 0, z: 0 } };
   const side: WheelPivotOfSide = manoeuvre.pivot ?? "left";
   if (side === "centre") {
     const n: number = front.length;
-    return {
+    const value: IAutoMovieVector3 = {
       x: front.reduce((s: number, e: IWheelFront): number => s + e.walk.start.x, 0) / n,
       y: 0,
       z: front.reduce((s: number, e: IWheelFront): number => s + e.walk.start.z, 0) / n,
     };
+    return { success: true, value };
   }
   // The layout's files run from the frame's left (file 0) to its right.
-  return (side === "left" ? front[0]! : front[front.length - 1]!).walk.start;
+  return { success: true, value: (side === "left" ? front[0]! : front[front.length - 1]!).walk.start };
 }

@@ -26,7 +26,7 @@ import { flank } from "./flank";
 import { normalizePick } from "./normalizePick";
 import { normalizePlaces } from "./normalizePlaces";
 import { placeOf } from "./placeOf";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
@@ -51,6 +51,7 @@ export function resolve(
   input: IAutoMovieMotionHumanEnsemble.IInput,
   read?: IAutoMovieMotionHumanFormation.Reader,
 ): IAutoMovieResult<IAutoMovieMotionHumanEnsemble.IEnsemble, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
   function refuse(
     axis: string,
     value: unknown,
@@ -58,14 +59,14 @@ export function resolve(
     fix: string,
     feasible?: IAutoMovieErrorFeasible,
   ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: `${input.id}.${axis}`,
       value,
       ...(feasible === undefined ? {} : { feasible }),
       reason,
       fix,
-    });
+    }), { warnings });
   }
   if (input.count <= 0)
     return refuse(
@@ -93,6 +94,7 @@ export function resolve(
       ? undefined
       : humanFormationCreate(input.formation, read);
   if (admitted?.success === false) return { ...admitted, value: null };
+  if (admitted?.warnings !== undefined) warnings.push(...admitted.warnings);
   const prepared: IHumanFormationPrepared | undefined = admitted?.value;
   const formation: IAutoMovieMotionHumanFormation | undefined = prepared?.formation;
   if (formation !== undefined) {
@@ -110,6 +112,7 @@ export function resolve(
   if (prepared === undefined) {
     const places: ReturnType<typeof normalizePlaces> = normalizePlaces(input, refuse);
     if (!places.success) return places;
+    if (places.warnings !== undefined) warnings.push(...places.warnings);
     placement = places.value;
   } else placement = { type: "formation", prepared };
 
@@ -136,11 +139,14 @@ export function resolve(
     const distribution: IAutoMovieMotionHumanAttribute.IDistribution | undefined = distributions[name];
     if (distribution === undefined) continue;
     const draw: ReturnType<typeof humanAttributeDraw> = humanAttributeDraw(input.seed, input.id, name, distribution);
-    if (!draw.success) return draw;
+    if (!draw.success) return withContactWarnings(draw, { warnings });
+    if (draw.warnings !== undefined) warnings.push(...draw.warnings);
     draws.push([name, draw.value]);
   }
   const proficiencyDraw: ReturnType<typeof humanAttributeDraw> = humanAttributeDraw(input.seed, input.id, "proficiency", proficiency);
-  if (!proficiencyDraw.success) return proficiencyDraw;
+  if (!proficiencyDraw.success) return withContactWarnings(proficiencyDraw, { warnings });
+  if (proficiencyDraw.warnings !== undefined) warnings.push(...proficiencyDraw.warnings);
+  const origin: IAutoMovieMotionHumanFormation.IFrameResult | undefined = prepared?.frame(0);
 
   // Each member's own draws, keyed by its index.
   const drawn: IAutoMovieMotionHumanEnsemble.IMember[] = [];
@@ -162,15 +168,15 @@ export function resolve(
           input.bodies.length,
       ),
     );
-    const slot: IAutoMovieMotionHumanFormation.ILocal | null =
-      formation === undefined ? null : humanFormationLocal(formation, index);
+    let slot: IAutoMovieMotionHumanFormation.ILocal | null = null;
     let place: IAutoMovieMotionHumanEnsemble.IPlace;
     if (placement.type === "formation") {
-      const readSlot: ReturnType<IHumanFormationPrepared["slot"]> = placement.prepared.slot(index);
-      const slot: IAutoMovieResult<IAutoMovieMotionHumanFormation.ISlot, IAutoMovieMotionError, null> =
-        readHumanValidation(undefined, (): IAutoMovieMotionHumanFormation.ISlot => readSlot(0));
-      if (!slot.success) return slot;
-      place = placeOf(slot.value);
+      const local: ReturnType<typeof humanFormationLocal> =
+        humanFormationLocal(placement.prepared.formation, index);
+      if (!local.success) return withContactWarnings(local, { warnings });
+      if (local.warnings !== undefined) warnings.push(...local.warnings);
+      slot = local.value;
+      place = placeOf(origin!, slot);
     } else if (placement.type === "rule") place = placement.read(index);
     else {
       const listed: IAutoMovieMotionHumanEnsemble.IPlace | undefined = placement.values[index];
@@ -278,6 +284,6 @@ export function resolve(
   return {
     success: true,
     value: { input, members },
-    ...(admitted?.warnings === undefined ? {} : { warnings: admitted.warnings }),
+    ...(warnings.length === 0 ? {} : { warnings }),
   };
 }

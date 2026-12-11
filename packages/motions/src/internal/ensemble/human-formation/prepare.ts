@@ -87,42 +87,42 @@ export function admitFormation(
                 heading: root.yaw,
               };
             };
-  const slot: IHumanFormationPrepared["slot"] = (index: number) => {
-    const spot: IAutoMovieMotionHumanFormation.ILocal = humanFormationLocal(
-      formation,
-      index,
-    );
-    return (t: number): IAutoMovieMotionHumanFormation.ISlot => {
-      const origin: IAutoMovieMotionHumanFormation.IFrameResult = frame(t);
-      return {
-        at: humanFormationPlace(origin, spot),
-        heading: origin.heading + spot.facing,
-        block: spot.block,
-        rank: spot.rank,
-        file: spot.file,
-      };
+  function slot(index: number): ReturnType<IHumanFormationPrepared["slot"]> {
+    const local: ReturnType<typeof humanFormationLocal> = humanFormationLocal(formation, index);
+    if (!local.success) return local;
+    const spot: IAutoMovieMotionHumanFormation.ILocal = local.value;
+    return {
+      ...local,
+      value(t: number): IAutoMovieMotionHumanFormation.ISlot {
+        const origin: IAutoMovieMotionHumanFormation.IFrameResult = frame(t);
+        return {
+          at: humanFormationPlace(origin, spot),
+          heading: origin.heading + spot.facing,
+          block: spot.block,
+          rank: spot.rank,
+          file: spot.file,
+        };
+      },
     };
-  };
-  const path: IHumanFormationPrepared["path"] = (index: number) => {
-    // A slot outside the formation is refused after the way's own bounds, as
-    // the way's reader states them first.
-    let spot: IAutoMovieMotionHumanFormation.ILocal | undefined;
-    let outside: unknown;
-    try {
-      spot = humanFormationLocal(formation, index);
-    } catch (error) {
-      outside = error;
-    }
+  }
+  function path(index: number): ReturnType<IHumanFormationPrepared["path"]> {
+    const local: ReturnType<typeof humanFormationLocal> = humanFormationLocal(formation, index);
     return (
       start: number,
       end: number,
       step: number = HUMAN_FORMATION_SAMPLE,
-    ): IAutoMovieMotionHumanFormation.ISample[] => {
+    ): IAutoMovieResult<IAutoMovieMotionHumanFormation.ISample[], IAutoMovieMotionError, null> => {
       if (end <= start || step <= 0)
-        throw new RangeError(
-          `A slot's way runs forward in positive steps: ${start} to ${end} by ${step}`,
-        );
-      if (spot === undefined) throw outside;
+        return refuseHumanMotion({
+          kind: "parameter",
+          axis: end <= start ? "end" : "step",
+          value: end <= start ? end : step,
+          feasible: { kind: "range", minimum: end <= start ? start : 0, maximum: null, open: "both", unit: "s" },
+          reason: "a slot path runs forward in positive steps",
+          fix: "choose an end after the start and a positive sampling step",
+        });
+      if (!local.success) return local;
+      const spot: IAutoMovieMotionHumanFormation.ILocal = local.value;
       const last: number = Math.ceil((end - start) / step - 1e-9);
       const samples: IAutoMovieMotionHumanFormation.ISample[] = [];
       for (let k: number = 0; k <= last; ++k) {
@@ -130,13 +130,13 @@ export function admitFormation(
         const at: IAutoMovieVector3 = humanFormationPlace(frame(t), spot);
         samples.push({ time: t, x: at.x, y: at.y, z: at.z });
       }
-      return samples;
+      return { ...local, value: samples };
     };
-  };
+  }
   const assign: IHumanFormationPrepared["assign"] = (
     members: readonly IAutoMovieVector3[],
     rule: HumanFormationAssignRule,
-  ) => {
+  ): ReturnType<IHumanFormationPrepared["assign"]> => {
     const slots: number = humanFormationCount(formation);
     if (members.length > slots)
       return refuseHumanMotion({
@@ -151,11 +151,15 @@ export function admitFormation(
       const order: number[] = members.map((_: IAutoMovieVector3, i: number): number => i);
       return { success: true, value: (): number[] => order.slice() };
     }
-    const readers: ReturnType<IHumanFormationPrepared["slot"]>[] = [];
-    for (let s: number = 0; s < slots; ++s) readers.push(slot(s));
+    const readers: ((t: number) => IAutoMovieMotionHumanFormation.ISlot)[] = [];
+    for (let s: number = 0; s < slots; ++s) {
+      const reader: ReturnType<typeof slot> = slot(s);
+      if (!reader.success) return reader;
+      readers.push(reader.value);
+    }
     const nearest: (t: number) => number[] = (t: number): number[] => {
       const points: IAutoMovieVector3[] = readers.map(
-        (at: ReturnType<IHumanFormationPrepared["slot"]>): IAutoMovieVector3 =>
+        (at: (t: number) => IAutoMovieMotionHumanFormation.ISlot): IAutoMovieVector3 =>
           at(t).at,
       );
       return AutoMovieEngineMath.assignMinimumCost(
@@ -175,5 +179,6 @@ export function admitFormation(
         ? (f.samples[f.samples.length - 1]?.time ?? null)
         : null;
   const value: IHumanFormationPrepared = { formation, end, frame, slot, path, assign };
-  return pathResult === undefined ? { success: true, value } : { ...pathResult, value };
+  if (pathResult !== undefined) return { ...pathResult, value };
+  return trajectory === undefined ? { success: true, value } : { ...trajectory, value };
 }
