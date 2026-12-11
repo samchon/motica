@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
-import type { IAutoMovieEnvironmentModule, IAutoMovieTransform } from "@automovie/interface";
+import type { IAutoMovieError, IAutoMovieEnvironmentModule, IAutoMovieTransform } from "@automovie/interface";
 
 import { liftStopHeights } from "./liftStopHeights";
 
@@ -23,6 +23,26 @@ const context = (anchors: Record<string, IAutoMovieTransform> = {}, at: IAutoMov
     if (found === undefined) throw new Error(`no anchor ${id}`);
     return { success: true, value: found };
   },
+});
+
+test("checks clearances of resolved sills even when another anchor fails", (): void => {
+  const unresolved: IAutoMovieError = {
+    domain: "archetype", archetype: "floor", severity: "error", kind: "site",
+    axis: "anchor", path: "$input.terrace", value: "upper", feasible: null,
+    reason: "The upper sill is missing.", fix: "Place the upper sill.", expected: "a sill",
+  };
+  const advice: IAutoMovieError = { ...unresolved, severity: "warning", value: "lower" };
+  const result: ReturnType<typeof liftStopHeights> = liftStopHeights({
+    ...context(),
+    anchor: (): ReturnType<IAutoMovieEnvironmentModule.IContext["anchor"]> =>
+      ({ success: false, value: null, errors: [unresolved], warnings: [advice] }),
+  }, { start: 0, low: 1, roof: { type: "anchor", anchor: "upper" } }, 2.1);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 2);
+  assert.equal(result.errors[0], unresolved);
+  assert.equal(result.errors[1]?.path, '$input.stops["low"]');
+  assert.deepEqual(result.warnings, [advice]);
 });
 
 test("orders numeric and height stops by local height", (): void => {

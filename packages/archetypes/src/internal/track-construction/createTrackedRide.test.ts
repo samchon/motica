@@ -3,6 +3,7 @@ import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFi
 import { test } from "vitest";
 import type {
   IAutoMovieEnvironmentModule,
+  IAutoMovieError,
   IAutoMovieModel,
   IAutoMovieTrackedRide,
   IAutoMovieTransform,
@@ -101,6 +102,26 @@ test("shares one platform between a closed loop's start and end stops", (): void
   )(context(IDENTITY)));
   assert.deepEqual(contribution.spaces?.[0]?.walkable, ["ride/stops/start"]);
   assert.deepEqual(contribution.anchors?.["stops/finish"], contribution.anchors?.["stops/start"]);
+});
+
+test("reports the car and track defects even when several schedule keys are unusable", (): void => {
+  const base: IAutoMovieTrackedRide = ride();
+  const result: IAutoMovieEnvironmentModule.IResult = createTrackedRide({
+    ...base, gauge: 0.05, boarding: "absent",
+    car: { ...base.car, origin: "imported", affordances: [] },
+    schedule: [
+      { time: 0, distance: 0 },
+      { time: 0, distance: 0 },
+      { time: 2, distance: 11 },
+    ],
+    stops: { "bad/name": 0 },
+  })(context(IDENTITY));
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map((issue: IAutoMovieError): string => issue.path), [
+    "$input.gauge", "$input.schedule[1].time", "$input.schedule[2].distance",
+    "$input.stops", "$input.car", "$input.boarding", "$input.car.affordances",
+  ]);
 });
 
 test("refuses malformed gauge, timing and stops before placing anything", (): void => {

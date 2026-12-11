@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
-import type { IAutoMovieEnvironmentContribution, IAutoMovieEnvironmentModule } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieEnvironmentContribution, IAutoMovieEnvironmentModule } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
 import { createLift } from "./createLift";
@@ -64,6 +64,35 @@ test("refuses a schedule that is short, starts late, runs back, names no stop or
 test("refuses a gap or landing depth that is not positive", (): void => {
   assertArchetypeRefusalReason(createLift({ ...PROPS, gap: 0 }), /^Lift gap must be a positive number of metres\.$/);
   assertArchetypeRefusalReason(createLift({ ...PROPS, landingDepth: -1 }), /^Lift landing depth must be a positive number of metres\.$/);
+});
+
+test("reports independent landing, stop, clock and door findings before placement", (): void => {
+  const result: ReturnType<typeof createLift> = createLift({
+    ...PROPS,
+    gap: 0,
+    landingDepth: -1,
+    schedule: [
+      { seconds: 0, stop: "lobby", doors: "open" },
+      { seconds: 0, stop: "deck", doors: "closed" },
+      { seconds: 2, stop: "tower", doors: "closed" },
+    ],
+  });
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map((issue: IAutoMovieArchetypeError): string => issue.path), [
+    "$input.gap", "$input.landingDepth", "$input.schedule[1].seconds",
+    "$input.schedule[1].doors", "$input.schedule[2].stop",
+  ]);
+});
+
+test("keeps all malformed crossing fields without constructing a transfer", (): void => {
+  const lift: AutoMovieArchetypeEnvironment.ILiftDefinition = requireArchetypeFixture(createLift(PROPS));
+  const result: ReturnType<typeof lift.transfer> = lift.transfer({ ...crossing("roof", 1, 0), id: "" });
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map((issue: IAutoMovieArchetypeError): string => issue.path), [
+    "$input.stop", "$input.id", "$input.duration",
+  ]);
 });
 
 test("keys the cab at each stop's height over the schedule's seconds", (): void => {
