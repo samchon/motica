@@ -42,6 +42,7 @@ import {
 import { nclose } from "@automovie/config";
 import { vclose } from "@automovie/config";
 import { motionActionContext } from "../motionActionContext";
+import { requireMotionValue } from "../requireMotionValue";
 
 type StopChange = "none" | "shiftedStop" | "shiftedOrigin" | "turnsAtStop";
 
@@ -147,7 +148,7 @@ export namespace meetingLinkArmBearing {
           };
         }
         const change: number = bow === 0 ? 0 : travel / 4;
-        const keyed: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.keys(
+        const keyed: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(
           context,
           {
             phases,
@@ -171,7 +172,7 @@ export namespace meetingLinkArmBearing {
               },
             ],
           },
-        );
+        ));
         return {
           ...standing,
           contacts: [],
@@ -204,7 +205,7 @@ export namespace meetingLinkArmBearing {
           : offset === 0
             ? "motionEnd"
             : "end";
-        const world: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.root(
+        const world: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(
           context,
           {
             phases,
@@ -234,7 +235,7 @@ export namespace meetingLinkArmBearing {
               },
             ],
           },
-        );
+        ));
         return {
           ...standing,
           contacts: [],
@@ -251,7 +252,7 @@ export namespace meetingLinkArmBearing {
       if (bow === 0 && quadratic === 0 && chest === undefined) {
         const rotation = context.entry.pose.root!.rotation;
         const rate: IAutoMovieVector3 = { x: 0, y: speed, z: 0 };
-        const world: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.root(
+        const world: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(
           context,
           {
             phases,
@@ -272,7 +273,7 @@ export namespace meetingLinkArmBearing {
               },
             ],
           },
-        );
+        ));
         return {
           ...standing,
           contacts: [],
@@ -758,14 +759,14 @@ export namespace meetingLinkArmBearing {
         phases,
         base,
         parts: [
-          AutoMovieMotionHumanPose.keys(context, {
+          requireMotionValue(AutoMovieMotionHumanPose.keys(context, {
             phases,
             channels: ["trunk", "head"],
             keys: [
               { time: "start", posture: opened },
               { time: "end", posture: held },
             ],
-          }),
+          })),
         ],
       });
     }

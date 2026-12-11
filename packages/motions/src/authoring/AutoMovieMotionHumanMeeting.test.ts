@@ -1784,14 +1784,14 @@ describe("meeting mixed rig link", () => {
       joints: { leftLowerArm: [65, 0, 0] },
       limbs: {},
     };
-    const leadingArm = AutoMovieMotionHumanPose.keys(leader, {
+    const leadingArm: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(leader, {
       phases: leadingClock,
       channels: ["leftArm"],
       keys: [
         { time: "start", posture: raised },
         { time: "end", posture: raised },
       ],
-    });
+    }));
     const plainLeader = AutoMovieMotionHumanAuthoring.prepare(leader, {
       phases: leadingClock,
       base: leadingWalk,
@@ -1849,14 +1849,14 @@ describe("meeting mixed rig link", () => {
         rightLowerArm: [45, 0, 0],
       },
     };
-    const followingArm = AutoMovieMotionHumanPose.keys(follower, {
+    const followingArm: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(follower, {
       phases: followingClock,
       channels: ["rightArm"],
       keys: [
         { time: "start", posture: reaching },
         { time: "end", posture: reaching },
       ],
-    });
+    }));
     const delay: number = 0.125;
     const preload: number = 0.008;
     const pairInput: IAutoMovieMotionHumanMeeting.ILinkPair<"start" | "settle" | "walk" | "end"> = {
