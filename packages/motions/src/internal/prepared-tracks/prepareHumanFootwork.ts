@@ -217,10 +217,19 @@ export function prepareHumanFootwork<Instant extends string>(
     end: total,
     ...(support === undefined ? {} : { input: INPUT }),
   };
+  const errors: IAutoMovieMotionError[] = [];
   const position: AutoMovieEngineMotionKeyCurve.IVectorKey[] = [];
   for (const [index, time] of times.entries()) {
     const key: ReturnType<typeof rootKey> = rootKey(time, index);
-    if (!key.success) return withContactWarnings({ ...key, value: entryAt }, { warnings });
+    if (!key.success) {
+      if (position.length < 2)
+        return withContactWarnings({ ...key, value: entryAt }, { warnings });
+      errors.push(...key.errors);
+      const last: AutoMovieEngineMotionKeyCurve.IVectorKey = position[position.length - 1]!;
+      window.end = last.time;
+      position[position.length - 1] = { type: "stop", time: last.time, value: last.value };
+      break;
+    }
     position.push(key.value);
   }
   const rootTrack: ReturnType<typeof prepareHumanRootTrack> = prepareHumanRootTrack(
@@ -235,8 +244,7 @@ export function prepareHumanFootwork<Instant extends string>(
   const stance: IAutoMovieMotionHumanPreparedContact["support"] =
     on === undefined ? { kind: "ground" } : { kind: "prop", subject: on };
   const legs: IAutoMovieMotionHumanPreparedLimb[] = [];
-  const errors: IAutoMovieMotionError[] = [];
-  let through: number = total;
+  let through: number = window.end;
   for (const side of SIDES) {
     const leg: ReturnType<typeof prepareLeg> = prepareLeg(side);
     if (!leg.success) errors.push(...leg.errors);
@@ -246,8 +254,9 @@ export function prepareHumanFootwork<Instant extends string>(
   }
   const notices: Pick<ReturnType<typeof prepareLeg>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (errors.length > 0 && through <= start) return { success: false, value: entryAt, errors, ...notices };
+  const { ends: _ends, ...openingPart }: IAutoMovieMotionHumanPreparedPart = entered;
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
-    ...entered,
+    ...openingPart,
     tracks: [...enteredTracks(through), { ...rootTrack, end: through }, ...legs.map((leg: IAutoMovieMotionHumanPreparedLimb): IAutoMovieMotionHumanPreparedLimb => ({ ...leg, end: through }))],
     inputs: support === undefined ? entered.inputs : [...entered.inputs, { name: INPUT, target: support }],
     contacts: [
@@ -427,13 +436,17 @@ export function prepareHumanFootwork<Instant extends string>(
     const keys: IHumanLimbKey[] = [key(start, "stop", standing[side])];
     let nextRootKey: number = 1;
     let finding: IAutoMovieResult.IFailure<unknown, IAutoMovieMotionError> | undefined;
+    let held: IAutoMovieMotionHumanFoot.IPlacement = standing[side];
     for (const move of moves) {
+      if (move.start >= window.end) break;
       holdThrough(move.start, move.from);
       if (keys[keys.length - 1]!.time < move.start)
         keys.push(key(move.start, "stop", move.from));
+      const stop: number = Math.min(move.end, window.end);
+      held = move.to;
       if (!move.slide) {
         const path: (time: number) => IAutoMovieRigidTransform = swing!(move);
-        const placed: ReturnType<typeof placeSwingKeys> = placeSwingKeys(move, path);
+        const placed: ReturnType<typeof placeSwingKeys> = placeSwingKeys(move, path, stop);
         if (!placed.success) finding = {
           ...placed,
           errors: placed.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => {
@@ -458,10 +471,14 @@ export function prepareHumanFootwork<Instant extends string>(
           keys.push(key(time, "pass", { ankle: position, rotation }));
         }
         if (finding !== undefined) break;
-      }
-      keys.push(key(move.end, "stop", move.to));
+        if (stop < move.end) {
+          const final: IAutoMovieRigidTransform = path(stop);
+          held = { ankle: final.position, rotation: final.rotation };
+        }
+      } else if (stop < move.end) held = move.travel((stop - move.start) / (move.end - move.start));
+      keys.push(key(stop, "stop", held));
     }
-    if (finding === undefined) holdThrough(end, moves[moves.length - 1]?.to ?? standing[side]);
+    if (finding === undefined) holdThrough(Math.min(end, window.end), held);
     if (finding !== undefined && keys.at(-1)!.time <= start) return { ...finding, value: null };
     const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       ...window,
@@ -578,6 +595,7 @@ export function prepareHumanFootwork<Instant extends string>(
 function placeSwingKeys(
   move: IMove,
   path: (time: number) => IAutoMovieRigidTransform,
+  stop: number,
 ): ReturnType<typeof placeHumanKeys> {
   const errorAt: ReturnType<typeof prepareHumanPathError> = prepareHumanPathError(
     path,
@@ -585,10 +603,10 @@ function placeSwingKeys(
   let latestTimes: readonly number[] = [];
   let latestError: ((time: number) => number) | undefined;
   const placed: ReturnType<typeof placeHumanKeys> = placeHumanKeys({
-      times: [move.start, move.middle, move.end],
+      times: move.middle < stop ? [move.start, move.middle, stop] : [move.start, stop],
       error: (times: readonly number[]): ((time: number) => number) => {
         const read: ReturnType<typeof errorAt> = errorAt(times);
-        if (times.at(-1) === move.end) {
+        if (times.at(-1) === stop) {
           latestTimes = times;
           latestError = read;
         }
