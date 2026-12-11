@@ -14,7 +14,7 @@ import type {
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanNaturalBend } from "../body-kinematics/prepareHumanNaturalBend";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import type { IHumanLimbBeneath } from "../reach-placement/IHumanLimbBeneath";
@@ -46,13 +46,10 @@ export function reachRedirect<Instant extends string>(
   );
   const old: IAutoMovieVector3 =
     beneath === undefined ? entry.point : beneath.goal(start).world;
-  const target: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = readHumanValidation(
-    context,
-    (): IAutoMovieVector3 => prepareHumanFrame(context, props.target)().at(start).position,
-    start,
-  );
+  const target: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["atResult"]> =
+    prepareHumanFrame(context, props.target)().atResult(start);
   if (!target.success) return target;
-  const step: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(target.value, old);
+  const step: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(target.value.position, old);
   const duration: number =
     props.duration ?? straight(AutoMovieEngineVector3.length(step));
   // The submovement's share is 0 at its onset and 1 at its end, two stops
@@ -113,9 +110,9 @@ export function reachRedirect<Instant extends string>(
         command: "AutoMovieMotionHumanReach.redirect",
         ...(context.work === undefined ? {} : { work: context.work }),
   });
-  if (!track.success) return track;
-  return { ...track, value: prepareHumanPart({
+  if (!track.success) return withContactWarnings(track, target);
+  return withContactWarnings({ ...track, value: prepareHumanPart({
     tracks: [track.value],
     inputs: beneath?.input === undefined ? [] : [beneath.input],
-  }) };
+  }) }, target);
 }

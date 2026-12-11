@@ -1,5 +1,7 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPosture,
@@ -23,6 +25,14 @@ import {
   readHumanReachEntryEffector as effectorAtEntry,
 } from "./readHumanReachEntryEffector";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+
+type MeasurePoint = (
+  point: IAutoMovieVector3,
+  under?: IAutoMovieMotionHumanPosture,
+  laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
+) => IMeasuredPoint;
+
 /**
  * The measurement that both declared targets and sampled points use: from the
  * limb's root on the entry posture, or on the posture a caller gives (the body
@@ -35,29 +45,29 @@ import {
 export function prepareHumanReachMeasuredPoint(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
-): (
-  point: IAutoMovieVector3,
-  under?: IAutoMovieMotionHumanPosture,
-  laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
-) => IMeasuredPoint {
+): IAutoMovieResult<MeasurePoint, IAutoMovieMotionError, null> {
   const arm: boolean = props.limb === "leftArm" || props.limb === "rightArm";
-  const { limb } = props;
+  const { limb }: IMeasuring = props;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   const check: ReturnType<typeof prepareCheckHumanReach> =
     prepareCheckHumanReach(body, limb);
   const tip: ReturnType<typeof prepareHumanTrunkPoseTip> =
     prepareHumanTrunkPoseTip(body);
   const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const stood: IAutoMovieVector3 = effectorAtEntry(context, props);
+  const entry: ReturnType<typeof effectorAtEntry> = effectorAtEntry(context, props);
+  if (!entry.success) return entry;
+  const stood: IAutoMovieVector3 = entry.value;
   const read: IAutoMovieMotionHumanDefault.IUse[] = [];
-  const reach: number = admittedReach(context, props, read, stood);
+  const extent: ReturnType<typeof admittedReach> = admittedReach(context, props, read, stood);
+  if (!extent.success) return withContactWarnings(extent, entry);
+  const reach: number = extent.value;
   const shoulder: IAutoMovieVector3 = check(posture, stood).root;
   const leaned: IAutoMovieMotionHumanDefault.IValued | undefined = arm
     ? AutoMovieMotionHumanDefaults.value(context, { key: "reach.lean" })
     : undefined;
   const uses: readonly IAutoMovieMotionHumanDefault.IUse[] =
     leaned === undefined ? read : [...read, leaned.use];
-  return (
+  const value: MeasurePoint = (
     point: IAutoMovieVector3,
     under?: IAutoMovieMotionHumanPosture,
     laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
@@ -120,4 +130,5 @@ export function prepareHumanReachMeasuredPoint(
       uses,
     };
   };
+  return withContactWarnings({ success: true, value }, entry, extent);
 }

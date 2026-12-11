@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
@@ -6,19 +8,25 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { HumanReachTrajectoryRead } from "./HumanReachTrajectoryRead";
+
 import type { IHumanReachMeasuring as IMeasuring } from "./IHumanReachMeasuring";
 import { prepareHumanReachTrajectoryArmResult } from "./prepareHumanReachTrajectoryArmResult";
 import { prepareHumanReachTrajectoryLeg } from "./prepareHumanReachTrajectoryLeg";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
+
 import { readHumanReachDistalShare as distalShare } from "./readHumanReachDistalShare";
+
+type ILaid = IAutoMovieResult<
+  (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3,
+  IAutoMovieMotionError,
+  null
+>;
 
 /**
  * Where an aligned goal on a target lays the limb's end joint, by the target
  * and then the posture and second: the wrist or the ankle behind the
  * effector's surface on the target, the end segment turned as the target's
  * frame turns it, read as the reach's own goal reads it
- * (`prepareHumanReachTrajectoryArm`, `prepareHumanReachTrajectoryLeg`) with
+ * (`prepareHumanReachTrajectoryArmResult`, `prepareHumanReachTrajectoryLeg`) with
  * the target live at the second and no reaction delay. None with no alignment,
  * or for a middle-joint effector (an elbow, a forearm, a knee or a shin),
  * whose goal reads the target's position alone.
@@ -26,11 +34,7 @@ import { readHumanReachDistalShare as distalShare } from "./readHumanReachDistal
 export function prepareHumanReachLaidEnd(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
-):
-  | ((
-      target: IAutoMovieMotionFrameTarget,
-    ) => (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3)
-  | undefined {
+): ((target: IAutoMovieMotionFrameTarget) => ILaid) | undefined {
   if (props.align === undefined || distalShare(props.effector) !== undefined)
     return undefined;
   const align: "contact" | "frame" = props.align;
@@ -43,8 +47,8 @@ export function prepareHumanReachLaidEnd(
   const trajectory: typeof prepareHumanReachTrajectoryArmResult = arm
     ? prepareHumanReachTrajectoryArmResult
     : prepareHumanReachTrajectoryLeg;
-  return (target: IAutoMovieMotionFrameTarget) => {
-    const read: HumanReachTrajectoryRead = requireHumanValidation(trajectory(context, {
+  return (target: IAutoMovieMotionFrameTarget): ILaid => {
+    const read: ReturnType<typeof trajectory> = trajectory(context, {
       side: props.side,
       goal: { effector, target, align, track: "live", delay: 0 },
       shape: "relaxed",
@@ -53,8 +57,9 @@ export function prepareHumanReachLaidEnd(
       back: 0,
       uses: [],
       variations: [],
-    }));
-    return (posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieVector3 =>
-      read(posture, t).point;
+    });
+    if (!read.success) return read;
+    return { ...read, value: (posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieVector3 =>
+      read.value(posture, t).point };
   };
 }

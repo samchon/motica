@@ -27,7 +27,8 @@ import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 import { humanReachTrajectoryOwn } from "./humanReachTrajectoryOwn";
 import { BODY_ROLLS } from "./prepare-human-grip-body-goal/BODY_ROLLS";
-import { prepareHumanReachTrajectoryArm } from "./prepareHumanReachTrajectoryArm";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanReachTrajectoryArmResult } from "./prepareHumanReachTrajectoryArmResult";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
@@ -85,6 +86,7 @@ export function prepareHumanGripBodyGoal<Instant extends string>(
   const normalLimit: number = Math.cos(
     (AutoMovieEngineFilmTolerance.SITE_ATTITUDE * Math.PI) / 180,
   );
+  const warnings: IAutoMovieMotionError[] = [];
   for (const turn of BODY_ROLLS) {
     const goal: IAutoMovieMotionHumanEffectorGoal =
       turn === 0
@@ -93,7 +95,7 @@ export function prepareHumanGripBodyGoal<Instant extends string>(
             ...base,
             offset: { position: { x: 0, y: 0, z: 0 }, rotation: roll(turn) },
           };
-    const key: IAutoMovieHumanLimbGoal = prepareHumanReachTrajectoryArm(context, {
+    const trajectory: ReturnType<typeof prepareHumanReachTrajectoryArmResult> = prepareHumanReachTrajectoryArmResult(context, {
       side,
       goal,
       shape: "relaxed",
@@ -103,7 +105,10 @@ export function prepareHumanGripBodyGoal<Instant extends string>(
       uses: [],
       variations: [],
       ...(props.elbow === undefined ? {} : { bend: props.elbow }),
-    })(posture, time);
+    });
+    if (!trajectory.success) return withContactWarnings(trajectory, { warnings });
+    warnings.push(...(trajectory.warnings ?? []));
+    const key: IAutoMovieHumanLimbGoal = trajectory.value(posture, time);
     const fitted = fit(pose, { ...key, touch: true }, []);
     if (fitted.seed === null) continue;
     const shown: IAutoMovieResolvedBone = readHand(fitted.pose)[
@@ -125,14 +130,14 @@ export function prepareHumanGripBodyGoal<Instant extends string>(
         AutoMovieEngineQuaternion.rotateVector(key.rotation!, palm.normal),
       ) >= normalLimit
     )
-      return { success: true, value: goal };
+      return withContactWarnings({ success: true, value: goal }, { warnings });
   }
-  return humanValidationFailure(context, [{
+  return withContactWarnings(humanValidationFailure(context, [{
     kind: "reach",
     axis: "target",
     value: props.target.site,
     feasible: null,
     reason: `the ${limb} cannot seat its palm on ${props.target.site} at ${time} s with its wrist and elbow in range`,
     fix: "bring the site into the hand's reach or stage the body to expose the site",
-  }], time);
+  }], time), { warnings });
 }

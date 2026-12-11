@@ -36,7 +36,7 @@ import { readHumanDefaultNumber as numeric } from "../reach-placement/readHumanD
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { prepareHumanFrameLocal } from "../reference-frames/prepareHumanFrameLocal";
 import { straight } from "./straight";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -76,13 +76,10 @@ export function reachPoint<Instant extends string>(
         ? AutoMovieEngineBoneIndex.leftUpperArm
         : AutoMovieEngineBoneIndex.rightUpperArm
     ]!.worldPosition;
-  const placed: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = readHumanValidation(
-    context,
-    (): IAutoMovieVector3 => prepareHumanFrame(context, props.target)().at(time).position,
-    time,
-  );
+  const placed: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["atResult"]> =
+    prepareHumanFrame(context, props.target)().atResult(time);
   if (!placed.success) return placed;
-  const target: IAutoMovieVector3 = placed.value;
+  const target: IAutoMovieVector3 = placed.value.position;
   const floor: { origin: IAutoMovieVector3; yaw: number } = {
     origin: posture.root,
     yaw: posture.yaw,
@@ -90,14 +87,14 @@ export function reachPoint<Instant extends string>(
   const local: ReturnType<typeof prepareHumanFrameLocal> =
     prepareHumanFrameLocal(floor);
   if (local(target).z < local(shoulder).z)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       performer: context.subject,
       kind: "reach",
       axis: "target",
       value: target,
       reason: `the target lies behind the ${side} shoulder's frontal plane, where the arm cannot aim`,
       fix: "turn the body toward the target first",
-    }, context.offset + time, target);
+    }, context.offset + time, target), placed);
   const direction: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
     AutoMovieEngineVector3.subtract(target, shoulder),
   );
@@ -119,14 +116,14 @@ export function reachPoint<Instant extends string>(
     side,
   )(wrist);
   if (bend === null)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       performer: context.subject,
       kind: "reach",
       axis: "target",
       value: target,
       reason: `the target lies on the line from the head through the ${side} shoulder, where the elbow has no natural pole`,
       fix: "turn the body toward the target first",
-    }, context.offset + time, target);
+    }, context.offset + time, target), placed);
   const entry: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[hand]]!;
   const rest: IHumanLimbKey["goal"] = {
     point: entry.worldPosition,
@@ -197,7 +194,7 @@ export function reachPoint<Instant extends string>(
       command: "AutoMovieMotionHumanReach.point",
       ...(context.work === undefined ? {} : { work: context.work }),
   });
-  if (!tracked.success) return tracked;
+  if (!tracked.success) return withContactWarnings(tracked, placed);
   const tracks: IAutoMovieMotionHumanPreparedTrack[] = [
     tracked.value,
     ...Object.entries(HumanHandShape(side, "point")).map(
@@ -241,7 +238,7 @@ export function reachPoint<Instant extends string>(
       ),
     }),
   ];
-  return { ...tracked, value: prepareHumanPart({
+  return withContactWarnings({ ...tracked, value: prepareHumanPart({
     tracks,
     inputs: [{ name: input, target: props.target }],
     events: [
@@ -251,5 +248,5 @@ export function reachPoint<Instant extends string>(
         : [{ name: "relax", time: relax }]),
     ],
     defaults: [margin.use],
-  }) };
+  }) }, placed);
 }

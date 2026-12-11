@@ -114,14 +114,14 @@ import { reachWrap } from "../internal/reach/reachWrap";
  *       rotation: { x: 0, y: 0, z: 0, w: 1 },
  *     },
  *   };
+ *   const measured = AutoMovieMotionHumanReach.prepareMeasure(context, {
+ *     limb: "rightArm", side: "right", target,
+ *   })(0);
+ *   if (!measured.success) return measured;
  *   const phases = AutoMovieMotionHumanPhases.of(context, {
  *     approach: {
  *       type: "transport",
- *       reach: AutoMovieMotionHumanReach.prepareMeasure(context, {
- *         limb: "rightArm",
- *         side: "right",
- *         target,
- *       })(0).travel,
+ *       reach: measured.value.travel,
  *     },
  *     hold: 1,
  *   });
@@ -865,12 +865,12 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence's context.
    * @param props The limb, the target, the margin and the goal's alignment.
-   * @returns The reader of a second: the measurement, metres and degrees.
+   * @returns A reader of the measurement in metres and degrees or the frame and alignment findings.
    */
   export function prepareMeasure(
     context: IAutoMovieMotionHumanActionContext,
     props: Omit<IAutoMovieMotionHumanReach.IMeasure, "time">,
-  ): (t: number) => IAutoMovieMotionHumanReach.IMeasured {
+  ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> {
     return prepareHumanReachMeasurement(context, props);
   }
 
@@ -880,12 +880,12 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence.
    * @param props The limb and its target.
-   * @returns The reader of the target frame and reach at the same second.
+   * @returns A reader of the target frame and reach at the same second, or their findings.
    */
   export function prepareMeasureFrame(
     context: IAutoMovieMotionHumanActionContext,
     props: Omit<IAutoMovieMotionHumanReach.IMeasure, "time">,
-  ): (t: number) => IAutoMovieMotionHumanReach.IMeasuredFrame {
+  ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasuredFrame, IAutoMovieMotionError, null> {
     return prepareHumanReachMeasurementFrame(context, props);
   }
 
@@ -901,7 +901,7 @@ export namespace AutoMovieMotionHumanReach {
   export function prepareMeasurePoint(
     context: IAutoMovieMotionHumanActionContext,
     props: Omit<IMeasuring, "align">,
-  ): (point: IAutoMovieVector3) => IAutoMovieMotionHumanReach.IMeasured {
+  ): (point: IAutoMovieVector3) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> {
     return prepareHumanReachPointMeasurement(context, props);
   }
 

@@ -143,6 +143,22 @@ import { AutoMovieMotionHumanTrunk } from "./AutoMovieMotionHumanTrunk";
 import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
+test("a reach reports a missing target at the measured second", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(
+    await humanFixtureBody("m-average"), {}, { offset: 3 },
+  );
+  const read: ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure> =
+    AutoMovieMotionHumanReach.prepareMeasure(context, {
+      side: "right",
+      limb: "rightArm",
+      target: { type: "site", entity: "absent", site: "handle" },
+    });
+  const result: ReturnType<typeof read> = read(0.25);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.location?.filmTime, 3.25);
+});
+
 /**
  * Refuse a shell whose heel seat does not lie below the opening.
  *
@@ -1832,11 +1848,11 @@ describe("reach measure", () => {
     }
 
     const near: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
         limb: "rightArm",
         side: "right",
         target: world(ahead(0.3)),
-      })(0);
+      })(0));
     assert.ok(nclose(near.distance, 0.3) &&
         nclose(near.reach, bent + palm) &&
         nclose(near.slack, bent + palm - 0.3) &&
@@ -1854,28 +1870,28 @@ describe("reach measure", () => {
         ),
       ), "the travel is the palm's distance from its entry place");
     const shared: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
         limb: "rightArm",
         side: "right",
         target: world(ahead(0.3)),
         margin: { type: "share", share: 0.9 },
-      })(0);
+      })(0));
     assert.ok(nclose(shared.reach, 0.9 * (upper + fore) + palm), "a share margin reaches that share of the arm");
 
     // With the goal's alignment, the palm's goal lays the wrist behind it as
     // the target's frame turns the hand, so the wrist is judged against the
     // bent arm alone, and a half turn of the same point's frame moves it.
     const laid: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
         limb: "rightArm",
         side: "right",
         target: world(ahead(0.3)),
         align: "contact",
-      })(0);
+      })(0));
     assert.ok(nclose(laid.reach, bent) && nclose(laid.slack, bent - laid.distance),
       "an aligned palm is judged at its wrist against the bent arm");
     const turned: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
         limb: "rightArm",
         side: "right",
         target: {
@@ -1883,19 +1899,19 @@ describe("reach measure", () => {
           transform: { position: ahead(0.3), rotation: { x: 1, y: 0, z: 0, w: 0 } },
         },
         align: "contact",
-      })(0);
+      })(0));
     assert.ok(!nclose(turned.distance, laid.distance, 1e-3),
       "the target's turn moves the wrist its aligned goal lays");
 
     const reach: number = bent + palm;
-    const measureAhead: (point: IAutoMovieVector3) => IAutoMovieMotionHumanReach.IMeasured =
+    const measureAhead: ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasurePoint> =
       AutoMovieMotionHumanReach.prepareMeasurePoint(context, {
         limb: "rightArm",
         side: "right",
       });
-    const leaning: IAutoMovieMotionHumanReach.IMeasured = measureAhead(
+    const leaning: IAutoMovieMotionHumanReach.IMeasured = requireMotionValue(measureAhead(
       ahead(1.15 * reach),
-    );
+    ));
     const pivot: IAutoMovieVector3 =
       bones[AutoMovieEngineBoneIndex.hips]!.worldPosition;
     const lever: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
@@ -1916,9 +1932,9 @@ describe("reach measure", () => {
         leaning.lean <= 45 &&
         leaning.step === 0 &&
         nclose(tippedDistance(1.15 * reach, leaning.lean), reach, 0.0002), "a lean closes a target just beyond reach, with no step");
-    const stepping: IAutoMovieMotionHumanReach.IMeasured = measureAhead(
+    const stepping: IAutoMovieMotionHumanReach.IMeasured = requireMotionValue(measureAhead(
       ahead(3 * reach),
-    );
+    ));
     assert.ok(stepping.lean === 45 &&
         stepping.step > 0 &&
         nclose(stepping.step, tippedDistance(3 * reach, 45) - reach), "a far target leans the limit and steps the rest");
@@ -1951,12 +1967,12 @@ describe("reach measure", () => {
       },
     );
     const worn: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(gloved, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(gloved, {
         limb: "rightArm",
         side: "right",
         target: world(ahead(0.3)),
         effector: { type: "worn", prop: "glove" },
-      })(0);
+      })(0));
     assert.ok(nclose(worn.reach, bent) &&
         nclose(
           worn.travel,
@@ -1968,11 +1984,11 @@ describe("reach measure", () => {
     const hip: IAutoMovieVector3 =
       bones[AutoMovieEngineBoneIndex.rightUpperLeg]!.worldPosition;
     const leg: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
         limb: "rightLeg",
         side: "right",
         target: world({ x: hip.x, y: hip.y, z: hip.z + 3 }),
-      })(0);
+      })(0));
     assert.ok(leg.slack < 0 && leg.lean === 0 && nclose(leg.step, -leg.slack), "a leg leans nothing and steps the whole shortfall");
   });
 });
@@ -3011,12 +3027,12 @@ describe("reach recourse lower", () => {
       requireMotionValue(AutoMovieMotionHumanReach.arm(context, props));
     assert.ok(part.tracks.some((track) => track.type === "root"), "the part recruits a root track for the crouch");
     const measured: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
         limb: "rightArm",
         side: "right",
         target,
         effector: { type: "hand", side: "right" },
-      })(phases.time("contact"));
+      })(phases.time("contact")));
     const across: number = (point.x - shoulder.x) ** 2 + (point.z - shoulder.z) ** 2;
     const drop: number =
       -(point.y - shoulder.y) - Math.sqrt(measured.reach ** 2 - across);
@@ -3925,12 +3941,12 @@ describe("reach strike", () => {
     const { point: fistOffset, normal: fistNormal } =
       body.surfaces.sockets.fistRight;
     const reach: IAutoMovieMotionHumanReach.IMeasured =
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
         limb: props.limb,
         side: props.side,
         target,
         effector: props.goal.effector,
-      })(at);
+      })(at));
     const fall: number = (2 * props.follow) / speed;
     const duration: number = at - start;
     const coordinated: IAutoMovieMotionHumanVariation.ICoordinated = requireMotionValue(AutoMovieMotionHumanVariation.coordination(context, {

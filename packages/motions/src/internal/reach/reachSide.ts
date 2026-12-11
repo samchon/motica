@@ -9,13 +9,13 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanReach,
   IAutoMovieResult,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { prepareHumanBendTrunk } from "../bend-search/prepareHumanBendTrunk";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanReachTrajectoryArmResult } from "../reach-placement/prepareHumanReachTrajectoryArmResult";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
@@ -63,7 +63,7 @@ export function reachSide(
     const placed: IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> = readHumanValidation(
       context, (): IAutoMovieHumanLimbGoal => prepared.value(posture, time), time,
     );
-    if (!placed.success) return placed;
+    if (!placed.success) return withContactWarnings(placed, prepared);
     const goal: IAutoMovieHumanLimbGoal = placed.value;
     const moment: Pick<
       IAutoMovieMotionHumanBend.ISolve,
@@ -81,50 +81,50 @@ export function reachSide(
       ),
       time,
     );
-    return !measured.success && measured.errors.every(({ kind }: IAutoMovieMotionError): boolean => kind === "reach")
+    return withContactWarnings(!measured.success && measured.errors.every(({ kind }: IAutoMovieMotionError): boolean => kind === "reach")
       ? { success: true, value: Infinity }
-      : measured;
+      : measured, prepared, placed);
   }
   const left: ReturnType<typeof strain> = strain("left");
   const right: ReturnType<typeof strain> = strain("right");
+  const warnings: IAutoMovieMotionError[] = [...(left.warnings ?? []), ...(right.warnings ?? [])];
   if (!left.success && !right.success)
-    return { success: false, value: null, errors: [...left.errors, ...right.errors] };
-  if (!left.success) return { ...left, value: "right" };
-  if (!right.success) return { ...right, value: "left" };
-  if (left.value < right.value) return { success: true, value: "left" };
-  if (right.value < left.value) return { success: true, value: "right" };
+    return withContactWarnings({ success: false, value: null, errors: [...left.errors, ...right.errors] }, { warnings });
+  if (!left.success) return withContactWarnings({ success: false, errors: left.errors, value: "right" }, { warnings });
+  if (!right.success) return withContactWarnings({ success: false, errors: right.errors, value: "left" }, { warnings });
+  if (left.value < right.value) return withContactWarnings({ success: true, value: "left" }, { warnings });
+  if (right.value < left.value) return withContactWarnings({ success: true, value: "right" }, { warnings });
   if (left.value === Infinity) {
     const target: IAutoMovieMotionFrameTarget = props.goal.target;
-    const leftSlack: IAutoMovieResult<number, IAutoMovieMotionError, null> = readHumanValidation(context, (): number => AutoMovieMotionHumanReach.prepareMeasure(context, {
-      limb: "leftArm",
-      side: "left",
-      target: props.leftTarget ?? target,
-    })(time).slack, time);
-    if (!leftSlack.success) return leftSlack;
-    const rightSlack: IAutoMovieResult<number, IAutoMovieMotionError, null> = readHumanValidation(context, (): number => AutoMovieMotionHumanReach.prepareMeasure(context, {
-      limb: "rightArm",
-      side: "right",
-      target,
-    })(time).slack, time);
-    if (!rightSlack.success) return rightSlack;
-    if (leftSlack.value !== rightSlack.value)
-      return { success: true, value: leftSlack.value > rightSlack.value ? "left" : "right" };
+    const leftSlack: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
+      AutoMovieMotionHumanReach.prepareMeasure(context, {
+        limb: "leftArm", side: "left", target: props.leftTarget ?? target,
+      })(time);
+    if (!leftSlack.success) return withContactWarnings(leftSlack, { warnings });
+    warnings.push(...(leftSlack.warnings ?? []));
+    const rightSlack: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
+      AutoMovieMotionHumanReach.prepareMeasure(context, {
+        limb: "rightArm", side: "right", target,
+      })(time);
+    if (!rightSlack.success) return withContactWarnings(rightSlack, { warnings });
+    warnings.push(...(rightSlack.warnings ?? []));
+    if (leftSlack.value.slack !== rightSlack.value.slack)
+      return withContactWarnings({
+        success: true, value: leftSlack.value.slack > rightSlack.value.slack ? "left" : "right",
+      }, { warnings });
   }
-  // The body's left is its heading's +X in the floor frame. A target on the
-  // midline, the tie a symmetric body gives, goes to the dominant hand, which
-  // people reach midline targets with (Bryden, Pryde and Roy 2000).
-  const target: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = readHumanValidation(
-    context, (): IAutoMovieVector3 => prepareHumanFrame(context, props.goal.target)().at(time).position, time,
-  );
-  if (!target.success) return target;
+  // Prefer the dominant hand on the midline (Bryden, Pryde and Roy 2000).
+  const target: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["atResult"]> =
+    prepareHumanFrame(context, props.goal.target)().atResult(time);
+  if (!target.success) return withContactWarnings(target, { warnings });
   const x: number = prepareHumanFrameLocal({
     origin: posture.root,
     yaw: posture.yaw,
-  })(target.value).x;
+  })(target.value.position).x;
   const value: AutoMovieHumanSide = x > 0
     ? "left"
     : x < 0
       ? "right"
       : AutoMovieMotionHumanDominance.hand(context);
-  return { success: true, value };
+  return withContactWarnings({ ...target, value }, { warnings });
 }

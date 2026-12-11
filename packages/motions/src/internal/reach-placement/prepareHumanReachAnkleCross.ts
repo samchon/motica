@@ -17,6 +17,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { crossAnkleEntry } from "../seated-ankle-cross/crossAnkleEntry";
 import { fitSeatedAnkleCross } from "../seated-ankle-cross/fitSeatedAnkleCross";
@@ -65,20 +66,21 @@ export function prepareHumanReachAnkleCross<Instant extends string>(
   )!;
   const chair = readSeatedAnkleCrossChair(context, back);
   if (!chair.success) return { ...chair, value: null };
-  const station: IAutoMovieRigidTransform = prepareHumanFrame(context, target)().at(
-    contact,
-  );
+  const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
+    prepareHumanFrame(context, target)().atResult(contact);
+  if (!placed.success) return withContactWarnings(placed, ground, chair);
+  const station: IAutoMovieRigidTransform = placed.value;
   if (
     target.face !== undefined &&
     AutoMovieEngineQuaternion.rotateVector(station.rotation, { x: 0, y: 1, z: 0 }).y <= 0
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "affordance",
       axis: "target.face",
       value: target.face,
       reason: "the bearing surface needs an upward-facing normal",
       fix: "name the exposed face of the other thigh or omit the face",
-    }, context.offset + contact, station.position);
+    }, context.offset + contact, station.position), ground, chair, placed);
   const outward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(
       context.entry.posture.yaw,
@@ -99,13 +101,13 @@ export function prepareHumanReachAnkleCross<Instant extends string>(
     },
   );
   if (path === undefined)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "target",
       value: target,
       reason: `the raised leg has no fitted path to that thigh segment at ${contact} s (${failure})`,
       fix: "choose another station along the other thigh or a different seated stance",
-    }, context.offset + contact, station.position);
+    }, context.offset + contact, station.position), ground, chair, placed);
 
   const channel: "leftLeg" | "rightLeg" = `${side}Leg`;
   const duration: number = phases.end;
@@ -184,5 +186,5 @@ export function prepareHumanReachAnkleCross<Instant extends string>(
     contacts,
     ends: context.entry.base,
   });
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, ground, chair, placed);
 }

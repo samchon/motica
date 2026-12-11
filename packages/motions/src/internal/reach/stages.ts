@@ -264,7 +264,8 @@ export function stages(
         );
         const openedFrame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> | undefined = live
           ? undefined
-          : readHumanValidation(context, (): IAutoMovieRigidTransform => framed().at(begins), begins);
+          : framed().atResult(begins);
+        warnings.push(...(openedFrame?.warnings ?? []));
         if (openedFrame !== undefined && !openedFrame.success) return openedFrame;
         const frozen: IAutoMovieRigidTransform | undefined = openedFrame?.value;
         const hold: IHumanReachTrajectoryHold = {
@@ -409,13 +410,11 @@ export function stages(
             fix: "use the entered pose for this key or schedule time to reach it",
           });
       }
-      const located: IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null> = readHumanValidation(
-        context,
-        (): IAutoMovieQuaternion => prepareHumanFrame(context, stage.goal.target)().at(reachTime).rotation,
-        reachTime,
-      );
+      const located: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
+        prepareHumanFrame(context, stage.goal.target)().atResult(reachTime);
+      warnings.push(...(located.warnings ?? []));
       if (!located.success) return located;
-      const rotation: IAutoMovieQuaternion = located.value;
+      const rotation: IAutoMovieQuaternion = located.value.rotation;
       // A touch is met exactly at its instant: its endpoint draws no scatter,
       // and the arm planner meets the site there to the touch's precision
       // (`IAutoMovieHumanLimbGoal.touch`), so two hands meeting at one shared

@@ -3,6 +3,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
   IAutoMovieMotionHumanEffectorFoot,
@@ -26,29 +28,33 @@ import { readHumanReachSocketName as socketName } from "./readHumanReachSocketNa
 export function readHumanReachEntryEffector(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
-): IAutoMovieVector3 {
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   const arm: boolean = props.limb === "leftArm" || props.limb === "rightArm";
   const left: boolean = props.side === "left";
   const effector: IAutoMovieMotionHumanEffector | undefined = props.effector;
   const share: number | undefined = distalShare(effector);
-  if (share !== undefined)
-    return prepareHumanFrame(context, {
+  if (share !== undefined) {
+    const segment: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = prepareHumanFrame(context, {
       type: "segment",
       link: middleBone(arm, left),
       share,
-    })().at(0).position;
-  if (arm && (effector?.type === "held" || effector?.type === "worn"))
-    return prepareHumanFrame(
+    })().atResult(0);
+    return segment.success ? { ...segment, value: segment.value.position } : segment;
+  }
+  if (arm && (effector?.type === "held" || effector?.type === "worn")) {
+    const held: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = prepareHumanFrame(
       context,
       effector.site === undefined
         ? { type: "root", entity: effector.prop }
         : { type: "site", entity: effector.prop, site: effector.site },
-    )().at(0).position;
+    )().atResult(0);
+    return held.success ? { ...held, value: held.value.position } : held;
+  }
   if (arm) {
     const surface: IAutoMovieMotionHumanHand.Surface =
       effector?.type === "hand" ? (effector.surface ?? "palm") : "palm";
     const hand: IAutoMovieRigidTransform = handAtEntry(context, props.side);
-    return AutoMovieEngineVector3.add(
+    return { success: true, value: AutoMovieEngineVector3.add(
       hand.position,
       AutoMovieEngineQuaternion.rotateVector(
         hand.rotation,
@@ -59,18 +65,18 @@ export function readHumanReachEntryEffector(
           "relaxed",
         )().point,
       ),
-    );
+    ) };
   }
   const point: NonNullable<IAutoMovieMotionHumanEffectorFoot["point"]> =
     effector?.type === "foot" ? (effector.point ?? "sole") : "sole";
   const foot: IAutoMovieMotionHumanEntryState.IFoot = left
     ? context.entry.feet.left
     : context.entry.feet.right;
-  return AutoMovieEngineVector3.add(
+  return { success: true, value: AutoMovieEngineVector3.add(
     foot.ankle,
     AutoMovieEngineQuaternion.rotateVector(
       foot.rotation,
       context.body.surfaces.sockets[socketName(point, props.side)].point,
     ),
-  );
+  ) };
 }

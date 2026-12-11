@@ -39,6 +39,7 @@ import type { IStrikePosition } from "./IStrikePosition";
 import type { ITrajectory } from "./ITrajectory";
 import type { ITrajectoryKey } from "./ITrajectoryKey";
 import { keyedLimb } from "./keyedLimb";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { landed } from "./landed";
@@ -113,25 +114,21 @@ export function reachStrike<Instant extends string>(
       },
     },
   });
-  if (!goal.success) return goal;
+  if (!goal.success) return withContactWarnings(goal, driven);
   const read: HumanReachTrajectoryRead = goal.value;
-  const target: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieRigidTransform => prepareHumanFrame(
-    context,
-    props.goal.target,
-  )().at(time), time);
-  if (!target.success) return target;
-  const frame: IAutoMovieRigidTransform = target.value;
+  const measure: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasureFrame>> =
+    AutoMovieMotionHumanReach.prepareMeasureFrame(context, {
+      limb: props.limb,
+      side: props.side,
+      target: props.goal.target,
+      effector: props.goal.effector,
+    })(time);
+  if (!measure.success) return withContactWarnings(measure, driven, goal);
+  const frame: IAutoMovieRigidTransform = measure.value.frame;
   const direction: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
     AutoMovieEngineQuaternion.rotateVector(frame.rotation, props.through),
   );
-  const measure: IAutoMovieResult<number, IAutoMovieMotionError, null> = readHumanValidation(context, (): number => AutoMovieMotionHumanReach.prepareMeasure(context, {
-    limb: props.limb,
-    side: props.side,
-    target: props.goal.target,
-    effector: props.goal.effector,
-  })(time).travel, time);
-  if (!measure.success) return measure;
-  const travel: number = measure.value;
+  const travel: number = measure.value.measured.travel;
   // The limb's three channels recruited proximal to distal as the
   // performer's skill recruits them (Putnam 1993): the effector's path, the
   // middle joint's swivel and the end's attitude, each with its own onset
@@ -141,7 +138,7 @@ export function reachStrike<Instant extends string>(
       segments: CHANNELS,
       duration: time - start,
     });
-  if (!coordination.success) return coordination;
+  if (!coordination.success) return withContactWarnings(coordination, driven, goal, measure);
   const coordinated: IAutoMovieMotionHumanVariation.ICoordinated = coordination.value;
   variations.push(...coordinated.uses);
   const preparation: ReturnType<typeof prepare> | undefined =
@@ -161,7 +158,7 @@ export function reachStrike<Instant extends string>(
             bend: props.windup.bend,
           },
         );
-  if (preparation !== undefined && !preparation.success) return preparation;
+  if (preparation !== undefined && !preparation.success) return withContactWarnings(preparation, driven, goal, measure, coordination);
   const windupRead: HumanReachTrajectoryRead | undefined = preparation?.value;
   const swivelled: (t: number) => number = prepareStaged(
     start + (coordinated.delays[1] ?? 0),
@@ -183,12 +180,12 @@ export function reachStrike<Instant extends string>(
           props.follow,
         ) }
       : landed(speed, props.impact, props.follow, context, time);
-  if (!driving.success) return driving;
+  if (!driving.success) return withContactWarnings(driving, driven, goal, measure, coordination, preparation);
   const profile: IStrikeProfile = driving.value;
   const windup: number = time - profile.before;
   const through: number = time + profile.after;
   if (through >= end)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       performer: context.subject,
       kind: "parameter",
       axis: "follow",
@@ -201,9 +198,9 @@ export function reachStrike<Instant extends string>(
       },
       reason: `the follow-through of ${props.follow} m ends ${profile.after} s after the contact, past the return at ${end} s`,
       fix: "shorten the follow-through, or move the return later",
-    }, context.offset + time);
+    }, context.offset + time), driven, goal, measure, coordination, preparation, driving);
   if (windup <= start)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       performer: context.subject,
       kind: "parameter",
       axis: "start",
@@ -216,7 +213,7 @@ export function reachStrike<Instant extends string>(
       },
       reason: `the strike's run toward the contact starts ${profile.before} s before it, at ${windup} s, not after the strike opens at ${start} s`,
       fix: "open the strike earlier, or shorten the follow-through",
-    }, context.offset + start);
+    }, context.offset + start), driven, goal, measure, coordination, preparation, driving);
   const correction: ReturnType<typeof prepareHumanStrikeCorrection> | undefined =
     units.length === 0
       ? undefined
@@ -236,12 +233,17 @@ export function reachStrike<Instant extends string>(
   function ride(posture: IAutoMovieMotionHumanPosture, point: IAutoMovieVector3): IAutoMovieVector3 {
     return AutoMovieEngineVector3.subtract(check(posture, point).root, contactRoot);
   }
+  const aim: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> | undefined =
+    props.windup?.target === undefined ? undefined :
+      prepareHumanFrame(context, props.windup.target)().atResult(windup);
+  if (aim?.success === false)
+    return withContactWarnings(aim, driven, goal, measure, coordination, preparation, driving);
   const wound: IAutoMovieResult<ReturnType<typeof prepareChamber>, IAutoMovieMotionError, null> = readHumanValidation(context, prepareChamber, windup);
-  if (!wound.success) return wound;
+  if (!wound.success) return withContactWarnings(wound, driven, goal, measure, coordination, preparation, driving, aim);
   const chamber: ((t: number) => IAutoMovieVector3) | undefined = wound.value;
   function prepareChamber(): ((t: number) => IAutoMovieVector3) | undefined {
-    if (props.windup?.target === undefined) return undefined;
-    const mark: IAutoMovieVector3 = prepareHumanFrame(context, props.windup.target)().at(windup).position;
+    if (aim?.success !== true) return undefined;
+    const mark: IAutoMovieVector3 = aim.value.position;
     const posture: IAutoMovieMotionHumanPosture = beneath(windup);
     const goal: IAutoMovieHumanLimbGoal = read(posture, windup);
     const localOrigin: IAutoMovieVector3 = AutoMovieEngineVector3.add(
@@ -370,7 +372,9 @@ export function reachStrike<Instant extends string>(
     },
   });
   const warnings: readonly IAutoMovieMotionError[] = [
-    ...(goal.warnings ?? []), ...(coordination.warnings ?? []), ...(preparation?.warnings ?? []), ...(fitted.warnings ?? []),
+    ...(driven.warnings ?? []), ...(goal.warnings ?? []), ...(measure.warnings ?? []),
+    ...(coordination.warnings ?? []), ...(preparation?.warnings ?? []), ...(driving.warnings ?? []),
+    ...(aim?.warnings ?? []), ...(wound.warnings ?? []), ...(fitted.warnings ?? []),
   ];
   const notes: Pick<typeof fitted, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!fitted.success) return { ...fitted, ...notes };

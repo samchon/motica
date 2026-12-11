@@ -26,6 +26,7 @@ import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanSt
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
 import { prepareFitHumanFixedWrist } from "../hand-kinematics/prepareFitHumanFixedWrist";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanOutgoingTrackSecond } from "../prepared-track-sampling/humanOutgoingTrackSecond";
 import { admitHumanMeasuredReach as admittedReach } from "../reach-placement/admitHumanMeasuredReach";
 import { humanReachTrajectoryLive } from "../reach-placement/humanReachTrajectoryLive";
@@ -108,7 +109,10 @@ export function recourse(
   const beneath: (t: number) => IAutoMovieMotionHumanPosture =
     prepareHumanBeneath(context);
   function frameAt(target: IAutoMovieMotionFrameTarget, posture: IAutoMovieMotionHumanPosture, time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
-    return prepareHumanFrame(context, target)((): IAutoMovieMotionHumanPosture => posture).atResult(time);
+    const read: ReturnType<typeof frameAt> =
+      prepareHumanFrame(context, target)((): IAutoMovieMotionHumanPosture => posture).atResult(time);
+    if (read.success) warnings.push(...(read.warnings ?? []));
+    return read;
   }
   const check: ReturnType<typeof prepareCheckHumanReach> =
     prepareCheckHumanReach(context.body, arm);
@@ -166,7 +170,7 @@ export function recourse(
           if (!located.success) return located;
           const frame: IAutoMovieRigidTransform = located.value;
           const shoulder: IAutoMovieVector3 = check(posture, frame.position).root;
-          const reach: number = admittedReach(
+          const admitted: ReturnType<typeof admittedReach> = admittedReach(
             context,
             {
               limb: arm,
@@ -176,6 +180,9 @@ export function recourse(
             },
             uses,
           );
+          if (!admitted.success) return admitted;
+          warnings.push(...(admitted.warnings ?? []));
+          const reach: number = admitted.value;
           let missed: boolean = false;
           for (const [index, point] of trace.points.entries()) {
             const distance: number = AutoMovieEngineVector3.distance(
@@ -277,7 +284,7 @@ export function recourse(
                 );
           const { root: shoulder, distance }: IAutoMovieMotionHumanReach.ICheck =
             check(posture, target);
-          const reach: number = admittedReach(
+          const admitted: ReturnType<typeof admittedReach> = admittedReach(
             context,
             {
               limb: arm,
@@ -287,6 +294,9 @@ export function recourse(
             },
             uses,
           );
+          if (!admitted.success) return admitted;
+          warnings.push(...(admitted.warnings ?? []));
+          const reach: number = admitted.value;
           if (distance > reach)
             misses.push({
               axis,
@@ -378,6 +388,7 @@ export function recourse(
                 candidates: ["stay", "step"],
               });
             if (!placed.success) return placed;
+            warnings.push(...(placed.warnings ?? []));
             const stance: IAutoMovieMotionHumanStep.IStance = placed.value;
             if (stance.candidate === "stay") continue;
             return {
@@ -496,7 +507,7 @@ export function recourse(
       }
       const { root: shoulder, distance }: IAutoMovieMotionHumanReach.ICheck =
         check(posture, target);
-      const reach: number = admittedReach(
+      const admitted: ReturnType<typeof admittedReach> = admittedReach(
         context,
         {
           limb: arm,
@@ -508,6 +519,9 @@ export function recourse(
         },
         uses,
       );
+      if (!admitted.success) return admitted;
+      warnings.push(...(admitted.warnings ?? []));
+      const reach: number = admitted.value;
       if (
         distance <= reach &&
         (fixed === undefined ||
@@ -592,6 +606,7 @@ export function recourse(
               candidates: ["stay", "step"],
             });
           if (!placed.success) return placed;
+          warnings.push(...(placed.warnings ?? []));
           const stance: IAutoMovieMotionHumanStep.IStance = placed.value;
           if (stance.candidate === "stay") continue;
           return {
@@ -641,7 +656,7 @@ export function recourse(
       leans: [],
     },
   );
-  if ("success" in climb) return climb;
+  if ("success" in climb) return withContactWarnings(climb, { warnings });
   const parts: IAutoMovieMotionHumanPreparedPart[] = [];
   function place(result: IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
     warnings.push(...(result.warnings ?? []));

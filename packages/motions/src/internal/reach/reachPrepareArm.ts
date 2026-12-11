@@ -12,6 +12,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { humanReachTrajectoryOwn } from "../reach-placement/humanReachTrajectoryOwn";
 import type { IHumanReachTrajectoryGoal } from "../reach-placement/IHumanReachTrajectoryGoal";
@@ -39,10 +40,12 @@ export function reachPrepareArm<Instant extends string>(
   const limb: IAutoMovieMotionHumanReach.Limb =
     props.side === "left" ? "leftArm" : "rightArm";
   const entry: IHumanLimbKey["goal"] = goalAtEntry(context, limb, props.side);
-  const observation: IReachObservation | undefined = prepareReachObservation(
+  const observed: ReturnType<typeof prepareReachObservation> = prepareReachObservation(
     context,
     props,
   );
+  if (observed?.success === false) return observed;
+  const observation: IReachObservation | undefined = observed?.value;
   const movingSite: IAutoMovieMotionFrameTargetSite | undefined =
     observation === undefined && props.keep === undefined
       ? movingReachSite(context, props)
@@ -73,7 +76,7 @@ export function reachPrepareArm<Instant extends string>(
       }),
     entry.rotation,
   );
-  if (!planned.success) return planned;
+  if (!planned.success) return withContactWarnings(planned, observed);
   const trajectory: ITrajectory = planned.value;
   const recruited: ReturnType<typeof recourse> = recourse(
     nominal,
@@ -82,7 +85,7 @@ export function reachPrepareArm<Instant extends string>(
     uses,
   );
   const warnings: readonly IAutoMovieMotionError[] = [
-    ...(planned.warnings ?? []), ...(recruited.warnings ?? []),
+    ...(observed?.warnings ?? []), ...(planned.warnings ?? []), ...(recruited.warnings ?? []),
   ];
   if (!recruited.success)
     return { ...recruited, ...(warnings.length === 0 ? {} : { warnings }) };

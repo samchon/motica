@@ -18,9 +18,10 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareHumanReachTrajectoryArm } from "./prepareHumanReachTrajectoryArm";
+import { prepareHumanReachTrajectoryArmResult } from "./prepareHumanReachTrajectoryArmResult";
 
 /** The saw's sites in its own frame: the grip at its origin, the head 0.3 m along +Y. */
 const SITES: Readonly<Record<string, IAutoMovieVector3>> = {
@@ -28,7 +29,7 @@ const SITES: Readonly<Record<string, IAutoMovieVector3>> = {
   head: { x: 0, y: 0.3, z: 0 },
 };
 
-describe("prepareHumanReachTrajectoryArm", async () => {
+describe("prepareHumanReachTrajectoryArmResult", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const plain: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const hand = body.poseResolution
@@ -52,12 +53,15 @@ describe("prepareHumanReachTrajectoryArm", async () => {
     prop: (id: string): IAutoMovieMotionHumanPropReader => ({
       ...base.prop(id),
       frame: (): IAutoMovieRigidTransform => saw,
-      prepareSite: (site: string) => (): IAutoMovieRigidTransform => ({
+      prepareSite: (site: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+        (): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> => ({
+        success: true, value: {
         position: AutoMovieEngineVector3.add(
           saw.position,
           AutoMovieEngineQuaternion.rotateVector(saw.rotation, SITES[site]!),
         ),
         rotation: saw.rotation,
+        },
       }),
     }),
   };
@@ -73,7 +77,7 @@ describe("prepareHumanReachTrajectoryArm", async () => {
 
   /** The arm goal at the entry for the held saw, with or without its line. */
   function goal(effector: IAutoMovieMotionHumanEffectorGoal["effector"]): IAutoMovieHumanLimbGoal {
-    return prepareHumanReachTrajectoryArm(context, {
+    return requireMotionValue(prepareHumanReachTrajectoryArmResult(context, {
       side: "right",
       goal: { effector, target, align: "frame" },
       shape: "relaxed",
@@ -82,7 +86,7 @@ describe("prepareHumanReachTrajectoryArm", async () => {
       back: 0,
       uses: [],
       variations: [],
-    })(context.entry.posture, 0);
+    }))(context.entry.posture, 0);
   }
 
   test("lays a named held line on the target's +Z", () => {

@@ -431,9 +431,9 @@ describe("intercept solve", () => {
       });
     }
     const measures = { left: measure("left"), right: measure("right") };
-    const measured = (side: AutoMovieHumanSide, time: number) => measures[side](
-      path(1, time),
-    );
+    function measured(side: AutoMovieHumanSide, time: number): IAutoMovieMotionHumanReach.IMeasured {
+      return requireMotionValue(measures[side](path(1, time)));
+    }
     function meetable(side: AutoMovieHumanSide, seconds: number): boolean {
       const reading: IAutoMovieMotionHumanReach.IMeasured = measured(
         side,

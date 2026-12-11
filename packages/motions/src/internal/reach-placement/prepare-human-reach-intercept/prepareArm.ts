@@ -9,6 +9,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanReach } from "../../../authoring/AutoMovieMotionHumanReach";
 import { AutoMovieMotionHumanVariation } from "../../../authoring/AutoMovieMotionHumanVariation";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
@@ -51,7 +52,7 @@ export function prepareArm(
     read: (t: number): ReturnType<IArm["read"]> => {
       const point: IAutoMovieVector3 = flight.point(t);
       const carried: IAutoMovieMotionHumanPosture | undefined = posture(t);
-      const measured: IAutoMovieMotionHumanReach.IMeasured = measure(
+      const judged: ReturnType<typeof measure> = measure(
         carried === undefined
           ? point
           : toEntry(
@@ -61,6 +62,8 @@ export function prepareArm(
               })(point),
             ),
       );
+      if (!judged.success) return judged;
+      const measured: IAutoMovieMotionHumanReach.IMeasured = judged.value;
       const slack: number =
         carried === undefined
           ? measured.slack
@@ -71,7 +74,7 @@ export function prepareArm(
           distance: travel,
           target: flight.width,
         });
-      if (!timing.success) return timing;
+      if (!timing.success) return withContactWarnings(timing, judged);
       const accurate: IAutoMovieMotionHumanVariation.IAccurate = timing.value;
       const reading: IReading = {
         slack: slack + half,
@@ -79,7 +82,7 @@ export function prepareArm(
         needed: accurate.duration,
         uses: accurate.uses,
       };
-      return { ...timing, value: reading };
+      return withContactWarnings({ ...timing, value: reading }, judged);
     },
   };
 }

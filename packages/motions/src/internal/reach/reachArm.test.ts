@@ -92,11 +92,11 @@ describe("reachArm", async () => {
 
   /** The goal 1.3 reaches ahead of the shoulder. */
   function far(): IAutoMovieMotionHumanEffectorGoal {
-    const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+    const reach: number = requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: "rightArm",
       side: "right",
       target: world(point),
-    })(0).reach;
+    })(0)).reach;
     return {
       ...goal,
       target: world({ x: shoulder.x, y: shoulder.y, z: shoulder.z + 1.3 * reach }),

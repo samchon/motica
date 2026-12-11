@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionGoal,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
@@ -26,14 +28,14 @@ export function admitHumanMeasuredReach(
   props: IMeasuring,
   uses: IAutoMovieMotionHumanDefault.IUse[],
   stood?: IAutoMovieVector3,
-): number {
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const { upperArm, forearm, thigh, shank }: IAutoMovieMotionHumanActionContext["body"]["measure"] =
     context.body.measure;
   const arm: boolean = props.limb === "leftArm" || props.limb === "rightArm";
   const upper: number = arm ? upperArm : thigh;
   const lower: number = arm ? forearm : shank;
   const share: number | undefined = distalShare(props.effector);
-  if (share === 0) return upper;
+  if (share === 0) return { success: true, value: upper };
   const bent: IAutoMovieMotionHumanDefault.IValued | undefined =
     props.margin === undefined
       ? AutoMovieMotionHumanDefaults.value(context, { key: "reach.margin" })
@@ -43,8 +45,10 @@ export function admitHumanMeasuredReach(
     type: "bend",
     least: numeric(bent!),
   };
-  return share === undefined
-    ? marginReach(margin, upper, lower) +
-        (props.align === undefined ? effectorExtent(context, props, stood) : 0)
-    : marginReach(margin, upper, share * lower);
+  if (share !== undefined)
+    return { success: true, value: marginReach(margin, upper, share * lower) };
+  const bentReach: number = marginReach(margin, upper, lower);
+  if (props.align !== undefined) return { success: true, value: bentReach };
+  const extent: ReturnType<typeof effectorExtent> = effectorExtent(context, props, stood);
+  return extent.success ? { ...extent, value: bentReach + extent.value } : extent;
 }
