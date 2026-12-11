@@ -2101,6 +2101,65 @@ describe("perform external sphere contact", () => {
     });
   }
 
+  test("a reception without its published flight leaves the ball unclaimed", async (): Promise<void> => {
+    const actor: IAutoMovieMotionHumanPerformer = {
+      subject: "receiver",
+      body: await humanFixtureBody("m-average"),
+      at: { x: 0, y: 0, z: 0 },
+      yaw: 0,
+      proficiency: { type: "level", level: "trained" },
+    };
+    const ball: IAutoMovieMotionHumanProp = {
+      subject: "ball",
+      frame: {
+        position: { x: 0, y: 1, z: 4 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+      points: {},
+    };
+    const launch: IAutoMovieMotionPropLaunch = {
+      prop: ball.subject,
+      time: 0,
+      point: ball.frame.position,
+      velocity: { x: 0, y: 2, z: -8 },
+    };
+    function receive(context: IAutoMovieMotionHumanActionContext<ILaunch>): IAutoMovieMotionHumanPrepared {
+      const phases: IAutoMovieMotionHumanPhases<"wait" | "start" | "end"> =
+        AutoMovieMotionHumanPhases.sequence(context, {
+          phases: [{ name: "wait", length: 1, fixed: true, event: false }],
+        });
+      const entered: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+      return AutoMovieMotionHumanAuthoring.prepare(context, {
+        phases,
+        base: {
+          ...entered,
+          holds: [{
+            prop: ball.subject,
+            side: "right",
+            start: 0.5,
+            caught: { launch: context.params.launch, at: 0.5, matches: (): boolean => true },
+          }],
+        },
+        parts: [],
+      });
+    }
+    const result: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> =
+      AutoMovieMotionHumanPerformance.prepare({
+        seed: "missing-incoming-ball",
+        performers: [actor],
+        props: [ball],
+        composition: AutoMovieMotionHumanChain.subject(actor.subject)
+          .play<ILaunch>({ name: "receive", template: receive, params: { launch } }).node,
+      });
+    assert.ok(!result.success);
+    assert.ok(result.errors.some((error: IAutoMovieMotionError): boolean =>
+      error.kind === "reach" && error.axis === "ball" && error.location?.filmTime === 0.5,
+    ));
+    assert.deepEqual(result.value.flights(ball.subject), []);
+    assert.deepEqual(result.value.play(ball.subject).events, []);
+    assert.deepEqual(result.value.prop(ball.subject)(0.75), ball.frame);
+  });
+
   test("A staged sphere's first contact with a stationary ordinary prop", async () => {
     const actor: IAutoMovieMotionHumanPerformer = {
       subject: "actor",

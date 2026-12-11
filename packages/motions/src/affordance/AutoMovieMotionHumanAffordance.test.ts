@@ -269,6 +269,25 @@ describe("affordance operate lean", () => {
     assert.deepEqual(sample(held, held), farther);
     assert.equal(motion.drives.length, 1);
     assert.equal(motion.drives[0]!.articulation, slider.id);
+
+    // The held contact follows the displayed part. A motion beyond reach
+    // during that hold must be located before the operation can drive it.
+    float = (time: number): number =>
+      3 * arm * Math.max(0, 1 - Math.abs(time - (offset + held)) / (held - end));
+    const refused: ReturnType<typeof AutoMovieMotionHumanAffordance.operate> =
+      AutoMovieMotionHumanAffordance.operate(context);
+    assert.ok(!refused.success && refused.value === null);
+    assert.equal(refused.errors[0]?.kind, "reach");
+    assert.equal(refused.errors[0]?.location?.filmTime, offset + held);
+
+    // At zero lean weight the wrist reads the last stroke endpoint.
+    // Subsequent motion of the released slider cannot reject the stroke.
+    float = (time: number): number => time === offset + motion.end ? 3 * arm : 0;
+    const released: IAutoMovieMotionHumanPrepared = requireMotionValue(
+      AutoMovieMotionHumanAffordance.operate(context),
+    );
+    assert.equal(released.drives.length, 1);
+    assert.equal(trunk(released)(released.end).pitch, 0);
   }
 
   function trunk(
