@@ -16,7 +16,7 @@ import type {
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
+import { prepareReadHumanStanceObservation } from "../foot-support/prepareReadHumanStanceObservation";
 import { readHumanHeadTargetTolerance } from "../head-placement/readHumanHeadTargetTolerance";
 import { rightHumanHeadPlacement } from "../head-placement/rightHumanHeadPlacement";
 import type { IHumanChangeKey } from "../prepared-tracks/IHumanChangeKey";
@@ -157,8 +157,8 @@ export function prepareHumanTrunkWithinReach(
     if (arm.warnings !== undefined) warnings.push(...arm.warnings);
     wrists.push({ lean, reach, held: { side, read: arm.value } });
   }
-  const before: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareReadHumanStance(context);
+  const before: ReturnType<typeof prepareReadHumanStanceObservation> =
+    prepareReadHumanStanceObservation(context);
   const hinges: readonly IHumanTrunkWithinHinge[] = wrists.map(
     (goal: IHumanTrunkWithinWristGoal): IHumanTrunkWithinHinge =>
       prepareHumanTrunkWithinHinge(context, goal),
@@ -247,7 +247,10 @@ export function prepareHumanTrunkWithinReach(
       if (goal.warnings !== undefined) warnings.push(...goal.warnings);
       readers.push(goal.value);
     }
-    const beneath: IAutoMovieMotionHumanPosture = before(key.time);
+    const observed: ReturnType<typeof before> = before(key.time);
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    warnings.push(...(observed.warnings ?? []));
+    const beneath: IAutoMovieMotionHumanPosture = observed.value;
     // A held head goal nearer the hip axis than its point, by more than
     // its tolerance, tucks the neck and head first, since no hinge brings
     // the point nearer that axis.

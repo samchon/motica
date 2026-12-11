@@ -80,10 +80,10 @@ export function fitAuthoredHumanPose(
     limbs: {},
   };
   // The centre's frame on the floor: its origin and its heading.
-  const centre: ReturnType<IHumanFrameReader["atResult"]> | undefined =
+  const centre: ReturnType<IHumanFrameReader["at"]> | undefined =
     props.centre === undefined
       ? undefined
-      : prepareHumanFrame(context, props.centre.of)().atResult(0);
+      : prepareHumanFrame(context, props.centre.of)().at(0);
   if (centre?.success === false) return withContactWarnings(centre, ...findings);
   const centreFrame: IAutoMovieRigidTransform | undefined = centre?.value;
   const ahead: IAutoMovieVector3 | undefined =

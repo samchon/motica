@@ -7,14 +7,14 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBearing,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieResolveCenterOfMass,
   IAutoMovieResolvedBones,
   IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareResolveHumanTrunk } from "../trunk-pose/prepareResolveHumanTrunk";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -27,7 +27,7 @@ export function bearingLoad(
 ): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const model: IAutoMovieResolveCenterOfMass.IModel = context.body.massModel;
   if (load.type === "segments") {
-    const share = admitHumanNumericRange("load.share", load.share, {
+    const share: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("load.share", load.share, {
       kind: "range", minimum: 0, maximum: 1, unit: "",
     });
     if (!share.success) return share;
@@ -52,13 +52,13 @@ export function bearingLoad(
     body.bones[AutoMovieEngineBoneIndex.upperChest]?.bone ??
     body.bones[AutoMovieEngineBoneIndex.chest]?.bone ??
     "spine";
-  const posture: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
-    time,
-  );
+  const posture: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(time);
+  if (!posture.success) return posture;
   const bones: IAutoMovieResolvedBones = prepareResolveHumanTrunk(body, [
     "hips",
     upper,
-  ])(posture);
+  ])(posture.value);
   const trunk: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     bones[AutoMovieEngineBoneIndex[upper]]!.worldPosition,
     bones[AutoMovieEngineBoneIndex.hips]!.worldPosition,
@@ -76,7 +76,7 @@ export function bearingLoad(
     trunk.y > 0
       ? ((upperMass / model.mass) * Math.hypot(trunk.x, trunk.z)) / trunk.y
       : Infinity;
-  return admitHumanNumericRange("load", share, {
+  return withContactWarnings(admitHumanNumericRange("load", share, {
     kind: "range", minimum: 0, maximum: 1, unit: "",
-  });
+  }), posture);
 }

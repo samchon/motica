@@ -13,8 +13,8 @@ import type {
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
-import type { IHumanChangeKey } from "../prepared-tracks/IHumanChangeKey";
+import { prepareReadHumanStanceObservation } from "../foot-support/prepareReadHumanStanceObservation";
+import { prepareHumanTrunkStanceKeys } from "../trunk-authoring/prepareHumanTrunkStanceKeys";
 import { prepareHumanChange } from "../prepared-tracks/prepareHumanChange";
 import type { IInfluenceKeyTime } from "../trunk-authoring/IInfluenceKeyTime";
 import { influenceKeyTimes } from "../trunk-authoring/influenceKeyTimes";
@@ -30,6 +30,7 @@ import { prepareHumanTrunkCrouchBend } from "./prepareHumanTrunkCrouchBend";
 import { prepareHumanTrunkCrouchLowering } from "./prepareHumanTrunkCrouchLowering";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Lower the hips into a crouch over planted legs.
@@ -124,9 +125,11 @@ export function prepareAuthoredHumanTrunkCrouch<Instant extends string>(
     knee === undefined
       ? props.pitch
       : Math.min(props.pitch, humanTrunkPoseKneeInclineReach());
-  const stance: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareReadHumanStance(context);
-  const standing: IAutoMovieMotionHumanPosture = stance(influence.start);
+  const stance: ReturnType<typeof prepareReadHumanStanceObservation> =
+    prepareReadHumanStanceObservation(context);
+  const initial: ReturnType<typeof stance> = stance(influence.start);
+  if (!initial.success) return withContactWarnings(initial, timed, bent);
+  const standing: IAutoMovieMotionHumanPosture = initial.value;
   const lowered: (
     posture: IAutoMovieMotionHumanPosture,
     t: number,
@@ -177,31 +180,20 @@ export function prepareAuthoredHumanTrunkCrouch<Instant extends string>(
             },
           ],
         );
+  const times: IInfluenceKeyTime[] = [...influenceKeyTimes(influence, false), ...early]
+    .sort((a: IInfluenceKeyTime, b: IInfluenceKeyTime): number => a.time - b.time)
+    .filter(
+      (key: IInfluenceKeyTime, i: number, all: readonly IInfluenceKeyTime[]): boolean =>
+        i === 0 || key.time > all[i - 1]!.time,
+    );
+  const keys: ReturnType<typeof prepareHumanTrunkStanceKeys> =
+    prepareHumanTrunkStanceKeys(times, stance, influence.start, standing, lowered);
+  if (!keys.success) return withContactWarnings(keys, timed, bent, initial);
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
-    tracks: prepareHumanChange(
-      context,
-      [...influenceKeyTimes(influence, false), ...early]
-        .sort(
-          (a: IInfluenceKeyTime, b: IInfluenceKeyTime): number =>
-            a.time - b.time,
-        )
-        .filter(
-          (
-            key: IInfluenceKeyTime,
-            i: number,
-            keys: readonly IInfluenceKeyTime[],
-          ): boolean => i === 0 || key.time > keys[i - 1]!.time,
-        )
-        .map((key: IInfluenceKeyTime): IHumanChangeKey => {
-          const beneath: IAutoMovieMotionHumanPosture = stance(key.time);
-          return { ...key, beneath, changed: lowered(beneath, key.time) };
-        }),
-      influence.start,
-      influence.end,
-    ).filter(
+    tracks: prepareHumanChange(context, keys.value, influence.start, influence.end).filter(
       (track: IAutoMovieMotionHumanPreparedTrack): boolean =>
         track.type !== "limb" ||
-        legs.some((side) => track.limb === `${side}Leg`),
+        legs.some((side: AutoMovieHumanSide): boolean => track.limb === `${side}Leg`),
     ),
     // A crouch holds its feet on the entered ground, a knee depth's lifted
     // heels rolling onto the balls.
@@ -217,5 +209,5 @@ export function prepareAuthoredHumanTrunkCrouch<Instant extends string>(
     ),
     variations,
   });
-  return { ...timed, value };
+  return withContactWarnings({ success: true, value }, timed, bent, initial, keys);
 }

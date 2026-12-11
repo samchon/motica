@@ -8,6 +8,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { IAuthoredHumanTrunkDirection } from "./IAuthoredHumanTrunkDirection";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareAuthoredHumanTrunkDirection } from "./prepareAuthoredHumanTrunkDirection";
@@ -36,26 +38,26 @@ describe("prepareAuthoredHumanTrunkDirection", async () => {
   });
 
   test("holds the opening's facing turned by the heading, relative to each posture's own yaw", (): void => {
-    const direction = prepareAuthoredHumanTrunkDirection(context, undefined, posture(30), 0, 20);
+    const direction: IAuthoredHumanTrunkDirection = requireMotionValue(prepareAuthoredHumanTrunkDirection(context, undefined, posture(30), 0, 20));
     assert.equal(direction.live, false);
-    assert.equal(direction.azimuth(posture(10), 0), 40);
-    assert.equal(direction.azimuth(posture(50), 1), 0);
+    assert.equal(requireMotionValue(direction.azimuth(posture(10), 0)), 40);
+    assert.equal(requireMotionValue(direction.azimuth(posture(50), 1)), 0);
   });
 
   test("reads a frozen target's way once at the opening and states it in each posture's yaw frame", (): void => {
-    const direction = prepareAuthoredHumanTrunkDirection(context, target(), posture(0), 0);
+    const direction: IAuthoredHumanTrunkDirection = requireMotionValue(prepareAuthoredHumanTrunkDirection(context, target(), posture(0), 0));
     assert.equal(direction.live, false);
-    assert.ok(Math.abs(direction.azimuth(posture(0), 0) - 45) < 1e-9);
+    assert.ok(Math.abs(requireMotionValue(direction.azimuth(posture(0), 0)) - 45) < 1e-9);
     // Two metres along +X the frozen way is still (1, 0, 1).
-    assert.ok(Math.abs(direction.azimuth(posture(0, 2), 1) - 45) < 1e-9);
+    assert.ok(Math.abs(requireMotionValue(direction.azimuth(posture(0, 2), 1)) - 45) < 1e-9);
     // Facing +X (yaw 90) the way (1, 0, 1) lies 45 degrees to the left.
-    assert.ok(Math.abs(direction.azimuth(posture(90), 1) + 45) < 1e-9);
+    assert.ok(Math.abs(requireMotionValue(direction.azimuth(posture(90), 1)) + 45) < 1e-9);
   });
 
   test("re-reads a live target's way from each posture's hips", (): void => {
-    const direction = prepareAuthoredHumanTrunkDirection(context, target("live"), posture(0), 0);
+    const direction: IAuthoredHumanTrunkDirection = requireMotionValue(prepareAuthoredHumanTrunkDirection(context, target("live"), posture(0), 0));
     assert.equal(direction.live, true);
     // Two metres along +X the way is (-1, 0, 1).
-    assert.ok(Math.abs(direction.azimuth(posture(0, 2), 1) + 45) < 1e-9);
+    assert.ok(Math.abs(requireMotionValue(direction.azimuth(posture(0, 2), 1)) + 45) < 1e-9);
   });
 });

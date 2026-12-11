@@ -36,7 +36,7 @@ import { prepareInfluenceKeyWeight } from "../trunk-authoring/prepareInfluenceKe
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanChainPlace } from "../body-kinematics/prepareHumanChainPlace";
-import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
+import { prepareReadHumanStanceObservation } from "../foot-support/prepareReadHumanStanceObservation";
 import type { IHumanChainPlaced } from "../limb-chain-placement/IHumanChainPlaced";
 import type { IHumanChainPrepared } from "../limb-chain-placement/IHumanChainPrepared";
 import { humanChainBetween } from "../limb-chain-placement/humanChainBetween";
@@ -184,8 +184,8 @@ export function prepareAuthoredHumanHeadPlacement<Instant extends string>(
       target.entity !== undefined &&
       target.entity !== context.subject);
   const clearance: ReturnType<typeof prepareTrunkHeadClearance> = prepareTrunkHeadClearance(context, region, target);
-  const frame: IHumanFrameReader["atResult"] | undefined = clearance === undefined ? prepareHumanFrame(context, target)().atResult : undefined;
-  const delayed: typeof frame = frame === undefined || goal.delay === undefined ? frame : prepareHumanFrame(context, target, goal.delay)().atResult;
+  const frame: IHumanFrameReader["at"] | undefined = clearance === undefined ? prepareHumanFrame(context, target)().at : undefined;
+  const delayed: typeof frame = frame === undefined || goal.delay === undefined ? frame : prepareHumanFrame(context, target, goal.delay)().at;
   const offset: IAutoMovieVector3 | undefined = goal.offset?.position;
   function targetAt(t: number, shown?: IAutoMovieResolvedBones): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     const targetFrame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = clearance === undefined
@@ -298,8 +298,8 @@ export function prepareAuthoredHumanHeadPlacement<Instant extends string>(
       }),
     };
   }
-  const stance: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareReadHumanStance(context);
+  const stance: ReturnType<typeof prepareReadHumanStanceObservation> =
+    prepareReadHumanStanceObservation(context);
   const recourse: ReturnType<typeof prepareTrunkHeadRecourse> | undefined = props.recourse?.length
     ? prepareTrunkHeadRecourse(body, props.recourse, tolerance.value)
     : undefined;
@@ -341,7 +341,10 @@ export function prepareAuthoredHumanHeadPlacement<Instant extends string>(
     { type: "stop" as const, time: influence.end },
   ].filter((key: IInfluenceKeyTime, i: number, all: readonly IInfluenceKeyTime[]): boolean => i === 0 || key.time > all[i - 1]!.time);
   function fitKey(key: IInfluenceKeyTime): IAutoMovieResult<IHumanChangeKey, IAutoMovieMotionError, null> {
-    const beneath: IAutoMovieMotionHumanPosture = stance(key.time);
+    const observed: ReturnType<typeof stance> = stance(key.time);
+    if (!observed.success) return observed;
+    warnings.push(...(observed.warnings ?? []));
+    const beneath: IAutoMovieMotionHumanPosture = observed.value;
     const weight: number = weighted(key.time);
     const contact: boolean = key.time === start || key.time === end;
     if (weight === 0 && !contact)

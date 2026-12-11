@@ -7,7 +7,8 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanTrunkTarget,
-  IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -22,8 +23,8 @@ import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 export function prepareHumanTrunkTargetDirection(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionHumanTrunkTarget,
-): (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3 {
-  const frame: (t: number) => IAutoMovieRigidTransform = prepareHumanFrame(
+): (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
+  const frame: ReturnType<ReturnType<typeof prepareHumanFrame>>["at"] = prepareHumanFrame(
     context,
     target.target,
   )().at;
@@ -33,10 +34,12 @@ export function prepareHumanTrunkTargetDirection(
   return (
     posture: IAutoMovieMotionHumanPosture,
     t: number,
-  ): IAutoMovieVector3 =>
-    AutoMovieEngineVector3.scale(
+  ): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> => {
+    const observed: ReturnType<typeof frame> = frame(t);
+    if (!observed.success) return observed;
+    const value: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
       AutoMovieEngineVector3.subtract(
-        frame(t).position,
+        observed.value.position,
         AutoMovieEngineVector3.add(
           posture.root,
           AutoMovieEngineQuaternion.rotateVector(
@@ -47,4 +50,6 @@ export function prepareHumanTrunkTargetDirection(
       ),
       sign,
     );
+    return { ...observed, value };
+  };
 }

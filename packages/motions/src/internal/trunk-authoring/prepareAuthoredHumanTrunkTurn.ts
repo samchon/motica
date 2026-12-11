@@ -17,7 +17,7 @@ import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHum
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import type { IHumanChangeKey } from "../prepared-tracks/IHumanChangeKey";
 import { prepareHumanJointChange } from "../prepared-tracks/prepareHumanJointChange";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IHumanTrunkPoseSpinal } from "../trunk-pose/IHumanTrunkPoseSpinal";
 import { prepareHumanTrunkPoseTwist } from "../trunk-pose/prepareHumanTrunkPoseTwist";
 import { prepareHumanTrunkPoseTwistRoom } from "../trunk-pose/prepareHumanTrunkPoseTwistRoom";
@@ -46,14 +46,16 @@ export function prepareAuthoredHumanTrunkTurn<Instant extends string>(
   const influence: IAutoMovieMotionInfluence = timed.value;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   const righting: boolean = props.righting ?? false;
-  const postureAt: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
-  const opening: IAutoMovieMotionHumanPosture = postureAt(influence.start);
-  const oriented: ReturnType<typeof readHumanValidation<IAuthoredHumanTrunkDirection>> =
-    readHumanValidation(context, (): IAuthoredHumanTrunkDirection => prepareAuthoredHumanTrunkDirection(
+  const postureAt: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
+  const initial: ReturnType<typeof postureAt> = postureAt(influence.start);
+  if (!initial.success) return withContactWarnings(initial, timed);
+  const opening: IAutoMovieMotionHumanPosture = initial.value;
+  const oriented: ReturnType<typeof prepareAuthoredHumanTrunkDirection> =
+    prepareAuthoredHumanTrunkDirection(
       context, props.by.type === "yaw" ? undefined : props.by, opening, influence.start,
-    ), influence.start);
-  if (!oriented.success) return withContactWarnings(oriented, timed);
+    );
+  if (!oriented.success) return withContactWarnings(oriented, timed, initial);
   const direction: IAuthoredHumanTrunkDirection = oriented.value;
   // The turn's split between the lumbar and the thoracic spine.
   const lumbar: IAutoMovieMotionHumanDefault.INumbered =
@@ -72,15 +74,25 @@ export function prepareAuthoredHumanTrunkTurn<Instant extends string>(
   const degrees: number | undefined =
     props.by.type === "yaw" ? props.by.degrees : undefined;
   const yaw: IAuthoredHumanTrunkDirection["azimuth"] =
-    degrees === undefined ? direction.azimuth : (): number => degrees;
-  const initialYaw: number = yaw(opening, influence.start);
+    degrees === undefined
+      ? direction.azimuth
+      : (): ReturnType<IAuthoredHumanTrunkDirection["azimuth"]> => ({ success: true, value: degrees });
+  const first: ReturnType<typeof yaw> = yaw(opening, influence.start);
+  if (!first.success) return withContactWarnings(first, timed, initial, oriented);
+  const initialYaw: number = first.value;
+  const warnings: IAutoMovieMotionError[] = [
+    ...(timed.warnings ?? []),
+    ...(initial.warnings ?? []),
+    ...(oriented.warnings ?? []),
+    ...(first.warnings ?? []),
+  ];
   const asked: number = initialYaw * influence.peak;
   const room: number = prepareHumanTrunkPoseTwistRoom(body, weights)(
     opening,
     Math.sign(asked),
   );
   if (Math.abs(asked) > room)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: props.by.type === "yaw" ? "by.degrees" : "by.target",
       value: asked,
@@ -92,19 +104,24 @@ export function prepareAuthoredHumanTrunkTurn<Instant extends string>(
       },
       reason: `the lumbar and thoracic joints turn ${room.toFixed(1)} degrees that way from where they stand, short of the ${Math.abs(asked).toFixed(1)} asked`,
       fix: "turn less, or turn the feet with a step first",
-    }, context.offset + influence.start);
+    }, context.offset + influence.start), { warnings });
   const twist: ReturnType<typeof prepareHumanTrunkPoseTwist> =
     prepareHumanTrunkPoseTwist(body, weights, righting);
   const weight: (t: number) => number =
     prepareInfluenceKeyWeight(influence);
   const keys: IHumanChangeKey[] = [];
   for (const key of influenceKeyTimes(influence, direction.live)) {
-    const beneath: IAutoMovieMotionHumanPosture =
-      key.time === influence.start ? opening : postureAt(key.time);
-    const angle: ReturnType<typeof readHumanValidation<number>> = key.time === influence.start
+    const sample: ReturnType<typeof postureAt> = key.time === influence.start
+      ? { success: true, value: opening }
+      : postureAt(key.time);
+    if (!sample.success) return withContactWarnings(sample, { warnings });
+    warnings.push(...(sample.warnings ?? []));
+    const beneath: IAutoMovieMotionHumanPosture = sample.value;
+    const angle: ReturnType<typeof yaw> = key.time === influence.start
       ? { success: true, value: initialYaw }
-      : readHumanValidation(context, (): number => yaw(beneath, key.time), key.time);
-    if (!angle.success) return withContactWarnings(angle, timed, oriented);
+      : yaw(beneath, key.time);
+    if (!angle.success) return withContactWarnings(angle, { warnings });
+    warnings.push(...(angle.warnings ?? []));
     keys.push({
       ...key,
       beneath,
@@ -121,5 +138,5 @@ export function prepareAuthoredHumanTrunkTurn<Instant extends string>(
     ),
     defaults: [lumbar.use, thoracic.use],
   });
-  return withContactWarnings({ success: true, value }, timed, oriented);
+  return withContactWarnings({ success: true, value }, { warnings });
 }

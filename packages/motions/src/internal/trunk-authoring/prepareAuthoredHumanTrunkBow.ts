@@ -10,12 +10,11 @@ import type {
 import { prepareInfluenceKeyWeight } from "./prepareInfluenceKeyWeight";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
-import type { IHumanChangeKey } from "../prepared-tracks/IHumanChangeKey";
+import { prepareReadHumanStanceObservation } from "../foot-support/prepareReadHumanStanceObservation";
+import { prepareHumanTrunkStanceKeys } from "./prepareHumanTrunkStanceKeys";
 import { prepareHumanChange } from "../prepared-tracks/prepareHumanChange";
 import { prepareHumanTrunkPosePelvisRoom } from "../trunk-pose/prepareHumanTrunkPosePelvisRoom";
 import { prepareHumanTrunkPoseTip } from "../trunk-pose/prepareHumanTrunkPoseTip";
-import type { IInfluenceKeyTime } from "./IInfluenceKeyTime";
 import { influenceKeyTimes } from "./influenceKeyTimes";
 import { prepareHumanTrunkLedInfluence } from "./prepareHumanTrunkLedInfluence";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -46,7 +45,7 @@ export function prepareAuthoredHumanTrunkBow<Instant extends string>(
   const filmTime: number = context.offset + influence.start;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   if (props.angle <= 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "angle",
       value: props.angle,
@@ -59,14 +58,16 @@ export function prepareAuthoredHumanTrunkBow<Instant extends string>(
       },
       reason: `a bow of ${props.angle} degrees is not positive`,
       fix: "give a positive pitch",
-    }, filmTime);
+    }, filmTime), timed);
   const back: number = props.back ?? 0;
-  const stance: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareReadHumanStance(context);
-  const opening: IAutoMovieMotionHumanPosture = stance(influence.start);
+  const stance: ReturnType<typeof prepareReadHumanStanceObservation> =
+    prepareReadHumanStanceObservation(context);
+  const initial: ReturnType<typeof stance> = stance(influence.start);
+  if (!initial.success) return withContactWarnings(initial, timed);
+  const opening: IAutoMovieMotionHumanPosture = initial.value;
   const room: number = prepareHumanTrunkPosePelvisRoom(body)(opening);
   if (props.angle * influence.peak > room)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "angle",
       value: props.angle,
@@ -79,29 +80,26 @@ export function prepareAuthoredHumanTrunkBow<Instant extends string>(
       },
       reason: `the planted legs leave the hips ${room.toFixed(1)} degrees of flexion, short of the ${(props.angle * influence.peak).toFixed(1)} asked`,
       fix: "bow less, or stand the feet nearer under the hips",
-    }, filmTime);
+    }, filmTime), timed, initial);
   const tip: ReturnType<typeof prepareHumanTrunkPoseTip> =
     prepareHumanTrunkPoseTip(body);
   const weighted: (t: number) => number =
     prepareInfluenceKeyWeight(influence);
-  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
-    tracks: prepareHumanChange(
-      context,
-      influenceKeyTimes(influence, false).map(
-        (key: IInfluenceKeyTime): IHumanChangeKey => {
-          const beneath: IAutoMovieMotionHumanPosture = stance(key.time);
-          const weight: number = weighted(key.time);
-          return {
-            ...key,
-            beneath,
-            changed: tip(beneath, props.angle * weight, back * weight),
-          };
-        },
-      ),
+  const keys: ReturnType<typeof prepareHumanTrunkStanceKeys> =
+    prepareHumanTrunkStanceKeys(
+      influenceKeyTimes(influence, false),
+      stance,
       influence.start,
-      influence.end,
-    ),
+      opening,
+      (beneath: IAutoMovieMotionHumanPosture, t: number): IAutoMovieMotionHumanPosture => {
+        const weight: number = weighted(t);
+        return tip(beneath, props.angle * weight, back * weight);
+      },
+    );
+  if (!keys.success) return withContactWarnings(keys, timed, initial);
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
+    tracks: prepareHumanChange(context, keys.value, influence.start, influence.end),
     variations,
   });
-  return withContactWarnings({ success: true, value }, timed);
+  return withContactWarnings({ success: true, value }, timed, initial, keys);
 }

@@ -37,10 +37,10 @@ export function prepareHumanTrunkWithinWrist(
   const { lean, reach, held } = goal;
   const effector: IAutoMovieMotionHumanEffectorGoal["effector"] =
     lean.goal.effector;
-  const frame: IHumanFrameReader["atResult"] = prepareHumanFrame(
+  const frame: IHumanFrameReader["at"] = prepareHumanFrame(
     context,
     lean.goal.target,
-  )().atResult;
+  )().at;
   const side: AutoMovieHumanSide = readHumanTrunkWithinArmSide(goal);
   const surfacePoint:
     | ((posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3)
