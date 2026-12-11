@@ -24,6 +24,15 @@ describe("checkSteeringArchetypeTowing", (): void => {
     turn: "frontAxle",
   };
 
+  test("reports a missing steering contact without granting a usable interval", (): void => {
+    const checked: ReturnType<typeof checkSteeringArchetypeTowing> =
+      checkSteeringArchetypeTowing(wagon, { ...front, turn: "leftSpin" }, heading([0, 1], [0, 0]));
+    assert.ok(!checked.success);
+    assert.equal(checked.value, null);
+    assert.equal(checked.errors[0]!.axis, "affordance");
+    assert.equal(checked.errors[0]!.value, "leftSpin");
+  });
+
   test("admits a heading that keeps the front axle within its lock at every knot", (): void => {
     const checked = checkSteeringArchetypeTowing(wagon, front, heading([0, 0.5, 1], [0, lock / 2, -(lock - 1)]));
     assert.ok(checked.success);

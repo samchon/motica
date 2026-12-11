@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeCart } from "../../index";
 import type { IArchetypeTowingPlane } from "./IArchetypeTowingPlane";
@@ -18,6 +18,26 @@ function ground(x: number, z: number): IArchetypeTowingPlane {
 }
 
 describe("ArchetypeTowing.prepare", (): void => {
+  test("returns every unavailable contact of a pushed trolley before solving the tow", (): void => {
+    const trolley: Cart = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "trolley" }));
+    const result: ReturnType<typeof prepareArchetypeTowing> =
+      prepareArchetypeTowing(trolley, "coupling", {
+        type: "fixedGround",
+        support: {
+          kind: "fixedGround",
+          axle: { x: 0, y: 0.3, z: 0 },
+          front: { turn: "frontAxle", pivot: { x: 0, y: 0.3, z: 1 } },
+          pitch: "drawbarPitch",
+        },
+      });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((issue: IAutoMovieArchetypeError): unknown => issue.value), [
+      "coupling", "frontAxle", "drawbarPitch",
+    ]);
+    for (const issue of result.errors) assert.equal(issue.axis, "affordance");
+  });
+
   test("reads authored terrain instead of the trajectory datum under a single axle", (): void => {
     const gig: Cart = requireArchetypeFixture(AutoMovieArchetypeCart.create({
       kind: "cart",
