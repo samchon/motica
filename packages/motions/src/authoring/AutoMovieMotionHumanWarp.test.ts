@@ -8,6 +8,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -182,7 +183,8 @@ describe("warp effector", () => {
           const active = time === motion.end ? time * (1 - Number.EPSILON) : time;
           return read(
             active,
-            frames.map((frame) => frame(active)),
+              frames.map((frame: typeof frames[number]): IAutoMovieMotionFrameSample =>
+                requireMotionValue(frame(active))),
             undefined,
             context.entry.posture,
           );
@@ -590,7 +592,8 @@ describe("warp root", () => {
         display(
           read(
             time,
-            frames.map((frame) => frame(time)),
+              frames.map((frame: typeof frames[number]): IAutoMovieMotionFrameSample =>
+                requireMotionValue(frame(time))),
             undefined,
             context.entry.posture,
           ),
