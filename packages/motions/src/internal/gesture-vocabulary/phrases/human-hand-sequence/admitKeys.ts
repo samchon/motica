@@ -6,19 +6,16 @@ import type {
 } from "@automovie/interface";
 
 import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
-import type { prepareHumanBeneath } from "../../../reference-frames/prepareHumanBeneath";
-import { prepareHumanFrame } from "../../../reference-frames/prepareHumanFrame";
 import type { IDigit } from "./IDigit";
 import type { IKey } from "./IKey";
 import type { ISequenceDigit } from "./ISequenceDigit";
 import { sequenceRefusal } from "./sequenceRefusal";
 
-/** Bind key times and target readers and refuse ambiguous input before fitting. */
+/** Bind key times and digit references and refuse ambiguous input before fitting. */
 export function admitKeys<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanHand.ISequence<Instant>,
   digits: readonly IDigit[],
-  beneath: ReturnType<typeof prepareHumanBeneath>,
   start: number,
   back: number | undefined,
 ): IAutoMovieResult<readonly IKey[], IAutoMovieMotionError, null> {
@@ -46,12 +43,7 @@ export function admitKeys<Instant extends string>(
         return sequenceRefusal(axis, name, "the key states the same digit twice", "state each digit once at the key", context.offset + time);
       if (authored.type === "contact" && authored.freedom !== undefined && authored.freedom.type !== "fixed")
         return sequenceRefusal(`${axis}.freedom`, authored.freedom.type, "digit fitting requires a fixed point and normal", "name a fixed contact", context.offset + time);
-      given.push({
-        digit, authored, axis,
-        ...(authored.type === "contact"
-          ? { at: prepareHumanFrame(context, authored.target)(beneath).at }
-          : {}),
-      });
+      given.push({ digit, authored, axis });
     }
     keys.push({
       time,

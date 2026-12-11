@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { prepareHumanFrame } from "../../reference-frames/prepareHumanFrame";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineQuaternion,
@@ -15,6 +17,7 @@ import type {
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedJoint,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMoviePose,
   IAutoMovieRigidTransform,
@@ -34,7 +37,7 @@ import { certifyHumanHandSequence } from "../../pose-clearance/certifyHumanHandS
 import { prepareHumanJointTrack } from "../../prepared-tracks/prepareHumanJointTrack";
 import { UP } from "../../reference-frames/UP";
 import { ZERO } from "../../reference-frames/ZERO";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import type { Angles } from "./human-hand-sequence/Angles";
 import type { HeldWristWindow } from "./human-hand-sequence/HeldWristWindow";
 import type { IBoundContact } from "./human-hand-sequence/IBoundContact";
@@ -86,14 +89,13 @@ export function prepareHumanHandSequence<Instant extends string>(
       body.topology.reachableBones.includes(bone),
     ),
   );
-  const beneath: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(
     context,
   );
   const admitted: ReturnType<typeof admitKeys> = admitKeys(
     context,
     props,
     digits,
-    beneath,
     start,
     back,
   );
@@ -122,13 +124,20 @@ export function prepareHumanHandSequence<Instant extends string>(
   const entered: Angles = anglesOf(entry.pose.joints);
   const staged: IStagedKey[] = [{ time: start, stop: true, angles: entered }];
   const contacts: IAutoMovieMotionHumanPreparedContact[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(admitted.warnings ?? [])];
   let holding: IBoundContact[] = [];
   for (const [index, key] of keys.entries()) {
     const previous: Angles = staged.at(-1)!.angles;
     const angles: Angles = previous.slice();
     const goals: Partial<Record<AutoMovieHumanDigit, IAutoMovieHumanDigitGoal>> = {};
     const bound: IBoundContact[] = [];
-    for (const { digit, authored, axis, at } of key.digits) {
+    const observed: ReturnType<typeof beneath> | undefined =
+      key.digits.some((one: ISequenceDigit): boolean => one.authored.type === "contact")
+        ? beneath(key.time) : undefined;
+    if (observed?.success === false) return withContactWarnings(observed, { warnings });
+    warnings.push(...(observed?.warnings ?? []));
+    const posture: IAutoMovieMotionHumanPosture | undefined = observed?.value;
+    for (const { digit, authored, axis } of key.digits) {
       if (authored.type === "pose") {
         for (const [i, bone] of digit.bones.entries()) {
           const value: IAutoMovieVector3 = {
@@ -140,12 +149,16 @@ export function prepareHumanHandSequence<Instant extends string>(
             body.projection.values(bone, value.x, value.y, value.z),
           );
           if (!sameAngles(value, limited))
-            return sequenceRefusal(axis, value, `${bone} exceeds its joint range`, "give angles in the digit's clinical range", context.offset + key.time);
+            return withContactWarnings(sequenceRefusal(axis, value, `${bone} exceeds its joint range`, "give angles in the digit's clinical range", context.offset + key.time), { warnings });
           angles[AutoMovieEngineBoneIndex[bone]] = value;
         }
         continue;
       }
-      const frame: IAutoMovieRigidTransform = at!(key.time);
+      const placed: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+        prepareHumanFrame(context, authored.target)((): IAutoMovieMotionHumanPosture => posture!).at(key.time);
+      if (!placed.success) return withContactWarnings(placed, { warnings });
+      warnings.push(...(placed.warnings ?? []));
+      const frame: IAutoMovieRigidTransform = placed.value;
       const outward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(frame.rotation, UP);
       goals[digit.goal] = {
         point: frame.position,
@@ -166,7 +179,7 @@ export function prepareHumanHandSequence<Instant extends string>(
         operation: "fitHumanDigits",
         command: "AutoMovieMotionHumanHand.sequence",
       });
-      const pose: IAutoMoviePose = display(beneath(key.time));
+      const pose: IAutoMoviePose = display(posture!);
       const fitted: IAutoMoviePose = fit!(
         writeAngles(pose, digits, angles),
         goals,
@@ -188,14 +201,14 @@ export function prepareHumanHandSequence<Instant extends string>(
           contact.outward,
         );
         if (miss > tolerance || facing < MIN_FACING)
-          return refuseHumanMotion({
+          return withContactWarnings(refuseHumanMotion({
             kind: "reach",
             axis: contact.axis,
             value: miss,
             feasible: { kind: "range", minimum: 0, maximum: tolerance, unit: "m" },
             reason: `the digit misses its contact point by ${miss} m or cannot oppose its normal at ${key.time} s`,
             fix: "bring the contact inside the digit's reach and face it toward the digit",
-          }, context.offset + key.time, contact.frame.position);
+          }, context.offset + key.time, contact.frame.position), { warnings });
         for (const bone of contact.digit.bones) {
           const slot: number = AutoMovieEngineBoneIndex[bone];
           angles[slot] = result[slot];
@@ -203,21 +216,24 @@ export function prepareHumanHandSequence<Instant extends string>(
       }
     }
     const continuity: ReturnType<typeof keepHeldAngles> = keepHeldAngles(holding, previous, angles, context.offset + key.time);
-    if (!continuity.success) return continuity;
+    if (!continuity.success) return withContactWarnings(continuity, { warnings });
+    warnings.push(...(continuity.warnings ?? []));
     if (key.time === start) staged.pop();
     staged.push({ time: key.time, stop: key.stop, angles });
     holding = bound.filter((contact: IBoundContact): boolean => contact.authored.hold !== false);
     for (const contact of holding) {
       const end: number = keys[index + 1]?.time ?? back ?? phases.end;
       if (end <= key.time) continue;
-      const window: ReturnType<typeof contactWindow> = contactWindow(context, side, contact, key.time, end, phases.end, riding);
-      if (!window.success) return window;
+      const window: ReturnType<typeof contactWindow> = contactWindow(context, side, contact, key.time, end, phases.end, posture!, riding);
+      if (!window.success) return withContactWarnings(window, { warnings });
+      warnings.push(...(window.warnings ?? []));
       contacts.push(window.value);
     }
   }
   if (back !== undefined) {
     const continuity: ReturnType<typeof keepHeldAngles> = keepHeldAngles(holding, staged.at(-1)!.angles, entered, context.offset + back);
-    if (!continuity.success) return continuity;
+    if (!continuity.success) return withContactWarnings(continuity, { warnings });
+    warnings.push(...(continuity.warnings ?? []));
     staged.push({ time: back, stop: true, angles: entered });
   }
 
@@ -252,7 +268,8 @@ export function prepareHumanHandSequence<Instant extends string>(
       staged.at(-1)!.time,
       tolerance,
     );
-    if (!clearance.success) return clearance;
+    if (!clearance.success) return withContactWarnings(clearance, { warnings });
+    warnings.push(...(clearance.warnings ?? []));
   }
-  return { success: true, value: prepareHumanPart({ tracks, events, contacts, defaults: [touch.use] }) };
+  return withContactWarnings({ success: true, value: prepareHumanPart({ tracks, events, contacts, defaults: [touch.use] }) }, { warnings });
 }
