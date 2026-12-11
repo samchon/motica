@@ -22,6 +22,7 @@ import { prepareCarryHumanPosture } from "../body-kinematics/prepareCarryHumanPo
 import { prepareStandingLegs } from "../foot-support/prepareStandingLegs";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { FORWARD } from "../reference-frames/FORWARD";
 import { LEFT } from "../reference-frames/LEFT";
@@ -175,9 +176,12 @@ export function prepareHumanSurfaceGlide(
     ) };
   }
   const left: ReturnType<typeof foot> = foot(entry.feet.left, leftOffset);
-  if (!left.success) return left;
+  if (!left.success) return withContactWarnings(left, surface);
   const right: ReturnType<typeof foot> = foot(entry.feet.right, rightOffset);
-  if (!right.success) return right;
+  if (!right.success) return withContactWarnings(right, surface, left);
+  const warnings: IAutoMovieMotionError[] = [
+    ...(surface.warnings ?? []), ...(left.warnings ?? []), ...(right.warnings ?? []),
+  ];
   const leftLocal: IAutoMovieVector3 = left.value;
   const rightLocal: IAutoMovieVector3 = right.value;
   if (
@@ -185,7 +189,7 @@ export function prepareHumanSurfaceGlide(
       (local: IAutoMovieVector3): boolean => 1 - curvature * local.x <= 0,
     )
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       performer: context.subject,
       axis: "turn",
@@ -193,12 +197,13 @@ export function prepareHumanSurfaceGlide(
       feasible: null,
       reason: "the glide arc must turn outside both skate or ski paths",
       fix: "use a gentler turn, a longer duration or a higher travel speed",
-    }, context.offset, origin.position);
+    }, context.offset, origin.position), { warnings });
   if (deck !== undefined) {
     for (const local of [leftLocal, rightLocal]) {
       const traveled: ReturnType<IGlideSlope["travel"]> =
         deck.travel(origin.position, local, trajectory.travel, curvature);
-      if (!traveled.success) return traveled;
+      if (!traveled.success) return withContactWarnings(traveled, { warnings });
+      warnings.push(...(traveled.warnings ?? []));
     }
   }
 
@@ -359,5 +364,5 @@ export function prepareHumanSurfaceGlide(
       };
     },
   };
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, { warnings });
 }

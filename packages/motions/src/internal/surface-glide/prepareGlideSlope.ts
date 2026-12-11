@@ -18,6 +18,8 @@ import type { IHumanMaterialContactFace } from "../material-contact/geometry/IHu
 import { humanMaterialContactPerimeter } from "../material-contact/geometry/humanMaterialContactPerimeter";
 import { prepareHumanMaterialContactWorld } from "../material-contact/geometry/prepareHumanMaterialContactWorld";
 import { prepareHumanMaterialContact } from "../material-contact/site/prepareHumanMaterialContact";
+import type { IHumanPreparedMaterialContactSite } from "../material-contact/site/IHumanPreparedMaterialContactSite";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { UP } from "../reference-frames/UP";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
@@ -52,12 +54,13 @@ export function prepareGlideSlope(
     read.prop.hasArticulations === true
   )
     return refuse(`${subject} needs one fixed bearing surface`);
-  const face: IHumanMaterialContactFace | undefined =
-    prepareHumanMaterialContact(read, named.id)(context.offset)?.at(
-      context.offset,
-    );
-  if (face === undefined)
+  const site: IHumanPreparedMaterialContactSite | undefined =
+    prepareHumanMaterialContact(read, named.id)(context.offset);
+  if (site === undefined)
     return refuse(`${subject} has no face at ${named.id}`);
+  const opening: ReturnType<typeof site.opening> = site.opening();
+  if (!opening.success) return { ...opening, value: null };
+  const face: IHumanMaterialContactFace = opening.value;
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     face.frame.rotation,
     UP,
@@ -68,9 +71,9 @@ export function prepareGlideSlope(
       AutoMovieEngineQuaternion.rotateVector(expected, UP),
     ) < NORMAL
   )
-    return refuse(
+    return withContactWarnings(refuse(
       `${subject}/${named.id} does not match the authored grade and heading`,
-    );
+    ), opening);
   const heading: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     expected,
     {
@@ -112,9 +115,9 @@ export function prepareGlideSlope(
       !positive &&
       !oriented.every((value: number): boolean => value <= 1e-9)
     )
-      return refuse(
+      return withContactWarnings(refuse(
         `${subject}/${named.id} needs a convex supporting outline`,
-      );
+      ), opening);
     const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       face.frame.rotation,
       positive ? local : AutoMovieEngineVector3.scale(local, -1),
@@ -183,7 +186,7 @@ export function prepareGlideSlope(
       return { success: true, value: undefined };
     },
   };
-  return { success: true, value };
+  return { ...opening, value };
 
   function refuse(reason: string): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
     return refuseHumanMotion({
