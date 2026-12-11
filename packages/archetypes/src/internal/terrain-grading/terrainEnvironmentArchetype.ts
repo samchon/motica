@@ -65,13 +65,15 @@ export function terrainEnvironmentArchetype(
         fix: "Choose a positive tolerance and a parcel extent representable at its world origin.",
       });
 
-    const base: ITerrainBase = prepareTerrainBase(context, recipe);
-    const prepared = prepareTerrainGrades(
+    const relief: ReturnType<typeof prepareTerrainBase> = prepareTerrainBase(context, recipe);
+    if (!relief.success) return relief;
+    const base: ITerrainBase = relief.value;
+    const prepared: ReturnType<typeof prepareTerrainGrades> = prepareTerrainGrades(
       context,
       recipe,
       base.sample,
     );
-    if (!prepared.success) return prepared;
+    if (!prepared.success) return { ...prepared, warnings: [...(relief.warnings ?? []), ...(prepared.warnings ?? [])] };
     const grades: ITerrainGrades = prepared.value;
     const selected: ReturnType<typeof selectTerrainHeight> = selectTerrainHeight(
       context,
@@ -81,6 +83,7 @@ export function terrainEnvironmentArchetype(
       grades,
     );
     const warnings: IAutoMovieError[] = [
+      ...(relief.warnings ?? []),
       ...(prepared.warnings ?? []),
       ...(selected.warnings ?? []),
     ];

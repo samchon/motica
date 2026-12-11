@@ -2,8 +2,11 @@ import { AutoMovieEngineBuiltEnvironmentWorkflow } from "@automovie/engine";
 import type {
   IAutoMovieEnvironmentContribution,
   IAutoMovieEnvironmentModule,
+  IAutoMovieError,
 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
 import { createElevatorArchetype } from "../passenger-conveyance/createElevatorArchetype";
 import type { IBuildLiftEnvironmentResult } from "./IBuildLiftEnvironmentResult";
@@ -24,34 +27,42 @@ import { prepareLiftSchedule } from "./prepareLiftSchedule";
  * interval.
  *
  * @param input Lift geometry, named stops and timeline in shot-local seconds.
- * @returns A reusable environment definition and its boarding query.
- * @throws {Error} If the timeline is invalid, or on placement if the stops or
- *   shaft are not aligned.
+ * @returns The definition and crossing query, or input findings.
  */
 export function createLift(
   input: AutoMovieArchetypeEnvironment.ILiftProps,
-): AutoMovieArchetypeEnvironment.ILiftDefinition {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEnvironment.ILiftDefinition> {
   const props: AutoMovieArchetypeEnvironment.ILiftProps =
     structuredClone(input);
   if (props.gap <= 0)
-    throw new Error("Lift gap must be a positive number of metres.");
+    return refuseArchetypeOperation({
+      archetype: "lift", kind: "parameter", axis: "gap", value: props.gap,
+      reason: "Lift gap must be a positive number of metres.",
+      fix: "Provide a positive gap in metres.",
+    });
   if (props.landingDepth <= 0)
-    throw new Error("Lift landing depth must be a positive number of metres.");
-  const windows: Map<string, ILiftInterval[]> = prepareLiftSchedule(props);
-  const use = (
+    return refuseArchetypeOperation({
+      archetype: "lift", kind: "parameter", axis: "landingDepth", value: props.landingDepth,
+      reason: "Lift landing depth must be a positive number of metres.",
+      fix: "Provide a positive landing depth in metres.",
+    });
+  const schedule: ReturnType<typeof prepareLiftSchedule> = prepareLiftSchedule(props);
+  if (!schedule.success) return schedule;
+  const windows: Map<string, ILiftInterval[]> = schedule.value;
+  function use(
     context: IAutoMovieEnvironmentModule.IContext,
-  ): IAutoMovieEnvironmentModule.IResult => {
-    const admitted = createElevatorArchetype(props.car, context.seed);
+  ): IAutoMovieEnvironmentModule.IResult {
+    const admitted: ReturnType<typeof createElevatorArchetype> = createElevatorArchetype(props.car, context.seed);
     if (!admitted.success) return admitted;
-    const car = admitted.value;
-    const placed = liftStopHeights(
+    const car: typeof admitted.value = admitted.value;
+    const placed: ReturnType<typeof liftStopHeights> = liftStopHeights(
       context,
       props.stops,
       car.affordance("entrance").height!,
     );
     if (!placed.success) return { ...placed, warnings: [...(admitted.warnings ?? []), ...(placed.warnings ?? [])] };
     const stops: ILiftStopHeightsStop[] = placed.value;
-    const built = buildLiftEnvironment({
+    const built: ReturnType<typeof buildLiftEnvironment> = buildLiftEnvironment({
       context,
       car,
       stops,
@@ -59,14 +70,14 @@ export function createLift(
       landingDepth: props.landingDepth,
       first: props.schedule[0]!,
     });
-    const warnings = [...(admitted.warnings ?? []), ...(placed.warnings ?? []), ...(built.warnings ?? [])];
+    const warnings: IAutoMovieError[] = [...(admitted.warnings ?? []), ...(placed.warnings ?? []), ...(built.warnings ?? [])];
     if (!built.success) return { ...built, warnings };
     const assembly: IBuildLiftEnvironmentResult = built.value;
-    const lowered =
+    const lowered: ReturnType<typeof AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment> =
       AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(
         assembly.environment,
       );
-    const findings = [...warnings, ...(lowered.warnings ?? [])];
+    const findings: IAutoMovieError[] = [...warnings, ...(lowered.warnings ?? [])];
     if (!lowered.success) return { ...lowered, warnings: findings };
     const value: IAutoMovieEnvironmentContribution = {
       ...lowered.value,
@@ -83,15 +94,23 @@ export function createLift(
       ],
     };
     return { success: true, value, warnings: findings };
-  };
+  }
   function transfer(
     crossing: AutoMovieArchetypeEnvironment.ILiftCrossing,
-  ): AutoMovieArchetypeEnvironment.ILiftTransfer {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEnvironment.ILiftTransfer> {
     const { id, stop, direction, start, duration: seconds, lead, landing } = crossing;
     if (!Object.hasOwn(props.stops, stop))
-      throw new Error(`Lift ${id} has no stop named ${stop}.`);
+      return refuseArchetypeOperation({
+        archetype: "lift", kind: "site", axis: "stop", value: stop,
+        reason: `Lift ${id} has no stop named ${stop}.`,
+        fix: "Choose a named stop on this lift.",
+      });
     if (id.trim() !== id || id.length === 0)
-      throw new Error("A transfer must name the lift's scoped instance id.");
+      return refuseArchetypeOperation({
+        archetype: "lift", kind: "site", axis: "id", value: id,
+        reason: "A transfer must name the lift's scoped instance id.",
+        fix: "Supply the placed instance id without surrounding whitespace.",
+      });
     if (
       seconds <= 0 ||
       !windows
@@ -101,9 +120,12 @@ export function createLift(
             interval.from <= start && start + seconds <= interval.to,
         )
     )
-      throw new Error(
-        `Lift ${id} stop ${stop} is not fully open and docked throughout the transfer.`,
-      );
+      return refuseArchetypeOperation({
+        archetype: "lift", kind: "parameter", axis: seconds <= 0 ? "duration" : "start",
+        value: seconds <= 0 ? seconds : start,
+        reason: `Lift ${id} stop ${stop} is not fully open and docked throughout the transfer.`,
+        fix: "Fit a positive duration entirely inside a docked, open interval.",
+      });
     const cab: AutoMovieArchetypeEnvironment.ILiftSurface = {
       prop: `${id}/cab`,
       surface: "sill",
@@ -112,13 +134,14 @@ export function createLift(
       prop: `${id}/stops/${stop}/landing`,
       surface: "sill",
     };
-    return {
+    const value: AutoMovieArchetypeEnvironment.ILiftTransfer = {
       from: direction === "board" ? pad : cab,
       to: direction === "board" ? cab : pad,
       lead,
       duration: seconds,
       ...(landing === undefined ? {} : { landing }),
     };
+    return { success: true, value };
   }
-  return Object.assign(use, { transfer });
+  return { success: true, value: Object.assign(use, { transfer }) };
 }

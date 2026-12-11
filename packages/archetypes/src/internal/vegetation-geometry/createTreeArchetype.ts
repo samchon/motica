@@ -48,16 +48,26 @@ export function createTreeArchetype(
       errors,
     );
   const kind: AutoMovieArchetypeTree.Kind = params.kind;
-  const count: number = branchCountTreeArchetype(params.branches, errors);
+  const branches: ReturnType<typeof branchCountTreeArchetype> = branchCountTreeArchetype(params.branches);
+  const count: number = branches.value ?? 0;
   if (!Object.hasOwn(TREE_BANDS, kind)) {
-    const variant = refuseArchetypeVariant(draw.archetype, "kind", kind, TREE_BANDS);
+    const variant: ReturnType<typeof refuseArchetypeVariant> = refuseArchetypeVariant(draw.archetype, "kind", kind, TREE_BANDS);
     if (count > 0) draw.dimensions(TREE_BRANCH_BANDS);
-    return { ...variant, errors: [...variant.errors, ...refusedArchetypeConstruction(errors).errors] };
+    return {
+      ...variant,
+      errors: [
+        ...variant.errors,
+        ...(branches.success ? [] : branches.errors),
+        ...refusedArchetypeConstruction(errors).errors,
+      ],
+    };
   }
   const d: Record<AutoMovieArchetypeTree.TreeDimension, number> =
     draw.dimensions(TREE_BANDS[kind]);
   const branch: Record<AutoMovieArchetypeTree.BranchDimension, number> | undefined =
     count > 0 ? draw.dimensions(TREE_BRANCH_BANDS) : undefined;
+  if (!branches.success)
+    return { ...branches, errors: [...branches.errors, ...refusedArchetypeConstruction(errors).errors] };
   if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeTree.Affordance,

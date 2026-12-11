@@ -185,7 +185,7 @@ export namespace AutoMovieArchetypeQuadrupedEquipment {
     params: IParams,
     archetype: string,
     spheres: readonly ISphere[] | undefined = undefined,
-  ): AutoMovieArchetype.IAdmission<void> {
+  ): AutoMovieArchetype.IAdmission<undefined> {
     return layQuadrupedEquipmentArchetype(
       builder,
       rig,

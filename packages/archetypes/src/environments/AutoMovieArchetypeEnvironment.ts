@@ -10,6 +10,7 @@ import type {
   IAutoMovieTerrainRecipe,
 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeDoor } from "../architecture/AutoMovieArchetypeDoor";
 import type { AutoMovieArchetypeElevator } from "../architecture/AutoMovieArchetypeElevator";
 import { createBuilding } from "../internal/building-construction/createBuilding";
@@ -394,10 +395,10 @@ export namespace AutoMovieArchetypeEnvironment {
      * Turn an authored crossing into an existing support-transfer input.
      *
      * @param crossing The occurrence, stop, direction and planned interval.
-     * @returns The two support selectors and existing transfer parameters.
-     * @throws When the known stop is not open and docked during that interval.
+     * @returns The support selectors and transfer parameters, or findings
+     *   when the named stop is not docked throughout the interval.
      */
-    transfer(crossing: ILiftCrossing): ILiftTransfer;
+    transfer(crossing: ILiftCrossing): AutoMovieArchetype.IAdmission<ILiftTransfer>;
   }
 
   /** A generated opening anchor carrying clear section frames. */
@@ -528,11 +529,10 @@ export namespace AutoMovieArchetypeEnvironment {
    * while the lift's clip drives the leaves on screen.
    *
    * @param input Lift geometry, named stops and timeline in shot-local seconds.
-   * @returns A reusable environment definition and its boarding query.
-   * @throws If the timeline is invalid, or on placement if the stops or shaft
-   *   are not aligned.
+   * @returns A reusable definition with a boarding query, or findings on
+   *   the dimensions and clock. Placement checks the shaft and its stops.
    */
-  export function lift(input: ILiftProps): ILiftDefinition {
+  export function lift(input: ILiftProps): AutoMovieArchetype.IAdmission<ILiftDefinition> {
     return createLift(input);
   }
 

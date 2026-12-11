@@ -184,11 +184,10 @@ export namespace AutoMovieArchetypeTree {
    * The admitted branch count.
    *
    * @param value The count asked for.
-   * @returns It, or 0 when absent.
-   * @throws {RangeError} For a count that is not a whole number from 0 to
-   *   `MAX_BRANCHES`.
+   * @returns Zero when absent, or the whole number from zero through
+   *   `MAX_BRANCHES`. Other inputs return a finding on `branches`.
    */
-  export function branchCount(value: number | undefined): number {
+  export function branchCount(value: number | undefined): AutoMovieArchetype.IAdmission<number> {
     return branchCountTreeArchetype(value);
   }
 

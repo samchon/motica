@@ -93,6 +93,11 @@ export function rigQuadrupedBodyArchetype(
   const quartersCapDepth: number | undefined = shortCroup
     ? AutoMovieEngineVector3.distance(quarters, buttock)
     : undefined;
+  const limbs: ReturnType<typeof conformQuadrupedAttachments> = conformQuadrupedAttachments(
+    joints,
+    solidsQuadrupedAttachments({ back, trunk, barrel, quarters, quartersCapDepth }),
+    body.bones.pastern * h,
+  );
   const dock: IAutoMovieVector3 = tailDock();
   const neck: IAutoMovieVector3 = AutoMovieEngineVector3.create(
     0,
@@ -103,11 +108,7 @@ export function rigQuadrupedBodyArchetype(
   return {
     back,
     trunk,
-    limbs: conformQuadrupedAttachments(
-      joints,
-      solidsQuadrupedAttachments({ back, trunk, barrel, quarters, quartersCapDepth }),
-      body.bones.pastern * h,
-    ),
+    limbs,
     buttock,
     neck,
     neckRadius,
@@ -134,7 +135,9 @@ export function rigQuadrupedBodyArchetype(
     const axis: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(buttock, quarters);
     const uy: number = axis.y / quartersCapDepth;
     const uz: number = axis.z / quartersCapDepth;
-    const y: number = buttock.y + drop;
+    // The measured dock height is relative to the standing hip. The
+    // provisional buttock predates the digit cylinder’s sole clearance.
+    const y: number = limbs.leftHind[0]!.y + drop;
     const dy: number = y - quarters.y;
     // Intersect the authored tail-base height with the sagittal cap ellipse.
     const a: number = (uz / quartersCapDepth) ** 2 + (uy / barrel.halfDepth) ** 2;

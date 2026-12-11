@@ -147,14 +147,9 @@ import { refuseQuadrupedReach } from "./refuseQuadrupedReach";
  * chooses it.
  * @param table Optional admitted authoring table, replacing only this ride's
  * gait data.
- * @returns The ride.
- * @throws {IAutoMovieArchetypeError} When the animal is no quadruped's, a
- * supplied table fails AutoMovieArchetypeQuadrupedLocomotion.admit, a gait is
- * not in the selected table, a requested speed is outside its domain, the
- * trajectory is malformed, a technique is inadmissible, or its phase advance
- * exceeds representability/capacity before stride enumeration.
- * @throws {RangeError} For unsupported geometry/carriage or foot goals whose
- * four fixed chains and body-floor constraint have no common root height.
+ * @returns The admitted ride or findings on the animal, trajectory or gait.
+ *   Each sample reports unreachable footholds through its articulation,
+ *   including when a contact frame is requested before the model.
  */
 export function rideQuadruped<Affordance extends string, D extends string>(
   animal: AutoMovieArchetype<
@@ -786,7 +781,12 @@ export function rideQuadruped<Affordance extends string, D extends string>(
           try {
             return placed()?.frame(id);
           } catch (error) {
-            throw refuseQuadrupedReach(species.archetype, seconds, error);
+            // A fast frame read and the full articulation share one
+            // admission. The ride falls back to the same rest model as a
+            // model-first read and keeps the located solver finding.
+            notice(refuseQuadrupedReach(species.archetype, seconds, error));
+            supported = null;
+            return undefined;
           }
         },
       };
@@ -800,6 +800,7 @@ export function rideQuadruped<Affordance extends string, D extends string>(
             archetype = supportedPose?.sample();
           } catch (error) {
             notice(refuseQuadrupedReach(species.archetype, seconds, error));
+            supported = null;
           }
           if (tailFollow) {
             tail ??= prepareTail();

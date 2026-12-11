@@ -126,14 +126,16 @@ export function createTrackedRide(
     return reject("car.affordances", car.affordances, "Tracked ride car needs a named seat, handle or bar",
       "Give riders a named support or hand contact.");
 
-  const samples: IAutoMovieTrackedRide.IMark[] = prepareTrackedRideKeys(
+  const timed: ReturnType<typeof prepareTrackedRideKeys> = prepareTrackedRideKeys(
     path.stations,
     schedule,
   );
-  const times: number[] = samples.map((key) => key.time);
+  if (!timed.success) return (): IAutoMovieEnvironmentModule.IResult => timed;
+  const samples: IAutoMovieTrackedRide.IMark[] = timed.value;
+  const times: number[] = samples.map((key: IAutoMovieTrackedRide.IMark): number => key.time);
   const rail: (t: number) => number = prepareTrackedRideRailDistance(samples);
   const instants: IAutoMovieMotionEntityPlan.IInstant[] = times.map(
-    (time, index) => ({ name: `railKey${index + 1}`, time }),
+    (time: number, index: number): IAutoMovieMotionEntityPlan.IInstant => ({ name: `railKey${index + 1}`, time }),
   );
   return (
     context: IAutoMovieEnvironmentModule.IContext,
@@ -193,6 +195,7 @@ export function createTrackedRide(
     );
     const platforms: Map<number, ITrackedRidePlacedStop> = new Map();
     const errors: IAutoMovieError[] = [];
+    const warnings: IAutoMovieError[] = [...(timed.warnings ?? [])];
     const refused: Set<number> = new Set();
     for (const [name, distance] of stops) {
       const position: number = placeTrackedRideDistance(path, distance);
@@ -205,9 +208,10 @@ export function createTrackedRide(
       const root: IAutoMovieTransform = at(position);
       const threshold: IAutoMovieTransform =
         composeContactFramesRigidContactFrames(root, boarding.frame);
-      const platform = createTrackedRidePlatform(
+      const platform: ReturnType<typeof createTrackedRidePlatform> = createTrackedRidePlatform(
         `${context.id}/stops/${name}`, root, threshold, boarding, boardingWidth,
       );
+      warnings.push(...(platform.warnings ?? []));
       if (!platform.success) {
         refused.add(position);
         errors.push(...platform.errors);
@@ -246,7 +250,7 @@ export function createTrackedRide(
       ] }),
       objectMotions: [clip],
     };
-    return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
+    return errors.length === 0 ? { success: true, value, warnings } : { success: false, value, errors, warnings };
   };
 
   function reject(axis: string, value: unknown, reason: string, fix: string): IAutoMovieEnvironmentItem["use"] {

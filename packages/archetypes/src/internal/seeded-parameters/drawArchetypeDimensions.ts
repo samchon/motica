@@ -19,7 +19,7 @@ export function drawArchetypeDimensions<Dimension extends string, Drawn extends 
     let reported: Set<string> | undefined;
     for (const variant of Object.values(family))
       for (const name of Object.keys(variant))
-        if (given[name] !== undefined && !Object.hasOwn(bands, name) && reported?.has(name) !== true) {
+        if (given[name] !== undefined && !Object.hasOwn(state.figures, name) && !Object.hasOwn(bands, name) && reported?.has(name) !== true) {
           if (state.errors !== undefined) (reported ??= new Set()).add(name);
           reportArchetypeDrawError(
             state.errors,
@@ -44,7 +44,9 @@ export function drawArchetypeDimensions<Dimension extends string, Drawn extends 
       throw new Error(
         `Archetype ${archetype} draws ${name} in "${band.unit}", but declares it in "${state.units[name]}"`,
       );
-    const fixed: number | undefined = state.fixed[name];
+    // The catalogue already checked and reported any conflicting fixed
+    // value. A band for another variant has no authority over this figure.
+    const fixed: number | undefined = Object.hasOwn(state.figures, name) ? undefined : state.fixed[name];
     if (fixed !== undefined) {
       if (!Number.isFinite(fixed) || fixed < band.minimum || fixed > band.maximum) {
         reportArchetypeDrawError(
