@@ -67,13 +67,12 @@ export interface IAutoMovieMotionPhases<Instant extends string = string> {
    * An influence over two instants, with minimum-jerk ramps.
    *
    * @param props The opening and closing instants, the ramps and the peak.
-   * @returns The influence.
-   * @throws When the window closes at or before it opens, a ramp is
-   *   negative, the ramps exceed the window, or the peak leaves [0, 1].
+   * @returns The influence, or a null value and findings for an empty
+   *   window, invalid ramps or a peak outside [0, 1].
    */
   influence(
     props: IAutoMovieMotionPhases.IInfluence<Instant>,
-  ): IAutoMovieMotionInfluence;
+  ): IAutoMovieResult<IAutoMovieMotionInfluence, IAutoMovieMotionError, null>;
 
   /**
    * A scalar keyed at instants, such as a joint angle that drives a shape (a
