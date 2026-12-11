@@ -12,6 +12,7 @@ import type {
 } from "@automovie/interface";
 
 import { personContactSupport } from "../../law/personContactSupport";
+import { readSupportObservation } from "../readSupportObservation";
 import type { IAtContext as IHumanSupportFrameAtContext } from "./IAtContext";
 
 /** Place a prop or person support at its film second. */
@@ -25,9 +26,11 @@ export function prepareMovingFrame(
     const reader: ReturnType<IHumanSupportFrameAtContext["prop"]> =
       context.prop(support.subject);
     const point: string | undefined = support.point;
-    const siteAt: ((t: number) => IAutoMovieRigidTransform) | undefined =
+    const siteAt: ReturnType<NonNullable<typeof reader.prepareSite>> | undefined =
       point === undefined ? undefined : reader.prepareSite?.(point);
-    return (t: number): IAutoMovieRigidTransform => siteAt?.(t) ?? reader.frame(t);
+    return (t: number): IAutoMovieRigidTransform => siteAt === undefined
+      ? reader.frame(t)
+      : readSupportObservation(context, siteAt(t)) ?? reader.frame(t);
   }
   const other: ReturnType<IHumanSupportFrameAtContext["performer"]> =
     context.performer(support.subject);

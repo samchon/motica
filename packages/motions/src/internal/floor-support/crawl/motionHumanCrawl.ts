@@ -36,6 +36,7 @@ import { humanBaseStill } from "../../stance-preparation/humanBaseStill";
 import type { IFloorEntryStart } from "../IFloorEntryStart";
 import { prepareBearingTrunkBalance } from "../bracing/prepareBearingTrunkBalance";
 import { prepareDryKneeSupport } from "../kneeling/prepareDryKneeSupport";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareFloorEntryReference } from "../prepareFloorEntryReference";
 import { CRAWL_ARM } from "./CRAWL_ARM";
 import { CRAWL_CYCLE } from "./CRAWL_CYCLE";
@@ -396,10 +397,11 @@ export function motionHumanCrawl(
   });
   if (!composed.success)
     return { ...composed, value: composed.value === null ? null : planHumanAction(composed.value, context) };
-  const crawl = prepareDryKneeSupport(context, {
+  const crawl: ReturnType<typeof prepareDryKneeSupport> = prepareDryKneeSupport(context, {
     ...composed.value,
     ...humanPhysicsDeclared(context.params, window),
     base: { kind: bear ? "crouched" : "kneeling" },
   });
-  return { ...composed, value: planHumanAction(crawl, context) };
+  if (!crawl.success) return withContactWarnings(crawl, composed);
+  return withContactWarnings({ ...crawl, value: planHumanAction(crawl.value, context) }, composed);
 }

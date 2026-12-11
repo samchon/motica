@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieAffordance, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieAffordance, IAutoMovieMotionError, IAutoMovieMotionHumanPropReader, IAutoMovieResult, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
 
 
 import type { ISurface } from "./ISurface";
@@ -61,9 +61,11 @@ function support(
           ...(site === undefined
             ? {}
             : {
-                prepareSite: (id: string) => {
+                prepareSite: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> => {
                   ++reads.site;
-                  return site(id);
+                  const read: ReturnType<typeof site> = site(id);
+                  return (t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> =>
+                    ({ success: true, value: read(t) });
                 },
               }),
         };

@@ -16,6 +16,7 @@ import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanMaterialContactFloorBones } from "../../material-contact/geometry/prepareHumanMaterialContactFloorBones";
 import { prepareDryKneeSupport } from "./prepareDryKneeSupport";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("prepareDryKneeSupport", () => {
   test("projects only each bearing side's knee and ankle to classify its windows", async () => {
@@ -51,10 +52,10 @@ describe("prepareDryKneeSupport", () => {
       posture: (): IAutoMovieMotionHumanPosture => posture,
     } as unknown as IAutoMovieMotionHumanActionPlan;
 
-    const prepared: IAutoMovieMotionHumanActionPlan = prepareDryKneeSupport(
+    const prepared: IAutoMovieMotionHumanActionPlan = requireMotionValue(prepareDryKneeSupport(
       { body: observed, prop: unreachable, offset: 0 },
       plan,
-    );
+    ));
 
     // The classification projects only the knee and ankle of its side, bound
     // once for both windows, and never resolves the complete skeleton.
@@ -119,10 +120,10 @@ describe("prepareDryKneeSupport", () => {
       posture: (): IAutoMovieMotionHumanPosture => posture,
     } as unknown as IAutoMovieMotionHumanActionPlan;
 
-    const prepared: IAutoMovieMotionHumanActionPlan = prepareDryKneeSupport(
+    const prepared: IAutoMovieMotionHumanActionPlan = requireMotionValue(prepareDryKneeSupport(
       { body: observed, prop: unreachable, offset: 0 },
       plan,
-    );
+    ));
     const count = (joined: string): number =>
       demands.filter((names) => names.join() === joined).length;
     assert.equal(count("leftLowerLeg,rightLowerLeg"), 1);
@@ -157,7 +158,7 @@ describe("prepareDryKneeSupport", () => {
       posture: unreachable,
     } as unknown as IAutoMovieMotionHumanActionPlan;
     assert.equal(
-      prepareDryKneeSupport({ body: observed, prop: unreachable, offset: 0 }, plan),
+      requireMotionValue(prepareDryKneeSupport({ body: observed, prop: unreachable, offset: 0 }, plan)),
       plan,
     );
     assert.deepEqual(demands, []);

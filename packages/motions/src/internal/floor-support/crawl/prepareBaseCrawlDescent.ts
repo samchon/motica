@@ -28,6 +28,7 @@ import { prepareHumanFrameLocal } from "../../reference-frames/prepareHumanFrame
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
 import { KNEEL_PHASE_SECONDS } from "../kneeling/KNEEL_PHASE_SECONDS";
 import { prepareDryKneeSupport } from "../kneeling/prepareDryKneeSupport";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { CRAWL_ARM } from "./CRAWL_ARM";
 import type {
   ICrawlDescentInput,
@@ -180,7 +181,7 @@ export function prepareBaseCrawlDescent<Instant extends string>(
   });
   const settled: IAutoMovieMotionHumanPosture =
     descent.write(standing, descent.end);
-  const plan = prepareDryKneeSupport(context, {
+  const plan: ReturnType<typeof prepareDryKneeSupport> = prepareDryKneeSupport(context, {
     end: descent.end,
     posture: (time) =>
       time <= 0
@@ -192,8 +193,9 @@ export function prepareBaseCrawlDescent<Instant extends string>(
     events: [],
     base: { kind: "crouched" },
   });
+  if (!plan.success) return withContactWarnings(plan, opening);
   const value: IAutoMovieMotionHumanPreparedPart = prepareBasePhasePlan(
-    planHumanAction(plan, context),
+    planHumanAction(plan.value, context),
     [
       { time: start, source: 0 },
       { time: palms, source: descent.handsTime },
@@ -205,5 +207,5 @@ export function prepareBaseCrawlDescent<Instant extends string>(
       { name: "down", time: end },
     ],
   );
-  return { ...opening, value };
+  return withContactWarnings({ ...plan, value }, opening);
 }

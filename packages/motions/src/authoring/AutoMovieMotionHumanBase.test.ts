@@ -3322,7 +3322,9 @@ describe("base hang", () => {
       ...placed,
       prop: (name: string): IAutoMovieMotionHumanPropReader => ({
         ...placed.prop(name),
-        prepareSite: (id: string) => (): IAutoMovieRigidTransform => ({
+        prepareSite: (id: string) => (): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => ({
+          success: true,
+          value: {
           position: AutoMovieEngineVector3.add(
             ladder.frame.position,
             ladder.affordances!.find(
@@ -3330,6 +3332,7 @@ describe("base hang", () => {
             )!.frame.translation,
           ),
           rotation: { x: 0, y: 0, z: 0, w: 1 },
+          },
         }),
       }),
     };
@@ -3558,7 +3561,7 @@ describe("base hang friction", () => {
       ...placed,
       prop: (name: string): IAutoMovieMotionHumanPropReader => ({
         ...placed.prop(name),
-        prepareSite: () => (): IAutoMovieRigidTransform => wall.frame,
+        prepareSite: () => (): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => ({ success: true, value: wall.frame }),
       }),
     };
     // Each phase opens at the instant it is named by: the feet are set by 0.4 s
@@ -5696,7 +5699,7 @@ describe("base ride", () => {
     const reader: IAutoMovieMotionHumanPropReader = {
       prop: { subject: "deck", frame: frame(0), points: {} },
       frame,
-      prepareSite: () => frame,
+      prepareSite: () => (t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => ({ success: true, value: frame(t) }),
     };
     return {
       ...base,
@@ -5726,7 +5729,7 @@ describe("base ride", () => {
     const reader: IAutoMovieMotionHumanPropReader = {
       prop: { subject: "deck", frame: frame(0, "tread"), points: {} },
       frame: (t: number): IAutoMovieRigidTransform => frame(t, "tread"),
-      prepareSite: (site: string) => (t: number) => frame(t, site),
+      prepareSite: (site: string) => (t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => ({ success: true, value: frame(t, site) }),
     };
     return {
       ...motionActionContext(body, {}, { subject: "a", posture: rest }),

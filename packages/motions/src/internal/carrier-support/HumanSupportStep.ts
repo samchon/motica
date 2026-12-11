@@ -21,6 +21,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
+import { readSupportObservation } from "./readSupportObservation";
 import { prepareHumanFootSole } from "../foot-support/prepareHumanFootSole";
 import { planWalkResult } from "../gait-admission/planWalkResult";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
@@ -86,11 +87,12 @@ export function HumanSupportStep(
     site?: string,
   ): (t: number) => IAutoMovieRigidTransform {
     const reader: IAutoMovieMotionHumanPropReader = context.prop(prop);
-    const siteAt: ((t: number) => IAutoMovieRigidTransform) | undefined =
+    const siteAt: ReturnType<NonNullable<typeof reader.prepareSite>> | undefined =
       site === undefined ? undefined : reader.prepareSite?.(site);
     return (t: number): IAutoMovieRigidTransform => {
       const filmTime: number = context.offset + t;
-      return siteAt?.(filmTime) ?? reader.frame(filmTime);
+      return siteAt === undefined ? reader.frame(filmTime)
+        : readSupportObservation(context, siteAt(filmTime)) ?? reader.frame(filmTime);
     };
   }
 

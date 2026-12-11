@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieAffordance,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanProp,
@@ -158,14 +160,14 @@ test("binds independently moving apparatus sites and never reads their parent's 
     frame(): never {
       throw new Error("Articulated sites supply their own world frames");
     },
-    prepareSite(name) {
+    prepareSite(name: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
       binding.push(name);
-      return (film): IAutoMovieRigidTransform => {
+      return (film: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => {
         sampled.push([name, film]);
-        return {
+        return { success: true, value: {
           position: { x: name === "left" ? film : -film, y: 2, z: 6 },
           rotation: name === "left" ? IDENTITY : TURN_Z,
-        };
+        } };
       };
     },
   };

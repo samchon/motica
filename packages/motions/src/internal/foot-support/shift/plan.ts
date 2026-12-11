@@ -36,6 +36,7 @@ import { UNWEIGHT as SHIFT_UNWEIGHT } from "./UNWEIGHT";
 import { slideSeconds } from "./slideSeconds";
 import { travel as shiftTravel } from "./travel";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 /*
  * Shifting along a bench while seated: the seat socket slides sideways along
@@ -129,7 +130,8 @@ export function plan(
       : undefined;
   if (materialSeat?.success === false) return materialSeat;
   const named: IPrepareSeatedMaterialSeat | undefined = materialSeat?.value;
-  const sampling: { failure?: ReturnType<typeof refuseHumanMotion> } = {};
+  const warnings: IAutoMovieMotionError[] = [...(materialSeat?.warnings ?? [])];
+  let failure: ReturnType<typeof refuseHumanMotion> | undefined;
   const correction: ((t: number) => number[]) | undefined =
     named === undefined
       ? undefined
@@ -138,13 +140,18 @@ export function plan(
           end: slide,
           marks: [lift, set],
           sample: (t: number): readonly number[] => {
-            if (sampling.failure !== undefined) return [0];
-            const posture = raw(t);
-            const bearing:
-              | IAutoMovieMotionHumanContactWindow.IMaterial
-              | undefined = named.bearing(posture, context.offset + t);
+            if (failure !== undefined) return [0];
+            const posture: IAutoMovieMotionHumanPosture = raw(t);
+            const reading: ReturnType<IPrepareSeatedMaterialSeat["bearing"]> =
+              named.bearing(posture, context.offset + t);
+            if (!reading.success) {
+              failure = reading;
+              return [0];
+            }
+            warnings.push(...(reading.warnings ?? []));
+            const bearing: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = reading.value;
             if (bearing === undefined) {
-              sampling.failure = refuseHumanMotion(prepareSeatedMaterialRefusal(
+              failure = refuseHumanMotion(prepareSeatedMaterialRefusal(
                 "seat",
                 support.kind === "prop" ? support.point : undefined,
               ), context.offset + t, posture.root);
@@ -155,18 +162,22 @@ export function plan(
           tolerance: { kind: "absolute", absolute: 0.0005 },
           step: 1 / 120,
         });
-  if (sampling.failure !== undefined) return sampling.failure;
-  const terminal = named === undefined ? undefined : placed(slide);
-  const end: IAutoMovieMotionHumanContactWindow.IMaterial | undefined =
+  if (failure !== undefined) return withContactWarnings(failure, { warnings });
+  const terminal: IAutoMovieMotionHumanPosture | undefined = named === undefined ? undefined : placed(slide);
+  const reading: ReturnType<IPrepareSeatedMaterialSeat["bearing"]> | undefined =
     terminal === undefined ? undefined : named!.bearing(terminal, context.offset + slide);
+  if (reading?.success === false) return withContactWarnings(reading, { warnings });
+  warnings.push(...(reading?.warnings ?? []));
+  const end: IAutoMovieMotionHumanContactWindow.IMaterial | undefined =
+    reading?.value;
   if (
     named !== undefined &&
     (end === undefined || Math.abs(end.clearance) > HUMAN_FOOT_BEARING)
   )
-    return refuseHumanMotion(prepareSeatedMaterialRefusal(
+    return withContactWarnings(refuseHumanMotion(prepareSeatedMaterialRefusal(
       "seat",
       support.kind === "prop" ? support.point : undefined,
-    ), context.offset + slide, terminal?.root);
+    ), context.offset + slide, terminal?.root), { warnings });
   const value: IAutoMovieMotionHumanActionPlan = {
     end: duration,
     // A shift slides along the seat it was entered on and stays seated on
@@ -216,7 +227,7 @@ export function plan(
     ],
     posture: (t: number): IAutoMovieMotionHumanPosture => read(free, t),
   };
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, { warnings });
 
   /**
    * Socket and leg goals before the finite seat's height correction.

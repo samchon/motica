@@ -17,6 +17,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionFrameTargetWorld,
@@ -467,7 +468,12 @@ describe("sport aquatic triathlon closeout", () => {
           points: {},
         },
         frame: reader.root,
-        prepareSite: reader.site,
+        prepareSite(site: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
+          const read: ReturnType<typeof reader.site> = reader.site(site);
+          return (film: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => ({
+            success: true, value: read(film),
+          });
+        },
       };
       return {
         bike,
@@ -589,14 +595,14 @@ describe("sport aquatic triathlon closeout", () => {
     const prop: IAutoMovieMotionHumanPropReader = {
       prop: { subject: "movingSeat", frame: root, points: {} },
       frame: (): IAutoMovieRigidTransform => root,
-      prepareSite(site: string): (film: number) => IAutoMovieRigidTransform {
+      prepareSite(site: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
         if (site !== "saddle") throw new Error(`Unknown site ${site}`);
-        return (film: number): IAutoMovieRigidTransform => {
+        return (film: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => {
           const elapsed: number = film - start;
-          return {
+          return { success: true, value: {
             position: { x: -3, y: 1.2 + 0.125 * elapsed, z: 7 },
             rotation: yaw(90 + 45 * elapsed),
-          };
+          } };
         };
       },
     };

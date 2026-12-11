@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineMotionTrajectory } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEntryState,
@@ -112,9 +114,9 @@ describe("prepareAt", () => {
               ++reads.frame;
               return at(t);
             },
-            prepareSite: () => (t: number) => {
+            prepareSite: () => (t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => {
               ++reads.site;
-              return at(t);
+              return { success: true, value: at(t) };
             },
           };
         },

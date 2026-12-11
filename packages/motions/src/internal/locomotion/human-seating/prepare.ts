@@ -90,6 +90,7 @@ import { fitHeight as humanSeatingFitHeight } from "./fitHeight";
 import { seatFloor as humanSeatingSeatFloor } from "./seatFloor";
 import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 /*
  * Sitting down on a chair, bench or stool from standing in front of it: the
@@ -315,6 +316,12 @@ export function prepare(
   });
   const received: ReturnType<typeof prepareSeatedMaterial> = prepareSeatedMaterial(context, seat);
   if (!received.success) return { ...received, value: adjusted?.prefix ?? null };
+  const warnings: IAutoMovieMotionError[] = [...(received.warnings ?? [])];
+  function interrupted(
+    failure: IAutoMovieResult.IFailure<unknown, IAutoMovieMotionError>,
+  ): ReturnType<typeof prepare> {
+    return withContactWarnings({ ...failure, value: adjusted?.prefix ?? null }, { warnings });
+  }
   const named: IPrepareSeatedMaterialSeat | undefined = received.value;
   let material: IAutoMovieMotionHumanContactWindow.IMaterial | undefined;
   let backMaterial: IAutoMovieMotionHumanContactWindow.IMaterial | undefined;
@@ -324,14 +331,19 @@ export function prepare(
     // Fit the terminal posture and its bearing before preparing descent.
     function fit(pose: typeof final): IAutoMovieResult<IHumanSeatingPlanFit, IAutoMovieMotionError, null> {
       const read: ReturnType<typeof lower> = lower(pose);
-      function trial(y: number): IHumanSeatingPlanTrialResult {
+      function trial(y: number): IAutoMovieResult<IHumanSeatingPlanTrialResult, IAutoMovieMotionError, null> {
         const posture: IAutoMovieMotionHumanPosture = read.terminal({
           ...nominal,
           y,
         });
-        return { posture, bearing: bearingSeat.bearing(posture) };
+        const reading: ReturnType<IPrepareSeatedMaterialSeat["bearing"]> = bearingSeat.bearing(posture);
+        if (!reading.success) return reading;
+        warnings.push(...(reading.warnings ?? []));
+        return { success: true, value: { posture, bearing: reading.value } };
       }
-      const original: IHumanSeatingPlanTrialResult = trial(nominal.y);
+      const opening: ReturnType<typeof trial> = trial(nominal.y);
+      if (!opening.success) return opening;
+      const original: IHumanSeatingPlanTrialResult = opening.value;
       if (original.bearing === undefined)
         return refuseHumanMotion(prepareSeatedMaterialRefusal("seat", seat.point), context.offset + prefix + contact, nominal);
       const gap: number = original.bearing.clearance;
@@ -345,8 +357,15 @@ export function prepare(
       const radius: number = body.measure.thighRadius;
       const lo: number = gap > 0 ? nominal.y - radius : nominal.y;
       const hi: number = gap > 0 ? nominal.y : nominal.y + radius;
+      let failure: ReturnType<typeof refuseHumanMotion> | undefined;
       function clearance(y: number): number {
-        return trial(y).bearing?.clearance ?? 1;
+        if (failure !== undefined) return 1;
+        const reading: ReturnType<typeof trial> = trial(y);
+        if (!reading.success) {
+          failure = reading;
+          return 1;
+        }
+        return reading.value.bearing?.clearance ?? 1;
       }
       const a: number = gap > 0 ? clearance(lo) : gap;
       const b: number = gap > 0 ? gap : clearance(hi);
@@ -356,13 +375,16 @@ export function prepare(
         clearance,
         tolerance: 1e-5,
       });
+      if (failure !== undefined) return failure;
       if (y === undefined)
         return refuseHumanMotion(prepareSeatedMaterialRefusal(
           "seat",
           seat.point,
           `seat height correction is out of reach (${a.toFixed(3)} to ${b.toFixed(3)} m clearance)`,
         ), context.offset + prefix + contact, nominal);
-      const fitted: IHumanSeatingPlanTrialResult = trial(y);
+      const finalTrial: ReturnType<typeof trial> = trial(y);
+      if (!finalTrial.success) return finalTrial;
+      const fitted: IHumanSeatingPlanTrialResult = finalTrial.value;
       if (
         fitted.bearing === undefined ||
         Math.abs(fitted.bearing.clearance) > tolerance
@@ -375,14 +397,11 @@ export function prepare(
       } };
     }
     const initialFit = fit(final);
-    if (!initialFit.success) return { ...initialFit, value: adjusted?.prefix ?? null };
+    if (!initialFit.success) return interrupted(initialFit);
     let seatFit = initialFit.value;
     if (back === "lean") {
       if (named.back === undefined)
-        return {
-          ...refuseHumanMotion(prepareSeatedMaterialRefusal("back", seat.backrest ?? "back"), context.offset + prefix + contact, seatFit.goal),
-          value: adjusted?.prefix ?? null,
-        };
+        return interrupted(refuseHumanMotion(prepareSeatedMaterialRefusal("back", seat.backrest ?? "back"), context.offset + prefix + contact, seatFit.goal));
       const backrest: NonNullable<IPrepareSeatedMaterialSeat["back"]> =
         named.back;
       function fitBack(lean: number): IAutoMovieResult<IHumanSeatingBackFit, IAutoMovieMotionError, null> {
@@ -390,23 +409,23 @@ export function prepare(
         if (!tilted.success) return tilted;
         return { success: true, value: { seat: tilted.value, bearing: backrest.bearing(tilted.value.posture) } };
       }
-      const missed: { result?: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> } = {};
+      let missed: ReturnType<typeof refuseHumanMotion> | undefined;
       function gap(lean: number): number {
-        if (missed.result !== undefined) return 1;
+        if (missed !== undefined) return 1;
         const reading = fitBack(lean);
         if (!reading.success) {
-          missed.result = reading;
+          missed = reading;
           return 1;
         }
         return reading.value.bearing?.clearance ?? 1;
       }
       const uprightReading = fitBack(0);
-      if (!uprightReading.success) return { ...uprightReading, value: adjusted?.prefix ?? null };
+      if (!uprightReading.success) return interrupted(uprightReading);
       const uprightFit = uprightReading.value;
       const upright: number = uprightFit.bearing?.clearance ?? 1;
       const maximum: number = 25;
       const reachReading = fitBack(maximum);
-      if (!reachReading.success) return { ...reachReading, value: adjusted?.prefix ?? null };
+      if (!reachReading.success) return interrupted(reachReading);
       const reachFit = reachReading.value;
       const reach: number = reachFit.bearing?.clearance ?? 1;
       const lean: number =
@@ -422,9 +441,9 @@ export function prepare(
                 tolerance: 1e-4,
               }).high
             : maximum;
-      if (missed.result !== undefined) return { ...missed.result, value: adjusted?.prefix ?? null };
+      if (missed !== undefined) return interrupted(missed);
       const leaning = lean === 0 ? uprightReading : lean === maximum ? reachReading : fitBack(lean);
-      if (!leaning.success) return { ...leaning, value: adjusted?.prefix ?? null };
+      if (!leaning.success) return interrupted(leaning);
       const fitted = leaning.value;
       final = { ...final, pitch: -lean };
       seatFit = fitted.seat;
@@ -433,15 +452,12 @@ export function prepare(
         backMaterial === undefined ||
         Math.abs(backMaterial.clearance) > HUMAN_FOOT_BEARING
       )
-        return {
-          ...refuseHumanMotion(prepareSeatedMaterialRefusal("back", seat.backrest ?? "back"), context.offset + prefix + contact, seatFit.goal),
-          value: adjusted?.prefix ?? null,
-        };
+        return interrupted(refuseHumanMotion(prepareSeatedMaterialRefusal("back", seat.backrest ?? "back"), context.offset + prefix + contact, seatFit.goal));
     }
     goal = seatFit.goal;
     material = seatFit.material;
     const finalReach = admit(seat, goal, feet, final.pitch);
-    if (!finalReach.success) return { ...finalReach, value: adjusted?.prefix ?? null };
+    if (!finalReach.success) return interrupted(finalReach);
   }
   const lowered: (t: number, back: number) => IAutoMovieMotionHumanPosture =
     lower(final).prepare(goal);
@@ -684,7 +700,7 @@ export function prepare(
       prefix,
       lowered,
   });
-  if (!balance.success) return { ...balance, value: adjusted?.prefix ?? null };
+  if (!balance.success) return interrupted(balance);
   const { clock, window, travel } = balance.value;
 
   // The legs planned once over the sit, and when each hand leaves its hang
@@ -832,7 +848,7 @@ export function prepare(
       : adjusted === undefined
         ? composed.value
         : prepareSitWorkingFeetPrepend(adjusted.prefix, composed.value);
-    return { ...composed, value };
+    return withContactWarnings({ ...composed, value }, { warnings });
   }
   // The balance window was measured on the clock that includes the steps.
   const physics: ReturnType<typeof humanPhysicsDeclared> =
@@ -849,5 +865,5 @@ export function prepare(
         ({ ...plan, base, ...physics }),
     ),
   );
-  return { ...composed, value };
+  return withContactWarnings({ ...composed, value }, { warnings });
 }

@@ -17,6 +17,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareCarryHumanPosture } from "../../body-kinematics/prepareCarryHumanPosture";
+import { readSupportObservation } from "../../carrier-support/readSupportObservation";
 import type { IFootSupport } from "./IFootSupport";
 import type { Pose as SitCarriedPose } from "./Pose";
 import type { SitCarriedContext } from "./SitCarriedContext";
@@ -55,7 +56,11 @@ export function prepare(
     film: number,
     fallback: IAutoMovieQuaternion,
   ) => IAutoMovieRigidTransform | undefined {
-    if (read.prepareSite !== undefined) return read.prepareSite(id);
+    if (read.prepareSite !== undefined) {
+      const site: ReturnType<typeof read.prepareSite> = read.prepareSite(id);
+      return (film: number): IAutoMovieRigidTransform | undefined =>
+        readSupportObservation(context, site(film)) ?? undefined;
+    }
     const at:
       | ReturnType<NonNullable<IAutoMovieMotionHumanProp["point"]>>
       | undefined = read.prop.point?.(id);

@@ -5,12 +5,14 @@ import type {
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanScene,
   IAutoMovieMotionHumanSit,
-  IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanEveryday } from "../../../everyday/AutoMovieMotionHumanEveryday";
 import { span } from "./span";
+import { readBoardSite } from "./readBoardSite";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -34,7 +36,8 @@ export function sledRide(
         "a sled ride sits on the moving sled, so its seat names the sled as its carrier",
       fix: "build the seat with the sled's subject as its carrier",
     }, context.offset);
-  const source = readHumanValidation(context, () => context.prop(carrier));
+  const source: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
+    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(carrier));
   if (!source.success) return source;
   const sled: IAutoMovieMotionHumanPropReader = source.value;
   const surface: IAutoMovieAffordance | undefined =
@@ -65,31 +68,32 @@ export function sledRide(
     }, context.offset);
   const armrests: Partial<Record<AutoMovieHumanSide, IAutoMovieVector3>> =
     {};
+  const warnings: IAutoMovieMotionError[] = [];
   for (const side of grip ?? []) {
     if (context.entry.holds[side] !== undefined)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "affordance",
         axis: "grip",
         value: side,
         reason: `the ${side} hand holds ${context.entry.holds[side]}, so it cannot hold the sled`,
         fix: "grip with the free hand, or set the held prop down first",
-      }, context.offset);
-    const rail: IAutoMovieRigidTransform | undefined = sled.prepareSite?.(
-      `${side}Rail`,
-    )(context.offset);
-    if (rail === undefined)
-      return refuseHumanMotion({
+      }, context.offset), { warnings });
+    const rail: ReturnType<typeof readBoardSite> = readBoardSite(context, sled, `${side}Rail`, 0);
+    if (!rail.success) return withContactWarnings({ ...rail, value: null }, { warnings });
+    warnings.push(...(rail.warnings ?? []));
+    if (rail.value === undefined)
+      return withContactWarnings(refuseHumanMotion({
         kind: "affordance",
         axis: "grip",
         value: `${side}Rail`,
         reason: `${carrier} has no ${side}Rail for the ${side} hand`,
         fix: "give the sled side rail affordances, or ride without gripping",
-      }, context.offset);
-    armrests[side] = rail.position;
+      }, context.offset), { warnings });
+    armrests[side] = rail.value.position;
   }
   const params: IAutoMovieMotionHumanSit.IParams =
     Object.keys(armrests).length === 0
       ? seated
       : { ...seated, seat: { ...seated.seat, armrests } };
-  return AutoMovieMotionHumanEveryday.sit({ ...context, params });
+  return withContactWarnings(AutoMovieMotionHumanEveryday.sit({ ...context, params }), { warnings });
 }

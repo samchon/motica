@@ -9,6 +9,8 @@ import type {
   AutoMovieHumanoidBone,
   AutoMovieHumanoidRegion,
   AutoMovieMotionHumanChannel,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPosture,
@@ -19,6 +21,8 @@ import type {
 
 import type { IHumanPoseBones } from "../../body-kinematics/IHumanPoseBones";
 import { prepareCarryHumanPosture } from "../../body-kinematics/prepareCarryHumanPosture";
+import { readSupportObservation } from "../../carrier-support/readSupportObservation";
+import type { IHumanPreparedMaterialContactSite } from "../../material-contact/site/IHumanPreparedMaterialContactSite";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { HUMAN_FOOT_BEARING } from "../../foot-support/HUMAN_FOOT_BEARING";
@@ -49,7 +53,9 @@ import { translate } from "./prepare-dry-knee-support/translate";
 export function prepareDryKneeSupport(
   context: Context,
   plan: IAutoMovieMotionHumanActionPlan,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   // Each declared window's prepared support, beside the window in the plan.
   const candidates: (IContact | undefined)[] = plan.contacts.map(
     (window: IAutoMovieMotionHumanContactWindow): IContact | undefined => {
@@ -87,13 +93,19 @@ export function prepareDryKneeSupport(
       }
       if (support.kind !== "prop" || support.point === undefined)
         return undefined;
-      const site: IHumanMaterialContactSite | undefined =
+      const site: IHumanPreparedMaterialContactSite | undefined =
         prepareHumanMaterialContact(
           context.prop(support.subject),
           support.point,
         )(context.offset);
       if (site === undefined) return undefined;
-      const face: IHumanMaterialContactFace = site.at(context.offset);
+      const opened: ReturnType<typeof site.opening> = site.opening();
+      warnings.push(...(opened.warnings ?? []));
+      if (!opened.success) {
+        errors.push(...opened.errors);
+        return undefined;
+      }
+      const face: IHumanMaterialContactFace = opened.value;
       const up: number = AutoMovieEngineQuaternion.rotateVectorY(
         face.frame.rotation,
         HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -112,6 +124,7 @@ export function prepareDryKneeSupport(
         end,
         up,
         site,
+        origin: face.frame,
         bones: preparePoseBones(context.body, names),
         sample: (bones: IAutoMovieResolvedBones): Measure | undefined =>
           sample(bones, face.frame),
@@ -119,6 +132,18 @@ export function prepareDryKneeSupport(
       };
     },
   );
+  const notices: Pick<ReturnType<typeof prepareDryKneeSupport>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  if (errors.length !== 0) return { success: false, value: null, errors, ...notices };
+  return { success: true, value: correctKnees(context, plan, candidates), ...notices };
+}
+
+/** Reuse admitted faces when the source plan binds its final posture. */
+function correctKnees(
+  context: Context,
+  plan: IAutoMovieMotionHumanActionPlan,
+  candidates: readonly (IContact | undefined)[],
+): IAutoMovieMotionHumanActionPlan {
   const contacts: IContact[] = candidates.filter(
     (contact: IContact | undefined): contact is IContact =>
       contact !== undefined,
@@ -280,10 +305,8 @@ export function prepareDryKneeSupport(
     },
   );
   const carrier: IHumanMaterialContactSite | undefined = contacts[0]?.site;
-  const origin: IAutoMovieRigidTransform | undefined = carrier?.at(
-    context.offset,
-  ).frame;
-  const carry = origin === undefined
+  const origin: IAutoMovieRigidTransform | undefined = contacts[0]?.origin;
+  const carry: ReturnType<typeof prepareCarryHumanPosture> | undefined = origin === undefined
     ? undefined
     : prepareCarryHumanPosture(origin);
   function prepareCorrected(
@@ -294,14 +317,19 @@ export function prepareDryKneeSupport(
         read(t, projection, evaluation),
         height(t)[0]!,
       );
-      return carrier === undefined || carry === undefined
-        ? posture
-        : carry(posture)(carrier.at(context.offset + t).frame);
+      if (carrier === undefined || carry === undefined) return posture;
+      const frame: IAutoMovieRigidTransform | undefined = t === 0 ? origin :
+        readSupportObservation(context, carrier.at(context.offset + t))?.frame;
+      return frame === undefined ? posture : carry(posture)(frame);
     };
   }
   return {
     ...plan,
     contacts: windows,
+    ...(plan.prepare === undefined ? {} : {
+      prepare: (): IAutoMovieMotionHumanActionPlan =>
+        correctKnees(context, plan.prepare!(), candidates),
+    }),
     posture: prepareCorrected(plan.posture),
     ...(plan.preparePosture === undefined
       ? {}

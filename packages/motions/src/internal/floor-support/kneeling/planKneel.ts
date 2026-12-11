@@ -46,6 +46,7 @@ import { kneelHands } from "./kneelHands";
 import { kneelThighHands } from "./kneelThighHands";
 import { kneelPhaseSequence } from "./kneelPhaseSequence";
 import { prepareDryKneeSupport } from "./prepareDryKneeSupport";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareKneelBalance } from "./prepareKneelBalance";
 import { prepareKneelClock } from "./prepareKneelClock";
 import { prepareKneelPhases } from "./prepareKneelPhases";
@@ -394,7 +395,7 @@ export function planKneel(
           ? held
           : read(movingSecond(t), projection, evaluation);
     }
-    return prepareDryKneeSupport(context, {
+    return {
       ...plan,
       ...physics,
       end: display.end,
@@ -406,11 +407,11 @@ export function planKneel(
       ...(prepare === undefined ? {} : { prepare: () => withHold(prepare()) }),
       base: { kind: rise ? "standing" : "kneeling" },
       yields: ["head", "leftHand", "rightHand", "leftArm", "rightArm"],
-    });
+    };
   }
-  return { ...composed, value: withHold(
+  return withContactWarnings(prepareDryKneeSupport(context, withHold(
     context.settled === true
       ? (trajectory.prepare?.() ?? trajectory)
       : trajectory,
-  ) };
+  )), rested, composed);
 }

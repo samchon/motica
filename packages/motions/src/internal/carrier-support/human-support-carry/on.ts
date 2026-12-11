@@ -8,6 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import type { OnContext } from "./OnContext";
+import { readSupportObservation } from "../readSupportObservation";
 import { posture as humanSupportCarryPosture } from "./posture";
 import { prepareOf as humanSupportCarryPrepareOf } from "./prepareOf";
 
@@ -34,10 +35,11 @@ export function on(
     ...(site === undefined ? {} : { point: site }),
   };
   const reader: ReturnType<typeof context.prop> = context.prop(prop);
-  const siteAt: ((t: number) => IAutoMovieRigidTransform) | undefined =
+  const siteAt: ReturnType<NonNullable<typeof reader.prepareSite>> | undefined =
     site === undefined ? undefined : reader.prepareSite?.(site);
-  const frame = (t: number): IAutoMovieRigidTransform =>
-    siteAt?.(t) ?? reader.frame(t);
+  function frame(t: number): IAutoMovieRigidTransform {
+    return siteAt === undefined ? reader.frame(t) : readSupportObservation(context, siteAt(t)) ?? reader.frame(t);
+  }
   const carry: (t: number) => IAutoMovieMotionHumanSupportCarry.ICarry =
     humanSupportCarryPrepareOf(frame(context.offset), frame);
   const { still: _still, legsStill: _legsStill, ...moving } = plan;

@@ -19,6 +19,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { HUMAN_MATERIAL_CONTACT_NORMAL } from "../material-contact/geometry/HUMAN_MATERIAL_CONTACT_NORMAL";
@@ -98,7 +100,9 @@ export function prepareSupportElevatedHeel(
     prepareHumanMaterialContact(reader, target.point)(context.offset);
   if (site === undefined)
     return refuseFace("the heel's target has no finite face");
-  const face: IHumanMaterialContactFace = site.opening();
+  const opening: ReturnType<typeof site.opening> = site.opening();
+  if (!opening.success) return { ...opening, value: null };
+  const face: IHumanMaterialContactFace = opening.value;
   const point: IAutoMovieVector3 = face.frame.position;
   const onFace: ReturnType<typeof prepareHumanMaterialContactPoint> =
     prepareHumanMaterialContactPoint(face);
@@ -107,7 +111,7 @@ export function prepareSupportElevatedHeel(
     AutoMovieEngineMath.prepareConvexHull2D()(face.outline).length < 3 ||
     onFace(point) === undefined
   )
-    return refuseFace("the heel's face origin must be elevated and lie on its finite outline");
+    return withContactWarnings(refuseFace("the heel's face origin must be elevated and lie on its finite outline"), opening);
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     face.frame.rotation,
     HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -156,5 +160,5 @@ export function prepareSupportElevatedHeel(
       return { success: true, value: undefined };
     },
   };
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, opening);
 }

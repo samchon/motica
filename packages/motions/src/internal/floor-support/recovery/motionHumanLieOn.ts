@@ -23,6 +23,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readSupportObservation } from "../../carrier-support/readSupportObservation";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { humanPostureHeadingAngles } from "../../body-kinematics/humanPostureHeadingAngles";
@@ -148,7 +151,9 @@ export function motionHumanLieOn<Instant extends string>(
       reason: "the site does not declare a lying face",
       fix: "use a dimensioned bed or bench surface",
     }], 0, entry.root);
-  const face: IHumanMaterialContactFace = prepared.opening();
+  const opened: ReturnType<typeof prepared.opening> = prepared.opening();
+  if (!opened.success) return { ...opened, value: null };
+  const face: IHumanMaterialContactFace = opened.value;
   const material: IHumanMaterialContactSite = prepareHumanMaterialContactStill(
     reader,
     prepared,
@@ -160,7 +165,7 @@ export function motionHumanLieOn<Instant extends string>(
     openingMaterial.frame,
   )({ position: edge.frame.translation, rotation: edge.frame.rotation });
   const fits: ReturnType<ReturnType<typeof prepareLieOnSurfaceFits>> = prepareLieOnSurfaceFits(body, MARGIN)(surface, film);
-  if (!fits.success) return fits;
+  if (!fits.success) return withContactWarnings(fits, opened);
 
   // The head end lies along the surface's -Z; the body lies onto the side
   // that turns toward it.
@@ -261,7 +266,7 @@ export function motionHumanLieOn<Instant extends string>(
       ? [seated, lateral, supine]
       : [seated, lateral];
   if (props.times.length !== keys.length - 1)
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "parameter",
       axis: "at",
       value: props.times.length,
@@ -274,7 +279,7 @@ export function motionHumanLieOn<Instant extends string>(
       },
       reason: `this route reaches ${keys.length - 1} postures after its entry, and ${props.times.length} arrival instants were named`,
       fix: "name one arrival instant per posture of the route",
-    }]);
+    }]), opened);
   // Each stage's instants resolved once, where they enter.
   const opening: number = props.phases.time(props.start);
   const arrivals: number[] = props.times.map((name: Instant): number =>
@@ -285,13 +290,13 @@ export function motionHumanLieOn<Instant extends string>(
   for (const [i, arrival] of arrivals.entries()) {
     const start: number = i === 0 ? opening : arrivals[i - 1]!;
     if (arrival <= start)
-      return humanValidationFailure(context, [{
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "parameter",
         axis: "at",
         value: props.times[i]!,
         reason: "an arrival does not follow the previous posture",
         fix: "name the transition's arrivals in increasing time order",
-      }], start);
+      }], start), opened);
     const progress: (t: number) => number = prepareMotionIntervalLinear(
       start,
       arrival,
@@ -322,13 +327,13 @@ export function motionHumanLieOn<Instant extends string>(
     HUMAN_MATERIAL_CONTACT_NORMAL,
   );
   if (vertical < 1 - 1e-12)
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "affordance",
       axis: "surface",
       value: surface.id,
       reason: "the lying route requires a level receiving face",
       fix: "place the lying surface level",
-    }], opening, bed.position);
+    }], opening, bed.position), opened);
   function preparePosed(
     a: IKey,
     b: IKey,
@@ -461,9 +466,10 @@ export function motionHumanLieOn<Instant extends string>(
 
   const stages: IStage[] = [];
   const reads: ((t: number) => IAutoMovieMotionHumanPosture)[] = [];
-  const warnings: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(opened.warnings ?? [])];
   for (const [i, clock] of clocks.entries()) {
     const placed: ReturnType<typeof prepareStage> = prepareStage(clock, i);
+    warnings.push(...(placed.warnings ?? []));
     if (!placed.success) return retain(placed);
     const sampled: ReturnType<typeof prepareStaged> = prepareStaged(placed.value);
     warnings.push(...(sampled.warnings ?? []));
@@ -580,7 +586,9 @@ export function motionHumanLieOn<Instant extends string>(
       contacts,
       posture: (t: number): IAutoMovieMotionHumanPosture => {
         const held: number = Math.min(end, Math.max(0, t));
-        return carry(staged(held))(material.at(film + held).frame);
+        const observed: IHumanMaterialContactFace | null = held === 0 ? face :
+          readSupportObservation(context, material.at(film + held));
+        return carry(staged(held))(observed?.frame ?? bed);
       },
       base: seatedEnd ? { kind: "seated" } : { kind: "lying" },
     };

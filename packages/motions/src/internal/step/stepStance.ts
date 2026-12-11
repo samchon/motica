@@ -20,7 +20,7 @@ import { ZERO } from "../reference-frames/ZERO";
 import type { INeed } from "./INeed";
 import { limbOf } from "./limbOf";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Chooses the base pose for a set of goals: the first candidate, in the order
@@ -35,18 +35,20 @@ export function stepStance(
     AutoMovieEngineQuaternion.prepareAxisAngle(UP)(entry.yaw);
   const needs: INeed[] = [];
   const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   for (const goal of props.goals) {
     const carried: ReturnType<typeof limbOf> = limbOf(
       context,
       goal.effector,
       context.entry.holds,
     );
+    warnings.push(...(carried.warnings ?? []));
     if (!carried.success) {
       errors.push(...carried.errors);
       continue;
     }
     const limb: IAutoMovieMotionHumanReach.Limb = carried.value;
-    const reach: IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasuredFrame, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieMotionHumanReach.IMeasuredFrame =>
+    const reach: IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasuredFrame, IAutoMovieMotionError, null> =
       AutoMovieMotionHumanReach.prepareMeasureFrame(context, {
         limb,
         side:
@@ -54,7 +56,8 @@ export function stepStance(
         target: goal.target,
         effector: goal.effector,
         ...(goal.margin === undefined ? {} : { margin: goal.margin }),
-      })(0));
+      })(0);
+    warnings.push(...(reach.warnings ?? []));
     if (!reach.success) {
       errors.push(...reach.errors);
       continue;
@@ -72,7 +75,7 @@ export function stepStance(
           : { x: dx / length, y: 0, z: dz / length },
     });
   }
-  if (errors.length !== 0) return { success: false, value: null, errors };
+  if (errors.length !== 0) return withContactWarnings({ success: false, value: null, errors }, { warnings });
   const longest: number = AutoMovieMotionHumanDefaults.number(context, {
     key: "step.length",
   }).value;
@@ -81,7 +84,7 @@ export function stepStance(
   );
   for (const candidate of props.candidates) {
     if (!needsStep)
-      return { success: true, value: { candidate, root: { position: entry.root, rotation } } };
+      return withContactWarnings({ success: true, value: { candidate, root: { position: entry.root, rotation } } }, { warnings });
     if (candidate === "stay") continue;
     const sum: IAutoMovieVector3 = needs.reduce(
       (total: IAutoMovieVector3, need: INeed): IAutoMovieVector3 =>
@@ -107,7 +110,7 @@ export function stepStance(
       distance = Math.max(distance, need.step / cosine);
     }
     if (covered && distance <= longest)
-      return {
+      return withContactWarnings({
         success: true,
         value: {
           candidate,
@@ -116,13 +119,13 @@ export function stepStance(
             rotation,
           },
         },
-      };
+      }, { warnings });
   }
-  return humanValidationFailure(context, [{
+  return withContactWarnings(humanValidationFailure(context, [{
     kind: "reach",
     axis: "goals",
     value: props.goals.length,
     reason: `no candidate of ${props.candidates.join(", ")} brings every goal within reach`,
     fix: "add a candidate, move the goals nearer, or plan a travel first",
-  }], 0, entry.root);
+  }], 0, entry.root), { warnings });
 }

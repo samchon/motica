@@ -8,6 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import { UP as HUMAN_SUPPORT_STEP_DATA_UP } from "../../reference-frames/UP";
+import { readSupportObservation } from "../readSupportObservation";
 import type { ISurface as IHumanSupportStepPlantsSurface } from "./ISurface";
 import type { ISurfaceSite as IHumanSupportStepPlantsSurfaceSite } from "./ISurfaceSite";
 import type { ISurfacesContext as IHumanSupportStepPlantsSurfacesContext } from "./ISurfacesContext";
@@ -37,14 +38,14 @@ export function prepareSurfaces(
     const seconds: number = offset + t;
     // The support's frame is read once, when the first surface without a
     // displayed site of its own needs it.
-    const shown: (IAutoMovieRigidTransform | undefined)[] = items.map(
-      ({ read }: IHumanSupportStepPlantsSurfaceSite): IAutoMovieRigidTransform | undefined =>
-        read?.(seconds),
+    const shown: (IAutoMovieRigidTransform | null | undefined)[] = items.map(
+      ({ read }: IHumanSupportStepPlantsSurfaceSite): IAutoMovieRigidTransform | null | undefined =>
+        read === undefined ? undefined : readSupportObservation(context, read(seconds)),
     );
     const frame:
       | Pick<IAutoMovieRigidTransform, "position" | "rotation">
       | undefined = shown.some(
-      (site: IAutoMovieRigidTransform | undefined): boolean =>
+      (site: IAutoMovieRigidTransform | null | undefined): boolean =>
         site === undefined,
     )
       ? reader.frame(seconds)
@@ -68,17 +69,18 @@ export function prepareSurfaces(
       };
     }
     return items
-      .map(({ item }: IHumanSupportStepPlantsSurfaceSite, index: number): IHumanSupportStepPlantsSurface => {
-        const displayed: IAutoMovieRigidTransform | undefined = shown[index];
+      .flatMap(({ item }: IHumanSupportStepPlantsSurfaceSite, index: number): IHumanSupportStepPlantsSurface[] => {
+        const displayed: IAutoMovieRigidTransform | null | undefined = shown[index];
+        if (displayed === null) return [];
         const site: IAutoMovieRigidTransform =
           displayed ?? placed(item, frame!);
-        return {
+        return [{
           id: item.id,
           origin: site.position,
           rotation: site.rotation,
           width: item.width ?? Infinity,
           depth: item.depth ?? Infinity,
-        };
+        }];
       })
       .filter(
         (surface: IHumanSupportStepPlantsSurface): boolean =>

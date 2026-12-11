@@ -1,5 +1,6 @@
 import type {
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -12,5 +13,5 @@ export interface ISurfacesContextPropResult {
   /**
    * Optional displayed material frame of an articulated surface.
    */
-  prepareSite?(id: string): (t: number) => IAutoMovieRigidTransform;
+  prepareSite?: IAutoMovieMotionHumanPropReader["prepareSite"];
 }

@@ -702,12 +702,12 @@ describe("step", () => {
       },
     ));
     assert.ok(stay.candidate === "stay" && vclose(stay.root.position, entry.posture.root, 0), "a goal within reach stays at the entry root");
-    const need: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+    const need: number = requireMotionValue(AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: "rightArm",
       side: "right",
       target: far,
       effector: hand,
-    })(0).step;
+    })(0)).step;
     const toward: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
       x: farPoint.x - entry.posture.root.x,
       y: 0,
