@@ -40,7 +40,7 @@ export function prepareHeldSite(
     type: "held",
     prop: effector.prop,
   })((): IAutoMovieMotionHumanPosture => posture);
-  const posed: ReturnType<IHumanFrameReader["atResult"]> = prop.atResult(time);
+  const posed: ReturnType<IHumanFrameReader["at"]> = prop.at(time);
   if (!posed.success) return posed;
   const held: IAutoMovieRigidTransform = posed.value;
   if (effector.site === undefined) return { ...posed, value: inHand(held) };

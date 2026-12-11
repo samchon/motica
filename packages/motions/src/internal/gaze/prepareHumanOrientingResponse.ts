@@ -12,7 +12,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareMeasureHumanGaze as prepareMeasure } from "./prepareMeasureHumanGaze";
 
 /** Bind reaction, turn and seeded dwell to the orienting clock. */
@@ -21,19 +21,18 @@ export function prepareHumanOrientingResponse(
   props: AutoMovieMotionHumanLook.IOrienting,
 ): IAutoMovieResult<AutoMovieMotionHumanLook.IOriented, IAutoMovieMotionError, null> {
   const { cue, duration, field, hold, recruit, target }: AutoMovieMotionHumanLook.IOrienting = props;
-  const measured: IAutoMovieResult<IAutoMovieMotionHumanLook.IMeasured, IAutoMovieMotionError, null> = readHumanValidation(context,
-    (): IAutoMovieMotionHumanLook.IMeasured => prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof prepareMeasure>> = prepareMeasure(context, {
     target,
     ...(recruit === undefined ? {} : { recruit }),
     ...(cue === undefined ? {} : { cue }),
-  })(0));
+  })(0);
   if (!measured.success) return measured;
   const shift: IAutoMovieMotionHumanLook.IMeasured = measured.value;
   if (cue === undefined && field !== undefined) {
     const yaw: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("yaw", shift.yaw, {
       kind: "range", minimum: -field === -Infinity ? null : -field, maximum: field === Infinity ? null : field, unit: "degrees",
     });
-    if (!yaw.success) return yaw;
+    if (!yaw.success) return withContactWarnings(yaw, measured);
   }
   const reacted: IAutoMovieMotionHumanVariation.IReacted | undefined =
     cue === undefined
@@ -53,7 +52,7 @@ export function prepareHumanOrientingResponse(
     const seconds: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("duration", duration, {
       kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
     });
-    if (!seconds.success) return seconds;
+    if (!seconds.success) return withContactWarnings(seconds, measured);
     reaction = AutoMovieMotionHumanPhases.fit(seconds.value, delay);
   }
   const turn: IAutoMovieMotionHumanPhases.IFittedDuration | undefined =
@@ -84,7 +83,7 @@ export function prepareHumanOrientingResponse(
         },
       ],
     });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, measured);
   const value: AutoMovieMotionHumanLook.IOriented = {
     phases: clock.value,
     timing: prepareHumanPart({
@@ -94,5 +93,5 @@ export function prepareHumanOrientingResponse(
       ],
     }),
   };
-  return { ...clock, value };
+  return withContactWarnings({ ...clock, value }, measured);
 }

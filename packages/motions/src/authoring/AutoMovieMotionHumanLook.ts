@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanGaze,
   IAutoMovieMotionHumanLook,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
@@ -130,9 +129,8 @@ export namespace AutoMovieMotionHumanLook {
    * @param props The target, the recruit and the cue.
    * @returns The reader, at `t` seconds of the action and on the posture the
    *   shift starts from, the entry's when absent: the direction, degrees, and
-   *   the parts' turn times, seconds.
-   * @throws {Error} As `AutoMovieMotionHumanFrame.prepareAt`
-   *   refuses the target (fix: name a target the act can read).
+   *   the parts' turn times, seconds. A target refusal retains its frame
+   *   findings and leaves no measurement.
    */
   export function prepareMeasure(
     context: IAutoMovieMotionHumanActionContext,
@@ -140,10 +138,7 @@ export namespace AutoMovieMotionHumanLook {
       IAutoMovieMotionHumanLook.IMeasure,
       "target" | "recruit" | "cue"
     >,
-  ): (
-    t: number,
-    posture?: IAutoMovieMotionHumanPosture,
-  ) => IAutoMovieMotionHumanLook.IMeasured {
+  ): ReturnType<typeof prepareMeasureHumanGaze> {
     return prepareMeasureHumanGaze(context, props);
   }
 

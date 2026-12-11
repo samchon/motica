@@ -2,6 +2,8 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLook,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanGazePreparation as IGaze } from "./IHumanGazePreparation";
@@ -18,7 +20,7 @@ export function prepareMeasureHumanGaze(
 ): (
   t: number,
   posture?: IAutoMovieMotionHumanPosture,
-) => IAutoMovieMotionHumanLook.IMeasured {
+) => IAutoMovieResult<IAutoMovieMotionHumanLook.IMeasured, IAutoMovieMotionError, null> {
   const cued: boolean = props.cue !== undefined;
   const read: IGaze = gaze(context, props.recruit ?? "auto", cued);
   const shift: ReturnType<typeof prepareShift> = prepareShift(
@@ -29,17 +31,17 @@ export function prepareMeasureHumanGaze(
   return (
     t: number,
     posture?: IAutoMovieMotionHumanPosture,
-  ): IAutoMovieMotionHumanLook.IMeasured => {
-    const measured: IAutoMovieMotionHumanLook.IMeasured = shift(
-      t,
-      posture,
-    ).measured;
-    if (!cued) return measured;
+  ): IAutoMovieResult<IAutoMovieMotionHumanLook.IMeasured, IAutoMovieMotionError, null> => {
+    const result: ReturnType<typeof shift> = shift(t, posture);
+    if (!result.success) return result;
+    const measured: IAutoMovieMotionHumanLook.IMeasured = result.value.measured;
+    if (!cued) return { ...result, value: measured };
     // A cued head and trunk start after the eyes, as `at` starts them.
-    return {
+    const value: IAutoMovieMotionHumanLook.IMeasured = {
       ...measured,
       head: measured.head > 0 ? measured.head + read.lag : 0,
       trunk: measured.trunk > 0 ? measured.trunk + read.lag : 0,
     };
+    return { ...result, value };
   };
 }

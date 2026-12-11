@@ -82,8 +82,8 @@ export function test_sdk_motion_author(): void {
           fix: "Set the hold to 0.05 to 2 s.",
         }],
       };
-    const focus: ReturnType<typeof AutoMovieMotionHumanFrame.ofResult> =
-      AutoMovieMotionHumanFrame.ofResult(context, {
+    const focus: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
+      AutoMovieMotionHumanFrame.of(context, {
         target: context.params.bell,
         facing: "entry",
       });

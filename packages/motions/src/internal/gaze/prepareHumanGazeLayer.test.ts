@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieMotionTarget,
   IAutoMovieMotionHumanGaze,
   IAutoMovieMotionHumanLayer,
   IAutoMovieMotionHumanPosture,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareHumanGazeAim } from "./prepareHumanGazeAim";
@@ -54,13 +58,13 @@ async function fixture() {
   const counts = { prepared: 0, read: 0 };
   const context: Pick<IAutoMovieMotionHumanLayer.IContext, "body" | "prepareAim"> = {
     body,
-    prepareAim: (target) => {
+    prepareAim: (target: IAutoMovieMotionTarget): ReturnType<IAutoMovieMotionHumanLayer.IContext["prepareAim"]> => {
       if (target.kind !== "person") throw new Error("Expected a face target");
       ++counts.prepared;
       const face: IAutoMovieVector3 = FACES[target.subject]!;
-      return (seconds) => {
+      return (seconds: number): ReturnType<ReturnType<IAutoMovieMotionHumanLayer.IContext["prepareAim"]>> => {
         ++counts.read;
-        return { point: { ...face, y: face.y + 0.02 * seconds }, normal: { x: 0, y: 0, z: -1 } };
+        return { success: true, value: { point: { ...face, y: face.y + 0.02 * seconds }, normal: { x: 0, y: 0, z: -1 } } };
       };
     },
   };
@@ -71,8 +75,8 @@ test("keeps the incoming pose before the first request and after the last return
   const { context, counts, posture } = await fixture();
   const track = prepareHumanGazeLayer(REQUESTS).apply(context);
   assert.equal(counts.prepared, REQUESTS.length);
-  assert.equal(track(posture, -0.1), posture);
-  assert.equal(track(posture, 1.6), posture);
+  assert.equal(requireMotionValue(track(posture, -0.1)), posture);
+  assert.equal(requireMotionValue(track(posture, 1.6)), posture);
   // Neither instant reads a target, and no sample prepares one.
   assert.equal(counts.read, 0);
   assert.equal(counts.prepared, REQUESTS.length);
@@ -82,8 +86,8 @@ test("gives a request zero weight on its own cue", async () => {
   const { context, posture } = await fixture();
   assert.ok(
     same(
-      prepareHumanGazeLayer(REQUESTS).apply(context)(posture, 0.28),
-      prepareHumanGazeLayer(REQUESTS.slice(0, 2)).apply(context)(posture, 0.28),
+      requireMotionValue(prepareHumanGazeLayer(REQUESTS).apply(context)(posture, 0.28)),
+      requireMotionValue(prepareHumanGazeLayer(REQUESTS.slice(0, 2)).apply(context)(posture, 0.28)),
     ),
   );
 });
@@ -123,10 +127,41 @@ test("composes overlapping requests in order, each faded by the later ones", asy
     });
   }
   const reads: number = counts.read;
-  assert.ok(same(track(posture, t), expected));
+  assert.ok(same(requireMotionValue(track(posture, t)), expected));
   // One live read for each of the three showing requests.
   assert.equal(counts.read - reads, REQUESTS.length);
   // Out-of-order samples replay the same requests.
-  assert.ok(same(track(posture, 0.8), lastOnly(posture, 0.8)));
-  assert.ok(same(track(posture, t), expected));
+  assert.ok(same(requireMotionValue(track(posture, 0.8)), requireMotionValue(lastOnly(posture, 0.8))));
+  assert.ok(same(requireMotionValue(track(posture, t)), expected));
+});
+
+test("a missing middle speaker keeps the other two live gaze layers and their findings", async (): Promise<void> => {
+  const { context, posture }: Awaited<ReturnType<typeof fixture>> = await fixture();
+  const lost: IAutoMovieMotionError = toHumanMotionError({
+    kind: "reach",
+    axis: "target",
+    value: "two",
+    reason: "the second speaker left the frame",
+    fix: "turn toward an available speaker",
+  }, 0.34);
+  const near: IAutoMovieMotionError = { ...lost, severity: "warning", reason: "near the edge" };
+  const read: ReturnType<ReturnType<typeof prepareHumanGazeLayer>["apply"]> =
+    prepareHumanGazeLayer(REQUESTS).apply({
+      ...context,
+      prepareAim(target: IAutoMovieMotionTarget): ReturnType<typeof context.prepareAim> {
+        const aim: ReturnType<typeof context.prepareAim> = context.prepareAim(target);
+        return (time: number): ReturnType<typeof aim> =>
+          target.kind === "person" && target.subject === "two"
+            ? { success: false, value: null, errors: [lost] }
+            : { ...aim(time), warnings: [near] };
+      },
+    });
+  const result: ReturnType<typeof read> = read(posture, 0.34);
+  assert.ok(!result.success);
+  assert.equal(result.errors[0], lost);
+  assert.deepEqual(result.warnings, [near, near]);
+  const retained: ReturnType<typeof read> = prepareHumanGazeLayer(
+    [REQUESTS[0]!, REQUESTS[2]!],
+  ).apply(context)(posture, 0.34);
+  assert.ok(same(result.value, requireMotionValue(retained)));
 });

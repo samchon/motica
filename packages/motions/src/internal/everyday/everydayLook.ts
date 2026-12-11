@@ -29,7 +29,7 @@ export function everydayLook(
   const standing: boolean =
     context.carrier === undefined && context.entry.base.kind === "standing";
   const focus: IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> =
-    AutoMovieMotionHumanFrame.ofResult(context, { target: context.params.target });
+    AutoMovieMotionHumanFrame.of(context, { target: context.params.target });
   if (!focus.success) return focus;
   const target: IAutoMovieMotionFrameTarget = focus.value;
   const oriented: ReturnType<typeof AutoMovieMotionHumanLook.orienting> =

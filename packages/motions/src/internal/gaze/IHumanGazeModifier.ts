@@ -1,5 +1,7 @@
 import type {
   AutoMovieMotionHumanChannel,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
 
@@ -12,5 +14,5 @@ export interface IHumanGazeModifier {
   apply(context: IHumanGazeContext): (
     posture: IAutoMovieMotionHumanPosture,
     t: number,
-  ) => IAutoMovieMotionHumanPosture;
+  ) => IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError>;
 }

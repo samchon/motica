@@ -27,7 +27,7 @@ export function prepareGroupReaction(
   IAutoMovieMotionError,
   IAutoMovieMotionHumanPrepared | null
 > {
-  const { reaction, target } = context.params;
+  const { reaction, target }: IAutoMovieMotionHumanGroup.IReaction = context.params;
   const gesture: Record<IAutoMovieMotionHumanGroup.IReaction["reaction"], IAutoMovieMotionHumanGesture.IParams["kind"]> = {
     cheer: "cheer",
     deject: "slump",
@@ -84,10 +84,11 @@ export function prepareGroupReaction(
   });
   if (!placed.success)
     return withTimingWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [placed], overlay: true }));
+  warnings.push(...(placed.warnings ?? []));
   const watching: IAutoMovieMotionHumanActionContext =
     AutoMovieMotionHumanAuthoring.over(context, [base, placed.value]);
   const focus: IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> =
-    AutoMovieMotionHumanFrame.ofResult(context, { target });
+    AutoMovieMotionHumanFrame.of(context, { target });
   if (focus.success) warnings.push(...(focus.warnings ?? []));
   const look: ReturnType<typeof AutoMovieMotionHumanLook.at> = !focus.success ? focus : AutoMovieMotionHumanLook.at(watching, {
     phases,
@@ -101,7 +102,7 @@ export function prepareGroupReaction(
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
-    parts: [placed, look],
+    parts: [placed.value, look],
     decisive: "reaction",
     overlay: true,
     interrupts: {

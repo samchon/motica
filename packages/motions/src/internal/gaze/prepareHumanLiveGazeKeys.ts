@@ -3,30 +3,33 @@ import {
   AutoMovieEngineVector3,
   type AutoMovieEngineMotionKeyCurve,
 } from "@automovie/engine";
-import type { AutoMovieHumanoidBone, IAutoMovieVector3 } from "@automovie/interface";
+import type { AutoMovieHumanoidBone, IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import type { IHumanFittedKeys } from "../prepared-tracks/IHumanFittedKeys";
 import { placeHumanFittedKeys } from "../prepared-tracks/placeHumanFittedKeys";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
+import type { IHumanGazeFittedTrack } from "./IHumanGazeFittedTrack";
 
 /** Refine the pursuit against the fitted targets on the underlying action. */
-export function prepareHumanLiveGazeKeys<Key extends ITimedGazeKey>(
+export function prepareHumanLiveGazeKeys<Key extends Pick<IHumanGazeFittedTrack, "time">>(
   bones: readonly AutoMovieHumanoidBone[],
   times: readonly number[],
-  fit: (t: number) => Key,
+  fit: (t: number) => IAutoMovieResult<Key, IAutoMovieMotionError, null>,
   value: (bone: AutoMovieHumanoidBone, key: Key) => IAutoMovieVector3,
 ): ReturnType<typeof placeHumanFittedKeys<Key>> {
   if (times.length === 1) {
-    const value: IHumanFittedKeys<Key> = { times: [...times], keys: [fit(times[0]!)] };
-    return { success: true, value };
+    const only: ReturnType<typeof fit> = fit(times[0]!);
+    if (!only.success) return only;
+    const value: IHumanFittedKeys<Key> = { times: [...times], keys: [only.value] };
+    return { ...only, value };
   }
   const bound: number = AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE;
   return placeHumanFittedKeys({
-    type: "direct",
+    type: "checked",
     times,
-    fit,
-    error(keys: readonly Key[]): (t: number) => number {
+    fitResult: fit,
+    error(keys: readonly Key[]): (t: number) => IAutoMovieResult<number, IAutoMovieMotionError, null> {
       const reads: readonly ((t: number) => IAutoMovieVector3)[] = bones.map(
         (bone: AutoMovieHumanoidBone): (t: number) => IAutoMovieVector3 =>
           prepareReadPreparedVector(prepareHumanCurve({
@@ -38,21 +41,18 @@ export function prepareHumanLiveGazeKeys<Key extends ITimedGazeKey>(
             })),
           })),
       );
-      return (t: number): number => {
-        const wanted: Key = fit(t);
+      return (t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+        const sampled: ReturnType<typeof fit> = fit(t);
+        if (!sampled.success) return sampled;
+        const wanted: Key = sampled.value;
         let error: number = 0;
         for (const [i, bone] of bones.entries())
           error = Math.max(error, AutoMovieEngineVector3.distance(
             reads[i]!(t),
             value(bone, wanted),
           ));
-        return error / bound;
+        return { ...sampled, value: error / bound };
       };
     },
   });
-}
-
-/** A fitted gaze key's time in the prepared action. */
-interface ITimedGazeKey {
-  time: number;
 }

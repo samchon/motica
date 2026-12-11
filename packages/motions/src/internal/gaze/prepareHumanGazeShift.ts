@@ -3,7 +3,8 @@ import type {
   IAutoMovieMotionHumanGaze,
   IAutoMovieMotionHumanLook,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -22,11 +23,11 @@ export function prepareHumanGazeShift(
   context: IAutoMovieMotionHumanActionContext,
   props: Pick<IAutoMovieMotionHumanLook.IMeasure, "target" | "recruit">,
   read: IGaze,
-): (t: number, posture?: IAutoMovieMotionHumanPosture) => IShift {
+  target: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target }),
+): (t: number, posture?: IAutoMovieMotionHumanPosture) => IAutoMovieResult<IShift, IAutoMovieMotionError, null> {
   const split: IHumanGazeShares = read.shares;
   const recruit: IAutoMovieMotionHumanGaze.Recruit = props.recruit ?? "auto";
-  const target: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target });
   const directed: ReturnType<typeof prepareHumanGazeDirection> =
     prepareHumanGazeDirection(context.body);
   const splitted: ReturnType<typeof prepareSplitHumanGaze> =
@@ -39,16 +40,18 @@ export function prepareHumanGazeShift(
   return (
     t: number,
     posture: IAutoMovieMotionHumanPosture = context.entry.posture,
-  ): IShift => {
+  ): IAutoMovieResult<IShift, IAutoMovieMotionError, null> => {
+    const frame: ReturnType<typeof target> = target(t);
+    if (!frame.success) return frame;
     const direction: IAutoMovieMotionHumanGaze.IDirectionResult = directed(
       posture,
-      target(t).position,
+      frame.value.position,
     );
     const parts: IAutoMovieMotionHumanGaze.ISplit = splitted(
       direction.yaw,
       direction.pitch,
     );
-    return {
+    const value: IShift = {
       measured: {
         yaw: direction.yaw,
         pitch: direction.pitch,
@@ -62,5 +65,6 @@ export function prepareHumanGazeShift(
       },
       split: parts,
     };
+    return { ...frame, value };
   };
 }

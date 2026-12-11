@@ -107,18 +107,13 @@ export function prepareHumanLookAim<Instant extends string>(
     Math.abs(world.y) > VERTICAL
       ? AutoMovieEngineQuaternion.rotateVector(humanPostureHeading(entry), LEFT)
       : UP;
-  type IFrameAt = (t: number) => IAutoMovieRigidTransform;
-  const target: IAutoMovieResult<IFrameAt, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IFrameAt => AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: props.target, delay: props.delay,
-    }), influence.start);
-  if (!target.success) return withContactWarnings(target, timed, attached);
-  const sampleTarget: IFrameAt = target.value;
-  function readTarget(time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
-    return readHumanValidation(context, (): IAutoMovieRigidTransform => sampleTarget(time), time);
-  }
+  const readTarget: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
+    AutoMovieMotionHumanFrame.prepareAt(context, {
+      target: props.target,
+      delay: props.delay,
+    });
   const frozen: ReturnType<typeof readTarget> | undefined = live ? undefined : readTarget(influence.start);
-  if (frozen?.success === false) return withContactWarnings(frozen, timed, attached, target);
+  if (frozen?.success === false) return withContactWarnings(frozen, timed, attached);
   // The chain solved once per key on the entry posture, refused where the
   // axis cannot come within the tolerance of the target.
   const turning: ReturnType<typeof AutoMovieEngineMotionChain.prepareAim> =
@@ -133,7 +128,7 @@ export function prepareHumanLookAim<Instant extends string>(
     });
   const warnings: IAutoMovieMotionError[] = [
     ...(timed.warnings ?? []), ...(attached?.warnings ?? []),
-    ...(target.warnings ?? []), ...(frozen?.warnings ?? []),
+    ...(frozen?.warnings ?? []),
   ];
   const fitted: IFitted[] = [];
   for (const time of times) {

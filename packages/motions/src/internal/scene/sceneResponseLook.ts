@@ -21,7 +21,7 @@ export function sceneResponseLook(
   >,
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const focus: IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> =
-    AutoMovieMotionHumanFrame.ofResult(context, context.params);
+    AutoMovieMotionHumanFrame.of(context, context.params);
   if (!focus.success) return focus;
   const target: IAutoMovieMotionFrameTarget = focus.value;
   const oriented: ReturnType<typeof AutoMovieMotionHumanLook.orienting> = AutoMovieMotionHumanLook.orienting(
