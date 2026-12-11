@@ -1,11 +1,10 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { expectHumanBase } from "../entry-support/expectHumanBase";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 import { prepareBaseDip } from "../prepared-tracks/prepareBaseDip";
 
 /**
@@ -17,8 +16,9 @@ import { prepareBaseDip } from "../prepared-tracks/prepareBaseDip";
 export function baseDip<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IDip<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  expectHumanBase(context, "standing");
+): ReturnType<typeof prepareBaseDip> {
+  const entry: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "standing");
+  if (!entry.success) return entry;
   return prepareBaseDip(
     context,
     props,

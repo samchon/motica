@@ -1,11 +1,10 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { expectHumanBase } from "../entry-support/expectHumanBase";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 import { prepareBasePump } from "../prepared-tracks/prepareBasePump";
 
 /**
@@ -14,8 +13,9 @@ import { prepareBasePump } from "../prepared-tracks/prepareBasePump";
 export function basePump<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IPump<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  expectHumanBase(context, "seated");
+): ReturnType<typeof prepareBasePump> {
+  const entry: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "seated");
+  if (!entry.success) return entry;
   return prepareBasePump(
     context,
     props,

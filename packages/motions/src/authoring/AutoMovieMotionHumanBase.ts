@@ -579,14 +579,14 @@ export namespace AutoMovieMotionHumanBase {
    * reaches the authored depth at `times.deepest` and returns at `times.end`.
    * The `deepest` and `upright` events use action seconds.
    *
-   * @throws {Error} `base` for a nonstanding or
+   * @returns The dip or findings about a nonstanding or
    *   unplanted entry, `affordance` for moving supports, `parameter` for
    *   invalid instants or depth, or `reach` when the knees cannot take it.
    */
   export function dip<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IDip<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseDip> {
     return baseDip<Instant>(context, props);
   }
 
@@ -641,16 +641,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, route, window and landing.
-   * @returns The base plan.
-   * @throws {Error} `parameter` (axis `end`) for an empty
-   *   or reversed window; `parameter` (axis `route`) for fewer
-   *   than two points: give at least two; `parameter` (axis `land`) for a
-   *   landing whose end lies off standing height: end the route at it.
+   * @returns The flight or findings about its window, route, landing height
+   *   or fitted feet.
    */
   export function fly<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IFly<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseFly> {
     return baseFly<Instant>(context, props);
   }
 
@@ -1809,14 +1806,14 @@ export namespace AutoMovieMotionHumanBase {
    * They reverse on the backward half. Establish any named chain grips before
    * the pump. The seat continues to carry the rider after pumping.
    *
-   * @throws {Error} `base` for a nonseated entry,
+   * @returns The pump or findings about a nonseated entry,
    *   `participant` for a missing swing cycle, `reach` for an absent entry
    *   grip, or `parameter` for an invalid lean or window.
    */
   export function pump<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IPump<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof basePump> {
     return basePump<Instant>(context, props);
   }
 

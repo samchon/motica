@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -13,7 +12,7 @@ import { prepareHumanBaseFly } from "../prepared-tracks/prepareHumanBaseFly";
 export function baseFly<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IFly<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareHumanBaseFly> {
   return prepareHumanBaseFly(
     context,
     props,

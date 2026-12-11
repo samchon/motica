@@ -105,7 +105,6 @@ import { IDENTITY } from "../internal/reference-frames/IDENTITY";
 import { ZERO } from "../internal/reference-frames/ZERO";
 import { humanFrameTurn } from "../internal/reference-frames/humanFrameTurn";
 import { ropeFixture } from "../internal/test/motions/authoring/ropeFixture";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
@@ -118,7 +117,6 @@ import { variationBand } from "../internal/test/motions/variationBand";
 import { AutoMovieMotionHumanBase } from "./AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDefaults } from "./AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanPhases } from "./AutoMovieMotionHumanPhases";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 import { isHumanMissing } from "../internal/human-performance-reading/refuseHumanMissing";
 import type { IAutoMovieResult } from "@automovie/interface";
 
@@ -180,8 +178,14 @@ describe("base", () => {
           parts: [],
         });
         const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
-        const frames = motion.inputs.map(({ target, delay }) =>
-          supplied ?? AutoMovieMotionHumanFrame.prepareSample(owner, { target, ...(delay === undefined ? {} : { delay }) }));
+        const frames: Array<(t: number) => IAutoMovieMotionFrameSample> = motion.inputs.map(
+          (input: typeof motion.inputs[number]): ((t: number) => IAutoMovieMotionFrameSample) => {
+            if (supplied !== undefined) return supplied;
+            const frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =
+              AutoMovieMotionHumanFrame.prepareSample(owner, input);
+            return (t: number): IAutoMovieMotionFrameSample => requireMotionValue(frame(t));
+          },
+        );
         return {
           end: motion.end,
           contacts: motion.contacts,
@@ -206,7 +210,7 @@ describe("base", () => {
       assert.deepEqual(entered.contacts.map((c) => [c.part, c.start, c.end]), context.entry.supports.map((s) => [s.part, 0, 1]), `${name}: the entered base stands on the entry's supports`);
 
       // 2. The standing base.
-      const stood = observe(requireMotionValue(AutoMovieMotionHumanBase.stand(context, { phases })));
+      const stood: ReturnType<typeof observe> = observe(requireMotionValue(AutoMovieMotionHumanBase.stand(context, { phases })));
       assert.ok(nclose(stood.end, phases.end), `${name}: the standing base lasts the phases`);
       assert.ok(nclose(stood.posture(0).yaw, 30), `${name}: the standing base keeps the entry heading`);
       assert.deepEqual(stood.contacts.map((c) => [c.part, c.kind, c.start, c.end]), [
@@ -215,7 +219,7 @@ describe("base", () => {
         ], `${name}: the standing base plants both feet throughout`);
       const offset: IAutoMovieVector3 = { x: 1, y: 0, z: 2 };
       const translated = motionActionContext(body, {}, { yaw: 30, at: offset });
-      const moved = observe(
+      const moved: ReturnType<typeof observe> = observe(
         requireMotionValue(AutoMovieMotionHumanBase.stand(translated, { phases })),
         translated,
       );
@@ -612,10 +616,10 @@ describe("base brace bearing", () => {
       assert.ok(nclose(window.load ?? -1, mass / body.massModel.mass, 1e-12));
     }
 
-    const inputs = motion.inputs.map(({ target, delay }) => ({
-      sample: AutoMovieMotionHumanFrame.prepareSample(context, { target }),
-      delay: delay ?? 0,
-    }));
+    const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = motion.inputs.map(
+      (input: typeof motion.inputs[number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
+        AutoMovieMotionHumanFrame.prepareSample(context, input),
+    );
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const support = AutoMovieMotionHumanBalance.prepareSupport(context);
     const centre = AutoMovieMotionHumanBalance.prepareCentre(context);
@@ -641,7 +645,7 @@ describe("base brace bearing", () => {
     for (const t of [set, (set + motion.end) / 2, motion.end - 1e-6]) {
       const posture: IAutoMovieMotionHumanPosture = read(
         t,
-        inputs.map(({ sample, delay }) => sample(t - delay)),
+        inputs.map((sample: typeof inputs[number]): IAutoMovieMotionFrameSample => requireMotionValue(sample(t))),
         undefined,
         context.entry.posture,
       );
@@ -2416,11 +2420,11 @@ describe("base dip", () => {
       ],
     });
     const times = { start: "down", deepest: "up", end: "rest" } as const;
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.dip(context, { phases, times, depth: 0.1 }),
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const feet = body.poseResolution.prepareBones(["leftFoot", "rightFoot"]);
@@ -2446,15 +2450,15 @@ describe("base dip", () => {
     }
     assert.equal(motion.events.find(({ name }) => name === "deepest")?.time, 0.5);
     assert.equal(motion.events.find(({ name }) => name === "upright")?.time, 1);
-    const refused = captureRefusal(isHumanMotionAbort, () =>
+    const refused: ReturnType<typeof AutoMovieMotionHumanBase.dip> =
       AutoMovieMotionHumanBase.dip(context, {
         phases,
         times,
         depth: 2 * body.measure.hipHeight,
-      }),
-    );
-    assert.equal(refused?.kind, "reach");
-    assert.equal(refused?.axis, "depth");
+      });
+    assert.equal(refused.value, null);
+    assert.deepEqual(motionFindingPair(refused), ["reach", "depth"]);
+    assert.equal(readMotionFinding(refused).location?.filmTime, context.offset + 0.5);
   });
 });
 
@@ -2774,11 +2778,11 @@ describe("base fly", () => {
       context: IAutoMovieMotionHumanActionContext,
       props: IAutoMovieMotionHumanBase.IFly<Instant>,
     ): IAutoMovieMotionHumanPrepared {
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: props.phases,
         base: AutoMovieMotionHumanBase.fly(context, props),
         parts: [],
-      });
+      }));
     }
     function prepareRead(
       prepared: IAutoMovieMotionHumanPrepared,
@@ -2807,11 +2811,10 @@ describe("base fly", () => {
     function refusal<Instant extends string>(
       props: IAutoMovieMotionHumanBase.IFly<Instant>,
     ): readonly (string | undefined)[] {
-      const caught: HumanMotionAbort | null = captureRefusal(
-        isHumanMotionAbort,
-        () => AutoMovieMotionHumanBase.fly(airborne, props),
-      );
-      return [caught?.kind, caught?.axis];
+      const result: ReturnType<typeof AutoMovieMotionHumanBase.fly> =
+        AutoMovieMotionHumanBase.fly(airborne, props);
+      assert.equal(result.value, null);
+      return motionFindingPair(result);
     }
   });
 });
@@ -5082,7 +5085,7 @@ describe("base nestle", () => {
       );
       const posture = read(
         t,
-        live.map((frame) => frame(t)),
+        live.map((frame: typeof live[number]): IAutoMovieMotionFrameSample => requireMotionValue(frame(t))),
         undefined,
         entry,
       );
@@ -6576,7 +6579,7 @@ describe("base seated carrier", () => {
         return carrier;
       },
     };
-    const swing = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const swing: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.pump(context, {
         phases,
@@ -6586,7 +6589,7 @@ describe("base seated carrier", () => {
         lean: 20,
       }),
       parts: [],
-    });
+    }));
     assert.deepEqual(
       swing.events
         .filter(({ name }): boolean => name.startsWith("turn"))
@@ -6595,11 +6598,11 @@ describe("base seated carrier", () => {
     );
     const pump = AutoMovieMotionHumanEvaluator.prepareRead(body, swing);
     assert.equal(swing.inputs.length, 1);
-    const readSeat = AutoMovieMotionHumanFrame.prepareSample(
+    const readSeat: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> = AutoMovieMotionHumanFrame.prepareSample(
       context,
       swing.inputs[0]!,
     );
-    assert.ok(vclose(readSeat(0).transform.position, frontEdge, 1e-9));
+    assert.ok(vclose(requireMotionValue(readSeat(0)).transform.position, frontEdge, 1e-9));
     // A quarter second away from each turn is outside the knee transition.
     for (const [time, flexion] of [
       [0.5, 15],
@@ -6607,7 +6610,7 @@ describe("base seated carrier", () => {
       [2, 15],
     ] as const) {
       const film = offset + time;
-      const posture = pump(time, [readSeat(time)], undefined, entry);
+      const posture: IAutoMovieMotionHumanPosture = pump(time, [requireMotionValue(readSeat(time))], undefined, entry);
       assert.ok(
         nclose(posture.root.z - entry.root.z, shift(film) - openingShift, 1e-9),
         `the pump follows the seat at film second ${film}`,
@@ -6623,16 +6626,15 @@ describe("base seated carrier", () => {
         );
       }
     }
-    const refused = captureRefusal(isHumanMotionAbort, () =>
+    const refused: ReturnType<typeof AutoMovieMotionHumanBase.pump> =
       AutoMovieMotionHumanBase.pump(grounded, {
         phases,
         seat,
         start: "start",
         end: "end",
-      }),
-    );
-    assert.equal(refused?.kind, "participant");
-    assert.equal(refused?.axis, "seat");
+      });
+    assert.equal(refused.value, null);
+    assert.deepEqual(motionFindingPair(refused), ["participant", "seat"]);
 
     function seatPoint(shown: IAutoMovieResolvedBones): IAutoMovieVector3 {
       return projectSeat(shown[AutoMovieEngineBoneIndex[sites.seat.bone]]!);

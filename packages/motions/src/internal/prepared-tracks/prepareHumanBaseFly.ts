@@ -5,6 +5,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
@@ -43,8 +45,8 @@ import type { IHumanLimbKey } from "./IHumanLimbKey";
 import { prepareRoute } from "./prepare-human-base-fly/prepareRoute";
 import { prepareHumanCurve } from "./prepareHumanCurve";
 import { prepareHumanJointTrack } from "./prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "./prepareHumanLimbTrack";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { prepareHumanLimbTrackResult } from "./prepareHumanLimbTrackResult";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * The legacy wire flight's distance clock and foot rocker, prepared as a root
@@ -55,28 +57,28 @@ export function prepareHumanBaseFly<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IFly<Instant>,
   entered: IAutoMovieMotionHumanPreparedPart,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { body, entry } = context;
   const { phases, route, land } = props;
   const start: number = phases.time(props.start);
   const end: number = phases.time(props.end);
   const duration: number = end - start;
   if (start < 0 || end <= start || phases.end < end)
-    throw createHumanMotionAbort({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "end",
       value: end,
       reason: "the flight must have a positive window within the action",
       fix: "put the flight's start before its end within the phases",
-    });
+    }]);
   if (route.length < 2)
-    throw createHumanMotionAbort({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "route",
       value: route.length,
       reason: "the route needs at least two points",
       fix: "give the root's start and end points",
-    });
+    }]);
   const first: IAutoMovieVector3 = route[0]!;
   const last: IAutoMovieVector3 = route.at(-1)!;
   const grounded: boolean = entry.feet.left.planted && entry.feet.right.planted;
@@ -101,13 +103,13 @@ export function prepareHumanBaseFly<Instant extends string>(
     ? prepareStandPosture(body)({ x: last.x, y: 0, z: last.z }, yaw + turn)
     : undefined;
   if (stance !== undefined && Math.abs(last.y - stance.root.y) > STAND_DROP)
-    throw createHumanMotionAbort({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "land",
       value: last.y,
       reason: "the route ends away from standing height",
       fix: "end the route at standing height or omit land",
-    });
+    }], arrival, last);
   const initial: IAutoMovieQuaternion =
     entry.pose.root?.rotation ?? humanPostureHeading(entry.posture);
   const heading: IAutoMovieQuaternion = humanFrameTurn(yaw + turn);
@@ -144,6 +146,7 @@ export function prepareHumanBaseFly<Instant extends string>(
           end: start / phases.end,
         }));
   const split: number = (release + arrival) / 2;
+  const warnings: IAutoMovieMotionError[] = [];
   if (grounded || stance !== undefined) {
     const feet = body.poseResolution.prepareBones([
       "leftFoot",
@@ -182,8 +185,8 @@ export function prepareHumanBaseFly<Instant extends string>(
       start: number,
       end: number,
       keys: readonly IHumanLimbKey[],
-    ): IAutoMovieMotionHumanPreparedTrack {
-      return prepareHumanLimbTrack({
+    ): ReturnType<typeof prepareHumanLimbTrackResult> {
+      const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
         body,
         limb: `${side}Leg`,
         command: "AutoMovieMotionHumanBase.fly",
@@ -192,6 +195,8 @@ export function prepareHumanBaseFly<Instant extends string>(
         end,
         keys,
       });
+      warnings.push(...(fitted.warnings ?? []));
+      return fitted;
     }
     if (grounded) {
       const lift = prepareReactionHeldFeet(
@@ -220,7 +225,7 @@ export function prepareHumanBaseFly<Instant extends string>(
       }));
       for (const side of SIDES) {
         const toes = `${side}Toes` as const;
-        tracks.push(leg(side, start, clear, [
+        const lifted: ReturnType<typeof leg> = leg(side, start, clear, [
           ...keys.map(({ time, posture, pose }, index): IHumanLimbKey => {
             const goal = posture.limbs[`${side}Leg`]!;
             return {
@@ -231,7 +236,9 @@ export function prepareHumanBaseFly<Instant extends string>(
             };
           }),
           airborne[side],
-        ]));
+        ]);
+        if (!lifted.success) return { ...lifted, warnings };
+        tracks.push(lifted.value);
         const enteredToes = entry.pose.joints.find(({ bone }) => bone === toes);
         if (keys.some(({ posture }) => (posture.joints[toes]?.[0] ?? 0) !== (enteredToes?.flexion ?? 0)))
           tracks.push(prepareHumanJointTrack({
@@ -282,8 +289,7 @@ export function prepareHumanBaseFly<Instant extends string>(
       const pose: IAutoMoviePose = at(arrival);
       for (const side of SIDES) {
         const legGoal: IAutoMovieHumanLimbGoal = stance.limbs[`${side}Leg`]!;
-        tracks.push(
-          leg(side, approach, phases.end, [
+        const landed: ReturnType<typeof leg> = leg(side, approach, phases.end, [
             airborne[side],
             {
               type: "stop",
@@ -296,8 +302,9 @@ export function prepareHumanBaseFly<Instant extends string>(
                 rotation: legGoal.rotation!,
               },
             },
-          ]),
-        );
+        ]);
+        if (!landed.success) return { ...landed, warnings };
+        tracks.push(landed.value);
         contacts.push({
           part: `${side}Foot`,
           kind: "plant",
@@ -308,7 +315,7 @@ export function prepareHumanBaseFly<Instant extends string>(
       }
     }
   }
-  return prepareHumanPart({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     ...entered,
     tracks,
     contacts,
@@ -320,4 +327,5 @@ export function prepareHumanBaseFly<Instant extends string>(
       { name: "arrive", time: end },
     ],
   });
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }

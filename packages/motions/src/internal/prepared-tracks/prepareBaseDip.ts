@@ -5,6 +5,9 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanEntryState,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
@@ -15,17 +18,18 @@ import type {
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
-import { admitBasePhaseSupport } from "../phase-clock/admitBasePhaseSupport";
+import { prepareBasePhaseSupport } from "../phase-clock/prepareBasePhaseSupport";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   prepareLiveHumanLegGoal as prepareHumanLegGoal,
 } from "../pool-transitions/prepareLiveHumanLegGoal";
 import { prepareHipJoints } from "../rider-placement/equestrian/prepareHipJoints";
 import { band as sitPlaceBand } from "../vehicle-transfers/sit-place/band";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
-import { prepareHumanLimbTrack } from "./prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "./prepareHumanLimbTrackResult";
 import { prepareHumanRootTrack } from "./prepareHumanRootTrack";
-import { createHumanMotionAbort, isHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
-import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
 
 /**
  * Prepare the planted part of the curtsy in everyday/internal/curtsy.ts.
@@ -37,27 +41,28 @@ export function prepareBaseDip<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IDip<Instant>,
   entered: IAutoMovieMotionHumanPreparedPart,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { phases, times }: IAutoMovieMotionHumanBase.IDip<Instant> = props;
   const start: number = phases.time(times.start);
   const deepest: number = phases.time(times.deepest);
   const end: number = phases.time(times.end);
   if (start < 0 || deepest <= start || end <= deepest || phases.end < end)
-    throw createHumanMotionAbort({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "times",
       value: { start, deepest, end },
       reason: "the descent and return each need positive time",
       fix: "order the three instants within the phases",
-    });
-  const depth: number = HumanMotionBound.above(
-    "depth",
-    props.depth,
-    0,
-    "m",
-  );
-  const supports: ReturnType<typeof admitBasePhaseSupport> =
-    admitBasePhaseSupport(context, phases.end);
+    }]);
+  const range: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("depth", props.depth, {
+    kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "m",
+  });
+  if (!range.success) return humanValidationFailure(context, range.errors);
+  const depth: number = range.value;
+  const supports: ReturnType<typeof prepareBasePhaseSupport> =
+    prepareBasePhaseSupport(context, phases.end);
+  if (!supports.success) return supports;
+  const plants: typeof supports.value = supports.value;
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
   const opening: IAutoMovieVector3 = entry.pose.root?.translation ?? entry.posture.root;
   const rotation: IAutoMovieQuaternion =
@@ -65,9 +70,16 @@ export function prepareBaseDip<Instant extends string>(
   const hips: ReturnType<ReturnType<typeof prepareHipJoints>> =
     prepareHipJoints(body)(opening, rotation, entry.posture.joints.hips);
   const maximum: number = Math.min(limit("left"), limit("right"));
-  if (depth > maximum + AutoMovieEngineFilmTolerance.REFINEMENT)
-    throw depthRefusal("the pelvis would descend beyond the planted knees' flexion range");
   const lowered: IAutoMovieVector3 = { ...opening, y: opening.y - depth };
+  if (depth > maximum + AutoMovieEngineFilmTolerance.REFINEMENT)
+    return withContactWarnings(humanValidationFailure(context, [{
+      kind: "reach",
+      axis: "depth",
+      value: depth,
+      feasible: { kind: "range", minimum: 0, maximum, unit: "m" },
+      reason: "the pelvis would descend beyond the planted knees' flexion range",
+      fix: "dip less or narrow the stance",
+    }], deepest, lowered), supports);
   const keys = [
     { time: start, root: opening },
     { time: deepest, root: lowered },
@@ -80,7 +92,11 @@ export function prepareBaseDip<Instant extends string>(
     }),
   );
   const window = { start, end };
-  return prepareHumanPart({
+  const left: ReturnType<typeof leg> = leg("left");
+  if (!left.success) return withContactWarnings(left, supports);
+  const right: ReturnType<typeof leg> = leg("right");
+  if (!right.success) return withContactWarnings(right, supports, left);
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     ...entered,
     tracks: [
       ...entered.tracks,
@@ -93,8 +109,8 @@ export function prepareBaseDip<Instant extends string>(
         })),
         rotation: [{ type: "stop", time: start, value: rotation }],
       }),
-      leg("left"),
-      leg("right"),
+      left.value,
+      right.value,
     ],
     contacts: [
       ...entered.contacts.filter(({ part }): boolean => part !== "leftFoot" && part !== "rightFoot"),
@@ -106,6 +122,8 @@ export function prepareBaseDip<Instant extends string>(
       { name: "upright", time: end },
     ],
   });
+
+  return withContactWarnings({ success: true, value }, supports, left, right);
 
   function limit(side: AutoMovieHumanSide): number {
     const offset: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
@@ -120,14 +138,13 @@ export function prepareBaseDip<Instant extends string>(
     );
   }
 
-  function leg(side: AutoMovieHumanSide): ReturnType<typeof prepareHumanLimbTrack> {
-    const foot = entry.feet[side];
+  function leg(side: AutoMovieHumanSide): ReturnType<typeof prepareHumanLimbTrackResult> {
+    const foot: IAutoMovieMotionHumanEntryState.IFoot = entry.feet[side];
     const goal: ReturnType<typeof prepareHumanLegGoal> = prepareHumanLegGoal(
       body,
       side,
     );
-    try {
-      return prepareHumanLimbTrack({
+    return prepareHumanLimbTrackResult({
         ...window,
         body,
         limb: `${side}Leg`,
@@ -146,10 +163,6 @@ export function prepareBaseDip<Instant extends string>(
           }),
         ),
       });
-    } catch (error) {
-      if (!(isHumanMotionAbort(error)) || error.kind !== "reach") throw error;
-      throw depthRefusal(error.reason);
-    }
   }
 
   function plant(side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedPart["contacts"][number] {
@@ -163,18 +176,7 @@ export function prepareBaseDip<Instant extends string>(
       kind: "plant",
       start: 0,
       end: 1,
-      support: supports[side],
+      support: plants[side],
     };
-  }
-
-  function depthRefusal(reason: string): HumanMotionAbort {
-    return createHumanMotionAbort({
-      kind: "reach",
-      axis: "depth",
-      value: depth,
-      feasible: { kind: "range", minimum: 0, maximum, unit: "m" },
-      reason,
-      fix: "dip less or narrow the stance",
-    });
   }
 }
