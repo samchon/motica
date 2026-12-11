@@ -112,36 +112,43 @@ export function planCatchObject(
   // A staged overlay may meet the ball from a carrier such as an immersed
   // body. Read its shoulders and elbow geometry at the interception.
   const staged: ICatchObjectInterception["staged"] = timing.staged;
-  const observed: Map<number, IAutoMovieMotionHumanPosture> = new Map();
   const warnings: IAutoMovieMotionError[] = [...(approached.warnings ?? [])];
-  function admit(times: readonly number[]): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
-    if (staged === undefined) return { success: true, value: undefined };
+  function admit(times: ReadonlySet<number>): IAutoMovieResult<
+    ReadonlyMap<number, IAutoMovieMotionHumanPosture>, IAutoMovieMotionError, null
+  > {
+    const observed: Map<number, IAutoMovieMotionHumanPosture> = new Map();
+    if (staged === undefined) return { success: true, value: observed };
+    const notices: IAutoMovieMotionError[] = [];
     const errors: IAutoMovieMotionError[] = [];
     for (const t of times) {
-      if (observed.has(t)) continue;
       const sample: ReturnType<typeof staged.observe> = staged.observe(t);
-      warnings.push(...(sample.warnings ?? []));
+      notices.push(...(sample.warnings ?? []));
       if (sample.success) observed.set(t, sample.value);
       else errors.push(...sample.errors);
     }
     return errors.length === 0
-      ? { success: true, value: undefined }
-      : { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
+      ? { success: true, value: observed, ...(notices.length ? { warnings: notices } : {}) }
+      : { success: false, value: null, errors, ...(notices.length ? { warnings: notices } : {}) };
   }
-  const entryRead: ReturnType<typeof admit> = admit([
-    contact, contact + HUMAN_SEGMENT_CLOCK_STEP, Math.max(0, contact - HUMAN_SEGMENT_CLOCK_STEP),
-  ]);
-  if (!entryRead.success) return entryRead;
-  const prepared: ((t: number) => IAutoMovieMotionHumanPosture) | undefined = staged === undefined
-    ? undefined
-    : (t: number): IAutoMovieMotionHumanPosture => observed.get(t) ?? staged.posture(t);
+  const lead: number = Math.min(HUMAN_SEGMENT_CLOCK_STEP, contact / 2);
+  const entryTimes: ReadonlySet<number> = new Set(spherical
+    ? [contact, contact - lead]
+    : [contact, contact + HUMAN_SEGMENT_CLOCK_STEP, Math.max(0, contact - HUMAN_SEGMENT_CLOCK_STEP)]);
+  const entryRead: ReturnType<typeof admit> = admit(entryTimes);
+  if (!entryRead.success) return withContactWarnings(entryRead, { warnings });
+  warnings.push(...(entryRead.warnings ?? []));
+  const prepared: ((t: number) => IAutoMovieMotionHumanPosture) | undefined = staged?.posture;
   const moving = prepared === undefined
     ? interception === undefined ? undefined : context.carrier
     : { posture: prepared };
+  // The staged keys were checked at preparation. Playback remains a direct
+  // read of the underlying motion at arbitrary film seconds.
+  const landmark: ((t: number) => IAutoMovieMotionHumanPosture) | undefined =
+    staged === undefined ? moving?.posture : (t: number): IAutoMovieMotionHumanPosture => entryRead.value.get(t)!;
   const standing: IAutoMovieMotionHumanPosture =
     interception === undefined
       ? neutral
-      : (moving?.posture(contact) ??
+      : (landmark?.(contact) ??
         (spherical ? context.entry.posture : neutral));
   const meet: IAutoMovieVector3 = timing.before(contact);
   const along: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
@@ -161,12 +168,11 @@ export function planCatchObject(
   // contact coincides with the last instant of the carrier.
   const receptionSpeed: IAutoMovieVector3 = ((): IAutoMovieVector3 => {
     if (!spherical || moving === undefined) return timing.speed;
-    const lead: number = Math.min(HUMAN_SEGMENT_CLOCK_STEP, contact / 2);
     const before: number = contact - lead;
     return AutoMovieEngineVector3.subtract(
       timing.speed,
       AutoMovieEngineVector3.scale(
-        AutoMovieEngineVector3.subtract(meet, carried(meet, before)),
+        AutoMovieEngineVector3.subtract(meet, carried(meet, before, landmark?.(before))),
         1 / lead,
       ),
     );
@@ -181,11 +187,10 @@ export function planCatchObject(
       return AutoMovieEngineVector3.length(receptionSpeed) > 1e-9
         ? AutoMovieEngineVector3.normalize(receptionSpeed)
         : along;
-    const carrier = moving;
-    if (carrier === undefined) return along;
+    if (landmark === undefined) return along;
     const step: number = HUMAN_SEGMENT_CLOCK_STEP;
-    const ahead: IAutoMovieVector3 = carrier.posture(contact + step).root;
-    const behind: IAutoMovieVector3 = carrier.posture(
+    const ahead: IAutoMovieVector3 = landmark(contact + step).root;
+    const behind: IAutoMovieVector3 = landmark(
       Math.max(0, contact - step),
     ).root;
     const body: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
@@ -244,8 +249,11 @@ export function planCatchObject(
   const reach: number = clock.time("reach");
   const secured: number = clock.time("secured");
   const duration: number = clock.end;
-  const heldRead: ReturnType<typeof admit> = admit([reach, clock.time("prepare"), secured, clock.time("held")]);
-  if (!heldRead.success) return heldRead;
+  const heldTimes: Set<number> = new Set([reach, clock.time("prepare"), secured, clock.time("held")]);
+  for (const t of entryTimes) heldTimes.delete(t);
+  const heldRead: ReturnType<typeof admit> = admit(heldTimes);
+  if (!heldRead.success) return withContactWarnings(heldRead, { warnings });
+  warnings.push(...(heldRead.warnings ?? []));
 
   // The object: on its path before contact, given with after it, then
   // carried to before the sternum. The give comes to rest on the body, which
@@ -290,7 +298,9 @@ export function planCatchObject(
   const pocket: IAutoMovieVector3 | undefined = pocketRead?.value;
   const resolveBefore = prepareResolveHumanPosture(body);
   const reachingFrom: IAutoMovieMotionHumanPosture | undefined =
-    (spherical || prepared !== undefined) && reach > 0 ? moving?.posture(reach) : undefined;
+    reach <= 0 ? undefined : prepared === undefined
+      ? spherical ? moving?.posture(reach) : undefined
+      : (entryTimes.has(reach) ? entryRead.value : heldRead.value).get(reach)!;
   const reachPose: IAutoMovieMotionHumanEntryState["pose"] =
     reachingFrom === undefined
       ? context.entry.pose
@@ -955,7 +965,7 @@ export function planCatchObject(
     side: AutoMovieHumanSide,
   ): IAutoMovieMotionHumanEntryState["pose"] {
     const carried: IAutoMovieMotionHumanPosture | undefined =
-      reach <= 0 ? undefined : (prepared ?? context.carrier?.posture)?.(reach);
+      reach <= 0 ? undefined : (reachingFrom ?? context.carrier?.posture(reach));
     if (carried === undefined) return context.entry.pose;
     const { leftArm, rightArm, ...legs } = carried.limbs;
     const other: IAutoMovieMotionHumanPosture["limbs"] =

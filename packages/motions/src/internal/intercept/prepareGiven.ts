@@ -45,10 +45,7 @@ export function prepareGiven(
   )(context.entry.posture);
   const natural: (wrist: IAutoMovieVector3) => IAutoMovieVector3 | null =
     prepareHumanNaturalBend(context, hand.side);
-  const samples: Map<number, IGiveSample> = new Map();
   function sample(t: number): IAutoMovieResult<IGiveSample, IAutoMovieMotionError, null> {
-    const cached: IGiveSample | undefined = samples.get(t);
-    if (cached !== undefined) return { success: true, value: cached };
     const goal: ReturnType<typeof hand.beneath.goal> = hand.beneath.goal(t);
     if (!goal.success) return goal;
     const held: IHumanLimbBeneathGoal = goal.value;
@@ -65,18 +62,19 @@ export function prepareGiven(
             ),
       ),
     };
-    samples.set(t, value);
     return { ...goal, value };
   }
+  const opening: IGiveSample[] = [];
   const warnings: IAutoMovieMotionError[] = [];
   for (const time of times) {
     const fitted: ReturnType<typeof sample> = sample(time);
     warnings.push(...(fitted.warnings ?? []));
     if (!fitted.success) return { ...fitted, ...(warnings.length ? { warnings } : {}) };
+    opening.push(fitted.value);
   }
   const value: IGiven = {
     keys: times.map((t: number, index: number): IHumanLimbKey => {
-      const { held, point, shift }: IGiveSample = samples.get(t)!;
+      const { held, point, shift }: IGiveSample = opening[index]!;
       const frame: IAutoMovieRigidTransform | undefined = held.frame;
       // A catch declares no pole of its own at a singular natural bend.
       const bend: IAutoMovieVector3 =
@@ -107,6 +105,7 @@ export function prepareGiven(
       const placement: ReturnType<typeof placeHumanFittedKeys<IGiveSample>> = placeHumanFittedKeys<IGiveSample>({
         type: "checked",
         times: landmarks,
+        opening,
         fitResult: sample,
         error: (keys: readonly IGiveSample[], seconds: readonly number[]): HumanFittedKeyProbe => {
           curve = prepareHumanCurve({

@@ -23,8 +23,9 @@ import type { IHumanFittedKeys } from "./IHumanFittedKeys";
 export function placeHumanFittedKeys<K>(
   props: IHumanFittedKeyPlacement<K>,
 ): IAutoMovieResult<IHumanFittedKeys<K>, IAutoMovieMotionError, IHumanFittedKeys<K> | null> {
-  let times: number[] = [];
-  let keys: K[] = [];
+  const initial: readonly K[] = props.type === "checked" ? props.opening ?? [] : [];
+  let times: number[] = props.times.slice(0, initial.length);
+  let keys: K[] = [...initial];
   const warnings: IAutoMovieMotionError[] = [];
   function fit(time: number): IAutoMovieResult<K, IAutoMovieMotionError, K | null> {
     return props.type === "checked"

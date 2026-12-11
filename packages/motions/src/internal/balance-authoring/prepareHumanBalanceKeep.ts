@@ -91,15 +91,21 @@ export function prepareHumanBalanceKeep<Instant extends string>(
   const stance: ReturnType<typeof prepareReadHumanStanceObservation> = prepareReadHumanStanceObservation(context);
   const admitted: Map<number, IAutoMovieMotionHumanPosture> = new Map();
   const admitKept: ReturnType<typeof prepareAdmitHumanBalanceKeep> = prepareAdmitHumanBalanceKeep(context, window);
-  for (const t of [window.start, (window.start + window.end) / 2, window.end]) {
-    if (admitted.has(t)) continue;
+  const checks: ReadonlySet<number> = new Set([
+    window.start, (window.start + window.end) / 2, window.end,
+  ]);
+  const times: readonly IInfluenceKeyTime[] = influenceKeyTimes(influence, true);
+  const seconds: Set<number> = new Set(checks);
+  for (const key of times) seconds.add(key.time);
+  for (const t of seconds) {
     const observed: ReturnType<typeof stance> = stance(t);
     if (!observed.success) return withContactWarnings(observed, { warnings });
     warnings.push(...(observed.warnings ?? []));
+    admitted.set(t, observed.value);
+    if (!checks.has(t)) continue;
     const kept: ReturnType<typeof admitKept> = admitKept(t, observed.value);
     if (!kept.success) return withContactWarnings(kept, { warnings });
     warnings.push(...(kept.warnings ?? []));
-    admitted.set(t, observed.value);
   }
   const weigh: (t: number) => number =
     prepareInfluenceKeyWeight(influence);
@@ -114,15 +120,8 @@ export function prepareHumanBalanceKeep<Instant extends string>(
         : phase.start <= t && t < phase.end ? weight : 0;
     });
   const keys: IHumanChangeKey[] = [];
-  const times: readonly IInfluenceKeyTime[] = influenceKeyTimes(influence, true);
   for (const key of times) {
-    const cached: IAutoMovieMotionHumanPosture | undefined = admitted.get(key.time);
-    const observed: ReturnType<typeof stance> = cached === undefined
-      ? stance(key.time)
-      : { success: true, value: cached };
-    if (!observed.success) return withContactWarnings(observed, { warnings });
-    warnings.push(...(observed.warnings ?? []));
-    const beneath: IAutoMovieMotionHumanPosture = observed.value;
+    const beneath: IAutoMovieMotionHumanPosture = admitted.get(key.time)!;
     const read: ReturnType<typeof readHumanValidation<IHumanChangeKey>> =
       readHumanValidation(context, (): IHumanChangeKey => {
         context.work?.({
