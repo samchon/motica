@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieError,
   IAutoMovieIntegrateAirborneRotation,
   IAutoMovieMotionInterval,
   IAutoMovieQuaternion,
@@ -178,6 +179,13 @@ export namespace AutoMovieEngineMotionAirborneTakeoff {
      * split rescans every panel.
      */
     components?: (error: readonly number[]) => readonly number[];
+  }
+
+  /** A vector integrand whose observations can be refused. */
+  export interface ICheckedQuadratureProps<ErrorT extends IAutoMovieError>
+    extends Omit<IQuadratureProps, "read"> {
+    /** The measured vector, or the findings at this second without a sample. */
+    read(t: number): IAutoMovieResult<readonly number[], ErrorT, null>;
   }
 
   /** The error measure of one whole integral. */
