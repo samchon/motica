@@ -73,3 +73,38 @@ test("the last live stroke key refuses a lost slider after an unchanged frame wa
     (error: IAutoMovieMotionError): number | undefined => error.location?.filmTime,
   ), [2.5, 2.75]);
 });
+
+test("a path key keeps the same checked wrist goal that certified the curve", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(
+    await humanFixtureBody("m-average"), {},
+  );
+  const goal: ReturnType<typeof goalAtEntry> = goalAtEntry(context, "rightArm", "right");
+  const warning: IAutoMovieMotionError = toHumanMotionError({
+    kind: "reach", axis: "path", value: 0.5,
+    reason: "the wrist approaches the edge", fix: "allow a wider margin",
+  }, 0.5, undefined, "warning");
+  function observe(
+    _posture: typeof context.entry.posture,
+    time: number,
+  ): ReturnType<NonNullable<Parameters<typeof keyedLimb>[1]["trajectory"]["read"]["observe"]>> {
+    return { success: true, value: goal, ...(time === 0.5 ? { warnings: [warning] } : {}) };
+  }
+  const result: ReturnType<typeof keyedLimb> = keyedLimb(context, {
+    limb: "rightArm",
+    side: "right",
+    end: 1,
+    command: "AutoMovieMotionHumanReach.arm",
+    trajectory: {
+      start: 0, ready: 0.25, relax: 0.75, end: 1,
+      followsPath: true,
+      keys: [
+        { time: 0.25, type: "stop" },
+        { time: 0.5, type: "pass" },
+        { time: 0.75, type: "stop" },
+      ],
+      read: Object.assign((): typeof goal => goal, { observe }),
+    },
+  });
+  assert.equal(result.success, true);
+  assert.deepEqual(result.warnings, [warning]);
+});
