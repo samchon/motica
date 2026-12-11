@@ -25,6 +25,10 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeadingAngles } from "../body-kinematics/humanPostureHeadingAngles";
 import { walkCarriage } from "../locomotion/walkCarriage";
 import { orderHumanTracks } from "../part-composition/orderHumanTracks";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanKeyReader } from "../prepared-tracks/prepareHumanKeyReader";
+import { WALK_FOOT_LEAVING_PITCH as LEAVING } from "../walk-foot-contacts/WALK_FOOT_LEAVING_PITCH";
+import { WALK_FOOT_RISING_PITCH as RISING } from "../walk-foot-contacts/WALK_FOOT_RISING_PITCH";
 import { preparePlacePreparedBone } from "../prepared-track-sampling/preparePlacePreparedBone";
 import { prepareReadPreparedRotation } from "../prepared-track-sampling/prepareReadPreparedRotation";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
@@ -67,6 +71,22 @@ export function prepareHumanWalk(
   duration: number,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const end: number = duration;
+  // Each positive push interval uses the same normalized toe roll, on either foot.
+  const middle: number = 0.5;
+  const rate: number = (LEAVING - RISING) / (1 - middle);
+  const pitch: ReturnType<typeof prepareHumanKeyReader> | undefined =
+    plan.steps.some((step: IHumanWalkStep): boolean => step.lifts > 0)
+      ? prepareHumanKeyReader({
+          type: "scalar",
+          keys: [
+            { type: "stop", time: 0, value: 0 },
+            { type: "pass", time: middle, value: RISING },
+            { type: "velocity", time: 1, value: LEAVING, velocity: rate },
+          ],
+        }, context)
+      : undefined;
+  if (pitch?.success === false) return pitch;
+  const roll: ((t: number) => readonly number[]) | undefined = pitch?.value;
   const left: readonly IHumanWalkFootKey[] = prepareKeyHumanWalkFoot(
     context.body,
     "left",
@@ -129,7 +149,7 @@ export function prepareHumanWalk(
     side: AutoMovieHumanSide,
     hip: (t: number) => IAutoMovieVector3,
   ): IHumanWalkFootTracks {
-    return prepareHumanWalkFootTracks(body, side)(
+    return prepareHumanWalkFootTracks(body, side, roll, rate)(
       plan,
       (time: number): IAutoMovieVector3 => hip(start + time),
       swingPelvis,
@@ -241,7 +261,7 @@ export function prepareHumanWalk(
     clearance,
     start,
   );
-  if (!carried.success) return carried;
+  if (!carried.success) return withContactWarnings(carried, pitch);
   const first: IHumanWalkStep = plan.steps[0]!;
   const last: IHumanWalkStep = plan.steps.at(-1)!;
   for (const side of ["left", "right"] as const) {
@@ -271,7 +291,7 @@ export function prepareHumanWalk(
         driven: false,
       });
   }
-  return { ...carried, value: prepareHumanPart({
+  return withContactWarnings({ ...carried, value: prepareHumanPart({
     tracks,
     events,
     defaults: clearance.use.overridden ? [clearance.use] : [],
@@ -280,5 +300,5 @@ export function prepareHumanWalk(
       ...plants(context, plan, "right", rightFoot.bearing, start, duration),
     ],
     ends: { kind: "standing" },
-  }) };
+  }) }, pitch);
 }

@@ -18,13 +18,11 @@ import { WALK_REACH_FADE } from "../locomotion/WALK_REACH_FADE";
 import { prepareWalkLegAnkleRange } from "../locomotion/prepareWalkLegAnkleRange";
 import { prepareWalkReachSwingPrepareFlexion } from "../locomotion/prepareWalkReachSwingPrepareFlexion";
 import { walkReachPrepareSwing } from "../locomotion/walkReachPrepareSwing";
-import { prepareHumanKeyReader } from "../prepared-tracks/prepareHumanKeyReader";
 import { LEFT } from "../reference-frames/LEFT";
 import { ZERO } from "../reference-frames/ZERO";
 import { type IWalkFootEnd } from "../walk-foot-contacts/IWalkFootEnd";
 import { type IWalkFootSwing } from "../walk-foot-contacts/IWalkFootSwing";
 import { WALK_FOOT_LEAVING_PITCH as LEAVING } from "../walk-foot-contacts/WALK_FOOT_LEAVING_PITCH";
-import { WALK_FOOT_RISING_PITCH as RISING } from "../walk-foot-contacts/WALK_FOOT_RISING_PITCH";
 import { WALK_FOOT_STRIKING_PITCH as STRIKING } from "../walk-foot-contacts/WALK_FOOT_STRIKING_PITCH";
 import { WALK_NATIVE_SWING_LIFT } from "../walk-foot-contacts/WALK_NATIVE_SWING_LIFT";
 import { flatWalkFootKey as flat } from "../walk-foot-contacts/flatWalkFootKey";
@@ -55,12 +53,16 @@ import { stepsBackward } from "./prepare-human-walk-foot-tracks/stepsBackward";
  *
  * @param body The measured body and its canonical sole geometry.
  * @param side The foot whose track is prepared.
+ * @param pitch The shared toe roll, absent if the walk has no push interval.
+ * @param rate Terminal pitch rate per unit of the push interval.
  * @returns The plan stage. Its hip and pelvis read seconds from the first
  *   lift, while its start and end are action seconds.
  */
 export function prepareHumanWalkFootTracks(
   body: IAutoMovieMotionHumanBody,
   side: AutoMovieHumanSide,
+  pitch: ((t: number) => readonly number[]) | undefined,
+  rate: number,
 ): (
   plan: IHumanWalkPlan,
   hip: (time: number) => IAutoMovieVector3,
@@ -152,19 +154,9 @@ export function prepareHumanWalkFootTracks(
       onHeel(pushAt, down);
       let from: IWalkFootEnd = down;
       let leave: IWalkFootRate | undefined;
-      if (step.lifts > pushAt) {
+      if (pitch !== undefined && step.lifts > pushAt) {
         const rock: (pitch: number) => IWalkFootEnd =
           preparePivot(down, footprint, toe, true);
-        const middle: number = 0.5;
-        const rate: number = (LEAVING - RISING) / (1 - middle);
-        const pitch: (u: number) => readonly number[] = prepareHumanKeyReader({
-          type: "scalar",
-          keys: [
-            { type: "stop", time: 0, value: 0 },
-            { type: "pass", time: middle, value: RISING },
-            { type: "velocity", time: 1, value: LEAVING, velocity: rate },
-          ],
-        });
         from = rock(LEAVING);
         const plantarflexion: number = rate / (step.lifts - pushAt);
         leave = {
