@@ -2786,9 +2786,19 @@ describe("flight transitions", () => {
       );
     const at = (t: number): IAutoMovieVector3 => centre(bones(t));
     const start: IAutoMovieVector3 = at(0);
+    const automatic: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+      AutoMovieMotionHumanEvaluator.prepareRead(body, AutoMovieMotionHumanAuthoring.prepare(context, {
+        phases, base: turn.part, parts: [],
+      }));
     for (const share of [0.73, 0.09, 0.43, 0.91]) {
       const time: number = share * phases.end;
       const position: IAutoMovieVector3 = at(time);
+      const played: IAutoMovieVector3 = centre(body.poseResolution.resolveMap(
+        display(automatic(time, [], undefined, context.entry.posture)),
+      ));
+      assert.ok(nclose(played.x, start.x, 0.002) &&
+          nclose(played.y, start.y + velocity.y * time - (g / 2) * time ** 2, 0.002) &&
+          nclose(played.z, start.z + velocity.z * time, 0.002), "the automatically timed tuck preserves the ballistic centre");
       assert.ok(nclose(position.x, start.x, 0.002) &&
           nclose(position.y, start.y + velocity.y * time - (g / 2) * time ** 2, 0.002) &&
           nclose(position.z, start.z + velocity.z * time, 0.002), "the changing root offset follows the ballistic centre");
