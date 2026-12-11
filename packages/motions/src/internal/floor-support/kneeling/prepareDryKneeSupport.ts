@@ -117,6 +117,11 @@ export function prepareDryKneeSupport(
           names,
           site.prepareContact(),
         );
+      warnings.push(...(sample.warnings ?? []));
+      if (!sample.success) {
+        errors.push(...sample.errors);
+        return undefined;
+      }
       return {
         window,
         side,
@@ -127,7 +132,7 @@ export function prepareDryKneeSupport(
         origin: face.frame,
         bones: preparePoseBones(context.body, names),
         sample: (bones: IAutoMovieResolvedBones): Measure | undefined =>
-          sample(bones, face.frame),
+          sample.value(bones, face.frame),
         world: prepareHumanMaterialContactWorld(face),
       };
     },

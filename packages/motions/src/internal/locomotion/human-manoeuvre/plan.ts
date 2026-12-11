@@ -9,7 +9,6 @@ import type {
 
 import { HUMAN_MANOEUVRES } from "../../ensemble/HUMAN_MANOEUVRES";
 import type { IPrepared as IHumanFormationPrepared } from "../../ensemble/human-formation/IPrepared";
-import { local as humanFormationLocal } from "../../ensemble/human-formation/local";
 import { create as admitFormation } from "../../ensemble/human-formation/create";
 import { count as formationCount } from "../../ensemble/human-formation/count";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
@@ -100,16 +99,30 @@ export function plan(
       feasible: { kind: "range", minimum: members.length, maximum: null, unit: "" },
       fix: "Supply a starting slot for every member.",
     }, at), source, target);
-  const starts: IAutoMovieVector3[] = members.map(
-    (m: IAutoMovieMotionHumanEnsemble.IMember): IAutoMovieVector3 =>
-      column.slot(m.index)(at).at,
-  );
+  const warnings: IAutoMovieMotionError[] = [
+    ...(source.warnings ?? []), ...(target.warnings ?? []),
+  ];
+  const origins: IAutoMovieMotionHumanFormation.ISlot[] = [];
+  const starts: IAutoMovieVector3[] = [];
+  for (const member of members) {
+    const slot: ReturnType<typeof column.slot> = column.slot(member.index);
+    if (!slot.success) return withContactWarnings(slot, { warnings });
+    warnings.push(...(slot.warnings ?? []));
+    const origin: IAutoMovieMotionHumanFormation.ISlot = slot.value(at);
+    origins.push(origin);
+    starts.push(origin.at);
+  }
   const assigned: ReturnType<typeof line.assign> = line.assign(starts, rule.assign);
-  if (!assigned.success) return withContactWarnings(assigned, source, target);
+  if (!assigned.success) return withContactWarnings(assigned, { warnings });
+  warnings.push(...(assigned.warnings ?? []));
   const slots: number[] = assigned.value(at);
-  const ends: IAutoMovieMotionHumanFormation.ISlot[] = slots.map(
-    (s: number): IAutoMovieMotionHumanFormation.ISlot => line.slot(s)(at),
-  );
+  const ends: IAutoMovieMotionHumanFormation.ISlot[] = [];
+  for (const index of slots) {
+    const slot: ReturnType<typeof line.slot> = line.slot(index);
+    if (!slot.success) return withContactWarnings(slot, { warnings });
+    warnings.push(...(slot.warnings ?? []));
+    ends.push(slot.value(at));
+  }
   const speeds: number[] = travelSpeeds(members, manoeuvre);
   // One record per member: where it stands, the slot it takes and where that
   // lies, and its travel's speed.
@@ -128,11 +141,11 @@ export function plan(
     rule.path === "arc"
       ? manoeuvreWheel(ensemble, manoeuvre, walks, column, line)
       : undefined;
-  if (wheeled?.success === false) return withContactWarnings(wheeled, source, target, assigned);
+  if (wheeled?.success === false) return withContactWarnings(wheeled, { warnings });
   const wheel: IAutoMovieMotionHumanManoeuvreWheel.IWheel | null = wheeled?.value ?? null;
   const steered: ReturnType<typeof manoeuvreSteered> | undefined =
     rule.path === "steered" ? manoeuvreSteered(ensemble, manoeuvre, walks) : undefined;
-  if (steered?.success === false) return withContactWarnings(steered, source, target, assigned, wheeled);
+  if (steered?.success === false) return withContactWarnings(steered, { warnings }, wheeled);
   const flankHeading: number | undefined =
     rule.path === "flank" ? line.frame(at).heading : undefined;
   const ways: IAutoMovieVector3[][] =
@@ -151,8 +164,7 @@ export function plan(
   // Who steps off when: by block for the deployments, by rank in turn, or together.
   const walked: IWalked[] = walks.map(
     (walk: IHumanManoeuvreWalk, i: number): IWalked => {
-      const place: IAutoMovieMotionHumanFormation.ILocal =
-        humanFormationLocal(manoeuvre.from, walk.member.index);
+      const place: IAutoMovieMotionHumanFormation.ISlot = origins[i]!;
       return { ...walk, way: ways[i]!, block: place.block, rank: place.rank };
     },
   );
@@ -210,8 +222,7 @@ export function plan(
                 slot: 0,
               }
             : undefined;
-      const place: IAutoMovieMotionHumanFormation.ILocal =
-        humanFormationLocal(manoeuvre.to, walk.slot);
+      const place: IAutoMovieMotionHumanFormation.ISlot = walk.end;
       const rear: boolean =
         place.rank === humanFormationRear(manoeuvre.to, place.block);
       const arrive: PlanPartsArrive =
@@ -233,10 +244,9 @@ export function plan(
   // A wheel's turn is rigid, so no two of its members come closer than they stand.
   const clearance: ReturnType<typeof manoeuvreCrossings> | undefined =
     rule.path !== "steered" && wheel === null ? manoeuvreCrossings(ensemble, parts, speeds, at) : undefined;
-  if (clearance?.success === false) return withContactWarnings(clearance, source, target, assigned, wheeled, steered);
-  const warnings: IAutoMovieMotionError[] = [
-    ...(source.warnings ?? []), ...(target.warnings ?? []), ...(assigned.warnings ?? []),
+  if (clearance?.success === false) return withContactWarnings(clearance, { warnings }, wheeled, steered);
+  warnings.push(
     ...(wheeled?.warnings ?? []), ...(steered?.warnings ?? []), ...(clearance?.warnings ?? []),
-  ];
+  );
   return { success: true, value: parts, ...(warnings.length === 0 ? {} : { warnings }) };
 }

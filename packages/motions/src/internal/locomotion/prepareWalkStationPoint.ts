@@ -3,10 +3,12 @@ import {
   AutoMovieEngineRandom,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanWalkStation,
   IAutoMovieRandom,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -30,18 +32,21 @@ export function prepareWalkStationPoint(
   station: IAutoMovieMotionHumanFormation.IStation,
   prepared: IHumanFormationPrepared,
   end: number,
-): (t: number) => IAutoMovieVector3 {
+): IAutoMovieResult<(t: number) => IAutoMovieVector3, IAutoMovieMotionError, null> {
   const dress: IWalkStationWalkStationPointDress | undefined = station.dress;
   if (dress === undefined || dress.bound <= 0) {
     const slot: ReturnType<typeof prepared.slot> = prepared.slot(station.slot);
-    return (t: number): IAutoMovieVector3 => slot(t).at;
+    if (!slot.success) return slot;
+    return { ...slot, value: (t: number): IAutoMovieVector3 => slot.value(t).at };
   }
 
   // A slow deviation from the slot along each of the frame's axes, smooth and zero where the station begins and ends (`seededSmoothNoise`), swinging at most `DRESS_FREQUENCY` hertz.
-  const local: IAutoMovieMotionHumanFormation.ILocal = humanFormationLocal(
+  const admitted: ReturnType<typeof humanFormationLocal> = humanFormationLocal(
     station.formation,
     station.slot,
   );
+  if (!admitted.success) return admitted;
+  const local: IAutoMovieMotionHumanFormation.ILocal = admitted.value;
   const { offset: start }: Pick<IAutoMovieMotionHumanActionContext, "offset"> = context;
   const span: number = Math.max(
     end - start,
@@ -62,11 +67,12 @@ export function prepareWalkStationPoint(
       span,
       WALK_STATION_DRESS_FREQUENCY,
     );
-  return (t: number): IAutoMovieVector3 => {
+  const point: (t: number) => IAutoMovieVector3 = (t: number): IAutoMovieVector3 => {
     const u: number = (t - start) / span;
     return humanFormationPlace(prepared.frame(t), {
       lateral: local.lateral + dress.bound * lateral(u),
       depth: local.depth + dress.bound * depth(u),
     });
   };
+  return { ...admitted, value: point };
 }

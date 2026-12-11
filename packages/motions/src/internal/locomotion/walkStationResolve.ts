@@ -44,16 +44,15 @@ export function walkStationResolve<
   const formation: IPrepared = prepared.value;
   const rested: ReturnType<typeof walkStationRests> = walkStationRests(context, station, formation.end);
   if (!rested.success) return withContactWarnings(rested, prepared);
-  return withContactWarnings(readHumanValidation(context, (): IResolvedWalkStation<P> => resolve(station, rested.value)), prepared, rested);
+  const end: number = rested.value;
+  const admitted: ReturnType<typeof prepareWalkStationPoint> =
+    prepareWalkStationPoint(context, station, formation, end);
+  if (!admitted.success) return withContactWarnings(admitted, prepared, rested);
+  const point: (t: number) => IAutoMovieVector3 = admitted.value;
+  return withContactWarnings(readHumanValidation(context, resolve), prepared, rested, admitted);
 
-  function resolve(station: IAutoMovieMotionHumanFormation.IStation, end: number): IResolvedWalkStation<P> {
+  function resolve(): IResolvedWalkStation<P> {
     // The slot's way at the formation's sampling, each point the member's dressed place there.
-    const point: (t: number) => IAutoMovieVector3 = prepareWalkStationPoint(
-      context,
-      station,
-      formation,
-      end,
-    );
     const samples: IAutoMovieMotionHumanFormation.ISample[] = [];
     const count: number =
       end > start ? Math.ceil((end - start) / HUMAN_FORMATION_SAMPLE - 1e-9) : 0;

@@ -279,7 +279,7 @@ export function motionHumanLieOn<Instant extends string>(
       },
       reason: `this route reaches ${keys.length - 1} postures after its entry, and ${props.times.length} arrival instants were named`,
       fix: "name one arrival instant per posture of the route",
-    }]), opened);
+    }]), opened, fits);
   // Each stage's instants resolved once, where they enter.
   const opening: number = props.phases.time(props.start);
   const arrivals: number[] = props.times.map((name: Instant): number =>
@@ -296,32 +296,42 @@ export function motionHumanLieOn<Instant extends string>(
         value: props.times[i]!,
         reason: "an arrival does not follow the previous posture",
         fix: "name the transition's arrivals in increasing time order",
-      }], start), opened);
+      }], start), opened, fits);
     const progress: (t: number) => number = prepareMotionIntervalLinear(
       start,
       arrival,
     );
     clocks.push({ start, end: arrival, ratio: (t: number): number => share(progress(t)) });
   }
-  const contact = material.prepareContact();
-  const exterior = prepareHumanMaterialContactPosture(
+  const contact: ReturnType<typeof material.prepareContact> = material.prepareContact();
+  const exteriorFit: ReturnType<typeof prepareHumanMaterialContactPosture> = prepareHumanMaterialContactPosture(
     body,
     material,
     body.colliders.bones,
     contact,
   );
-  const torso = prepareHumanMaterialContactPosture(
+  if (!exteriorFit.success) return withContactWarnings(exteriorFit, opened, fits);
+  const exterior: typeof exteriorFit.value = exteriorFit.value;
+  const torsoFit: ReturnType<typeof prepareHumanMaterialContactPosture> = prepareHumanMaterialContactPosture(
     body,
     material,
     ["hips", "spine", "chest"],
     contact,
   );
-  const headContact = prepareHumanMaterialContactPosture(
+  if (!torsoFit.success) return withContactWarnings(torsoFit, opened, fits, exteriorFit);
+  const torso: typeof torsoFit.value = torsoFit.value;
+  const headFit: ReturnType<typeof prepareHumanMaterialContactPosture> = prepareHumanMaterialContactPosture(
     body,
     material,
     ["head"],
     contact,
   );
+  if (!headFit.success) return withContactWarnings(headFit, opened, fits, exteriorFit, torsoFit);
+  const headContact: typeof headFit.value = headFit.value;
+  const warnings: IAutoMovieMotionError[] = [
+    ...(opened.warnings ?? []), ...(fits.warnings ?? []), ...(exteriorFit.warnings ?? []),
+    ...(torsoFit.warnings ?? []), ...(headFit.warnings ?? []),
+  ];
   const vertical: number = AutoMovieEngineQuaternion.rotateVectorY(
     bed.rotation,
     HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -333,7 +343,7 @@ export function motionHumanLieOn<Instant extends string>(
       value: surface.id,
       reason: "the lying route requires a level receiving face",
       fix: "place the lying surface level",
-    }], opening, bed.position), opened);
+    }], opening, bed.position), { warnings });
   function preparePosed(
     a: IKey,
     b: IKey,
@@ -466,7 +476,6 @@ export function motionHumanLieOn<Instant extends string>(
 
   const stages: IStage[] = [];
   const reads: ((t: number) => IAutoMovieMotionHumanPosture)[] = [];
-  const warnings: IAutoMovieMotionError[] = [...(opened.warnings ?? [])];
   for (const [i, clock] of clocks.entries()) {
     const placed: ReturnType<typeof prepareStage> = prepareStage(clock, i);
     warnings.push(...(placed.warnings ?? []));
