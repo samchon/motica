@@ -4,12 +4,11 @@ import type {
   IAutoMovieMotionContactFreedomSlab,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanContactFreedom } from "../../authoring/AutoMovieMotionHumanContactFreedom";
-import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
 import { prepareHumanContactFreedomResolved } from "./prepareHumanContactFreedomResolved";
 
 /**
@@ -34,7 +33,7 @@ export function prepareHumanContactFreedom(
   freedom: IAutoMovieMotionContactFreedom | undefined,
 ): AutoMovieMotionHumanContactFreedom.Read {
   if (freedom?.type === "slab" && freedom.of !== undefined) {
-    const { of, normal, turn, bias } = freedom;
+    const { of, normal, turn, bias }: IAutoMovieMotionContactFreedomSlab = freedom;
     const spin: Pick<IAutoMovieMotionContactFreedomSlab, "turn" | "bias"> = {
       ...(turn === undefined ? {} : { turn }),
       ...(bias === undefined ? {} : { bias }),
@@ -59,27 +58,30 @@ export function prepareHumanContactFreedom(
         of.transform.rotation,
         normal,
       );
-      return (_t, _contact, hand): IAutoMovieMotionContactFreedomSlab =>
-        inHand(world, hand);
+      return (_t: number, _contact: IAutoMovieVector3, hand: IAutoMovieQuaternion): ReturnType<AutoMovieMotionHumanContactFreedom.Read> =>
+        ({ success: true, value: inHand(world, hand) });
     }
-    const frame: (t: number) => IAutoMovieRigidTransform =
-      AutoMovieMotionHumanFrame.prepareAt(context, { target: of });
+    const frame: ReturnType<typeof prepareExternalHumanFrame> =
+      prepareExternalHumanFrame(context, of);
     return (
       t: number,
       _contact: IAutoMovieVector3,
       hand: IAutoMovieQuaternion,
-    ): IAutoMovieMotionContactFreedomSlab =>
-      inHand(
-        AutoMovieEngineQuaternion.rotateVector(frame(t).rotation, normal),
+    ): ReturnType<AutoMovieMotionHumanContactFreedom.Read> => {
+      const placed: ReturnType<typeof frame.at> = frame.at(t);
+      if (!placed.success) return placed;
+      return { ...placed, value: inHand(
+        AutoMovieEngineQuaternion.rotateVector(placed.value.rotation, normal),
         hand,
-      );
+      ) };
+    };
   }
   if (freedom?.type !== "path")
-    return (): IAutoMovieMotionContactFreedom | undefined => freedom;
+    return (): ReturnType<AutoMovieMotionHumanContactFreedom.Read> => ({ success: true, value: freedom });
   return prepareHumanContactFreedomResolved(
     freedom.length,
     freedom.along.type === "world"
       ? freedom.along.transform
-      : AutoMovieMotionHumanFrame.prepareAt(context, { target: freedom.along }),
+      : prepareExternalHumanFrame(context, freedom.along).at,
   );
 }

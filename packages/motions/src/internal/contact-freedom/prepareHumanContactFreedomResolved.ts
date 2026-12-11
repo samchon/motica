@@ -4,11 +4,14 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionContactFreedomCylinder,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { IHumanFrameReader } from "../reference-frames/IHumanFrameReader";
 import { runDirection } from "./runDirection";
 
 /**
@@ -22,12 +25,12 @@ import { runDirection } from "./runDirection";
  */
 export function prepareHumanContactFreedomResolved(
   length: number,
-  run: IAutoMovieRigidTransform | ((t: number) => IAutoMovieRigidTransform),
+  run: IAutoMovieRigidTransform | IHumanFrameReader["at"],
 ): (
   t: number,
   contact: IAutoMovieVector3,
   hand: IAutoMovieQuaternion,
-) => IAutoMovieMotionContactFreedomCylinder {
+) => IAutoMovieResult<IAutoMovieMotionContactFreedomCylinder, IAutoMovieMotionError, null> {
   const half: number = length / 2;
   function resolve(
     origin: IAutoMovieVector3,
@@ -57,11 +60,13 @@ export function prepareHumanContactFreedomResolved(
   if (typeof run !== "function") {
     const origin: IAutoMovieVector3 = { ...run.position };
     const direction: IAutoMovieVector3 = runDirection(run.rotation);
-    return (_t, contact, hand): IAutoMovieMotionContactFreedomCylinder =>
-      resolve(origin, direction, contact, hand);
+    return (_t: number, contact: IAutoMovieVector3, hand: IAutoMovieQuaternion): ReturnType<ReturnType<typeof prepareHumanContactFreedomResolved>> =>
+      ({ success: true, value: resolve(origin, direction, contact, hand) });
   }
-  return (t, contact, hand): IAutoMovieMotionContactFreedomCylinder => {
-    const frame: IAutoMovieRigidTransform = run(t);
-    return resolve(frame.position, runDirection(frame.rotation), contact, hand);
+  return (t: number, contact: IAutoMovieVector3, hand: IAutoMovieQuaternion): ReturnType<ReturnType<typeof prepareHumanContactFreedomResolved>> => {
+    const placed: ReturnType<typeof run> = run(t);
+    if (!placed.success) return placed;
+    const frame: IAutoMovieRigidTransform = placed.value;
+    return { ...placed, value: resolve(frame.position, runDirection(frame.rotation), contact, hand) };
   };
 }

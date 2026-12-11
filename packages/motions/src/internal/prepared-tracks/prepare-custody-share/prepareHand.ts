@@ -49,34 +49,42 @@ export function prepareHand<Instant extends string>(
     holder.freedom === undefined || holder.freedom.type === "fixed"
       ? undefined
       : AutoMovieMotionHumanContactFreedom.prepareAt(context, holder.freedom);
-  const keys: IHumanLimbKey[] = instants.map(
-    ({ time, frame, pose }: IShareFitKey): IHumanLimbKey => {
-      // The pole hangs down in the world, including when the load turns over.
-      const down: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-        AutoMovieEngineQuaternion.inverse(frame.rotation),
-        { x: 0, y: -context.body.measure.forearm, z: 0 },
-      );
-      return {
-        time,
-        frame,
-        pose,
-        type: "stop",
-        ...(freedom === undefined ? {} : { retainFittedWrist: true }),
-        goal: {
-          point: bound.wrist.position,
-          rotation: bound.wrist.rotation,
-          bend: AutoMovieEngineVector3.add(bound.wrist.position, down),
-          contact: bound.contact,
-          reach: "exact",
-          freedom: freedom?.(
-            time,
-            AutoMovieEngineRigidTransform.preparePoint(frame)(site.frame.translation),
-            AutoMovieEngineQuaternion.multiply(frame.rotation, bound.wrist.rotation),
-          ) ?? { type: "fixed" },
-        },
-      };
-    },
-  );
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  const keys: IHumanLimbKey[] = [];
+  for (const { time, frame, pose } of instants) {
+    const resolved: ReturnType<AutoMovieMotionHumanContactFreedom.Read> | undefined = freedom?.(
+      time,
+      AutoMovieEngineRigidTransform.preparePoint(frame)(site.frame.translation),
+      AutoMovieEngineQuaternion.multiply(frame.rotation, bound.wrist.rotation),
+    );
+    if (resolved?.warnings !== undefined) warnings.push(...resolved.warnings.map(located));
+    if (resolved?.success === false) {
+      errors.push(...resolved.errors.map(located));
+      continue;
+    }
+    // The pole hangs down in the world, including when the load turns over.
+    const down: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+      AutoMovieEngineQuaternion.inverse(frame.rotation),
+      { x: 0, y: -context.body.measure.forearm, z: 0 },
+    );
+    keys.push({
+      time,
+      frame,
+      pose,
+      type: "stop",
+      ...(freedom === undefined ? {} : { retainFittedWrist: true }),
+      goal: {
+        point: bound.wrist.position,
+        rotation: bound.wrist.rotation,
+        bend: AutoMovieEngineVector3.add(bound.wrist.position, down),
+        contact: bound.contact,
+        reach: "exact",
+        freedom: resolved?.value ?? { type: "fixed" },
+      },
+    });
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
   const tracks: IAutoMovieMotionHumanPreparedTrack[] = [];
   const fittedTrack: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
     start: approach === undefined ? start : 0,
@@ -88,20 +96,21 @@ export function prepareHand<Instant extends string>(
     command: "AutoMovieMotionHumanCustody.share",
     ...(context.work === undefined ? {} : { work: context.work }),
   });
-  if (!fittedTrack.success) return { ...fittedTrack, errors: fittedTrack.errors.map((finding) => located(finding)) };
+  warnings.push(...(fittedTrack.warnings ?? []));
+  if (!fittedTrack.success) return { ...fittedTrack, errors: fittedTrack.errors.map(located), ...(warnings.length === 0 ? {} : { warnings }) };
   const track: IAutoMovieMotionHumanPreparedLimb = fittedTrack.value;
   const fitted: ReturnType<typeof verifyHumanDrivenGripKeys> = verifyHumanDrivenGripKeys({
     body: context.body,
     track,
     hand,
     keys: instants,
-    ...(freedom === undefined ? {} : { freedoms: keys.map((key) => key.goal.freedom) }),
+    ...(freedom === undefined ? {} : { freedoms: keys.map((key: IHumanLimbKey): IHumanLimbKey["goal"]["freedom"] => key.goal.freedom) }),
     point: site.frame.translation,
     contact: bound.contact,
     rotation: bound.wrist.rotation,
   }, context.offset);
-  const warnings: readonly IAutoMovieMotionError[] = [...(fittedTrack.warnings ?? []), ...(fitted.warnings ?? [])];
-  if (!fitted.success) return { ...fitted, errors: fitted.errors.map((finding) => located(finding)), warnings };
+  warnings.push(...(fitted.warnings ?? []));
+  if (!fitted.success) return { ...fitted, errors: fitted.errors.map(located), warnings };
   if (setup.approach === undefined) tracks.push(track);
   else
     tracks.push(

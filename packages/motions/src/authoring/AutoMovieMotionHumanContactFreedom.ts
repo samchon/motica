@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionContactFreedom,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -28,7 +30,7 @@ export namespace AutoMovieMotionHumanContactFreedom {
     t: number,
     contact: IAutoMovieVector3,
     hand: IAutoMovieQuaternion,
-  ) => IAutoMovieMotionContactFreedom | undefined;
+  ) => IAutoMovieResult<IAutoMovieMotionContactFreedom | undefined, IAutoMovieMotionError, null>;
 
   /**
    * Resolve a named slab normal or sliding run into the limb's rest frame.
@@ -59,14 +61,11 @@ export namespace AutoMovieMotionHumanContactFreedom {
    * The projection API follows OMPL `Constraint::project` (`8aac764`,
    * `src/ompl/base/Constraint.h`).
    *
-   * @throws {Error} Resolve a named slab or path first.
+   * @returns The requested geometry or a finding for an unresolved slab or path.
    */
   export function prepareRotation(
     freedom?: IAutoMovieMotionContactFreedom,
-  ): (
-    asked: IAutoMovieQuaternion,
-    hand: IAutoMovieQuaternion,
-  ) => IAutoMovieQuaternion {
+  ): ReturnType<typeof prepareResolvedContactFreedomRotation> {
     return prepareResolvedContactFreedomRotation(freedom);
   }
 
@@ -77,16 +76,13 @@ export namespace AutoMovieMotionHumanContactFreedom {
    * world contact and rotation. The site's geometry prepares once. With
    * no site rotation or no translation freedom, each read returns the site.
    *
-   * @throws {Error} Resolve a named slab or path first.
+   * @returns The requested geometry or a finding for an unresolved slab or path.
    */
   export function preparePoint(
     site: IAutoMovieVector3,
     asked: IAutoMovieQuaternion | undefined,
     freedom?: IAutoMovieMotionContactFreedom,
-  ): (
-    contact: IAutoMovieVector3,
-    hand: IAutoMovieQuaternion,
-  ) => IAutoMovieVector3 {
+  ): ReturnType<typeof prepareResolvedContactFreedomPoint> {
     return prepareResolvedContactFreedomPoint(site, asked, freedom);
   }
 
@@ -97,11 +93,11 @@ export namespace AutoMovieMotionHumanContactFreedom {
    * initial turn. Compare Jolt `SwingTwistConstraint`'s constraint frame and
    * twist limit getters (`7f019b7`, `Jolt/Physics/Constraints/SwingTwistConstraint.h`).
    *
-   * @throws {Error} Resolve a named slab or path first.
+   * @returns The requested geometry or a finding for an unresolved slab or path.
    */
   export function turnAxis(
     freedom?: IAutoMovieMotionContactFreedom,
-  ): ITurnAxis | undefined {
+  ): ReturnType<typeof readResolvedContactFreedomTurnAxis> {
     return readResolvedContactFreedomTurnAxis(freedom);
   }
 
@@ -111,11 +107,11 @@ export namespace AutoMovieMotionHumanContactFreedom {
    * Undefined means every axis for a fixed or absent freedom. An empty list
    * means no fixed residual axis, as for a cone with bounded swing.
    *
-   * @throws {Error} Resolve a named slab or path first.
+   * @returns The requested geometry or a finding for an unresolved slab or path.
    */
   export function residualAxes(
     freedom?: IAutoMovieMotionContactFreedom,
-  ): readonly IAutoMovieVector3[] | undefined {
+  ): ReturnType<typeof readResolvedContactFreedomResidualAxes> {
     return readResolvedContactFreedomResidualAxes(freedom);
   }
 
@@ -125,13 +121,11 @@ export namespace AutoMovieMotionHumanContactFreedom {
    * A read reflects the freedom's limb-frame directions, reverses signed
    * turn bounds and negates the slab bias. Cone inclinations keep their bounds.
    *
-   * @throws {Error} The reader needs a resolved freedom.
+   * @returns A reader that reports unresolved slabs and paths.
    */
   export function prepareMirror(
     flip: (direction: IAutoMovieVector3) => IAutoMovieVector3,
-  ): (
-    freedom: IAutoMovieMotionContactFreedom,
-  ) => IAutoMovieMotionContactFreedom {
+  ): ReturnType<typeof prepareResolvedContactFreedomMirror> {
     return prepareResolvedContactFreedomMirror(flip);
   }
 }

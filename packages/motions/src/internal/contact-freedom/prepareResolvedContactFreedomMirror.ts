@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionContactFreedom,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -11,13 +13,13 @@ export function prepareResolvedContactFreedomMirror(
   flip: (direction: IAutoMovieVector3) => IAutoMovieVector3,
 ): (
   freedom: IAutoMovieMotionContactFreedom,
-) => IAutoMovieMotionContactFreedom {
+) => IAutoMovieResult<IAutoMovieMotionContactFreedom, IAutoMovieMotionError, null> {
   const mirror: ReturnType<typeof prepareHumanContactFreedomMirrored> =
     prepareHumanContactFreedomMirrored(flip);
   return (
     freedom: IAutoMovieMotionContactFreedom,
-  ): IAutoMovieMotionContactFreedom => {
-    requireResolvedContactFreedom(freedom);
-    return mirror(freedom);
+  ): IAutoMovieResult<IAutoMovieMotionContactFreedom, IAutoMovieMotionError, null> => {
+    const admitted: ReturnType<typeof requireResolvedContactFreedom> = requireResolvedContactFreedom(freedom);
+    return admitted.success ? { ...admitted, value: mirror(freedom) } : admitted;
   };
 }

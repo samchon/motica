@@ -16,7 +16,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanContactFreedom } from "../../authoring/AutoMovieMotionHumanContactFreedom";
+import { prepareHumanContactFreedomPoint } from "../contact-freedom/prepareHumanContactFreedomPoint";
+import { prepareHumanContactFreedomHeld } from "../contact-freedom/prepareHumanContactFreedomHeld";
+import { requireResolvedContactFreedom } from "../contact-freedom/requireResolvedContactFreedom";
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import { ZERO } from "../reference-frames/ZERO";
 import { prepareHumanPostureLinkFrame } from "../reference-frames/prepareHumanPostureLinkFrame";
@@ -42,7 +44,7 @@ export function verifyHumanDrivenGripKeys(
   props: IDrivenGripKeys,
   offset?: number,
 ): IAutoMovieResult<true, IAutoMovieMotionError, null> {
-  const { body, track, hand, keys, point, contact, rotation } = props;
+  const { body, track, hand, keys, point, contact, rotation }: IDrivenGripKeys = props;
   const lay: ReturnType<typeof prepareLayPreparedLimb> = prepareLayPreparedLimb(
     body,
     { ...track, source: 0 },
@@ -50,6 +52,7 @@ export function verifyHumanDrivenGripKeys(
   const wrist: ReturnType<typeof prepareHumanPostureLinkFrame> =
     prepareHumanPostureLinkFrame(body, hand);
   const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   for (const [index, { time, frame, posture }] of keys.entries()) {
     const input: IAutoMovieMotionFrameSample = {
       transform: frame,
@@ -70,8 +73,17 @@ export function verifyHumanDrivenGripKeys(
       rotation,
     );
     const freedom: IAutoMovieMotionContactFreedom | undefined = props.freedoms?.[index];
+    const admitted: ReturnType<typeof requireResolvedContactFreedom> = requireResolvedContactFreedom(freedom);
+    if (admitted.warnings !== undefined) warnings.push(...admitted.warnings);
+    if (!admitted.success) {
+      for (const error of admitted.errors)
+        errors.push(toHumanMotionError({
+          ...error, axis: `keys[${index}].${error.axis}`, source: error,
+        }, offset === undefined ? undefined : offset + time, shown));
+      continue;
+    }
     const target: IAutoMovieVector3 = freedom === undefined ? nominal :
-      AutoMovieMotionHumanContactFreedom.preparePoint(nominal, asked, freedom)(
+      prepareHumanContactFreedomPoint(nominal, asked, freedom)(
         shown, displayed.rotation,
       );
     const gap: number = AutoMovieEngineVector3.length(
@@ -93,7 +105,7 @@ export function verifyHumanDrivenGripKeys(
       }, offset === undefined ? undefined : offset + time, shown));
     const expected: IAutoMovieQuaternion = freedom === undefined
       ? asked
-      : AutoMovieMotionHumanContactFreedom.prepareRotation(freedom)(
+      : prepareHumanContactFreedomHeld(freedom)(
           asked,
           displayed.rotation,
         );
@@ -115,7 +127,8 @@ export function verifyHumanDrivenGripKeys(
         fix: "turn the base, the prop key, or the grip site within the wrist's range",
       }, offset === undefined ? undefined : offset + time, shown));
   }
+  const notes: Pick<ReturnType<typeof verifyHumanDrivenGripKeys>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   return errors.length === 0
-    ? { success: true, value: true }
-    : { success: false, value: null, errors };
+    ? { success: true, value: true, ...notes }
+    : { success: false, value: null, errors, ...notes };
 }

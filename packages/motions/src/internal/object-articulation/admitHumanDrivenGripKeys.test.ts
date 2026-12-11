@@ -42,6 +42,22 @@ describe("admitHumanDrivenGripKeys", () => {
       command: "unit",
     });
 
+    const unresolved: ReturnType<typeof verifyHumanDrivenGripKeys> = verifyHumanDrivenGripKeys({
+      body,
+      track,
+      hand: "rightHand",
+      keys,
+      freedoms: [{ type: "path", along: { type: "world", transform: propFrame }, length: 1 }],
+      point: wristBone.worldPosition,
+      contact: { x: 0, y: 0, z: 0 },
+      rotation: wristBone.worldRotation,
+    }, 3);
+    assert.ok(!unresolved.success);
+    assert.equal(unresolved.value, null);
+    assert.equal(unresolved.errors.length, 1);
+    assert.equal(unresolved.errors[0]!.axis, "keys[0].freedom.along");
+    assert.equal(unresolved.errors[0]!.location?.filmTime, 3);
+
     assert.equal(verifyHumanDrivenGripKeys({
       body,
       track,
