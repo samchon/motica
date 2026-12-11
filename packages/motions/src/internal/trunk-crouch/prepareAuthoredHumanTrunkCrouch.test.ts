@@ -12,6 +12,11 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { AutoMovieEngineBoneIndex, AutoMovieEngineQuaternion } from "@automovie/engine";
+import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
+import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
+import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
+import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { prepareAuthoredHumanTrunkCrouch } from "./prepareAuthoredHumanTrunkCrouch";
 
@@ -36,10 +41,10 @@ describe("prepareAuthoredHumanTrunkCrouch", async () => {
   }
 
   test("refuses a negative metric depth or inclination and admits zero", () => {
-    const depth = refusal({ depth: -0.01, pitch: 0 });
+    const depth: ReturnType<typeof refusal> = refusal({ depth: -0.01, pitch: 0 });
     assert.equal(depth?.axis, "depth");
     assert.equal(depth?.value, -0.01);
-    const pitch = refusal({ depth: 0.1, pitch: -1 });
+    const pitch: ReturnType<typeof refusal> = refusal({ depth: 0.1, pitch: -1 });
     assert.equal(pitch?.axis, "pitch");
     assert.equal(pitch?.value, -1);
     assert.equal(refusal({ depth: 0, pitch: 0 }), null);
@@ -47,6 +52,33 @@ describe("prepareAuthoredHumanTrunkCrouch", async () => {
 
   test("refuses a knee depth with a travel back, which places the hips by the legs alone", () => {
     assert.equal(refusal({ depth: { type: "knee", degrees: 60 }, pitch: 0, back: 0.05 })?.axis, "back");
+  });
+
+  test("holds a metre-depth crouch after its rise on an entered standing base", (): void => {
+    const rise: number = phases.time("contact");
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(
+      crouch({ depth: 0.1, pitch: 7, rise, fall: 0 }),
+    );
+    const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+      AutoMovieMotionHumanEvaluator.prepareRead(
+        body,
+        AutoMovieMotionHumanAuthoring.prepare(context, {
+          phases,
+          base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
+          parts: [part],
+        }),
+      );
+    function hipHeight(seconds: number): number {
+      const posture: ReturnType<typeof read> = read(seconds, [], undefined, context.entry.posture);
+      const offset: ReturnType<typeof AutoMovieEngineQuaternion.rotateVector> =
+        AutoMovieEngineQuaternion.rotateVector(
+          humanPostureHeading(posture),
+          body.rest[AutoMovieEngineBoneIndex.hips]!,
+        );
+      return posture.root.y + offset.y;
+    }
+    const descent: number = hipHeight(0) - hipHeight((rise + phases.end) / 2);
+    assert.ok(Math.abs(descent - 0.1) <= 1e-9, `hip descent ${descent} m`);
   });
 
   test("keeps the leg tracks of the planted legs only", () => {

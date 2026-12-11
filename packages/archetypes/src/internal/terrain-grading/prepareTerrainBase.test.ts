@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import type { ITerrainBase } from "./ITerrainBase";
 import { test } from "vitest";
 import type { IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipe, IAutoMovieTransform } from "@automovie/interface";
 
@@ -11,15 +14,15 @@ function context(seed: number): IAutoMovieEnvironmentModule.IContext {
 const SIZE: IAutoMovieTerrainRecipe.ISize = { width: 50, depth: 50 };
 
 test("defaults to a level rule at the parcel's height plus the relief's", (): void => {
-  const level = prepareTerrainBase(context(1), { size: SIZE });
+  const level: ITerrainBase = requireArchetypeFixture(prepareTerrainBase(context(1), { size: SIZE }));
   assert.deepEqual(level.rule, { kind: "constant", value: 2 });
   assert.equal(level.pitch, Infinity);
   assert.equal(level.sample({ x: 33, z: 44 }), 2);
-  assert.deepEqual(prepareTerrainBase(context(1), { size: SIZE, relief: { kind: "level", height: 1 } }).rule, { kind: "constant", value: 3 });
+  assert.deepEqual(requireArchetypeFixture(prepareTerrainBase(context(1), { size: SIZE, relief: { kind: "level", height: 1 } })).rule, { kind: "constant", value: 3 });
 });
 
 test("anchors a planar slope's world rule at the parcel's origin", (): void => {
-  const plane = prepareTerrainBase(context(1), { size: SIZE, relief: { kind: "plane", slope: { risePerX: 0.1, risePerZ: -0.05 } } });
+  const plane: ITerrainBase = requireArchetypeFixture(prepareTerrainBase(context(1), { size: SIZE, relief: { kind: "plane", slope: { risePerX: 0.1, risePerZ: -0.05 } } }));
   assert.equal(plane.pitch, Infinity);
   assert.ok(Math.abs(plane.sample({ x: 10, z: 20 }) - 2) <= 1e-12);
   // 10 m along X rises 1 m; 10 m along Z falls 0.5 m.
@@ -28,10 +31,10 @@ test("anchors a planar slope's world rule at the parcel's origin", (): void => {
 
 test("rolls a seeded relief within its amplitude, sampled eight times per wavelength", (): void => {
   const recipe: IAutoMovieTerrainRecipe = { size: SIZE, relief: { kind: "rolling", amplitude: 0.5, wavelength: 16 } };
-  const rolling = prepareTerrainBase(context(7), recipe);
+  const rolling: ITerrainBase = requireArchetypeFixture(prepareTerrainBase(context(7), recipe));
   assert.equal(rolling.rule, undefined);
   assert.equal(rolling.pitch, 2);
-  const again = prepareTerrainBase(context(7), recipe);
+  const again: ITerrainBase = requireArchetypeFixture(prepareTerrainBase(context(7), recipe));
   for (const [x, z] of [
     [12, 21],
     [30, 45],
@@ -49,5 +52,5 @@ test("refuses a rolling relief without a positive amplitude and wavelength", ():
     { kind: "rolling", amplitude: 0, wavelength: 16 },
     { kind: "rolling", amplitude: 0.5, wavelength: 0 },
   ];
-  for (const relief of reliefs) assert.throws(() => prepareTerrainBase(context(1), { size: SIZE, relief }), /positive rolling amplitude and wavelength/);
+  for (const relief of reliefs) assertArchetypeRefusalReason(prepareTerrainBase(context(1), { size: SIZE, relief }), /positive rolling amplitude and wavelength/);
 });

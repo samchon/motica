@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import type { ITerrainBase } from "./ITerrainBase";
 import { test } from "vitest";
 import type { IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipeReliefNoise, IAutoMovieTransform } from "@automovie/interface";
 
@@ -11,8 +14,8 @@ function context(seed: number): IAutoMovieEnvironmentModule.IContext {
 
 test("stays within the amplitude about its mean and reproduces from the same seed", (): void => {
   const relief: IAutoMovieTerrainRecipeReliefNoise = { kind: "noise", amplitude: 0.8, wavelength: 32 };
-  const noise = prepareTerrainNoiseBase(context(3), relief, 5);
-  const again = prepareTerrainNoiseBase(context(3), relief, 5);
+  const noise: ITerrainBase = requireArchetypeFixture(prepareTerrainNoiseBase(context(3), relief, 5));
+  const again: ITerrainBase = requireArchetypeFixture(prepareTerrainNoiseBase(context(3), relief, 5));
   for (let k: number = 0; k < 20; ++k) {
     const point = { x: 7.3 * k, z: 11.1 * k };
     const height: number = noise.sample(point);
@@ -25,8 +28,8 @@ test("stays within the amplitude about its mean and reproduces from the same see
 test("changes with the seed and does not repeat one wavelength along", (): void => {
   // Rolling relief repeats every wavelength; noise of three octaves must not.
   const relief: IAutoMovieTerrainRecipeReliefNoise = { kind: "noise", amplitude: 3, wavelength: 40, octaves: 3 };
-  const noise = prepareTerrainNoiseBase(context(1), relief, 0);
-  const other = prepareTerrainNoiseBase(context(2), relief, 0);
+  const noise: ITerrainBase = requireArchetypeFixture(prepareTerrainNoiseBase(context(1), relief, 0));
+  const other: ITerrainBase = requireArchetypeFixture(prepareTerrainNoiseBase(context(2), relief, 0));
   let shift: number = 0;
   let reseeded: number = 0;
   for (let k: number = 0; k < 64; ++k) {
@@ -40,10 +43,10 @@ test("changes with the seed and does not repeat one wavelength along", (): void 
 
 test("samples its finest octave eight times per wavelength and names it in its advice", (): void => {
   // Four octaves of a 32 m wavelength reach 4 m: a 0.5 m first pitch.
-  const four = prepareTerrainNoiseBase(context(3), { kind: "noise", amplitude: 1, wavelength: 32 }, 0);
+  const four: ITerrainBase = requireArchetypeFixture(prepareTerrainNoiseBase(context(3), { kind: "noise", amplitude: 1, wavelength: 32 }, 0));
   assert.equal(four.pitch, 0.5);
   assert.match(four.advice ?? "", /finest wavelength is 4 m/);
-  assert.equal(prepareTerrainNoiseBase(context(3), { kind: "noise", amplitude: 1, wavelength: 32, octaves: 1 }, 0).pitch, 4);
+  assert.equal(requireArchetypeFixture(prepareTerrainNoiseBase(context(3), { kind: "noise", amplitude: 1, wavelength: 32, octaves: 1 }, 0)).pitch, 4);
 });
 
 test("refuses a nonpositive amplitude or wavelength, octaves outside 1 to 8 and roughness outside (0, 1)", (): void => {
@@ -53,5 +56,5 @@ test("refuses a nonpositive amplitude or wavelength, octaves outside 1 to 8 and 
     [{ kind: "noise", amplitude: 1, wavelength: 32, octaves: 9 }, /octaves to be an integer from 1 to 8: 9/],
     [{ kind: "noise", amplitude: 1, wavelength: 32, roughness: 1 }, /roughness strictly between 0 and 1: 1/],
   ];
-  for (const [relief, message] of cases) assert.throws(() => prepareTerrainNoiseBase(context(3), relief, 0), message);
+  for (const [relief, message] of cases) assertArchetypeRefusalReason(prepareTerrainNoiseBase(context(3), relief, 0), message);
 });

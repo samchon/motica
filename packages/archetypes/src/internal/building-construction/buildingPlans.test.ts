@@ -95,7 +95,7 @@ describe("levels", (): void => {
           rooms: { hall: HALL, study: STUDY },
           openings: [
             { id: "door", kind: "passage", between: { from: "hall", to: "study" }, width: 0.9, height: 2 },
-            { id: "front", kind: "window", between: { from: "hall", to: null }, width: 1, height: 1, sill: 0.9 },
+            { id: "front", kind: "window", between: { from: "hall", to: null }, edge: { from: { x: 0, z: 0 }, to: { x: 6, z: 0 } }, width: 1, height: 1, sill: 0.9 },
           ],
         },
       ],

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
 import type { IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipe, IAutoMovieTransform } from "@automovie/interface";
@@ -52,10 +53,9 @@ test("places a ring about a named frame at that frame's height, or at an anchore
 });
 
 test("refuses a tilted frame, a ring off the parcel and a shoulder that is not positive", (): void => {
-  assert.throws(() => prepareTerrainGradePad(CONTEXT, SIZE, "pads", "tilt", { outline: SQUARE, at: "tilted" }), /requires an upright pad frame/);
-  assert.throws(
-    () => prepareTerrainGradePad(CONTEXT, SIZE, "pads", "far", { outline: SQUARE.map(({ x, z }) => ({ x: x + 19, z })) }),
+  assertArchetypeRefusalReason(prepareTerrainGradePad(CONTEXT, SIZE, "pads", "tilt", { outline: SQUARE, at: "tilted" }), /requires an upright pad frame/);
+  assertArchetypeRefusalReason(prepareTerrainGradePad(CONTEXT, SIZE, "pads", "far", { outline: SQUARE.map(({ x, z }: IAutoMovieTerrainRecipe.IXzPoint): IAutoMovieTerrainRecipe.IXzPoint => ({ x: x + 19, z })) }),
     /"terrain\/pads\/far" is outside its parcel/,
   );
-  assert.throws(() => prepareTerrainGradePad(CONTEXT, SIZE, "water", "pond", { outline: SQUARE, shoulder: 0 }), /"terrain\/water\/pond" requires a height and positive shoulder/);
+  assertArchetypeRefusalReason(prepareTerrainGradePad(CONTEXT, SIZE, "water", "pond", { outline: SQUARE, shoulder: 0 }), /"terrain\/water\/pond" requires a height and positive shoulder/);
 });

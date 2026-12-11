@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
 import type { IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipe, IAutoMovieTransform } from "@automovie/interface";
@@ -68,10 +69,21 @@ test("names the pad, path or hole that protects a trunk's circle", (): void => {
 });
 
 test("refuses pads at different heights that overlap or whose aprons meet", (): void => {
-  assert.throws(
-    () => prepareTerrainGrades(CONTEXT, { ...RECIPE, pads: { ...RECIPE.pads, deck: { outline: square(12, 12, 4), height: 3 } } }, FLAT),
+  assertArchetypeRefusalReason(prepareTerrainGrades(CONTEXT, { ...RECIPE, pads: { ...RECIPE.pads, deck: { outline: square(12, 12, 4), height: 3 } } }, FLAT),
     /grades "terrain\/pads\/yard" and "terrain\/pads\/deck" overlap at different heights/,
   );
-  const grades = requireArchetypeFixture(prepareTerrainGrades(CONTEXT, { ...RECIPE, pads: { ...RECIPE.pads, deck: { outline: square(15, 10, 4), height: 3, shoulder: 2 } } }, FLAT));
-  assert.throws(() => grades.height({ x: 14.5, z: 12 }), /aprons "terrain\/pads\/yard" and "terrain\/pads\/deck" overlap at different heights/);
+  assertArchetypeRefusalReason(prepareTerrainGrades(CONTEXT, { ...RECIPE, pads: { ...RECIPE.pads, deck: { outline: square(15, 10, 4), height: 3, shoulder: 2 } } }, FLAT), /aprons "terrain\/pads\/yard" and "terrain\/pads\/deck" overlap at different heights/);
+  // A one-metre edge lies opposite the interior of the four-metre edge.
+  // The two one-metre aprons share a line exactly when the gap is two.
+  function beside(gap: number): ReturnType<typeof prepareTerrainGrades> {
+    return prepareTerrainGrades(CONTEXT, {
+      ...RECIPE,
+      pads: { ...RECIPE.pads, deck: { outline: square(14 + gap, 11, 1), height: 3, shoulder: 2 } },
+    }, FLAT);
+  }
+  assertArchetypeRefusalReason(beside(2), /aprons .* overlap at different heights/);
+  const separate: ReturnType<typeof beside> = beside(2.01);
+  assert.ok(separate.success);
+  assert.equal(separate.value.height({ x: 15, z: 11.5 }), 2);
+  assert.equal(separate.value.height({ x: 15.02, z: 11.5 }), 3);
 });

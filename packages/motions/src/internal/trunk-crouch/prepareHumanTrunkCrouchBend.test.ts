@@ -51,6 +51,19 @@ describe("prepareHumanTrunkCrouchBend", () => {
     ]);
   });
 
+  test("keys the held share at the closing cut without extending the window", (): void => {
+    const { shares, atShare }: ReturnType<typeof record> = record();
+    const bend: ReturnType<typeof prepareHumanTrunkCrouchBend> = prepareHumanTrunkCrouchBend(
+      { ...influence, peak: 0.5, fall: 0 }, { ankle: 0.25, pelvis: 0.5 }, 12, atShare,
+    );
+    bend(posture, 3);
+    bend(posture, 3.25);
+    assert.deepEqual(shares, [
+      { knee: 0.5, ankle: 0.5, pelvis: 0.5 },
+      { knee: 0, ankle: 0, pelvis: 0 },
+    ]);
+  });
+
   test("plays the ascent as the descent reversed", () => {
     const { shares, atShare } = record();
     const bend = prepareHumanTrunkCrouchBend(influence, { ankle: 0.25, pelvis: 0.5 }, 12, atShare);

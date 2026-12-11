@@ -34,6 +34,7 @@ test("The rower sliders and rope axle move only their real descendant sites", ()
   assert.equal(oversize.success, false);
   if (!oversize.success) {
     assert.equal(oversize.value, null);
-    assert.equal(oversize.errors[0]?.path, "swing");
+    assert.equal(oversize.errors[0]?.axis, "swing");
+    assert.equal(oversize.errors[0]?.path, "$input.swing");
   }
 });

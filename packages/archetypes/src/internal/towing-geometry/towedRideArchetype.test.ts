@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
@@ -75,6 +75,38 @@ describe("towedRideArchetype", (): void => {
     assert.equal(result.value.duration, straight.duration);
     assert.equal(result.value.geometry(0).tail("trace"), undefined);
     assert.deepEqual(result.value.at(0).lines, []);
+  });
+
+  test("retains the tow and independent lines when an endpoint is absent", (): void => {
+    const result: ReturnType<typeof towedRideArchetype<
+      AutoMovieArchetypeCart.Affordance,
+      AutoMovieArchetypeCart.Dimension,
+      AutoMovieArchetypeCart.Affordance,
+      AutoMovieArchetypeCart.Dimension
+    >> = towedRideArchetype(straight, "coupling", cart, "coupling", {
+      lines: [
+        { id: "missing", radius: 0.01, points: [
+          { type: "leader", leader: { type: "affordance", affordance: "absent" } },
+          { type: "trailer", trailer: { type: "part", part: "absent", at: { x: 0, y: 0, z: 0 } } },
+        ] },
+        { id: "kept", radius: 0.01, points: [
+          { type: "leader", leader: { type: "affordance", affordance: "coupling" } },
+          { type: "trailer", trailer: { type: "affordance", affordance: "coupling" } },
+        ] },
+      ],
+    });
+    assert.ok(!result.success && result.value !== null);
+    assert.deepEqual(result.errors.map(({ path, axis, kind }: IAutoMovieArchetypeError): string[] =>
+      [path, axis, kind]), [
+      ["$input.lines[0].points[0].leader.affordance", "span", "affordance"],
+      ["$input.lines[0].points[1].trailer.part", "span", "parameter"],
+    ]);
+    assert.equal(result.value.hasLine("missing"), false);
+    assert.equal(result.value.geometry(0).tail("missing"), undefined);
+    const laid: readonly AutoMovieArchetypeRide.ILineState[] | undefined = result.value.at(0).lines;
+    assert.equal(laid?.length, 1);
+    assert.equal(laid?.[0]?.id, "kept");
+    assert.equal(laid?.[0]?.points.length, 2);
   });
 
   test("reads no tail for a line it was not given", (): void => {

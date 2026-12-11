@@ -8,11 +8,11 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { vehicleRiderFixture } from "../internal/test/motions/fixtures/vehicleRiderFixture";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 describe("AutoMovieMotionHumanBase.seatedRide", () => {
   /**
@@ -32,7 +32,7 @@ describe("AutoMovieMotionHumanBase.seatedRide", () => {
    */
   test("lays the ride on its clock and refuses what it cannot ride", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const seat = vehicleRiderFixture.create(body, true);
+    const seat: ReturnType<typeof vehicleRiderFixture.create> = vehicleRiderFixture.create(body, true);
     const seated: motionActionContext.IOptions = {
       posture: seat.posture,
       props: seat.props,
@@ -45,32 +45,31 @@ describe("AutoMovieMotionHumanBase.seatedRide", () => {
       on: "carrier",
       duration: 2,
     };
-    const context = motionActionContext(body, params, seated);
+    const context: ReturnType<typeof motionActionContext<typeof params>> = motionActionContext(body, params, seated);
     const ride: IAutoMovieMotionHumanBase.IPreparedSeatedRide =
-      AutoMovieMotionHumanBase.seatedRide(context, params);
+      requireMotionValue(AutoMovieMotionHumanBase.seatedRide(context, params));
     assert.ok(nclose(ride.phases.time("riding"), 0, 1e-9));
     assert.ok(nclose(ride.phases.end, 2, 1e-9));
     assert.equal(ride.base.ends?.kind, "seated");
 
-    const refuse = (
+    function refuse(
       props: IAutoMovieMotionHumanRide.IParams,
       options: motionActionContext.IOptions = seated,
-    ): HumanMotionAbort | null =>
-      captureRefusal(isHumanMotionAbort, () =>
-        AutoMovieMotionHumanBase.seatedRide(
-          motionActionContext(body, props, options),
-          props,
-        ),
+    ): ReturnType<typeof readMotionFinding> {
+      const result: ReturnType<typeof AutoMovieMotionHumanBase.seatedRide> = AutoMovieMotionHumanBase.seatedRide(
+        motionActionContext(body, props, options), props,
       );
+      return readMotionFinding(result);
+    }
     assert.equal(refuse({ ...params, duration: 0 })?.axis, "duration");
     assert.equal(
       refuse({ ...params, duration: 0.5, placeFeet: true })?.axis,
       "duration",
     );
-    const standing = refuse(params, { ...seated, base: { kind: "standing" } });
+    const standing: ReturnType<typeof refuse> = refuse(params, { ...seated, base: { kind: "standing" } });
     assert.equal(standing?.kind, "base");
     assert.equal(standing?.axis, "base");
-    const saddle = refuse({ ...params, seat: "saddle" });
+    const saddle: ReturnType<typeof refuse> = refuse({ ...params, seat: "saddle" });
     assert.equal(saddle?.kind, "affordance");
     assert.equal(saddle?.axis, "seat");
   });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
 import type { IAutoMovieEnvironmentModule, IAutoMovieTransform } from "@automovie/interface";
@@ -41,16 +42,16 @@ test("reads a sill anchor on the shaft's axis as its height above the shaft orig
 
 test("refuses a sill off the shaft's axis or facing another landing", (): void => {
   const off = frame({ x: 10.5, y: 5.5, z: 5 }, SHAFT.rotation);
-  assert.throws(() => liftStopHeights(context({ sill: off }), { ground: 0, deck: { type: "anchor", anchor: "sill" } }, 2.1), /^Error: Lift atrium\/lift stop deck sill must lie on the shaft's vertical axis\.$/);
+  assertArchetypeRefusalReason(liftStopHeights(context({ sill: off }), { ground: 0, deck: { type: "anchor", anchor: "sill" } }, 2.1), /^Lift atrium\/lift stop deck sill must lie on the shaft's vertical axis\.$/);
   const turned = frame({ x: 10, y: 5.5, z: 5 }, { x: 0, y: 0, z: 0, w: 1 });
-  assert.throws(() => liftStopHeights(context({ sill: turned }), { ground: 0, deck: { type: "anchor", anchor: "sill" } }, 2.1), /^Error: Lift atrium\/lift stop deck sill must face the same upright landing as the shaft\.$/);
+  assertArchetypeRefusalReason(liftStopHeights(context({ sill: turned }), { ground: 0, deck: { type: "anchor", anchor: "sill" } }, 2.1), /^Lift atrium\/lift stop deck sill must face the same upright landing as the shaft\.$/);
 });
 
 test("refuses stops closer than a door height apart, one stop, a bad name and a tilted shaft", (): void => {
-  assert.throws(() => liftStopHeights(context(), { a: 0, b: 2.1 }, 2.1), /^Error: Lift atrium\/lift stops a and b need more than 2\.1 metres between sills for distinct openings\.$/);
+  assertArchetypeRefusalReason(liftStopHeights(context(), { a: 0, b: 2.1 }, 2.1), /^Lift atrium\/lift stops a and b need more than 2\.1 metres between sills for distinct openings\.$/);
   assert.doesNotThrow(() => requireArchetypeFixture(liftStopHeights(context(), { a: 0, b: 2.2 }, 2.1)));
-  assert.throws(() => liftStopHeights(context(), { a: 0 }, 2.1), /requires at least two stops/);
-  for (const name of ["", " a", "a/b"]) assert.throws(() => liftStopHeights(context(), { [name]: 0, b: 5 }, 2.1), /has an invalid stop name/, JSON.stringify(name));
+  assertArchetypeRefusalReason(liftStopHeights(context(), { a: 0 }, 2.1), /requires at least two stops/);
+  for (const name of ["", " a", "a/b"]) assertArchetypeRefusalReason(liftStopHeights(context(), { [name]: 0, b: 5 }, 2.1), /has an invalid stop name/, JSON.stringify(name));
   const tilted = frame(SHAFT.translation, { x: Math.sin(0.05), y: 0, z: 0, w: Math.cos(0.05) });
-  assert.throws(() => liftStopHeights(context({}, tilted), { a: 0, b: 5 }, 2.1), /^Error: Lift atrium\/lift must be upright\.$/);
+  assertArchetypeRefusalReason(liftStopHeights(context({}, tilted), { a: 0, b: 5 }, 2.1), /^Lift atrium\/lift must be upright\.$/);
 });
