@@ -1,4 +1,3 @@
-import { AutoMovieEngineMotionStack } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionError,
@@ -11,6 +10,8 @@ import type {
   IAutoMovieMotionInfluence,
   IAutoMovieResult,
 } from "@automovie/interface";
+
+import { prepareInfluenceKeyWeight } from "./prepareInfluenceKeyWeight";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
@@ -95,7 +96,7 @@ export function prepareAuthoredHumanTrunkTurn<Instant extends string>(
   const twist: ReturnType<typeof prepareHumanTrunkPoseTwist> =
     prepareHumanTrunkPoseTwist(body, weights, righting);
   const weight: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   const keys: IHumanChangeKey[] = [];
   for (const key of influenceKeyTimes(influence, direction.live)) {
     const beneath: IAutoMovieMotionHumanPosture =

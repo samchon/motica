@@ -1,8 +1,9 @@
-import { AutoMovieEngineMotionStack } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionInfluence,
 } from "@automovie/interface";
+
+import { prepareInfluenceKeyWeight } from "../trunk-authoring/prepareInfluenceKeyWeight";
 
 import type { HumanTrunkPoseKneeAtShare } from "../trunk-pose/HumanTrunkPoseKneeAtShare";
 
@@ -34,11 +35,11 @@ export function prepareHumanTrunkCrouchBend(
     fall: influence.fall * peaks.pelvis,
   };
   const kneeWeight: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   const ankleWeight: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(ankle);
+    prepareInfluenceKeyWeight(ankle);
   const pelvisWeight: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(pelvis);
+    prepareInfluenceKeyWeight(pelvis);
   return (
     posture: IAutoMovieMotionHumanPosture,
     t: number,

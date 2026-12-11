@@ -49,6 +49,7 @@ import { readLeggedTableGait } from "../leggedTable-operations/readLeggedTableGa
 import { readLeggedTableLead } from "../leggedTable-operations/readLeggedTableLead";
 import { readLeggedTableRange } from "../leggedTable-operations/readLeggedTableRange";
 import { wrapLeggedTablePhase } from "../leggedTable-operations/wrapLeggedTablePhase";
+import type { ILeggedFittedArticulationGoal } from "../leggedFittedArticulation-operations/ILeggedFittedArticulationGoal";
 import { prepareLeggedFittedArticulation } from "../prepareLeggedFittedArticulation";
 import { readLeggedAttitudeDegrees } from "../leggedFittedArticulation-operations/readLeggedAttitudeDegrees";
 import { prepareLeggedGround } from "../prepareLeggedGround";
@@ -788,7 +789,10 @@ export function planLeggedPose<
     reached: IAutoMovieMotionChain.IReachResult,
     goal: ILeggedPoseGoal,
   ): readonly IAutoMovieQuaternion[] {
-    if (!limb.exact) return reached.rotations;
+    // A three-link key can try the same analytic pair even with a locked
+    // axis. It remains on the verified path below, where the actual rig
+    // projects the key and measures the resulting sole before admission.
+    if (!limb.exact && limb.chain.length !== 3) return reached.rotations;
     const chain: readonly IAutoMovieMotionChain.ILink[] = limb.chain;
     const turned: readonly IAutoMovieQuaternion[] = reached.rotations;
     const n: number = chain.length;
@@ -1043,8 +1047,9 @@ export function planLeggedPose<
         prepareLeggedArticulationProjection(limb.chain);
       const adjust: ReturnType<typeof prepareLeggedReachAdjustment> =
         prepareLeggedReachAdjustment(limb.chain, limb.point);
-      const hold = (turns: readonly IAutoMovieQuaternion[]): IAutoMovieQuaternion[] =>
-        turns.map((turn: IAutoMovieQuaternion, j: number): IAutoMovieQuaternion => project[j]!(turn));
+      function hold(turns: readonly IAutoMovieQuaternion[]): IAutoMovieQuaternion[] {
+        return turns.map((turn: IAutoMovieQuaternion, j: number): IAutoMovieQuaternion => project[j]!(turn));
+      }
       const tipLink: Link = limb.effector.link;
       // The tip from its parent's frame for an exact carriage, and the full read
       // of the tip for a capped one, both bound once for the limb.
@@ -1053,12 +1058,12 @@ export function planLeggedPose<
       const display: (pose: IAutoMovieMotionPose<Link>) => Readonly<Partial<Record<Link, IAutoMovieRigidTransform>>> =
         prepared.links?.([tipLink]) ??
         ((pose: IAutoMovieMotionPose<Link>) => prepared.pose(pose).links);
-      function sample(
+      function readSole(
         t: number,
         rotations: readonly IAutoMovieQuaternion[],
       ): IAutoMovieRigidTransform {
         const { root, links, body }: ILeggedPoseCarried<Link> = carriedKey(t);
-        const held: readonly IAutoMovieQuaternion[] = hold(rotations);
+        const held: readonly IAutoMovieQuaternion[] = close === null ? hold(rotations) : rotations;
         let tip: IAutoMovieRigidTransform | undefined;
         // A capped carriage approximates the recomposed world positions.
         // Only a frame from the ordinary read is exact enough to lend here.
@@ -1078,7 +1083,7 @@ export function planLeggedPose<
           rotation: tip.rotation,
         };
       }
-      const fitted = prepareLeggedFittedArticulation({
+      const fitted: ReturnType<typeof prepareLeggedFittedArticulation> = prepareLeggedFittedArticulation({
         times,
         rates: stanceRates(limb.stride.stances),
         fit: (t: number): readonly IAutoMovieQuaternion[] => {
@@ -1088,21 +1093,27 @@ export function planLeggedPose<
           // unreachable. Only key preparation then asks for another fit.
           const goal: ILeggedPoseGoal = row.goals[k]!;
           const parent: IAutoMovieRigidTransform = row.body.links[limb.parent]!;
-          const candidate: readonly IAutoMovieQuaternion[] = guide === null || close === null
-            ? reach(row, k)
-            : close(parent, guide(t), goal.tip, goal.rotation);
-          const shown: IAutoMovieRigidTransform = sample(t, candidate);
-          const { RIGID, SITE_ATTITUDE } = AutoMovieEngineFilmTolerance;
+          const seed: readonly IAutoMovieQuaternion[] = guide === null || close === null ? reach(row, k) : guide(t);
+          const candidate: readonly IAutoMovieQuaternion[] = close === null ? seed : close(parent, seed, goal.tip, goal.rotation);
+          const shown: IAutoMovieRigidTransform = readSole(t, candidate);
+          const { RIGID, SITE_ATTITUDE }: typeof AutoMovieEngineFilmTolerance = AutoMovieEngineFilmTolerance;
           if (AutoMovieEngineVector3.distance(shown.position, goal.target) <= RIGID &&
               readLeggedAttitudeDegrees(shown.rotation, goal.rotation) <= SITE_ATTITUDE)
-            return candidate;
+            return seed;
           return adjust(parent, { position: goal.target, rotation: goal.rotation }, candidate);
         },
-        goal: (t: number) => {
+        goal: (t: number): ILeggedFittedArticulationGoal => {
           const goal: ILeggedPoseGoal = carriedKey(t).goals[k]!;
           return { ...goal, planted: goal.foot.planted };
         },
-        sample,
+        // Reapply the same two-link closure that playback uses. A curve
+        // through solved joint rotations alone does not pin a planted sole.
+        sample(t: number, rotations: readonly IAutoMovieQuaternion[]): IAutoMovieRigidTransform {
+          if (close === null) return readSole(t, rotations);
+          const row: ILeggedPoseCarried<Link> = carriedKey(t);
+          const goal: ILeggedPoseGoal = row.goals[k]!;
+          return readSole(t, close(row.body.links[limb.parent]!, rotations, goal.tip, goal.rotation));
+        },
       });
       if (!fitted.success)
         return refuseLeggedPosture(
@@ -1113,9 +1124,9 @@ export function planLeggedPose<
           null,
           fitted.errors,
         );
-      articulations[k] = (time: number): readonly IAutoMovieQuaternion[] =>
-        hold(fitted.value(time));
-      closers[k] = null;
+      articulations[k] = close === null
+        ? (time: number): readonly IAutoMovieQuaternion[] => hold(fitted.value(time))
+        : fitted.value;
     }
   }
 

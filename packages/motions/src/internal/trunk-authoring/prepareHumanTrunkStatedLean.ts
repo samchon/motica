@@ -1,4 +1,3 @@
-import { AutoMovieEngineMotionStack } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -7,6 +6,8 @@ import type {
   IAutoMovieMotionInfluence,
   IAutoMovieResult,
 } from "@automovie/interface";
+
+import { prepareInfluenceKeyWeight } from "./prepareInfluenceKeyWeight";
 
 import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -63,7 +64,7 @@ export function prepareHumanTrunkStatedLean(
     prepareHumanTrunkAnkleMidpoint(context)(opening),
   );
   const weight: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   const keys: IHumanChangeKey[] = [];
   for (const key of influenceKeyTimes(influence, direction.live)) {
     const beneath: IAutoMovieMotionHumanPosture = key.time === influence.start ? opening : stance(key.time);

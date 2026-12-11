@@ -1,6 +1,5 @@
 import {
   AutoMovieEngineFilmTolerance,
-  AutoMovieEngineMotionStack,
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
@@ -10,6 +9,8 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanTrunk,
 } from "@automovie/interface";
+
+import { prepareInfluenceKeyWeight } from "./prepareInfluenceKeyWeight";
 
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
@@ -58,7 +59,7 @@ export function prepareAuthoredHumanTrunkCounterbalance<Instant extends string>(
   )
     return { ...shifted, value: prepareHumanPart({ variations }) };
   const weighted: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: prepareHumanChange(
       context,

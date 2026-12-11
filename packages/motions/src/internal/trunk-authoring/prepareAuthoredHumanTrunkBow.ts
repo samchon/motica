@@ -1,4 +1,3 @@
-import { AutoMovieEngineMotionStack } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -7,6 +6,8 @@ import type {
   IAutoMovieMotionHumanTrunk,
   IAutoMovieResult,
 } from "@automovie/interface";
+
+import { prepareInfluenceKeyWeight } from "./prepareInfluenceKeyWeight";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareReadHumanStance } from "../foot-support/prepareReadHumanStance";
@@ -82,7 +83,7 @@ export function prepareAuthoredHumanTrunkBow<Instant extends string>(
   const tip: ReturnType<typeof prepareHumanTrunkPoseTip> =
     prepareHumanTrunkPoseTip(body);
   const weighted: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: prepareHumanChange(
       context,

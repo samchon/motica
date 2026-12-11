@@ -5,7 +5,6 @@ import {
   AutoMovieEngineKinematics,
   AutoMovieEngineMath,
   AutoMovieEngineMotionChain,
-  AutoMovieEngineMotionStack,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
@@ -31,6 +30,8 @@ import type {
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import { prepareInfluenceKeyWeight } from "../trunk-authoring/prepareInfluenceKeyWeight";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
@@ -324,7 +325,7 @@ export function prepareAuthoredHumanHeadPlacement<Instant extends string>(
     );
   }
   const weighted: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   const hang: ReturnType<typeof prepareTrunkHeadHangingArms> | undefined =
     leans && clearance !== undefined
       ? prepareTrunkHeadHangingArms(context)

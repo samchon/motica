@@ -1,8 +1,9 @@
-import { AutoMovieEngineMotionStack } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionInfluence,
 } from "@automovie/interface";
+
+import { prepareInfluenceKeyWeight } from "../trunk-authoring/prepareInfluenceKeyWeight";
 
 import type { IHumanTrunkPoseCrouchFit } from "../trunk-pose/IHumanTrunkPoseCrouchFit";
 import { prepareHumanTrunkPoseCrouched } from "../trunk-pose/prepareHumanTrunkPoseCrouched";
@@ -20,7 +21,7 @@ export function prepareHumanTrunkCrouchLowering(
   const crouched: ReturnType<typeof prepareHumanTrunkPoseCrouched> =
     prepareHumanTrunkPoseCrouched(fit);
   const weight: (t: number) => number =
-    AutoMovieEngineMotionStack.prepareWeight(influence);
+    prepareInfluenceKeyWeight(influence);
   return (
     posture: IAutoMovieMotionHumanPosture,
     t: number,
