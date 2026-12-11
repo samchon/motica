@@ -23,6 +23,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+
 import { AutoMovieMotionHumanBend } from "../../../authoring/AutoMovieMotionHumanBend";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
@@ -50,7 +52,6 @@ import { key as humanTypingPassageKey } from "./key";
 import { placeBoard as humanTypingPassagePlaceBoard } from "./placeBoard";
 import { prepareKeyboardClearance } from "./prepareKeyboardClearance";
 import { prepareTypingJointTracks } from "./prepareTypingJointTracks";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
@@ -113,8 +114,8 @@ export function prepare(
     props.hands === "both" ? undefined : props.hands;
   const sides: readonly AutoMovieHumanSide[] =
     only === undefined ? ["left", "right"] : [only];
-  const prop: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(props.keyboard));
+  const prop: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, props.keyboard);
   if (!prop.success) return prop;
   const read: IAutoMovieMotionHumanPropReader = prop.value;
   const board: ReturnType<typeof humanTypingPassagePlaceBoard> = humanTypingPassagePlaceBoard(

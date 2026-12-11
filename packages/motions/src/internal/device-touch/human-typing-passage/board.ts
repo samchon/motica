@@ -1,11 +1,11 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPropReader,
 } from "@automovie/interface";
+
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 
 import type { BoardContext } from "./BoardContext";
 import { placeBoard as humanTypingPassagePlaceBoard } from "./placeBoard";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 
 /**
  * The keyboard a prop declares, where it stands at the action's start: its
@@ -20,8 +20,8 @@ export function board(
   context: Pick<IAutoMovieMotionHumanActionContext, BoardContext>,
   subject: string,
 ): ReturnType<typeof humanTypingPassagePlaceBoard> {
-  const prop: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(subject));
+  const prop: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, subject);
   if (!prop.success) return prop;
   return humanTypingPassagePlaceBoard(
     prop.value,

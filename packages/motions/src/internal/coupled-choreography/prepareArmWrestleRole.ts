@@ -21,6 +21,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { planHumanAction } from "../action-preparation/planHumanAction";
@@ -123,7 +125,9 @@ export function prepareArmWrestleRole(
   delete freeDigits.rightRing;
   delete freeDigits.rightLittle;
   const read = preparePoseBones(context.body);
-  const partnerBody = context.performer(partner).body;
+  const bound: ReturnType<typeof readHumanPerformerBinding> = readHumanPerformerBinding(context, partner);
+  if (!bound.success) return withContactWarnings(bound, met, clock);
+  const partnerBody: typeof bound.value.body = bound.value.body;
   const partnerHand = partnerBody.colliders.bones.filter(isRightHand);
   const rivalBones = preparePoseBones(partnerBody, ["rightLowerArm", ...partnerHand])(rival);
   const bones = read(own);

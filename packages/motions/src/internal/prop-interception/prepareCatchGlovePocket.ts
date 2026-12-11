@@ -16,6 +16,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { preparePoint as humanHandPreparePoint } from "../hand-placement/human-hand/preparePoint";
 import type { PocketContext } from "./prepare-catch-glove-pocket/PocketContext";
@@ -41,7 +43,9 @@ export function prepareCatchGlovePocket(
   subject: string,
   sides: readonly AutoMovieHumanSide[],
 ): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
-  const read: IAutoMovieMotionHumanPropReader = context.prop(subject);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!bound.success) return bound;
+  const read: IAutoMovieMotionHumanPropReader = bound.value;
   const side: AutoMovieHumanSide = sides[0]!;
   const worn: Pick<IAutoMovieMotionHumanProp.IWorn, "subject" | "bone"> | undefined = read.wearerAt === undefined
     ? read.prop.worn

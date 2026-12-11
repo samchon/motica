@@ -15,6 +15,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -27,7 +29,6 @@ import { FOREHAND_PEAK } from "./FOREHAND_PEAK";
 import { FOREHAND_TIMING } from "./FOREHAND_TIMING";
 import { readBallStrikeDirection } from "../readBallStrikeDirection";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -114,8 +115,8 @@ export function planForehand(
   });
   if (!held.success) return held;
   const side: AutoMovieHumanSide = held.value;
-  const read: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(p.ball));
+  const read: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, p.ball);
   if (!read.success) return withContactWarnings(read, held);
   const reader: IAutoMovieMotionHumanPropReader = read.value;
   const shape: IAutoMoviePhysicalShape | undefined = reader.prop.shapes?.[0];

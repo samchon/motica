@@ -8,6 +8,8 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { prepareReleaseHand } from "../throwing/prepareReleaseHand";
 
 import {
@@ -24,7 +26,6 @@ import type { Instant } from "./prepare-stride-sport-ball-throw/Instant";
 import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Compose the stride, arm delivery and spherical release on one clock. */
@@ -42,10 +43,10 @@ export function prepareStrideSportBallThrow(
     }, context.entry.time, context.entry.posture.root);
   const held: ReturnType<typeof admitHumanEntryHeld> = admitHumanEntryHeld(context, { prop: ball, side, axis: "ball" });
   if (!held.success) return held;
-  const found: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanProp>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanProp => context.prop(ball).prop);
+  const found: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, ball);
   if (!found.success) return found;
-  const prop: IAutoMovieMotionHumanProp = found.value;
+  const prop: IAutoMovieMotionHumanProp = found.value.prop;
   const sphere: IAutoMoviePhysicalShapeSphere | undefined = AutoMovieMotionHumanCustody.rigidSphere(
     prop,
   );

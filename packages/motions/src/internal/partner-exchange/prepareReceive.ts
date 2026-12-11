@@ -3,12 +3,15 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHandover,
   IAutoMovieMotionHumanMeeting,
-  IAutoMovieMotionHumanPerformerReader,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionError,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
+
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -37,8 +40,8 @@ export function prepareReceive(
     context,
     context.params.hand,
   );
-  const giver: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPerformerReader>> =
-    readHumanValidation(context, () => context.performer(partner));
+  const giver: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, partner);
   if (!giver.success) return giver;
   const result: ReturnType<typeof prepareOfferMeeting> = prepareOfferMeeting(
     context,
@@ -66,9 +69,12 @@ export function prepareReceive(
   if (!clock.success) return withContactWarnings(clock, result);
   const phases: typeof clock.value = clock.value;
   const contact: number = phases.time("contact");
-  const offered: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> | undefined = transfers
-    ? readHumanValidation(context, () => context.prop(prop).frame(context.offset + contact), contact)
-    : undefined;
+  const bound: ReturnType<typeof readHumanPropBinding> | undefined =
+    transfers ? readHumanPropBinding(context, prop, contact) : undefined;
+  if (bound?.success === false) return withContactWarnings(bound, result, clock);
+  const offered: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> | undefined = bound === undefined
+    ? undefined
+    : readHumanValidation(context, (): IAutoMovieRigidTransform => bound.value.frame(context.offset + contact), contact);
   if (offered?.success === false) return withContactWarnings(offered, result, clock);
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "receive",

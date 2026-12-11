@@ -2,8 +2,9 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanMeeting,
-  IAutoMovieMotionHumanPerformerReader,
 } from "@automovie/interface";
+
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -12,7 +13,6 @@ import { AutoMovieMotionHumanMeeting } from "../../authoring/AutoMovieMotionHuma
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import type { AutoMovieMotionHumanExchange } from "../../handling/AutoMovieMotionHumanExchange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { HANDSHAKE_INTERRUPTS } from "./HANDSHAKE_INTERRUPTS";
 
@@ -23,8 +23,8 @@ export function prepareDeclinedHandshake(
   const { partner, outcome }: AutoMovieMotionHumanExchange.IHandshakeParams = context.params;
   const offers: boolean = outcome === "offer";
   // Both roles use one hand: the named one, else the offerer's dominant hand.
-  const offerer: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPerformerReader>> | undefined =
-    offers ? undefined : readHumanValidation(context, () => context.performer(partner));
+  const offerer: ReturnType<typeof readHumanPerformerBinding> | undefined =
+    offers ? undefined : readHumanPerformerBinding(context, partner);
   if (offerer?.success === false) return offerer;
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(offerer?.value ?? context, context.params.hand);
   const result: ReturnType<typeof AutoMovieMotionHumanMeeting.share> =

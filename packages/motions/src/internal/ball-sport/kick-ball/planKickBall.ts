@@ -15,6 +15,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../../../authoring/AutoMovieMotionHumanCustody";
@@ -26,7 +28,6 @@ import { KICK_SWING } from "./KICK_SWING";
 import { UPRIGHT } from "./UPRIGHT";
 import { readBallStrikeDirection } from "../readBallStrikeDirection";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -88,8 +89,8 @@ export function planKickBall(
           ? "give the launch speed with the lift, or omit the lift"
           : "give a lift of 0 or more",
     }, context.entry.time);
-  const read: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(p.ball));
+  const read: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, p.ball);
   if (!read.success) return read;
   const reader: IAutoMovieMotionHumanPropReader = read.value;
   const shape: IAutoMoviePhysicalShape | undefined = reader.prop.shapes?.[0];

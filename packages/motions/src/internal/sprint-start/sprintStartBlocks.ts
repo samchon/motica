@@ -15,6 +15,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { humanFrameForward } from "../floor-support/crawl/humanFrameForward";
 import { prepareHumanFootPivotPlacement } from "../foot-support/prepareHumanFootPivotPlacement";
 import type { IPlacedSprintStartBlocks } from "./IPlacedSprintStartBlocks";
@@ -32,13 +34,14 @@ export function sprintStartBlocks(
   subject: string,
   preferred: AutoMovieHumanSide | undefined,
 ): IAutoMovieResult<IPlacedSprintStartBlocks, IAutoMovieMotionError, null> {
-  type Block = readonly [IAutoMovieMotionHumanPropReader, IAutoMovieRigidTransform];
-  const block: ReturnType<typeof readHumanValidation<Block>> = readHumanValidation(context, (): Block => {
-    const read: IAutoMovieMotionHumanPropReader = context.prop(subject);
-    return [read, read.frame(context.offset)];
-  });
+  const block: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
   if (!block.success) return block;
-  const [read, placed]: Block = block.value;
+  const read: IAutoMovieMotionHumanPropReader = block.value;
+  const frame: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(
+    context, (): IAutoMovieRigidTransform => read.frame(context.offset),
+  );
+  if (!frame.success) return frame;
+  const placed: IAutoMovieRigidTransform = frame.value;
   function refuse(reason: string): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
     return refuseHumanMotion({
       kind: "affordance",

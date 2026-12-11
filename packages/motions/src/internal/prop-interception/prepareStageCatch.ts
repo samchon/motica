@@ -15,6 +15,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import type { IPlaced as IHumanBallPlaced } from "../ballStrike/human-ball/IPlaced";
@@ -55,8 +57,8 @@ export function prepareStageCatch(
       fix: "name the action that releases the ball in from",
     }, context.offset), anchor);
 
-  const subject: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(ball));
+  const subject: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, ball);
   if (!subject.success) return withContactWarnings(subject, anchor);
   const reader: IAutoMovieMotionHumanPropReader = subject.value;
   if (

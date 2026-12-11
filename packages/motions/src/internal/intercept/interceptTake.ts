@@ -5,17 +5,17 @@ import type {
   IAutoMovieMotionHumanIntercept,
   IAutoMovieMotionHumanPreparedHold,
   IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanReach,
   IAutoMovieMotionPropHold,
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanIntercept } from "../../authoring/AutoMovieMotionHumanIntercept";
 import { prepareHumanInterceptCapture } from "../capture/prepareHumanInterceptCapture";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 
@@ -101,8 +101,8 @@ export function interceptTake<Instant extends string>(
         reason: "a stage of the held ball starts after the closure",
         fix: "place the stage after the meeting",
       }, context.offset + time);
-  const reader: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(prop), time);
+  const reader: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, prop, time);
   if (!reader.success) return reader;
   const capture: ReturnType<typeof prepareHumanInterceptCapture> =
     prepareHumanInterceptCapture(

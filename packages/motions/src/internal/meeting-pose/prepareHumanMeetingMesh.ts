@@ -6,6 +6,8 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+
 import type { IAnchor as IHumanHoldMeshAnchor } from "../interaction-mesh/human-hold-mesh/IAnchor";
 import type { IContact as IHumanHoldMeshContact } from "../interaction-mesh/human-hold-mesh/IContact";
 import type { IJoint as IHumanHoldMeshJoint } from "../interaction-mesh/human-hold-mesh/IJoint";
@@ -17,7 +19,6 @@ import { requireHumanMeetingMeshJoint } from "./requireHumanMeetingMeshJoint";
 import { requireHumanMeetingMeshKey } from "./requireHumanMeetingMeshKey";
 import { requireHumanMeetingMeshSubject } from "./requireHumanMeetingMeshSubject";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /** Adapt the bodies to the meeting's contacts and place every role. */
 export function prepareHumanMeetingMesh(
@@ -64,10 +65,9 @@ export function prepareHumanMeetingMesh(
     }
     if (subject === context.subject) bodies.push(context.body);
     else {
-      const body: IAutoMovieResult<IAutoMovieMotionHumanBody, IAutoMovieMotionError, null> =
-        readHumanValidation(context, (): IAutoMovieMotionHumanBody => context.performer(subject).body);
+      const body: ReturnType<typeof readHumanPerformerBinding> = readHumanPerformerBinding(context, subject);
       if (!body.success) return body;
-      bodies.push(body.value);
+      bodies.push(body.value.body);
     }
   }
   const contacts: IHumanHoldMeshContact[] = [];

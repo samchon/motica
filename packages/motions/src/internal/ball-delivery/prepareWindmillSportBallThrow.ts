@@ -16,6 +16,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { prepareReleaseHand } from "../throwing/prepareReleaseHand";
 
 import {
@@ -41,7 +43,6 @@ import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -85,8 +86,8 @@ export function prepareWindmillSportBallThrow(
     }, context.offset);
   const held: ReturnType<typeof admitHumanEntryHeld> = admitHumanEntryHeld(context, { prop: ball, side, axis: "ball" });
   if (!held.success) return held;
-  const found: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(ball));
+  const found: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, ball);
   if (!found.success) return found;
   const { prop }: IAutoMovieMotionHumanPropReader = found.value;
   if (portableHumanPropSphere(prop) === undefined || prop.soft !== undefined ||

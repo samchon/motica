@@ -7,9 +7,10 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import type { IBallCourtSphere } from "./IBallCourtSphere";
 import { holdsCourtBall } from "./holdsCourtBall";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Admit the held sphere and preserve the collider centre when it is launched. */
@@ -18,8 +19,8 @@ export function ballCourtSphere(
   subject: string,
   hands: readonly AutoMovieHumanSide[],
 ): IAutoMovieResult<IBallCourtSphere, IAutoMovieMotionError, null> {
-  const read: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(subject));
+  const read: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, subject);
   if (!read.success) return read;
   const reader: IAutoMovieMotionHumanPropReader = read.value;
   if (

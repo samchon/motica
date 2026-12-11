@@ -21,11 +21,12 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareFrame } from "../hand-placement/human-hand/prepareFrame";
 import { prepareReach } from "../hand-placement/human-hand/prepareReach";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { IHumanMaterialContactFace } from "../material-contact/geometry/IHumanMaterialContactFace";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { TABLETOP_COSINE } from "../material-contact/geometry/TABLETOP_COSINE";
@@ -139,9 +140,8 @@ export function prepareTabletopArmWrestle(
     instants: IAutoMovieMotionMeetingTiming,
     performer: string,
   ): IAutoMovieResult<IArmWrestleSurface, IAutoMovieMotionError, null> {
-    const bound: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-      readHumanValidation(context, (): IAutoMovieMotionHumanPropReader =>
-        context.prop(pad.prop), instants.stroke - context.offset);
+    const bound: ReturnType<typeof readHumanPropBinding> =
+      readHumanPropBinding(context, pad.prop, instants.stroke - context.offset);
     if (!bound.success) return bound;
     const reader: IAutoMovieMotionHumanPropReader = bound.value;
     const site: IHumanPreparedMaterialContactSite | undefined =

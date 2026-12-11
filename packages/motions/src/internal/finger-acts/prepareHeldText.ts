@@ -14,10 +14,11 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
+
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
@@ -25,7 +26,6 @@ import type { AutoMovieMotionHumanFingerActs } from "../../handling/AutoMovieMot
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import { prepareHumanHandSequence } from "../gesture-vocabulary/phrases/prepareHumanHandSequence";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { UP } from "../reference-frames/UP";
 import type { IStroke } from "./IStroke";
@@ -54,8 +54,8 @@ export function prepareHeldText(
   const free: ReturnType<typeof admitHumanEntryFreeHand> =
     admitHumanEntryFreeHand(context, { side: typing, axis: "taps" });
   if (!free.success) return [free];
-  const found: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(prop));
+  const found: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, prop);
   if (!found.success) return [found];
   const site: IAutoMovieAffordance | undefined = found.value.prop.affordances?.find(
     (affordance: IAutoMovieAffordance): boolean => affordance.id === screen,

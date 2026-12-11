@@ -14,6 +14,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -57,8 +59,8 @@ export function prepareHumanCourtGuard(
       reason: "the defender and opponent share one performer",
       fix: "give the opponent's distinct subject id",
     });
-  const observed: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPerformerReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPerformerReader => context.performer(opponent));
+  const observed: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, opponent);
   if (!observed.success) return observed;
   const attack: IAutoMovieMotionHumanPerformerReader = observed.value;
   const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> | undefined =

@@ -5,6 +5,8 @@ import type {
   IAutoMoviePhysicalShapeSphere,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import {
   AutoMovieMotionHumanCustody,
   AutoMovieMotionHumanDominance,
@@ -13,7 +15,6 @@ import type { IStyledSportBallThrow } from "./IStyledSportBallThrow";
 import type { IHeldThrow } from "./IHeldThrow";
 import { prepareHeldThrow } from "./prepareHeldThrow";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /**
  * Compose a planted sport-ball delivery from a style and an aim point: the
@@ -28,8 +29,8 @@ export function prepareStyledSportBallThrow(
     context,
     context.params.side,
   );
-  const found: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(ball));
+  const found: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, ball);
   if (!found.success) return found;
   const prop: IAutoMovieMotionHumanPropReader = found.value;
   const sphere: IAutoMoviePhysicalShapeSphere | undefined =

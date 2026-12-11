@@ -12,6 +12,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLiveFrameReader } from "../reference-frames/IHumanLiveFrameReader";
@@ -75,9 +77,10 @@ export function prepareHumanBalanceForces(
     entity: force.subject,
   });
   if (!root.success) return root;
-  const load: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, (): number =>
-    context.performer(force.subject).body.massModel.mass * AutoMovieEngineGravity.STANDARD, opening);
-  if (!load.success) return load;
+  const person: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, force.subject, opening);
+  if (!person.success) return person;
+  const load: number = person.value.body.massModel.mass * AutoMovieEngineGravity.STANDARD;
   return { success: true, value: (t: number, posture: IAutoMovieMotionHumanPosture): ForceRead => {
     const grip: ReturnType<IHumanLiveFrameReader["at"]> = held.value.at((): IAutoMovieMotionHumanPosture => posture, t);
     if (!grip.success) return grip;
@@ -92,7 +95,7 @@ export function prepareHumanBalanceForces(
     const drop: number = Math.max(Math.abs(line.y), 1e-3);
     return withContactWarnings({ success: true, value: [
       {
-        force: AutoMovieEngineVector3.scale(line, load.value / drop),
+        force: AutoMovieEngineVector3.scale(line, load / drop),
         at: through,
       },
     ] }, grip, body);

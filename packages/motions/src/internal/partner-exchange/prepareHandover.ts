@@ -3,18 +3,18 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHandover,
   IAutoMovieMotionHumanMeeting,
-  IAutoMovieMotionHumanPerformerReader,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionError,
   IAutoMovieResult,
 } from "@automovie/interface";
+
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import type { AutoMovieMotionHumanExchange } from "../../handling/AutoMovieMotionHumanExchange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { HANDOVER_INTERRUPTS } from "./HANDOVER_INTERRUPTS";
 import { RETAINED_OFFER_CUTS } from "./RETAINED_OFFER_CUTS";
@@ -36,8 +36,8 @@ export function prepareHandover(
     context,
     context.params.hand,
   );
-  const receiver: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPerformerReader>> =
-    readHumanValidation(context, () => context.performer(to));
+  const receiver: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, to);
   if (!receiver.success) return receiver;
   const result: ReturnType<typeof prepareOfferMeeting> = prepareOfferMeeting(
     context,
