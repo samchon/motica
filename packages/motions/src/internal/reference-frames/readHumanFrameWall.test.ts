@@ -19,6 +19,7 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import { readHumanFrameWall } from "./readHumanFrameWall";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 const up = { x: 0, y: 1, z: 0 };
 const forward = { x: 0, y: 0, z: 1 };
@@ -30,6 +31,27 @@ const request: IAutoMovieMotionHumanFrame.IWallProps = {
   along: 0.2,
 };
 const body = humanFixtureBody("m-average");
+
+test("a corrupt wall record stays distinct from a missing wall", async (): Promise<void> => {
+  const corrupt: ReturnType<typeof createHumanMotionAbort> = createHumanMotionAbort({
+    structural: true,
+    kind: "affordance",
+    axis: "wall",
+    value: request.wall,
+    reason: "the wall record has a damaged surface index",
+    fix: "rebuild the surface index",
+  });
+  const input: IAutoMovieMotionHumanActionContext = {
+    ...await context(),
+    prop(): never {
+      throw corrupt;
+    },
+  };
+  assert.throws(
+    (): ReturnType<typeof readHumanFrameWall> => readHumanFrameWall(input, request),
+    (error: unknown): boolean => error === corrupt,
+  );
+});
 
 function close(a: IAutoMovieVector3, b: IAutoMovieVector3): void {
   assert(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-10);

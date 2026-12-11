@@ -64,6 +64,17 @@ const fixture = humanFixtureBody("m-average").then(
   }),
 );
 
+test("a broken performer registry cannot resolve a matching prop instead", async (): Promise<void> => {
+  const failure: RangeError = new RangeError("damaged performer index");
+  const read: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame({
+    ...await fixture,
+    performer(): never {
+      throw failure;
+    },
+  }, moving);
+  assert.throws((): ReturnType<typeof read.at> => read.at(0), (error: unknown): boolean => error === failure);
+});
+
 test("interpolates the same moving point in each authored axes choice", async (): Promise<void> => {
   const context = await fixture;
   for (const [axes, direction] of [
