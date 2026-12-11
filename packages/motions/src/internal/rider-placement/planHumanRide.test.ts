@@ -10,6 +10,7 @@ import { test } from "vitest";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import { baseRide } from "../base/baseRide";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { planHumanRide } from "./planHumanRide";
@@ -64,4 +65,60 @@ test("reads the deck on its film clock and forwards independent foot findings", 
   assert.ok(!declined.success);
   assert.equal(declined.value, null);
   assert.deepEqual(declined.errors, [first, second]);
+});
+
+test("retains the displayed deck without certifying a blocked opening or double-counting a shared foot frame", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext =
+    motionActionContext(await humanFixtureBody("m-average"), {}, { offset: 4 });
+  const blocked: IAutoMovieMotionError = toHumanMotionError({
+    kind: "affordance", axis: "deck", value: 0.25,
+    reason: "The deck stopped at its travel limit.",
+    fix: "Shorten the requested travel.",
+  }, 4.5);
+  const notices: IAutoMovieMotionError[] = [];
+  function frame(t: number): IAutoMovieRigidTransform {
+    return { position: { x: t, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
+  }
+  const shared: number[] = [];
+  const reader: IAutoMovieMotionHumanPropReader = {
+    prop: { subject: "deck", points: {}, frame: frame(0) },
+    frame,
+    prepareSite: (): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+      (t: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> =>
+        ({ success: false, value: frame(t), errors: [blocked] }),
+    prepareSites: (ids: readonly string[]): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>> => {
+      assert.deepEqual(ids, ["left", "right"]);
+      return (t: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>>> => {
+        shared.push(t);
+        return t === 4
+          ? { success: true, value: [frame(3), frame(5)] }
+          : { success: false, value: [frame(3.25), frame(5.25)], errors: [blocked] };
+      };
+    },
+  };
+  const placed: IAutoMovieMotionHumanActionContext = {
+    ...context,
+    prop: (): IAutoMovieMotionHumanPropReader => reader,
+    notice: (issue: IAutoMovieMotionError): void => { notices.push(issue); },
+  };
+  const ride: IAutoMovieMotionHumanBase.IRide<string> = {
+    phases: AutoMovieMotionHumanPhases.of(placed, { approach: 1, hold: 1, release: 1 }),
+    site: { type: "site", entity: "deck", site: "centre" },
+    posture: "stand",
+    share: 0,
+  };
+  const partial: ReturnType<typeof baseRide> = baseRide(placed, ride);
+  assert.ok(!partial.success);
+  assert.equal(partial.errors[0], blocked);
+  assert.ok(partial.value !== null);
+  assert.equal(partial.value.tracks.length, 1);
+  assert.deepEqual(partial.value.contacts, []);
+  const plan: ReturnType<typeof planHumanRide> = planHumanRide(placed, {
+    ...ride,
+    feet: { left: { ...ride.site, site: "left" }, right: { ...ride.site, site: "right" } },
+  });
+  assert.ok(plan.success);
+  assert.equal(plan.value.posture(0.5).root.x, context.entry.posture.root.x + 0.25);
+  assert.deepEqual(notices, [blocked]);
+  assert.deepEqual(shared, [4, 4.5]);
 });
