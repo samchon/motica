@@ -86,10 +86,6 @@ export function prepareSeatedMaterial(
   const contact: ReturnType<typeof site.prepareContact> = site.prepareContact();
   const pelvis: ReturnType<typeof prepareHumanMaterialContactBody> =
     prepareHumanMaterialContactBody(context.body, ["hips"], contact);
-  const left: ReturnType<typeof prepareHumanMaterialContactBody> =
-    prepareHumanMaterialContactBody(context.body, ["leftUpperLeg"], contact);
-  const right: ReturnType<typeof prepareHumanMaterialContactBody> =
-    prepareHumanMaterialContactBody(context.body, ["rightUpperLeg"], contact);
   const backFit:
     | ReturnType<typeof prepareHumanMaterialContactPosture>
     | undefined =
@@ -99,6 +95,22 @@ export function prepareSeatedMaterial(
           "spine",
           "chest",
         ]);
+  if (!pelvis.success || backFit?.success === false)
+    return withContactWarnings({
+      success: false,
+      value: null,
+      errors: [
+        ...(pelvis.success ? [] : pelvis.errors),
+        ...(backFit?.success === false ? backFit.errors : []),
+      ],
+    }, bound, named, seatOpening, backOpening, pelvis, backFit);
+  // All three body regions share one outline. Carry its findings once.
+  const left: ReturnType<typeof prepareHumanMaterialContactBody> =
+    prepareHumanMaterialContactBody(context.body, ["leftUpperLeg"], contact);
+  const right: ReturnType<typeof prepareHumanMaterialContactBody> =
+    prepareHumanMaterialContactBody(context.body, ["rightUpperLeg"], contact);
+  if (!left.success || !right.success)
+    throw new Error("The admitted seat outline changed during collider binding.");
   const vertical: number = AutoMovieEngineQuaternion.rotateVectorY(
     first.frame.rotation,
     HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -106,7 +118,7 @@ export function prepareSeatedMaterial(
   if (vertical <= 0)
     return withContactWarnings(
       refuseHumanMotion(prepareSeatedMaterialRefusal("seat", point), context.offset, first.frame.position),
-      bound, named, seatOpening, backOpening,
+      bound, named, seatOpening, backOpening, pelvis, backFit,
     );
   const value: IPrepareSeatedMaterialSeat = {
     support: site.support,
@@ -119,18 +131,18 @@ export function prepareSeatedMaterial(
       if (moving?.success === false) return { ...moving, value: null };
       const face: IHumanMaterialContactFace = moving?.value ?? first;
       const bones: IAutoMovieResolvedBones = placed(resolve(posture).pose);
-      const a: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = left(
+      const a: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = left.value(
         bones,
         face.frame,
       );
-      const b: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = right(
+      const b: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = right.value(
         bones,
         face.frame,
       );
       if (a === undefined || b === undefined)
         return withContactWarnings({ success: true, value: undefined }, moving);
       const hip: IAutoMovieMotionHumanContactWindow.IMaterial | undefined =
-        pelvis(bones, face.frame);
+        pelvis.value(bones, face.frame);
       const candidates: IAutoMovieMotionHumanContactWindow.IMaterial[] =
         hip === undefined ? [a, b] : [a, b, hip];
       const best: IAutoMovieMotionHumanContactWindow.IMaterial =
@@ -151,9 +163,9 @@ export function prepareSeatedMaterial(
             bearing: (
               posture: IAutoMovieMotionHumanPosture,
             ): IAutoMovieMotionHumanContactWindow.IMaterial | undefined =>
-              backFit(posture, backFace.frame),
+              backFit.value(posture, backFace.frame),
           },
         }),
   };
-  return withContactWarnings({ success: true, value }, bound, named, seatOpening, backOpening);
+  return withContactWarnings({ success: true, value }, bound, named, seatOpening, backOpening, pelvis, backFit);
 }

@@ -33,7 +33,8 @@ describe("prepareHumanMaterialContactBody", () => {
           { x: -1, y: 0, z: -1 },
           { x: 1, y: 0, z: 1 },
           { x: 1, y: 0, z: -1 },
-          { x: -1, y: 0, z: 1 },
+          // Unequal lobes leave nonzero signed area, exposing the crossing.
+          { x: -1, y: 0, z: 2 },
         ],
       );
     assert.ok(!crossed.success);
@@ -62,10 +63,10 @@ describe("prepareHumanMaterialContactBody", () => {
 
     const readFoot: NonNullable<ReturnType<typeof prepareHumanMaterialContactBody>["value"]> =
       requireMotionValue(prepareHumanMaterialContactBody(
-      body,
-      ["leftFoot", "leftToes"],
-      contact,
-    ));
+        body,
+        ["leftFoot", "leftToes"],
+        contact,
+      ));
     const atGround: IAutoMovieMotionHumanContactWindow.IMaterial = readFoot(bones, {
       position: { x: 0, y: 0, z: 0 },
       rotation: identity,

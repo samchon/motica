@@ -3,6 +3,9 @@ import {
   type AutoMovieEnginePhysicsGjkTypes,
 } from "@automovie/engine";
 import type {
+  AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBodyFitTypes,
   IAutoMovieMotionHumanColliders,
   IAutoMoviePhysicalShape,
@@ -42,7 +45,7 @@ export function humanFitExteriorPrepare(
     IAutoMovieMotionHumanColliders.IPlaced,
     "bone" | "shapes"
   >[],
-) => HumanFitExteriorReader {
+) => IAutoMovieResult<HumanFitExteriorReader, IAutoMovieMotionError> {
   const scene: IObstacle[] = [];
   for (const segment of obstacles) {
     const pose: IAutoMovieRigidTransform = {
@@ -80,18 +83,20 @@ export function humanFitExteriorPrepare(
   scene.sort(
     (a: IObstacle, b: IObstacle): number => a.bounds.min.x - b.bounds.min.x,
   );
-  const held: IHeld | undefined =
-    contacts === undefined || contacts.length === 0
-      ? undefined
-      : bindContacts(scene, contacts);
-
   return (
     segments: readonly Pick<
       IAutoMovieMotionHumanColliders.IPlaced,
       "bone" | "shapes"
     >[],
-  ): HumanFitExteriorReader => {
-    const moving: IMovingShape[][] = segments.map((segment, s) => {
+  ): IAutoMovieResult<HumanFitExteriorReader, IAutoMovieMotionError> => {
+    const posed: Set<AutoMovieHumanoidBone> = new Set();
+    if (contacts !== undefined)
+      for (const segment of segments)
+        if (segment.shapes.length !== 0) posed.add(segment.bone);
+    const binding: ReturnType<typeof bindContacts> | undefined =
+      contacts === undefined || contacts.length === 0 ? undefined : bindContacts(scene, contacts, posed);
+    const held: IHeld | undefined = binding?.value;
+    const moving: IMovingShape[][] = segments.map((segment: (typeof segments)[number], s: number): IMovingShape[] => {
       const selected: readonly IHeldMember[] =
         held?.members.filter(
           (member: IHeldMember): boolean => member.bone === segment.bone,
@@ -110,11 +115,11 @@ export function humanFitExteriorPrepare(
         (shape: IAutoMoviePhysicalShape, i: number): IMovingShape => ({
           bounds: AutoMovieEnginePhysics.preparePhysicalShapeBounds(shape),
           solid: AutoMovieEnginePhysics.preparePhysicalShapeGjkSolid(shape),
-          held: selected.map(({ groups, obstacle }: IHeldMember) => ({
+          held: selected.map(({ groups, obstacle }: IHeldMember): IMovingShape["held"][number] => ({
             groups,
             measure: prepareMeasurePair(segment.bone, shape, s, i, obstacle),
           })),
-          ordinary: ordinary.map((obstacle: IObstacle) => ({
+          ordinary: ordinary.map((obstacle: IObstacle): IMovingShape["ordinary"][number] => ({
             obstacle,
             measure: prepareMeasurePair(
               segment.bone,
@@ -128,9 +133,9 @@ export function humanFitExteriorPrepare(
         }),
       );
     });
-    return (
+    function read(
       placed: readonly IAutoMovieMotionHumanColliders.IPlaced[],
-    ): IHumanFitExteriorPair[] => {
+    ): IHumanFitExteriorPair[] {
       const result: IHumanFitExteriorPair[] = [];
       const nearest: (IHumanFitExteriorPair | undefined)[] =
         held === undefined ? [] : new Array(held.groups.length);
@@ -184,17 +189,15 @@ export function humanFitExteriorPrepare(
           }
         }
       if (held !== undefined)
-        for (const [group, requested] of held.groups.entries()) {
-          const pair: IHumanFitExteriorPair | undefined = nearest[group];
+        for (const pair of nearest) {
           if (pair === undefined)
-            throw new Error(
-              `Exterior contact bone ${[...requested.bones].join(", ")} has no posed collider`,
-            );
+            throw new Error("The admitted contact lost a shape in its fixed collider layout");
           if (pair.held === true) continue;
           pair.held = true;
           if (pair.contact.distance >= influence) result.push(pair);
         }
       return result;
-    };
+    }
+    return binding === undefined ? { success: true, value: read } : { ...binding, value: read };
   };
 }

@@ -1,34 +1,33 @@
-import { AutoMovieEngineMotionFrame } from "@automovie/engine";
 import type {
-  IAutoMovieMotionEntityReader,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import type { IHumanFrameReader } from "../../reference-frames/IHumanFrameReader";
+import { prepareHumanFrame } from "../../reference-frames/prepareHumanFrame";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { mean } from "./mean";
 
 /**
  * Prepare the world frame of the ridden site, or the midpoint frame of two foot
- * sites, at a film second.
+ * sites, at an action second.
  */
 export function prepareRideSite(
-  scope: IAutoMovieMotionEntityReader.IScope,
+  context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IRide<string>,
-): (t: number) => IAutoMovieRigidTransform {
-  if (props.feet === undefined)
-    return AutoMovieEngineMotionFrame.prepareTransform(
-      scope,
-      props.site,
-    )(props.site);
-  const left: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieEngineMotionFrame.prepareTransform(
-      scope,
-      props.feet.left,
-    )(props.feet.left);
-  const right: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieEngineMotionFrame.prepareTransform(
-      scope,
-      props.feet.right,
-    )(props.feet.right);
-  return (t: number): IAutoMovieRigidTransform => mean([left(t), right(t)]);
+): IHumanFrameReader["at"] {
+  if (props.feet === undefined) return prepareHumanFrame(context, props.site)().at;
+  const left: IHumanFrameReader["at"] = prepareHumanFrame(context, props.feet.left)().at;
+  const right: IHumanFrameReader["at"] = prepareHumanFrame(context, props.feet.right)().at;
+  return (t: number): ReturnType<IHumanFrameReader["at"]> => {
+    const a: ReturnType<typeof left> = left(t);
+    const b: ReturnType<typeof right> = right(t);
+    if (!a.success || !b.success)
+      return withContactWarnings({
+        success: false,
+        value: null,
+        errors: [...(a.success ? [] : a.errors), ...(b.success ? [] : b.errors)],
+      }, a, b);
+    return withContactWarnings({ success: true, value: mean([a.value, b.value]) }, a, b);
+  };
 }

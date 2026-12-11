@@ -262,10 +262,12 @@ export function prepareHumanMeetingTabletop(
     // physical bearing. A collider's bearing need not lie under that joint.
     const material: ReturnType<typeof prepareHumanMaterialContactBody> =
       prepareHumanMaterialContactBody(body, [lower], site.prepareContact());
+    warnings.push(...(material.warnings ?? []));
+    if (!material.success) return material;
     const world: ReturnType<typeof prepareHumanMaterialContactWorld> =
       prepareHumanMaterialContactWorld(face);
     const elbow: IAutoMovieVector3 = enteredElbow;
-    if (!bears(material(entered, face.frame)))
+    if (!bears(material.value(entered, face.frame)))
       return refuseSupport(
         "the displayed entry elbow must already bear on the declared point",
       );
@@ -364,7 +366,7 @@ export function prepareHumanMeetingTabletop(
           joint?.twist ?? 0,
         ]);
       });
-      const materialKey = material(bones, face.frame);
+      const materialKey: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = material.value(bones, face.frame);
       const score = fit.value;
       if (
         (score?.overshoot ?? 0) > 0 ||

@@ -24,7 +24,8 @@ import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { humanPostureHeadingAngles } from "../body-kinematics/humanPostureHeadingAngles";
 import { IDENTITY } from "../reference-frames/IDENTITY";
-import { prepareHumanFrameScope } from "../reference-frames/prepareHumanFrameScope";
+import { readSupportObservation } from "../carrier-support/readSupportObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareRideFrame } from "./planHumanRide-operations/prepareRideFrame";
 import { prepareRideSample } from "./planHumanRide-operations/prepareRideSample";
 import { rideContacts } from "./planHumanRide-operations/rideContacts";
@@ -47,15 +48,11 @@ export function planHumanRide(
       reason: `two foot sites carry a standing body, not a ${props.posture} one`,
       fix: "use posture stand with feet, or ride one site without feet",
     }, context.offset);
-  const { offset: start } = context;
-  const frame: ReturnType<typeof prepareRideFrame> = prepareRideFrame(
-    context,
-    prepareHumanFrameScope(context)(),
-    props,
-  );
+  const frame: ReturnType<typeof prepareRideFrame> = prepareRideFrame(context, props);
   if (!frame.success) return frame;
-  const carrier: (t: number) => IAutoMovieRigidTransform = frame.value;
-  const site: IAutoMovieRigidTransform = carrier(start);
+  const opening: ReturnType<typeof frame.value> = frame.value(0);
+  if (!opening.success) return withContactWarnings(opening, frame);
+  const site: IAutoMovieRigidTransform = opening.value;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   // The root's frame in the site's frame at the start: site⁻¹ · root.
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
@@ -81,8 +78,8 @@ export function planHumanRide(
     share,
     gravity: AutoMovieEngineGravity.STANDARD,
   });
-  const sample: (time: number) => IAutoMovieMotionFrameSample =
-    prepareRideSample(carrier, share);
+  const sample: ReturnType<typeof prepareRideSample> =
+    prepareRideSample(frame.value, share, site);
   const attitude: number = props.attitude ?? 0;
   const plan: IHumanPlan = {
     end: props.phases.end,
@@ -90,7 +87,8 @@ export function planHumanRide(
     contacts: rideContacts(context, props),
     ...(leaned === undefined ? {} : { defaults: [leaned.use] }),
     posture: (t: number): IAutoMovieMotionHumanPosture => {
-      const site: IAutoMovieMotionFrameSample = sample(start + t);
+      const site: IAutoMovieMotionFrameSample | null = readSupportObservation(context, sample(t));
+      if (site === null) return entry;
       const now: IAutoMovieRigidTransform = site.transform;
       const carried: IAutoMovieMotionRide.IResult = carry(site);
       // The seat response: the share of the site's tilt since the start the
@@ -128,5 +126,5 @@ export function planHumanRide(
       };
     },
   };
-  return { ...frame, value: plan };
+  return withContactWarnings({ success: true, value: plan }, frame, opening);
 }

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionCycle,
-  IAutoMovieMotionEntityReader,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
@@ -13,7 +12,7 @@ import { prepareRideSite } from "./prepareRideSite";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
- * Prepare the world frame a carried base rides at a film second: the site, the
+ * Prepare the world frame a carried base rides at an action second: the site, the
  * midpoint frame of two foot sites, or either averaged over one period of the
  * carrier's cycle centred on the second. The average is a fixed eight-point
  * midpoint rule over the period, positions arithmetically and rotations by
@@ -22,11 +21,10 @@ import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMo
  */
 export function prepareRideFrame(
   context: IAutoMovieMotionHumanActionContext,
-  scope: IAutoMovieMotionEntityReader.IScope,
   props: IAutoMovieMotionHumanBase.IRide<string>,
-): IAutoMovieResult<(t: number) => IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
+): IAutoMovieResult<ReturnType<typeof prepareRideSite>, IAutoMovieMotionError, null> {
   if (props.average !== true)
-    return { success: true, value: prepareRideSite(scope, props) };
+    return { success: true, value: prepareRideSite(context, props) };
   const entity: string = props.site.entity ?? context.subject;
   const cycle: IAutoMovieMotionCycle | undefined = context
     .entity?.(entity)
@@ -40,24 +38,27 @@ export function prepareRideFrame(
       fix: "name a cycle the carrier's plan publishes, or ride the site as it moves",
     }, context.offset);
   const stride: IAutoMovieMotionCycle = cycle;
-  const site: (t: number) => IAutoMovieRigidTransform = prepareRideSite(
-    scope,
-    props,
-  );
+  const site: ReturnType<typeof prepareRideSite> = prepareRideSite(context, props);
   const SAMPLES: number = 8;
   const ratios: readonly number[] = Array.from(
     { length: SAMPLES },
     (_: unknown, i: number): number => (i + 0.5) / SAMPLES - 0.5,
   );
-  function sample(t: number): IAutoMovieRigidTransform {
-    const period: number = stride.period(t);
-    // A carrier at rest has an infinite period: nothing to average over.
+  function sample(t: number): ReturnType<typeof site> {
+    const period: number = stride.period(context.offset + t);
     if (period === Infinity) return site(t);
-    return mean(
-      ratios.map((ratio: number): IAutoMovieRigidTransform =>
-        site(t + period * ratio),
-      ),
-    );
+    const frames: IAutoMovieRigidTransform[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
+    const errors: IAutoMovieMotionError[] = [];
+    for (const ratio of ratios) {
+      const part: ReturnType<typeof site> = site(t + period * ratio);
+      warnings.push(...(part.warnings ?? []));
+      if (part.success) frames.push(part.value);
+      else errors.push(...part.errors);
+    }
+    return errors.length === 0
+      ? { success: true, value: mean(frames), warnings }
+      : { success: false, value: null, errors, warnings };
   }
   return { success: true, value: sample };
 }

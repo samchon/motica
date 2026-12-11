@@ -28,6 +28,7 @@ import type {
 } from "@automovie/interface";
 
 import { HUMAN_BODY_FIT_REQUIRED_TOLERANCE } from "../../body-fit/HUMAN_BODY_FIT_REQUIRED_TOLERANCE";
+import { prepareHumanBodyFitExterior } from "../../body-fit/exterior/prepareHumanBodyFitExterior";
 import { prepareHumanBodyFitFit } from "../../body-fit/prepareHumanBodyFitFit";
 import { HUMAN_FIT_VARIABLES_BODY } from "../../body-fit/variables/HUMAN_FIT_VARIABLES_BODY";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
@@ -288,27 +289,30 @@ export function prepareCoupledMount(
             variable.bone === "rightFoot" ||
             variable.bone === "rightToes")),
     ),
-    exterior: {
-      bones: subjectBones,
-      obstacles: [...exterior, ...treadSurfaces],
-      clearanceBones: legs,
-      contacts: [
-        {
-          bone: seatSocket.bone,
-          subject: support.subject,
-          part: support.seat.deck.id,
-        },
-        ...treads.map(({ side }, index) => ({
-          bone: [`${side}Foot`, `${side}Toes`] as const,
-          subject: support.subject,
-          part: treadSurfaces[index]!.part,
-        })),
-      ],
-    },
+  };
+  const geometry: IAutoMovieMotionHumanBodyFitTypes.IExterior = {
+    bones: subjectBones,
+    obstacles: [...exterior, ...treadSurfaces],
+    clearanceBones: legs,
+    contacts: [
+      {
+        bone: seatSocket.bone,
+        subject: support.subject,
+        part: support.seat.deck.id,
+      },
+      ...treads.map(({ side }: (typeof treads)[number], index: number): IAutoMovieMotionHumanBodyFitTypes.IExteriorContact => ({
+        bone: [`${side}Foot`, `${side}Toes`] as const,
+        subject: support.subject,
+        part: treadSurfaces[index]!.part,
+      })),
+    ],
   };
   // Move the geometric reach seed into a neighborhood of the fixed material
   // anchors before enforcing both exact positions in every linear step.
-  const fit = prepareHumanBodyFitFit(problem);
+  const bound: ReturnType<typeof prepareHumanBodyFitExterior> =
+    prepareHumanBodyFitExterior(body, geometry);
+  if (!bound.success) return { ...bound, value: null };
+  const fit: ReturnType<typeof prepareHumanBodyFitFit> = prepareHumanBodyFitFit(problem, bound.value);
   const relaxedTargets: readonly IAutoMovieMotionHumanBodyFitTypes.ITarget[] =
     targets.map(
       ({
@@ -371,7 +375,9 @@ export function prepareCoupledMount(
     support.seat.frame,
   )(pelvisFrame).position;
   const placedBody = prepareHumanColliderPlacement(body)(bones);
-  if (legOverlap(placedBody))
+  const overlap: ReturnType<typeof legOverlap> = legOverlap(placedBody);
+  if (!overlap.success) return { ...overlap, value: null };
+  if (overlap.value)
     return {
       success: false,
       value: null,
