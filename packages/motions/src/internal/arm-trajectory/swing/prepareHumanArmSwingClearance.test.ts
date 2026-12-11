@@ -145,6 +145,27 @@ describe("prepareHumanArmSwingClearance", () => {
     assert.equal(blocked.errors[0]!.kind, "reach");
     assert.match(blocked.errors[0]!.reason, /1\.250 s/);
 
+    const checked: ReturnType<ReturnType<typeof prepareHumanArmCarriage>> = prepareHumanArmCarriage(
+      body,
+      ["left"],
+      undefined,
+      {
+        value: 0,
+        use: {
+          key: "clearance.armSwing",
+          unit: "degrees",
+          value: 0,
+          source: { type: "provisional", missing: "the largest permitted swing" },
+          overridden: true,
+        },
+      },
+      (t: number): number => 3 + t / 2,
+    )([1.25], (): IAutoMovieMotionHumanPosture => tangledPosture);
+    assert.equal(checked.success, false);
+    assert.equal(checked.value, null);
+    assert.equal(checked.errors[0]!.axis, "clearance.armSwing");
+    assert.equal(checked.errors[0]!.location?.filmTime, 3.625);
+
     // prepareHumanArmCarriage finds the exact same added abduction over multiple phases.
     const carriage: Record<AutoMovieHumanSide, number> = requireMotionValue(prepareHumanArmCarriage(body, ["left", "right"])(
       [0, 0.5],
