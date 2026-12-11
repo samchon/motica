@@ -38,10 +38,10 @@ export function prepareHumanBalanceLeanInto<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBalance.ILeanInto<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const timed: ReturnType<typeof readHumanValidation<IAutoMovieMotionInfluence>> = readHumanValidation(context, (): IAutoMovieMotionInfluence => props.phases.influence({
+  const timed: ReturnType<typeof props.phases.influence> = props.phases.influence({
     start: props.start,
     end: props.end,
-  }));
+  });
   if (!timed.success) return timed;
   const influence: IAutoMovieMotionInfluence = timed.value;
   const stance: ReturnType<typeof prepareReadHumanStanceObservation> =
@@ -52,10 +52,10 @@ export function prepareHumanBalanceLeanInto<Instant extends string>(
     stance,
     influence.start,
   );
-  if (!leant.success) return leant;
+  if (!leant.success) return withContactWarnings(leant, timed);
   const first: ReturnType<typeof leant.value> = leant.value(influence.start);
-  if (!first.success) return withContactWarnings(first, leant);
-  const warnings: IAutoMovieMotionError[] = [...(leant.warnings ?? []), ...(first.warnings ?? [])];
+  if (!first.success) return withContactWarnings(first, timed, leant);
+  const warnings: IAutoMovieMotionError[] = [...(timed.warnings ?? []), ...(leant.warnings ?? []), ...(first.warnings ?? [])];
   const needed: IAutoMovieVector3 = first.value.shift;
   const length: number = Math.hypot(needed.x, needed.z);
   if (length > HUMAN_BALANCE_RANGE)

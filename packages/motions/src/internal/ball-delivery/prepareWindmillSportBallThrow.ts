@@ -16,6 +16,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { prepareReleaseHand } from "../throwing/prepareReleaseHand";
+
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -23,7 +25,6 @@ import {
   AutoMovieMotionHumanEntry,
   AutoMovieMotionHumanFoot,
   AutoMovieMotionHumanFrame,
-  AutoMovieMotionHumanHand,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPose,
   AutoMovieMotionHumanReach,
@@ -267,7 +268,7 @@ export function prepareWindmillSportBallThrow(
   if (!delivery.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, delivered] });
   // The free arm opens with the turn so the advancing thigh clears its hand.
-  const balance: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.add(
+  const balance: ReturnType<typeof AutoMovieMotionHumanPose.add<Instant>> = AutoMovieMotionHumanPose.add(
     context,
     {
       phases,
@@ -278,6 +279,8 @@ export function prepareWindmillSportBallThrow(
       angles: { [`${lead}UpperArm`]: [0, 12, 0] },
     },
   );
+  if (!balance.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [trunk, delivered, balance] });
   const launch: ReturnType<typeof AutoMovieMotionHumanCustody.prepareLaunch<Instant>> = AutoMovieMotionHumanCustody.prepareLaunch(
     AutoMovieMotionHumanAuthoring.over(based, [trunk.value, delivery.value]),
     {
@@ -317,13 +320,12 @@ export function prepareWindmillSportBallThrow(
       trunk,
       delivered,
       balance,
-      launch,
-      AutoMovieMotionHumanHand.shape(context, {
+      ...prepareReleaseHand(context, {
         phases,
         side,
         shape: "flat",
         start: "release",
-      }),
+      }, launch),
     ],
     decisive: "release",
   });

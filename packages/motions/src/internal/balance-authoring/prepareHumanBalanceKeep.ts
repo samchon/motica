@@ -60,44 +60,36 @@ export function prepareHumanBalanceKeep<Instant extends string>(
     | IAutoMovieMotionHumanBalance.IKeep<Instant>
     | IAutoMovieMotionHumanBalance.IKeepWindow,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  if (props.window === null) return { success: true, value: prepareHumanPart({}) };
-  const instants: IAutoMovieMotionHumanBalance.IKeep<Instant> | undefined =
-    isHumanBalanceKeepBetweenInstants(props) ? props : undefined;
-  interface ITiming {
-    window: IAutoMovieMotionHumanBalanceWindow;
-    influence: IAutoMovieMotionInfluence;
+  let window: IAutoMovieMotionHumanBalanceWindow;
+  let influence: IAutoMovieMotionInfluence;
+  const warnings: IAutoMovieMotionError[] = [];
+  if (isHumanBalanceKeepBetweenInstants(props)) {
+    const timed: ReturnType<typeof props.phases.influence> = props.phases.influence({
+      start: props.start, end: props.end,
+    });
+    if (!timed.success) return timed;
+    warnings.push(...(timed.warnings ?? []));
+    influence = timed.value;
+    window = {
+      start: influence.start,
+      end: influence.end,
+      by: props.by ?? "hips",
+      weight: 1,
+      ramp: { in: 0, out: 0 },
+    };
+  } else {
+    if (props.window === null) return { success: true, value: prepareHumanPart({}) };
+    window = props.window;
+    influence = {
+      start: window.start,
+      end: window.end,
+      rise: window.ramp.in,
+      fall: window.ramp.out,
+      peak: 1,
+    };
   }
-  const timed: ReturnType<typeof readHumanValidation<ITiming>> = readHumanValidation(context, (): ITiming => {
-    const window: IAutoMovieMotionHumanBalanceWindow =
-      instants === undefined
-        ? props.window!
-        : {
-            start: instants.phases.time(instants.start),
-            end: instants.phases.time(instants.end),
-            by: instants.by ?? "hips",
-            weight: 1,
-            ramp: { in: 0, out: 0 },
-          };
-    const influence: IAutoMovieMotionInfluence =
-      instants === undefined
-        ? {
-            start: window.start,
-            end: window.end,
-            rise: window.ramp.in,
-            fall: window.ramp.out,
-            peak: 1,
-          }
-        : instants.phases.influence({
-            start: instants.start,
-            end: instants.end,
-          });
-    return { window, influence };
-  });
-  if (!timed.success) return timed;
-  const { window, influence }: ITiming = timed.value;
   const stance: ReturnType<typeof prepareReadHumanStanceObservation> = prepareReadHumanStanceObservation(context);
   const admitted: Map<number, IAutoMovieMotionHumanPosture> = new Map();
-  const warnings: IAutoMovieMotionError[] = [];
   const admitKept: ReturnType<typeof prepareAdmitHumanBalanceKeep> = prepareAdmitHumanBalanceKeep(context, window);
   for (const t of [window.start, (window.start + window.end) / 2, window.end]) {
     if (admitted.has(t)) continue;

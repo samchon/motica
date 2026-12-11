@@ -177,30 +177,32 @@ export function prepareCourtChestPass(
       arms.push(value);
   }
   if (watch.success && arms.length === SIDES.length) {
-    parts.push(...SIDES.map(
-      (side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedPart =>
+    const fingers: ReturnType<typeof AutoMovieMotionHumanHand.shape>[] = SIDES.map(
+      (side: AutoMovieHumanSide): ReturnType<typeof AutoMovieMotionHumanHand.shape> =>
         AutoMovieMotionHumanHand.shape(context, {
           phases,
           side,
           shape: "flat",
           start: carrying.includes(side) ? "stroke" : "start",
         }),
-    ));
-    parts.push(watch.value, AutoMovieMotionHumanCustody.prepareLaunch(
-      AutoMovieMotionHumanAuthoring.over(crouched, arms),
-      {
-        phases,
-        prop,
-        sides: carrying,
-        time: "stroke",
-        aim: {
-          type: "target",
-          target,
-          duration: flightDuration,
-          tolerance: 0,
+    );
+    parts.push(...fingers);
+    if (fingers.every((part: ReturnType<typeof AutoMovieMotionHumanHand.shape>): boolean => part.success))
+      parts.push(watch.value, AutoMovieMotionHumanCustody.prepareLaunch(
+        AutoMovieMotionHumanAuthoring.over(crouched, arms),
+        {
+          phases,
+          prop,
+          sides: carrying,
+          time: "stroke",
+          aim: {
+            type: "target",
+            target,
+            duration: flightDuration,
+            tolerance: 0,
+          },
         },
-      },
-    ));
+      ));
   }
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,

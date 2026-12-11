@@ -8,12 +8,13 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
+import { prepareReleaseHand } from "./prepareReleaseHand";
+
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
   AutoMovieMotionHumanEntry,
-  AutoMovieMotionHumanHand,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanReach,
 } from "../../authoring/index";
@@ -119,13 +120,12 @@ export function throwingThrowObject(
     base,
     parts: [
       arm,
-      ...(launch === undefined ? [] : [launch]),
-      AutoMovieMotionHumanHand.shape(context, {
+      ...prepareReleaseHand(context, {
         phases,
         side,
         shape: "flat",
         start: "release",
-      }),
+      }, launch),
       ...extra,
     ],
     decisive: "release",

@@ -5,11 +5,12 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
+import { prepareReleaseHand } from "../throwing/prepareReleaseHand";
+
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
-  AutoMovieMotionHumanHand,
   AutoMovieMotionHumanPhases,
 } from "../../authoring";
 import type {
@@ -99,14 +100,13 @@ export function prepareDartThrow(
     base,
     parts: [
       arm,
-      launch,
-      AutoMovieMotionHumanHand.shape(context, {
+      ...prepareReleaseHand(context, {
         phases,
         side,
         shape: "flat",
         start: "release",
         end: "relax",
-      }),
+      }, launch),
     ],
     decisive: "release",
     interrupts: DARTS_CUTS,

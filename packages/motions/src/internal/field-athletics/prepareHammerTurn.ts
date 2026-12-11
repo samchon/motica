@@ -15,6 +15,8 @@ import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGr
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { prepareReleaseHand } from "../throwing/prepareReleaseHand";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { SIDES } from "../reference-frames/SIDES";
 import type { IHammerTurnPlan } from "./IHammerTurnPlan";
 import { planHammerTurn } from "./planHammerTurn";
@@ -35,7 +37,7 @@ export function prepareHammerTurn(
     (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
       const turning: IAutoMovieMotionHumanActionContext = AutoMovieMotionHumanAuthoring.over(context, [base]);
       const hands: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = p.implement === undefined
-        ? SIDES.flatMap((side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedPart[] => [
+        ? SIDES.flatMap((side: AutoMovieHumanSide): IAutoMovieMotionHumanAuthoring.IPartOutcome[] => [
             AutoMovieMotionHumanHand.shape(turning, {
               phases, side, shape: "fist", start: "start", ...(p.release === true ? { end: "release" } : {}),
             }),
@@ -67,7 +69,7 @@ function prepareHammerCustody(
   const held: ReturnType<typeof planHammerTurnHeld> = planHammerTurnHeld(context, phases, implement, release);
   if (!held.success) return [held];
   const { lead, grip, launch }: typeof held.value = held.value;
-  const second: ReturnType<typeof AutoMovieMotionHumanGrip.on> = AutoMovieMotionHumanGrip.on(context, grip);
+  const second: ReturnType<typeof AutoMovieMotionHumanGrip.on> = withContactWarnings(AutoMovieMotionHumanGrip.on(context, grip), held);
   if (!second.success) return [second];
   if (launch === undefined)
     return [second, AutoMovieMotionHumanCustody.prepareCarry(context, {
@@ -86,7 +88,7 @@ function prepareHammerCustody(
     ...admitted,
     ...(thrown.warnings === undefined ? {} : { warnings: thrown.warnings }),
   }];
-  return [second, thrown, AutoMovieMotionHumanHand.shape(context, {
+  return [second, ...prepareReleaseHand(context, {
     phases, side: lead, shape: "flat", start: "release",
-  })];
+  }, thrown)];
 }

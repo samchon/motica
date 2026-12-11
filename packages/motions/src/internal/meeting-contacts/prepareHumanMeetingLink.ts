@@ -11,7 +11,6 @@ import type {
   IAutoMovieMotionHumanPreparedInput,
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieResolvedBones,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
@@ -235,7 +234,7 @@ export function prepareHumanMeetingLink<Instant extends string>(
       continue;
     }
     const track: IAutoMovieMotionHumanPreparedLimb = fitted.value;
-    const digits: readonly IAutoMovieMotionHumanPreparedTrack[] =
+    const shape: ReturnType<typeof AutoMovieMotionHumanHand.shape<Instant>> | undefined =
       hand.kind === "grip"
         ? AutoMovieMotionHumanHand.shape(context, {
             phases,
@@ -243,14 +242,19 @@ export function prepareHumanMeetingLink<Instant extends string>(
             shape: "fist",
             start: props.start,
             ...(props.end === undefined ? {} : { end: props.end }),
-          }).tracks
-        : [];
+          })
+        : undefined;
+    warnings.push(...(shape?.warnings ?? []));
+    if (shape?.success === false) {
+      errors.push(...shape.errors);
+      continue;
+    }
     const input: IAutoMovieMotionHumanPreparedInput = {
       name: hand.input,
       target: hand.target,
     };
     parts.push(prepareHumanPart({
-      tracks: [track, ...digits],
+      tracks: [track, ...(shape?.value.tracks ?? [])],
       inputs: [input],
       contacts: [{
         part: hand.bone,
