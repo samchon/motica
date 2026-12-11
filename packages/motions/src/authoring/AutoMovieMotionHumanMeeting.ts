@@ -129,9 +129,8 @@ export namespace AutoMovieMotionHumanMeeting {
    *
    * @param context The occurrence's context.
    * @param props The kind, its roles, the prop, the given second and the hold.
-   * @returns The meeting, each role's contact frame and the contact's second.
-   * @throws {Error} `participant`, `parameter`,
-   *   `affordance` or `reach`, as above.
+   * @returns The meeting, each role's contact frame and the contact's second,
+   *   or the `participant`, `parameter`, `affordance` or `reach` findings above.
    */
   export function share(
     context: IAutoMovieMotionHumanActionContext,

@@ -188,7 +188,7 @@ export namespace AutoMovieMotionHumanCourt {
    *
    * @param context The receiver, launch anchor, ball, hand and flight time.
    * @returns The prepared reception with `contact` decisive and a captured hold per hand.
-   * @throws {Error} For an unsupported base or grip,
+   *   The result reports an unsupported base or grip,
    *   a missing or ambiguous launch, an interception too early to prepare,
    *   or a flight that the selected hand cannot take at that time. A ball
    *   beyond arm reach is a `reach` refusal on `partner`.

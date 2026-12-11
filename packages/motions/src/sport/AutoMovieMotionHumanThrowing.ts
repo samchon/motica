@@ -66,8 +66,8 @@ export namespace AutoMovieMotionHumanThrowing {
    *
    * @param context The standing performer and the authored release and clock.
    * @returns A prepared pass with `release` decisive.
-   * @throws {Error} On an overlay, unsupported entry or
-   *   custody, or on clock, speed or reach outside the admitted range.
+   *   The result reports an overlay, unsupported entry or custody, or a
+   *   clock, speed or reach outside the admitted range.
    * @see https://doi.org/10.1016/0021-9290(93)90084-R
    * @see https://doi.org/10.1080/02640410050074304
    * @mechanics delegated
@@ -95,7 +95,7 @@ export namespace AutoMovieMotionHumanThrowing {
    * @param context The thrower, the target and the throw's options.
    * @returns The prepared delivery with its physical launch, `release`
    *   decisive.
-   * @throws {Error} `parameter` on `style` for a style
+   *   Findings include `parameter` on `style` for a style
    *   with no planted release (only `overarm`, `underarm` and `toss` have
    *   one), and on `implement` or `attitude` when given (#4955: a lever and a
    *   set flight attitude are not composed);
@@ -120,7 +120,7 @@ export namespace AutoMovieMotionHumanThrowing {
    *
    * @param context The thrower, ball, throwing hand, style and aim point.
    * @returns The prepared delivery with its physical launch.
-   * @throws {Error} On an unsupported ball or stance,
+   *   The result reports an unsupported ball or stance,
    *   a target above the release line, or an inadmissible arm trajectory.
    * @mechanics delegated
    */
@@ -140,7 +140,7 @@ export namespace AutoMovieMotionHumanThrowing {
    *
    * @param context The thrower, held ball, lead-foot travel and world aim.
    * @returns The prepared delivery with `release` decisive.
-   * @throws {Error} On inadmissible support, custody,
+   *   The result reports inadmissible support, custody,
    *   travel, speed, aim or arm reach.
    * @see https://pubmed.ncbi.nlm.nih.gov/25804970/
    * @mechanics delegated
@@ -174,8 +174,8 @@ export namespace AutoMovieMotionHumanThrowing {
    *
    * @param context The receiver, launch anchor, ball and flight time.
    * @returns The paired reception with contact decisive.
-   * @throws {Error} If the paired staged catch cannot
-   *   take the ball at the authored time.
+   *   The result carries the staged catch's findings if the receiver
+   *   cannot take the ball at the authored time.
    * @see {@link AutoMovieMotionHumanCourt.stageCatch}
    * @mechanics delegated
    */

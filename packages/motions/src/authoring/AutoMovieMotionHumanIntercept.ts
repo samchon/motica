@@ -39,9 +39,9 @@ export namespace AutoMovieMotionHumanIntercept {
    *
    * @param context The acting performer and its prepared support beneath.
    * @param props The act's clock, launch anchor, worn glove and catching hand.
-   * @returns The arm, receiving events and captured hold.
-   * @throws {Error} When the glove or its pocket is
-   *   unavailable, the ball misses the fitted reach or the give cannot finish.
+   * @returns The arm, receiving events and captured hold. If the glove or its
+   *   pocket is unavailable, the ball misses the fitted reach or the give
+   *   cannot finish, the result carries the findings and any usable part.
    */
   export function takeGloved<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -92,9 +92,9 @@ export namespace AutoMovieMotionHumanIntercept {
    * @param props The prop, the throwing action's anchor, the hands allowed
    *   (both when absent), the window in seconds since the action's start and
    *   the pinned second.
-   * @returns The meeting.
-   * @throws {Error} `affordance` (axis `prop`) for a
-   *   fixed, worn or self-moving prop, or one whose reader tracks no flights:
+   * @returns The meeting or the findings that prevented it. An `affordance`
+   *   finding on `prop` names an absent, fixed, worn or self-moving prop,
+   *   or one whose reader tracks no flights. To resolve it,
    *   intercept a thrown, kicked or struck prop in a performance that places
    *   its launches. `participant` (axis `anchor`) when the anchored action
    *   publishes no single launch of the prop: name the action that releases it.

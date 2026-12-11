@@ -66,7 +66,7 @@ export namespace AutoMovieMotionHumanSport {
    *
    * @param context The turning foot, bearing targets and timed poses.
    * @returns The prepared turns and the final turn or release cue.
-   * @throws {Error} For a missing plant, nonpositive
+   *   The result reports a missing plant, nonpositive
    *   timing, incomplete turn, or pivot outside the available supports.
    * @mechanics delegated
    */
@@ -120,8 +120,8 @@ export namespace AutoMovieMotionHumanSport {
    *
    * @param context The running entry, bar, receiving mat and measured release.
    * @returns The prepared jump and its mat response.
-   * @throws {Error} For refused take-off, flight,
-   *   obstacle clearance or back reception.
+   *   If take-off, flight, obstacle clearance or back reception fails,
+   *   the result carries the findings and any usable part of the jump.
    * @mechanics delegated
    */
   export function fosburyFlop(
@@ -616,7 +616,7 @@ export namespace AutoMovieMotionHumanSport {
    * @param context The occurrence, with the kind, hold, glove and manner
    *   bound.
    * @returns The prepared position with `ready` decisive.
-   * @throws {Error} `parameter` on `address` for a
+   *   Findings include `parameter` on `address` for a
    *   batting stance with no setup, on `glove` when a catcher's crouch
    *   gives none, and on `hold` when it is negative; the crouch's and the
    *   reach's refusals. Live fielding also checks the launch and capture.

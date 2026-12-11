@@ -44,7 +44,7 @@ const UPSWEEP = { x: 0, y: Math.SQRT1_2, z: -Math.SQRT1_2, w: 0 } as const;
  * @param context The overlaid occurrence, with the role, partner, second,
  *   palm, hand and zone bound.
  * @returns The prepared pass with `pass` decisive.
- * @throws {Error} `parameter` on `baton` and `end` (a
+ *   Findings include `parameter` on `baton` and `end` (a
  *   worn baton has no public command yet), on `palm` when the outgoing role
  *   gives none, on `time` when the pass falls before the arm can reach it
  *   from the action's start, and on `zone` when the runner's root at `time`
