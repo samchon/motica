@@ -79,7 +79,9 @@ export function stretchSelfContact(
   const shifted: IAutoMovieMotionHumanExerciseKey.IKey = single
     ? prepareStretchStandingShift(context, standing, other)
     : standing;
-  const pose: ReturnType<typeof prepareStretchSelfContactPose> = prepareStretchSelfContactPose(context, { kind, side, other, share: props.share, shifted });
+  const placed: ReturnType<typeof prepareStretchSelfContactPose> = prepareStretchSelfContactPose(context, { kind, side, other, share: props.share, shifted });
+  if (!placed.success) return withContactWarnings(placed, clock);
+  const pose: typeof placed.value = placed.value;
   const lifted: IAutoMovieMotionHumanBase.ISupportContact<Instant> = AutoMovieMotionHumanFoot.entryContact<Instant>(context, side);
   const holdKey: Omit<IAutoMovieMotionHumanBase.ISupportKey<Instant>, "time"> = { posture: pose.key, stop: true, ...(pose.angles === undefined ? {} : { angles: pose.angles }) };
   const keys: IAutoMovieMotionHumanBase.ISupportKey<Instant>[] = [
@@ -102,7 +104,7 @@ export function stretchSelfContact(
         ? [{ ...lifted, end: "lift" as const }, { ...lifted, start: "returned" as const }]
         : [lifted]),
     ],
-    selfContacts: pose.contacts.map((contact: (typeof pose.contacts)[number]): NonNullable<typeof plan.selfContacts>[number] => ({ ...contact, start: "reachEnd", end: "release" })),
+    selfContacts: pose.contacts.map((contact: (typeof pose.contacts)[number]): NonNullable<IAutoMovieMotionHumanBase.ISupport<Instant>["selfContacts"]>[number] => ({ ...contact, start: "reachEnd", end: "release" })),
     keys,
     balance: "static",
     ends: "standing",
@@ -110,7 +112,7 @@ export function stretchSelfContact(
   return prepareHumanSupportedAction(
     context,
     phases,
-    withContactWarnings(AutoMovieMotionHumanBase.support(context, plan), clock),
+    withContactWarnings(AutoMovieMotionHumanBase.support(context, plan), clock, placed),
     (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
       const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = [];
       if (kind === "quadriceps")

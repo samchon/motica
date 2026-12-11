@@ -220,12 +220,22 @@ export function preparePerturb(
       entry,
       params: { target: from, speed: Math.max(speed, Number.MIN_VALUE) },
     };
-  const admitted: IAdmittedStagger | null =
+  const checked: ReturnType<typeof staggerRecovery> | null =
     balanced.outcome === "absorb" ? null : staggerRecovery(staggered);
-  const caught: IAutoMovieMotionHumanActionPlan | null =
+  warnings.push(...(checked?.warnings ?? []));
+  if (checked !== null && !checked.success) return { ...checked, warnings };
+  const admitted: IAdmittedStagger | null = checked?.value ?? null;
+  const planned: ReturnType<typeof planRecoveredStagger> | null =
     admitted === null || admitted.recovery === null
       ? null
       : planRecoveredStagger(staggered, admitted.recovery, admitted.fixed);
+  warnings.push(...(planned?.warnings ?? []));
+  if (planned !== null && !planned.success) {
+    if (planned.value === null) return { ...planned, value: null, warnings };
+    const partial: IAutoMovieMotionHumanPrepared = preparedRecovery(planned.value).value;
+    return { ...planned, value: { ...partial, events: [], interrupts: {} }, warnings };
+  }
+  const caught: IAutoMovieMotionHumanActionPlan | null = planned?.value ?? null;
   const landing: IAutoMovieMotionEvent | undefined = caught?.events.find(
     (e: IAutoMovieMotionEvent): boolean => e.name === "caught",
   );

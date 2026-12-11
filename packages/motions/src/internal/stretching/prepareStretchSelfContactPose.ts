@@ -6,15 +6,17 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanExerciseKey,
-  IAutoMovieMotionHumanFitGoals,
   IAutoMovieMotionHumanLimits,
   IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
 import { UP } from "../reference-frames/UP";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import type { IStretchSelfContactPose } from "./IStretchSelfContactPose";
 
 type SelfContact = Omit<IAutoMovieMotionHumanBase.ISelfSupportContact, "start" | "end">;
 
@@ -28,11 +30,7 @@ export function prepareStretchSelfContactPose(
     share: number;
     shifted: IAutoMovieMotionHumanExerciseKey.IKey;
   },
-): {
-  key: IAutoMovieMotionHumanExerciseKey.IKey;
-  contacts: readonly SelfContact[];
-  angles?: readonly IAutoMovieMotionHumanFitGoals.IAngle[];
-} {
+): IAutoMovieResult<IStretchSelfContactPose, IAutoMovieMotionError, null> {
   const { side, other, kind, share, shifted } = props;
   const limits: IAutoMovieMotionHumanLimits = AutoMovieMotionHumanLimits.of(context);
   const regions = context.body.surfaces.regions;
@@ -48,7 +46,7 @@ export function prepareStretchSelfContactPose(
     const elbow: IAutoMovieHumanoidSurfaces.IFrame = regions[side === "left" ? "elbowLeft" : "elbowRight"];
     const minimum: number = joint(`${side}UpperArm`)?.abduction.minimum ?? 0;
     const adduction: number = Number.isFinite(minimum) ? share * minimum : 0;
-    return {
+    return { success: true, value: {
       key: {
         ...shifted,
         joints: {
@@ -74,12 +72,12 @@ export function prepareStretchSelfContactPose(
         },
         { effector: { ...hand, side: other }, on: elbow },
       ],
-    };
+    } };
   }
   if (kind === "quadriceps") {
     const knee: number = joint(`${side}LowerLeg`)?.flexion.maximum ?? Infinity;
     if (knee < MINIMUM_QUADRICEPS_FLEXION)
-      throw createHumanMotionAbort({
+      return refuseHumanMotion({
         kind: "reach",
         axis: "kneeFlexion",
         value: MINIMUM_QUADRICEPS_FLEXION,
@@ -88,7 +86,7 @@ export function prepareStretchSelfContactPose(
         fix: "choose the other side or a standing stretch within the knee's range",
       });
     const extension: number = joint(`${side}UpperLeg`)?.flexion.minimum ?? 0;
-    return {
+    return { success: true, value: {
       key: {
         ...shifted,
         joints: {
@@ -107,10 +105,10 @@ export function prepareStretchSelfContactPose(
         degrees: { type: "range", minimum: Math.max(Number.EPSILON, 180 - knee), maximum: 180 - MINIMUM_QUADRICEPS_FLEXION },
       }],
       contacts: [{ effector: hand, on: shank(context, side, 1, side) }],
-    };
+    } };
   }
   const sternum: IAutoMovieHumanoidSurfaces.IFrame = regions.sternum;
-  return {
+  return { success: true, value: {
     key: {
       ...shifted,
       joints: {
@@ -136,7 +134,7 @@ export function prepareStretchSelfContactPose(
         role: "pose",
       },
     ],
-  };
+  } };
 }
 
 /** The measured exterior of the shank at the selected station in its rest frame. */

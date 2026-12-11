@@ -5,6 +5,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbReference,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionClock,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -29,7 +31,7 @@ import {
   prepareHumanLimbReference,
 } from "../../../mobility-aids/crutches/prepareHumanLimbReference";
 import { composeMotionHumanAction } from "../../../phase-clock/composeMotionHumanAction";
-import { requireHumanValidation } from "../../../human-refusal-diagnostics/requireHumanValidation";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import { motionClock } from "../../../phase-clock/motionClock";
 import type {
   IPrepareHumanKnotTrajectoryTrajectory,
@@ -44,7 +46,6 @@ import { prepareStaggerRocking } from "../prepareStaggerRocking";
 import { STAGGER_REACTION } from "../stagger-bounds/STAGGER_REACTION";
 import { prepareStaggerFeet } from "../stagger-feet/prepareStaggerFeet";
 import type { IStaggerRecovery } from "../stagger-recover/IStaggerRecovery";
-import type { IStaggerRecoveryStep } from "../stagger-recover/IStaggerRecoveryStep";
 import type { StaggerFixedEntry } from "../stagger-recovery/StaggerFixedEntry";
 import type { IStaggerResolvedReader } from "../stagger-resolved/IStaggerResolvedReader";
 import { staggerContacts } from "../staggerContacts";
@@ -62,7 +63,8 @@ export function planRecoveredStagger(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStagger.IParams>,
   recovery: IStaggerRecovery,
   fixed: StaggerFixedEntry,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
+  const warnings: IAutoMovieMotionError[] = [];
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
 
@@ -104,7 +106,7 @@ export function planRecoveredStagger(
     feet: StaggerFeet,
     rocking: ReturnType<typeof rock>,
     carriage: ((t: number) => readonly number[]) | undefined,
-  ): IAutoMovieMotionHumanActionPlan {
+  ): ReturnType<typeof composeMotionHumanAction> {
     const legs: IAutoMovieMotionHumanPrimitive = {
       channels: ["root", "trunk", "leftLeg", "rightLeg"],
       start: 0,
@@ -147,21 +149,25 @@ export function planRecoveredStagger(
     // down as the body settles, each let out further where it would pass
     // into the body by its plan-time carriage (`carriage`, `staggerArms`).
     const arms: IAutoMovieMotionHumanPrimitive = armsOf(carriage);
-    return requireHumanValidation(composeMotionHumanAction({
+    const result: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
       base,
       clock,
       primitives: [legs, arms],
-    }));
+    });
+    if (!result.success) return withContactWarnings(result, { warnings });
+    warnings.push(...(result.warnings ?? []));
+    return result;
   }
   const none = (): IAutoMovieVector3 => ({ x: 0, y: 0, z: 0 });
   const withoutLandings: ReturnType<typeof rock> = rock([]);
-  const early: IAutoMovieMotionHumanActionPlan = compose(
+  const early: ReturnType<typeof compose> = compose(
     none,
     unshifted,
     withoutLandings,
     undefined,
   );
 
+  if (!early.success) return early;
   // Each arm's let-out from the body (`HumanArmSwing.carriage`, the gait's
   // own clearance), read at plan time against the plan's own posture (its
   // dropped pelvis and swinging thighs) at knots AutoKnots places (Vitenti et
@@ -179,7 +185,7 @@ export function planRecoveredStagger(
       end: duration,
       evaluate: (t: number): readonly number[] => {
         const read: ReturnType<typeof resolved.carriage> =
-          resolved.carriage(early.posture(t), before);
+          resolved.carriage(early.value.posture(t), before);
         before = read.seeds;
         return [read.need.left, read.need.right];
       },
@@ -227,12 +233,12 @@ export function planRecoveredStagger(
       return { x: x!, y: 0, z: z! };
     };
   }
-  const first: (t: number) => IAutoMovieVector3 = residual(
-    compose(none, unshifted, withoutLandings, carriage),
-  );
-  const second: (t: number) => IAutoMovieVector3 = residual(
-    compose(first, prepareFeet(first), withoutLandings, carriage),
-  );
+  const initial: ReturnType<typeof compose> = compose(none, unshifted, withoutLandings, carriage);
+  if (!initial.success) return initial;
+  const first: (t: number) => IAutoMovieVector3 = residual(initial.value);
+  const corrected: ReturnType<typeof compose> = compose(first, prepareFeet(first), withoutLandings, carriage);
+  if (!corrected.success) return corrected;
+  const second: (t: number) => IAutoMovieVector3 = residual(corrected.value);
   const shiftAt = (t: number): IAutoMovieVector3 =>
     staggerShift(first(t), second(t));
   const feet: StaggerFeet = prepareFeet(shiftAt);
@@ -249,40 +255,32 @@ export function planRecoveredStagger(
   // solution through the approach and the ensuing stance. One scoped fit
   // per landing determines the branch with no previous-frame dependency.
   // Each step's posture is read with the references of the steps before it.
-  const landing: IAutoMovieHumanLimbReference[] = recovery.steps.reduce(
-    (
-      done: IAutoMovieHumanLimbReference[],
-      step: IStaggerRecoveryStep,
-    ): IAutoMovieHumanLimbReference[] => {
-      const reached: IAutoMovieMotionHumanActionPlan = compose(
-        shiftAt,
-        feet,
-        rock(done),
-        carriage,
-      );
-      const key = step.side === "left" ? "leftLeg" : "rightLeg";
-      const read: IAutoMovieMotionHumanActionPlan.Read =
-        reached.preparePosture?.(["root", "trunk", key]) ?? reached.posture;
-      const posture: IAutoMovieMotionHumanPosture = read(step.land);
-      const solved: IAutoMovieMotionHumanResolveHumanPosture.ISeeded =
-        solveLanding[step.side](posture);
-      return [...done, referenceOf[step.side](solved.pose)];
-    },
-    [],
-  );
-  const composed: IAutoMovieMotionHumanActionPlan = compose(
+  const landing: IAutoMovieHumanLimbReference[] = [];
+  for (const step of recovery.steps) {
+    const reached: ReturnType<typeof compose> = compose(shiftAt, feet, rock(landing.slice()), carriage);
+    if (!reached.success) return reached;
+    const key: "leftLeg" | "rightLeg" = step.side === "left" ? "leftLeg" : "rightLeg";
+    const read: IAutoMovieMotionHumanActionPlan.Read =
+      reached.value.preparePosture?.(["root", "trunk", key]) ?? reached.value.posture;
+    const posture: IAutoMovieMotionHumanPosture = read(step.land);
+    const solved: IAutoMovieMotionHumanResolveHumanPosture.ISeeded = solveLanding[step.side](posture);
+    landing.push(referenceOf[step.side](solved.pose));
+  }
+  const composed: ReturnType<typeof compose> = compose(
     shiftAt,
     feet,
     rock(landing),
     carriage,
   );
+  if (!composed.success) return composed;
   const contacts: IAutoMovieMotionHumanContactWindow[] = staggerContacts(
     recovery,
     duration,
   );
-  return {
-    ...composed,
+  const value: IAutoMovieMotionHumanActionPlan = {
+    ...composed.value,
     contacts,
     physicalWindow: { start: 0, end: recovery.settled },
   };
+  return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 }

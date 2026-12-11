@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFloorStretch,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStretch,
 } from "@automovie/interface";
 
@@ -15,8 +14,7 @@ export namespace AutoMovieMotionHumanStretching {
    * Fold forward from the long sit with both heels kept on the floor.
    *
    * @param context The seated entry, authored bend and seconds.
-   * @returns The seated movement and its held reach.
-   * @throws {Error} For an unseated entry, invalid times or an infeasible fit.
+   * @returns The seated movement and its held reach, or entry, timing or fit findings.
    * @mechanics delegated
    */
   export function seatedFold(
@@ -29,8 +27,8 @@ export namespace AutoMovieMotionHumanStretching {
    * Fold toward one extended leg while the opposite sole meets its inner thigh.
    *
    * @param context The seated entry, extended side and authored leg angles.
-   * @returns The same seated reach clock with a held relative foot contact.
-   * @throws {Error} As seatedFold, or for a missed inner thigh contact.
+   * @returns The same seated reach clock with a held relative foot contact,
+   *   or a finding about the fold or a missed inner thigh contact.
    * @mechanics delegated
    */
   export function hurdlerStretch(
@@ -49,14 +47,14 @@ export namespace AutoMovieMotionHumanStretching {
    * by a relaxed hamstring stretch.
    *
    * @param context The supine entry and authored leg angles and phase seconds.
-   * @returns The stretched performer's movement and the partner's timing cues.
-   * @throws {Error} For an incompatible entry or invalid angle, timing or joint fit.
+   * @returns The stretched performer's movement and the partner's timing cues,
+   *   or findings about the entry, angle, timing or joint fit.
    * @see https://doi.org/10.1136/bjsm.2003.010967
    * @mechanics delegated
    */
   export function pnfHamstring(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanFloorStretch.IPnf>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof preparePnfHamstring> {
     return preparePnfHamstring(context);
   }
 

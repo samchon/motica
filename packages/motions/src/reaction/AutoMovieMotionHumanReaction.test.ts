@@ -28,13 +28,11 @@ import {
 } from "../index";
 import { prepareHumanColliderMinima } from "../internal/collider-placement/bounds/prepareHumanColliderMinima";
 import { humanMotionDrives } from "../internal/held-stroke/humanMotionDrives";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { syntheticHumanPlan } from "../internal/test/motions/synthetic/syntheticHumanPlan";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 import { formatHumanRefusal } from "../internal/human-refusal-diagnostics/formatHumanRefusal";
 
 /**
@@ -454,12 +452,12 @@ describe("AutoMovieMotionHumanReaction rows", () => {
     );
 
     assert.deepEqual(
-      shape(AutoMovieMotionHumanReaction.shoved(hand)),
+      shape(requireMotionValue(AutoMovieMotionHumanReaction.shoved(hand))),
       shape(
-        AutoMovieMotionHumanReaction.stagger({
+        requireMotionValue(AutoMovieMotionHumanReaction.stagger({
           ...hand,
           params: { ...hand.params, speed: 0.8 },
-        }),
+        })),
       ),
       "shoved",
     );
@@ -484,7 +482,7 @@ describe("AutoMovieMotionHumanReaction.stagger", () => {
   test("Catch a stated push with recovery steps, and refuse one no steps catch", async () => {
     const pushed = await facing({ target: on("palmRight"), speed: 0.8 });
     const caught: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanReaction.stagger(pushed);
+      requireMotionValue(AutoMovieMotionHumanReaction.stagger(pushed));
     const time = (name: string): number | undefined =>
       caught.events.find((event) => event.name === name)?.time;
     const tipped: number | undefined = time("tipped");
@@ -498,7 +496,7 @@ describe("AutoMovieMotionHumanReaction.stagger", () => {
       "a foot planted from the start lifts for a recovery step",
     );
 
-    const refusal: HumanMotionAbort | null = captureRefusal(isHumanMotionAbort, () =>
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanReaction.stagger({
         ...pushed,
         params: { ...pushed.params, speed: 6 },
@@ -509,10 +507,10 @@ describe("AutoMovieMotionHumanReaction.stagger", () => {
     const fastest: number = refusal.feasible.maximum!;
     assert.ok(fastest > 0.8 && fastest < 6, `the fastest caught push ${fastest} m/s lies between the caught and the refused one`);
     assert.ok(
-      AutoMovieMotionHumanReaction.stagger({
+      requireMotionValue(AutoMovieMotionHumanReaction.stagger({
         ...pushed,
         params: { ...pushed.params, speed: fastest },
-      }).events.some((event) => event.name === "caught"),
+      })).events.some((event: IAutoMovieMotionHumanPrepared["events"][number]): boolean => event.name === "caught"),
       "a push at the reported bound is caught",
     );
   });

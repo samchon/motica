@@ -8,11 +8,10 @@ import {
   AutoMovieMotionHumanFloor,
   AutoMovieMotionHumanStretching,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
-import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Keep a supine bearing across the raised-leg contract-relax window.
@@ -38,19 +37,19 @@ test("The supine contract and relaxation preserve the back support and leg owner
     posture, base: { kind: "lying" },
     supports: [{ part: "back", kind: "lie", support: { kind: "ground" } }],
   });
-  const plan = AutoMovieMotionHumanStretching.pnfHamstring(context);
+  const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanStretching.pnfHamstring(context));
   const cue = (name: string): number => plan.events.find((event) => event.name === name)!.time;
   assert.ok(nclose(cue("contract") - cue("reachEnd1"), props.acquire, 1e-12));
   assert.ok(nclose(cue("relax") - cue("contract"), props.contract, 1e-12));
   assert.ok(nclose(cue("reachEnd2") - cue("relax"), props.deepen, 1e-12));
   assert.equal(plan.decisive, "reachEnd2");
   assert.ok(plan.contacts.some(({ part, start, end }) => part === "back" && start === 0 && end === 1));
-  assert.equal(captureRefusal(isHumanMotionAbort, () =>
+  assert.equal(readMotionFinding(
     AutoMovieMotionHumanStretching.pnfHamstring({ ...context, params: { ...props, relaxed: props.initial } }),
-  )?.axis, "relaxed");
-  assert.equal(captureRefusal(isHumanMotionAbort, () =>
+  ).axis, "relaxed");
+  assert.equal(readMotionFinding(
     AutoMovieMotionHumanStretching.pnfHamstring(motionActionContext(body, props)),
-  )?.kind, "base");
+  ).kind, "base");
 });
 
 /**

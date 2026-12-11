@@ -213,8 +213,7 @@ export namespace AutoMovieMotionHumanReaction {
    *
    * @param context The occurrence, with the push's source, its speed and the
    *   manner.
-   * @returns The prepared recovery.
-   * @throws {Error} `parameter` (axis `speed`) for a
+   * @returns The recovery or a `parameter` finding (axis `speed`) for a
    *   speed that is not positive, or a push no four steps catch, with the
    *   fastest push this body catches from this entry and direction (none from
    *   a one-foot entry); a manner out of its range.
@@ -222,7 +221,7 @@ export namespace AutoMovieMotionHumanReaction {
    */
   export function stagger(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStagger.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareStagger> {
     return prepareStagger(context);
   }
 
@@ -234,15 +233,14 @@ export namespace AutoMovieMotionHumanReaction {
    * Events: the stagger's.
    *
    * @param context The occurrence, with the shoving hand as `target`.
-   * @returns The prepared recovery.
-   * @throws {Error} Each refusal of `stagger`.
+   * @returns The recovery or the findings from `stagger`.
    * @mechanics delegated
    */
   export function shoved(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconStageFightParams["shoved"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareStagger> {
     return prepareStagger({
       ...context,
       params: { ...context.params, speed: 0.8 },

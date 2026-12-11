@@ -1,5 +1,9 @@
 import { AutoMovieEngineMath, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
+  IAutoMovieVector3,
+  IAutoMovieErrorRange,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPrepared,
@@ -15,7 +19,9 @@ import { STAGGER_MAX_STEPS } from "../stagger-bounds/STAGGER_MAX_STEPS";
 import type { IAdmittedStagger } from "../stagger-recovery/IAdmittedStagger";
 import { staggerRecovery } from "../staggerRecovery";
 import { planRecoveredStagger } from "./planRecoveredStagger";
-import { createHumanMotionAbort } from "../../../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
+import { noHumanMotionValue } from "../../../human-refusal-diagnostics/noHumanMotionValue";
 
 /**
  * Prepare a stagger as an action of its own: the push its parameters state,
@@ -27,23 +33,23 @@ import { createHumanMotionAbort } from "../../../human-refusal-diagnostics/human
  * witness, then brackets its upper edge to a 2⁻¹⁰ share of the asked speed.
  *
  * @param context The stagger's context.
- * @returns The prepared recovery.
- * @throws {Error} When the speed is not positive, the
- *   manner is out of range or no steps catch the push.
+ * @returns The recovery, its admitted parts, or speed, manner and source findings.
  */
 export function prepareStagger(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStagger.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const admitted: IAdmittedStagger = staggerRecovery(context);
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+  const checked: ReturnType<typeof staggerRecovery> = staggerRecovery(context);
+  if (!checked.success) return checked;
+  const admitted: IAdmittedStagger = checked.value;
   const speed: number = context.params.speed;
   if (admitted.recovery === null) {
     const missed = (asked: number): number =>
       admitted.catches(asked) === null ? 1 : 0;
-    const { centre, outlines, w } = admitted.fixed;
+    const { centre, outlines, w }: typeof admitted.fixed = admitted.fixed;
     // The standing support can hold an extrapolated centre no farther than
     // its forwardmost sole point. Tiny pushes inside it need not yield an
     // admissible step, so a failed near-zero trial cannot rule out recovery.
-    const extent: number = Math.max(0, ...[...outlines.left, ...outlines.right].map((point) =>
+    const extent: number = Math.max(0, ...[...outlines.left, ...outlines.right].map((point: IAutoMovieVector3): number =>
       AutoMovieEngineVector3.dot(AutoMovieEngineVector3.subtract(point, centre), admitted.push),
     ));
     const standing: number = Math.min(speed, w * extent);
@@ -62,7 +68,7 @@ export function prepareStagger(
       }
       if (witness !== undefined) break;
     }
-    const range = witness === undefined ? null : {
+    const range: IAutoMovieErrorRange | null = witness === undefined ? null : {
       kind: "range" as const,
       minimum: witness,
       maximum: AutoMovieEngineMath.bracketedCrossing({
@@ -75,7 +81,7 @@ export function prepareStagger(
       }).low,
       unit: "m/s",
     };
-    throw createHumanMotionAbort({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "speed",
       value: speed,
@@ -85,14 +91,16 @@ export function prepareStagger(
         range === null
           ? "stand on both feet before the push, or play a knockdown"
           : `give a push within the measured range, or play a knockdown`,
-    });
+    }, context.offset), checked);
   }
-  const plan: IAutoMovieMotionHumanActionPlan = planRecoveredStagger(
+  const planned: ReturnType<typeof planRecoveredStagger> = withContactWarnings(planRecoveredStagger(
     context,
     admitted.recovery,
     admitted.fixed,
-  );
-  return {
+  ), checked);
+  if (planned.value === null) return noHumanMotionValue(planned);
+  const plan: IAutoMovieMotionHumanActionPlan = planned.value;
+  const value: IAutoMovieMotionHumanPrepared = {
     ...prepareHumanPlan(planHumanAction(plan, context)),
     end: plan.end,
     ...(plan.physicalWindow === undefined
@@ -100,6 +108,8 @@ export function prepareStagger(
       : { physicalWindow: plan.physicalWindow }),
     physical: PERTURB_ACTION_PHYSICAL,
     accepts: PERTURB_ACTION_ACCEPTS,
-    interrupts: PERTURB_ACTION_INTERRUPTS,
+    interrupts: planned.success ? PERTURB_ACTION_INTERRUPTS : {},
+    ...(planned.success ? {} : { events: [] }),
   };
+  return { ...planned, value };
 }
