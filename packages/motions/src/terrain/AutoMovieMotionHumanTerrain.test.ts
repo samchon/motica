@@ -42,7 +42,7 @@ import {
   AutoMovieMotionHumanStep,
   AutoMovieMotionHumanTerrain,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 import { terrainTraverseFixture } from "../internal/test/motions/authoring/terrainTraverseFixture";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
@@ -51,7 +51,6 @@ import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { AutoMovieArchetypeTable } from "@automovie/archetypes";
-import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Keep the level terrain template's medium request, gait clock and outcome.
@@ -314,6 +313,21 @@ describe("terrain traverse and support rows", () => {
 
   const SECONDS: number = 1e-9;
 
+  test("a zero-length step identifies the authored duration before laying out phases", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const { context, params }: ReturnType<typeof terrainTraverseFixture.place> =
+      terrainTraverseFixture.place(body, ROWS[0]!);
+    const instant: ReturnType<typeof AutoMovieMotionHumanTerrain.traverse> = AutoMovieMotionHumanTerrain.traverse({
+      ...context,
+      params: {
+        ...params,
+        steps: [{ ...params.steps[0], seconds: 0 }, params.steps[1]!],
+      },
+    });
+    assert.equal(readMotionFinding(instant).axis, "steps[0].seconds");
+    assert.equal(instant.value, null);
+  });
+
   /** Stage the original four-point opening over the standing footprint. */
   function scrambleOpening(
     context: IAutoMovieMotionHumanActionContext,
@@ -465,6 +479,16 @@ describe("terrain traverse and support rows", () => {
         assert.ok(finding?.kind === "reach" && finding.axis === "steps[1].target", "the original 10-degree stance exceeds unloaded ankle flexion");
         assert.ok(steep.value !== null && steep.value.end < motion.end);
         assert.ok(steep.value.events.every(({ time, name }) => time <= steep.value!.end && name !== "arrived"));
+        const prefix: IAutoMovieMotionHumanPrepared = steep.value;
+        assert.ok(prefix.contacts.some((contact: IAutoMovieMotionHumanPreparedContact): boolean =>
+          contact.part === "leftFoot" && contact.kind === "plant" &&
+          contact.start === 0 && nclose(contact.end * prefix.end, Math.min(0.5, prefix.end), SECONDS),
+        ), "the entry plant keeps its original landing clock inside the admitted prefix");
+        if (prefix.end > 0.5)
+          assert.ok(prefix.contacts.some((contact: IAutoMovieMotionHumanPreparedContact): boolean =>
+            contact.part === "rightFoot" && contact.kind === "plant" &&
+            nclose(contact.start * prefix.end, 0.5, SECONDS) && contact.end === 1,
+          ), "the first landing holds until the prefix ends");
       }
     }
   });
@@ -719,9 +743,7 @@ describe("terrain traverse and support rows", () => {
       AutoMovieMotionHumanTerrain.scramble,
       AutoMovieMotionHumanTerrain.slideOff,
     ]) {
-      const refusal = captureRefusal(isHumanMotionAbort, () =>
-        prepare(noSurface),
-      );
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(prepare(noSurface));
       assert.deepStrictEqual([refusal?.kind, refusal?.axis], ["parameter", "on"], "missing surface refuses");
     }
   });
