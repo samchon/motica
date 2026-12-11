@@ -18,27 +18,21 @@ function weapon(id: string): IAutoMovieMotionHumanPreparedWeapon {
   };
 }
 
-describe("admitHumanWeapons", () => {
-  test("admits distinct weapon names within a part and across earlier parts", () => {
-    assert.doesNotThrow(() =>
-      admitHumanWeapons(
+describe("admitHumanWeapons", (): void => {
+  test("admits distinct weapon names within a part and across earlier parts", (): void => {
+    assert.equal(admitHumanWeapons(
         "parts[1]",
         prepareHumanPart({ weapons: [weapon("elbow"), weapon("knee")] }),
         [prepareHumanPart({ weapons: [weapon("jab")] })],
-      ),
-    );
+      ), undefined);
   });
 
-  test("refuses a duplicate weapon name against an earlier part", () => {
-    assert.throws(
-      () =>
-        admitHumanWeapons(
+  test("refuses a duplicate weapon name against an earlier part", (): void => {
+    assert.partialDeepStrictEqual(admitHumanWeapons(
           "parts[0]",
           prepareHumanPart({ weapons: [weapon("kick"), weapon("jab")] }),
           [prepareHumanPart({ weapons: [weapon("jab")] })],
-        ),
-      {
-        name: "HumanRefusal",
+        ), {
         kind: "parameter",
         axis: "parts[0].weapons[1].id",
         value: "jab",
@@ -46,16 +40,12 @@ describe("admitHumanWeapons", () => {
     );
   });
 
-  test("refuses a duplicate weapon name within the same part", () => {
-    assert.throws(
-      () =>
-        admitHumanWeapons(
+  test("refuses a duplicate weapon name within the same part", (): void => {
+    assert.partialDeepStrictEqual(admitHumanWeapons(
           "base",
           prepareHumanPart({ weapons: [weapon("jab"), weapon("jab")] }),
           [],
-        ),
-      {
-        name: "HumanRefusal",
+        ), {
         kind: "parameter",
         axis: "base.weapons[1].id",
         value: "jab",

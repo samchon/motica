@@ -3,21 +3,20 @@ import { test } from "vitest";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { admitHumanFlights } from "./admitHumanFlights";
 
-const NONE = prepareHumanPart({});
-const ONE = prepareHumanPart({ flights: 1 });
+const NONE: ReturnType<typeof prepareHumanPart> = prepareHumanPart({});
+const ONE: ReturnType<typeof prepareHumanPart> = prepareHumanPart({ flights: 1 });
 
-test("admits one flight in the base or in one part", () => {
-  assert.doesNotThrow(() => admitHumanFlights(ONE, [NONE]));
-  assert.doesNotThrow(() => admitHumanFlights(NONE, [NONE, ONE]));
+test("admits one flight in the base or in one part", (): void => {
+  assert.equal(admitHumanFlights(ONE, [NONE]), undefined);
+  assert.equal(admitHumanFlights(NONE, [NONE, ONE]), undefined);
 });
 
-test("refuses a second flight, the base's counted", () => {
+test("refuses a second flight, the base's counted", (): void => {
   for (const [base, parts] of [
     [NONE, [ONE, ONE]],
     [ONE, [ONE]],
   ] as const)
-    assert.throws(() => admitHumanFlights(base, parts), {
-      name: "HumanRefusal",
+    assert.partialDeepStrictEqual(admitHumanFlights(base, parts)?.finding, {
       kind: "affordance",
       axis: "flight",
     });

@@ -34,10 +34,9 @@ function weapon(
   };
 }
 
-describe("admitHumanWeaponModifiers", () => {
-  test("admits weapons whose ridden modifiers exist and at most one carries a strike record", () => {
-    assert.doesNotThrow(() =>
-      admitHumanWeaponModifiers(
+describe("admitHumanWeaponModifiers", (): void => {
+  test("admits weapons whose ridden modifiers exist and at most one carries a strike record", (): void => {
+    assert.equal(admitHumanWeaponModifiers(
         [
           prepareHumanPart({
             weapons: [
@@ -53,14 +52,11 @@ describe("admitHumanWeaponModifiers", () => {
           }),
         ],
         ["recoil", "sway"],
-      ),
-    );
+      ), undefined);
   });
 
-  test("refuses a weapon riding an undeclared modifier with its part axis and declared alternatives", () => {
-    assert.throws(
-      () =>
-        admitHumanWeaponModifiers(
+  test("refuses a weapon riding an undeclared modifier with its part axis and declared alternatives", (): void => {
+    assert.partialDeepStrictEqual(admitHumanWeaponModifiers(
           [
             prepareHumanPart({ weapons: [weapon("lead", { rides: ["recoil"] })] }),
             prepareHumanPart({
@@ -71,9 +67,7 @@ describe("admitHumanWeaponModifiers", () => {
             }),
           ],
           ["recoil", "sway"],
-        ),
-      {
-        name: "HumanRefusal",
+        )?.finding, {
         kind: "parameter",
         axis: "parts[0].weapons[1].rides",
         value: "ghost",
@@ -82,10 +76,8 @@ describe("admitHumanWeaponModifiers", () => {
     );
   });
 
-  test("refuses two weapons carrying strike records across base and parts", () => {
-    assert.throws(
-      () =>
-        admitHumanWeaponModifiers(
+  test("refuses two weapons carrying strike records across base and parts", (): void => {
+    assert.partialDeepStrictEqual(admitHumanWeaponModifiers(
           [
             prepareHumanPart({
               weapons: [
@@ -105,9 +97,7 @@ describe("admitHumanWeaponModifiers", () => {
             }),
           ],
           [],
-        ),
-      {
-        name: "HumanRefusal",
+        )?.finding, {
         kind: "affordance",
         axis: "weapons",
         value: 2,

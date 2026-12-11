@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { admitHumanModifiers } from "./admitHumanModifiers";
 
-test("returns the modifier names of the base and parts in order", () => {
+test("returns the modifier names of the base and parts in order", (): void => {
   assert.deepEqual(
     admitHumanModifiers([
       prepareHumanPart({ modifiers: ["breath"] }),
@@ -14,16 +14,14 @@ test("returns the modifier names of the base and parts in order", () => {
   );
 });
 
-test("refuses a modifier named as an earlier one at the later part's name", () => {
-  assert.throws(
-    () =>
-      admitHumanModifiers([
+test("refuses a modifier named as an earlier one at the later part's name", (): void => {
+  const declined: ReturnType<typeof admitHumanModifiers> = admitHumanModifiers([
         prepareHumanPart({}),
         prepareHumanPart({ modifiers: ["nod"] }),
         prepareHumanPart({ modifiers: ["sway", "nod"] }),
-      ]),
-    {
-      name: "HumanRefusal",
+      ]);
+  assert.ok(!Array.isArray(declined));
+  assert.partialDeepStrictEqual(declined.finding, {
       kind: "parameter",
       axis: "parts[1].modifiers[1].name",
       value: "nod",
