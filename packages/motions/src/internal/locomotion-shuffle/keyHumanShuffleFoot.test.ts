@@ -49,5 +49,16 @@ describe("keyHumanShuffleFoot", () => {
     }
     assert.ok(vclose(keys[0]!.ankle, shuffle.entry.left.ankle, 1e-9));
     assert.ok(vclose(keys.at(-1)!.ankle, f2.left.ankle, 1e-9));
+
+    // The first landing fits. The next swing has no room to refine its arc.
+    const blocked: ReturnType<typeof keyHumanShuffleFoot> = keyHumanShuffleFoot(
+      body, shuffle, [shuffle.entry, f1, f2], "left",
+      [{ start: 0, end: 0.4 }, { start: 0.4, end: 0.400001 }],
+    );
+    assert.equal(blocked.success, false);
+    assert.equal(blocked.errors[0]?.axis, "to");
+    assert.ok(blocked.value);
+    assert.equal(blocked.value.at(-1)!.time, 0.4);
+    assert.ok(vclose(blocked.value.at(-1)!.ankle, f1.left.ankle, 1e-9));
   });
 });
