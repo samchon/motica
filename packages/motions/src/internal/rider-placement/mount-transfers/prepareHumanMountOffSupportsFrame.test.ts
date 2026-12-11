@@ -32,7 +32,7 @@ test("retains the opening advice and refuses a missing stirrup on its release cl
       : { success: true, value: frame(t), warnings: [warning] };
   }
   const result: ReturnType<typeof prepareHumanMountOffSupportsFrame> =
-    prepareHumanMountOffSupportsFrame(frame, 4, 0.5, frame(7), false, measure);
+    prepareHumanMountOffSupportsFrame(measure, 4, 0.5, frame(7));
   assert.ok(!result.success);
   assert.equal(result.value, null);
   assert.equal(result.errors[0], error);
@@ -42,9 +42,9 @@ test("retains the opening advice and refuses a missing stirrup on its release cl
 
 test("holds the release frame without consulting the carrier after release", (): void => {
   const times: number[] = [];
-  function read(t: number): IAutoMovieRigidTransform {
+  function read(t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     times.push(t);
-    return frame(t);
+    return { success: true, value: frame(t) };
   }
   const result: ReturnType<typeof prepareHumanMountOffSupportsFrame> =
     prepareHumanMountOffSupportsFrame(read, 4, 0.5, frame(7));
