@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { AutoMovieArchetypeRunnerSled } from "@automovie/archetypes";
 import type {
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanScene,
 } from "@automovie/interface";
@@ -65,6 +66,20 @@ describe("sledRide", () => {
         }
       }
     }
+  });
+
+  test("reports the absent sled before reading its deck", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const planned: ReturnType<typeof sledRide> = ride(body, "flexibleFlyer54", {
+      seat: { at: { x: 0, y: 0.17, z: 0 }, yaw: 0, carrier: "other" },
+    });
+    assert.equal(planned.success, false);
+    assert.equal(planned.value, null);
+    const finding: IAutoMovieMotionError = readMotionFinding(planned);
+    assert.deepEqual(
+      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      ["affordance", "prop", "other", 0],
+    );
   });
 
   test("refuses a seat with no carrier, a missing deck and a deck narrower than the hips", async () => {

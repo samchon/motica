@@ -1163,6 +1163,24 @@ describe("step climb", () => {
       assert.equal(rail.errors[0]?.value, "handrail");
     }
   });
+
+  test("refuses an absent moving flight before any tread contacts", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 7 });
+    const phases: IAutoMovieMotionHumanPhases<"start" | "climb" | "end"> =
+      AutoMovieMotionHumanPhases.sequence(context, {
+        phases: [{ name: "climb", length: 2, fixed: true }],
+      });
+    const planned: ReturnType<typeof AutoMovieMotionHumanStep.climb<"start" | "climb" | "end">> =
+      AutoMovieMotionHumanStep.climb(context, { count: 2, phases, end: "end", on: "escalator" });
+    assert.equal(planned.success, false);
+    assert.equal(planned.value, null);
+    const finding: IAutoMovieMotionError = readMotionFinding(planned);
+    assert.deepEqual(
+      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      ["affordance", "prop", "escalator", 7],
+    );
+  });
 });
 
 /**

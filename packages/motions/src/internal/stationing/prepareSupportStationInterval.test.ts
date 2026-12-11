@@ -5,19 +5,67 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanSupport,
   IAutoMovieResolvedBones,
   IAutoMovieVector3,
 } from "@automovie/interface";
 import { AutoMovieMotionHumanObject } from "../../index";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { motionActionContext } from "../test/motions/motionActionContext";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import type { ISupportPlanKey } from "../support-contacts/ISupportPlanKey";
+import { supportPlan } from "../locomotion/supportPlan";
 import type { ISupportContactPlaced } from "../support-contacts/ISupportContactPlaced";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import { prepareDisplayHumanPosture } from "../body-kinematics/prepareDisplayHumanPosture";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareSupportStationInterval } from "./prepareSupportStationInterval";
+
+/** An impossible span between two fixed grips must not erase an earlier hold. */
+test("retains a completed hold before the first bad station sample", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IParams> =
+    motionActionContext(body, { stances: [] }, { offset: 4 });
+  const opening: IAutoMovieMotionHumanPosture = context.entry.posture;
+  const contacts: ISupportContactPlaced[] = (["leftHand", "rightHand"] as const).map(
+    (part: "leftHand" | "rightHand", index: number): ISupportContactPlaced => ({
+      part, kind: "grip", target: { kind: "prop", subject: "line", point: part },
+      placed: 0, identity: index, limb: index,
+    }),
+  );
+  const held: ISupportPlanKey = {
+    time: 0, name: "entry", posture: opening, contacts: [], legs: [],
+    place: (): null => null,
+  };
+  const both: ISupportPlanKey = {
+    ...held, time: 0.5, name: "station", contacts,
+    place: (contact: ISupportContactPlaced): IAutoMovieVector3 =>
+      ({ x: contact.identity === 0 ? -4 : 4, y: 1, z: 0 }),
+  };
+  const closing: ISupportPlanKey = {
+    ...both, time: 1, name: "exit", posture: { ...opening, yaw: 10 },
+  };
+  const planned: ReturnType<typeof supportPlan> = supportPlan(
+    context, [held, both, closing], closing.time, opening, { fixedStation: (): boolean => true },
+  );
+  assert.equal(planned.success, false);
+  const finding: IAutoMovieMotionError = readMotionFinding(planned);
+  assert.deepEqual([finding.kind, finding.axis], ["reach", "stances"]);
+  assert.ok(Math.abs(finding.location.filmTime! - (4.5 + 1 / 60)) < 1e-9);
+  assert.ok(finding.location.point);
+  assert.ok(Number.isFinite(finding.location.point.x));
+  assert.ok(Number.isFinite(finding.location.point.y));
+  assert.ok(Number.isFinite(finding.location.point.z));
+  assert.ok(planned.value);
+  assert.equal(planned.value.end, both.time);
+  assert.deepEqual(planned.value.events, [{ name: "station", time: both.time }]);
+  assert.deepEqual(planned.value.posture(0), opening);
+});
 
 test("retains both material palm stations through a prepared interval", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");

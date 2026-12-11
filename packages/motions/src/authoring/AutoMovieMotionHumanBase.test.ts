@@ -117,7 +117,6 @@ import { variationBand } from "../internal/test/motions/variationBand";
 import { AutoMovieMotionHumanBase } from "./AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDefaults } from "./AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanPhases } from "./AutoMovieMotionHumanPhases";
-import { isHumanMissing } from "../internal/human-performance-reading/refuseHumanMissing";
 import type { IAutoMovieResult } from "@automovie/interface";
 
 function motionFindingPair(result: IAutoMovieResult<unknown, IAutoMovieMotionError>): readonly [string, string] {
@@ -847,6 +846,36 @@ describe("base climb descent", () => {
     assert.ok(event, name);
     return event.time;
   }
+
+  /** A valid ladder cannot supply the opening frame of an absent landing. */
+  test("reports the absent upper landing before placing the first ladder transfer", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const ladder: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
+      "ladder",
+      requireArchetypeFixture(AutoMovieArchetypeLadder.create({
+        kind: "fixed", rungs: 5, spacing: 0.3, width: 0.41, rungDiameter: 0.03,
+      })),
+      { at: { x: 0, y: 0, z: 0.35 }, yaw: 180, fixed: true },
+    );
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, {
+      offset: 2,
+      props: [ladder],
+    });
+    const measured: ReturnType<typeof AutoMovieMotionHumanBase.measureClimb> =
+      AutoMovieMotionHumanBase.measureClimb(context, {
+        route: {
+          type: "ladder", ladder: "ladder", rungs: 2,
+          landing: { prop: "loft", point: "edge", direction: "up" },
+        },
+      });
+    assert.equal(measured.success, false);
+    assert.equal(measured.value, null);
+    const finding: IAutoMovieMotionError = readMotionFinding(measured);
+    assert.deepEqual(
+      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      ["affordance", "prop", "loft", 2],
+    );
+  });
 
   test("Descend from the displayed holds of a fixed ladder without an upper landing", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -6707,6 +6736,65 @@ describe("base seated carrier", () => {
  * @evidence contracts/development/testing.md#independent-expectations Expectations are the route's own measure, exact time-shift and translation relations, the target frame's heading and position, and the documented pace order, never stored outputs.
  */
 describe("base travel", () => {
+  /** A slot can follow the complete speed marks before a refused stop. */
+  test("retains walking steps through the last admitted station mark", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 3 });
+    // Accelerate at 1 m/s², coast for two seconds, then brake almost to rest.
+    // These dyadic speeds exhaust the path exactly, leaving no stopping stretch.
+    const residual: number = 1 / 65536;
+    const distance: number = 3 - residual * residual / 2;
+    const routed: ReturnType<typeof AutoMovieMotionHumanBase.route> =
+      AutoMovieMotionHumanBase.route(context, {
+        target: frame({ x: 0, y: 0, z: 6 }, 0),
+        station: {
+          formation: {
+            blocks: [{ count: 1, layout: { kind: "line", files: 1, ranks: 1, spacing: { lateral: 1, depth: 1 } } }],
+            frame: {
+              kind: "path",
+              start: 3,
+              acceleration: 1,
+              via: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: distance }],
+              speed: { marks: [{ time: 3, speed: 1 }, { time: 6, speed: residual }] },
+            },
+          },
+          slot: 0,
+          end: 10,
+        },
+      });
+    assert.equal(routed.success, false);
+    assert.equal(readMotionFinding(routed).axis, "frame.speed");
+    assert.ok(routed.value !== null);
+    assert.ok(routed.value.steps > 0);
+    assert.ok(routed.value.duration > 0 && routed.value.duration <= 4 - residual);
+    assert.ok(routed.value.lastFootfall <= routed.value.duration);
+  });
+
+  /** A timed station needs a real guide at its first sample, before any leg can play. */
+  test("reports a missing formation guide at the route opening", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 3 });
+    const routed: ReturnType<typeof AutoMovieMotionHumanBase.route> =
+      AutoMovieMotionHumanBase.route(context, {
+        target: frame({ x: 0, y: 0, z: 2 }, 0),
+        station: {
+          formation: {
+            blocks: [{ count: 1, layout: { kind: "line", files: 1, ranks: 1, spacing: { lateral: 1, depth: 1 } } }],
+            frame: { kind: "guide", subject: "absent" },
+          },
+          slot: 0,
+          end: 5,
+        },
+      });
+    assert.equal(routed.success, false);
+    assert.equal(routed.value, null);
+    const finding: IAutoMovieMotionError = readMotionFinding(routed);
+    assert.deepEqual(
+      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      ["participant", "performer", "absent", 3],
+    );
+  });
+
   /** The sampling step, seconds. */
   const STEP: number = 1 / 30;
 
@@ -7086,10 +7174,15 @@ describe("base travel", () => {
       ["run on", { pace: "run", on: { prop: "deck" } }],
       ["walk with gait on", { gait: {}, on: { prop: "deck" } }],
     ] as const satisfies readonly (readonly [string, Partial<IAutoMovieMotionHumanBase.IRoute>])[]) {
-      assert.throws(
-        () => AutoMovieMotionHumanBase.route(context, { target: far, ...props }),
-        (error: unknown): boolean => isHumanMissing(error, "prop", "deck"),
-        `a ${field} the stage lacks reports the missing required prop`,
+      const missing: ReturnType<typeof AutoMovieMotionHumanBase.route> =
+        AutoMovieMotionHumanBase.route(context, { target: far, ...props });
+      assert.equal(missing.success, false, `a ${field} the stage lacks must decline the route`);
+      assert.equal(missing.value, null);
+      const finding: IAutoMovieMotionError = readMotionFinding(missing);
+      assert.deepEqual(
+        [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+        ["affordance", "prop", "deck", context.offset],
+        `a ${field} the stage lacks reports the missing required prop at entry`,
       );
     }
 
