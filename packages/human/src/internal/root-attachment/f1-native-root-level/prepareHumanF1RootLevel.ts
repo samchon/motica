@@ -14,8 +14,8 @@ import type {
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
-import type { IHumanF1NativeRootLevelField } from "./IHumanF1NativeRootLevelField";
-import { humanF1NativeRootLevelRadius } from "./humanF1NativeRootLevelRadius";
+import type { IHumanRootLevelField } from "../root-level/IHumanRootLevelField";
+import { humanRootLevelRadius } from "../root-level/humanRootLevelRadius";
 
 /**
  * Solve each original chart ray on the current parent; every emitted point
@@ -45,7 +45,7 @@ export function prepareHumanF1RootLevel(
   const frame: IAutoMovieLoftSectionFrame = candidate.axis.at(
     prepared.metric.station,
   );
-  const field: IHumanF1NativeRootLevelField = humanF1NativeRootLevelRadius(
+  const field: IHumanRootLevelField = humanRootLevelRadius(
     frame,
     prepared.metric.depth * scale[0],
     prepared.metric.breadth * scale[1],

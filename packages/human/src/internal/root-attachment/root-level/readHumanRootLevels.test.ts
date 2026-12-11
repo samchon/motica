@@ -5,7 +5,7 @@ import type {
   IAutoMovieLoftViewFullSource,
 } from "@automovie/interface";
 
-import { readOriginalHumanF1RootLevels } from "./readOriginalHumanF1RootLevels";
+import { readHumanRootLevels } from "./readHumanRootLevels";
 
 test("an unavailable derivative retains its source findings while the next chart still measures", (): void => {
   const error: IAutoMovieGeometryError = {
@@ -23,8 +23,8 @@ test("an unavailable derivative retains its source findings while the next chart
     severity: "warning",
     reason: "The section approaches a crease.",
   };
-  const result: ReturnType<typeof readOriginalHumanF1RootLevels> =
-    readOriginalHumanF1RootLevels(
+  const result: ReturnType<typeof readHumanRootLevels> =
+    readHumanRootLevels(
       {
         basis: { origin: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0] },
         metric: { station: 0, depth: 2, breadth: 2 },

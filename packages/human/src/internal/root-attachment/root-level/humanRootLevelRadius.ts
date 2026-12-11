@@ -4,17 +4,17 @@ import type {
   IAutoMovieLoftSectionFrame,
 } from "@automovie/interface";
 
-import type { IHumanF1NativeRootLevelField } from "./IHumanF1NativeRootLevelField";
+import type { IHumanRootLevelField } from "./IHumanRootLevelField";
 
 /**
  * Normalize two independently supplied bare calipers in their actual fixed
  * source frame.
  */
-export function humanF1NativeRootLevelRadius(
+export function humanRootLevelRadius(
   frame: IAutoMovieLoftSectionFrame,
   depth: number,
   breadth: number,
-): IHumanF1NativeRootLevelField {
+): IHumanRootLevelField {
   if (
     ![depth, breadth].every((value: number): boolean => value > 0)
   )
@@ -27,10 +27,7 @@ export function humanF1NativeRootLevelRadius(
       const q: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(point, frame.origin);
       const u: number = AutoMovieEngineSolidVector.dot(q, frame.u) / a;
       const v: number = AutoMovieEngineSolidVector.dot(q, frame.v) / b;
-      const result: number = u * u + v * v;
-      if (Math.abs(result) === Infinity)
-        throw new Error("root radius level overflowed");
-      return result;
+      return u * u + v * v;
     },
     gradient: (point: AutoMovieVector3Tuple): AutoMovieVector3Tuple => {
       const q: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(point, frame.origin);

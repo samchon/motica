@@ -3,7 +3,7 @@ import type { AutoMovieVector3Tuple } from "@automovie/interface";
 /**
  * A fixed caliper-frame elliptic-radius field and its exact world gradient.
  */
-export interface IHumanF1NativeRootLevelField {
+export interface IHumanRootLevelField {
   /**
    * Dimensionless level.
    */

@@ -6,8 +6,8 @@ import type {
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import type { IHumanF1NativeRootLevelField } from "./IHumanF1NativeRootLevelField";
-import { humanF1NativeRootLevelRadius } from "./humanF1NativeRootLevelRadius";
+import type { IHumanRootLevelField } from "./IHumanRootLevelField";
+import { humanRootLevelRadius } from "./humanRootLevelRadius";
 
 /*
  * A qualified elliptic-radius cut on the actual parent source, in its original
@@ -17,14 +17,14 @@ import { humanF1NativeRootLevelRadius } from "./humanF1NativeRootLevelRadius";
  * Prepare original reference levels and actual radial derivatives once per
  * original root.
  */
-export function readOriginalHumanF1RootLevels(
+export function readHumanRootLevels(
   input: Pick<IAutoMovieHumanF1NativeRoot.IOriginal, "basis" | "metric" | "loop" | "count">,
   reader: Pick<IAutoMovieLoftViewFullSource.IReader, "jet">,
   charts: readonly (readonly [number, number])[],
   points: readonly AutoMovieVector3Tuple[],
 ): IAutoMovieHumanF1NativeRoot.ILevelOriginal {
   const metric: IAutoMovieHumanF1NativeRoot.IOriginalMetric = input.metric;
-  const field: IHumanF1NativeRootLevelField = humanF1NativeRootLevelRadius(
+  const field: IHumanRootLevelField = humanRootLevelRadius(
     input.basis,
     metric.depth,
     metric.breadth,

@@ -12,8 +12,7 @@ import type {
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { readOriginalHumanF1RootLevels } from "../f1-native-root-level/readOriginalHumanF1RootLevels";
-import { humanResultReason } from "../../result/humanResultReason";
+import { readHumanRootLevels } from "../root-level/readHumanRootLevels";
 
 /** Original source controls and exact existing operator correspondence, prepared once without lofting. */
 export function humanF1NativeRootLawCalibrate(
@@ -46,20 +45,20 @@ export function humanF1NativeRootLawCalibrate(
     into: 1,
     along: (phase: number): ReturnType<NonNullable<IAutoMovieConstructionSplitBand.ISide["along"]>> => ({ success: true, value: childRail(phase) }),
   };
-  const phasesResult = AutoMovieEngineConstructionPortCurve.correspondence(
+  const phasesResult: ReturnType<typeof AutoMovieEngineConstructionPortCurve.correspondence> = AutoMovieEngineConstructionPortCurve.correspondence(
     side,
     parent,
     input.correspondence,
   );
   if (!phasesResult.success)
-    throw new Error(input.name + ": original " + humanResultReason(phasesResult));
+    throw new AggregateError(phasesResult.errors, input.name + ": original correspondence", { cause: phasesResult });
   const phases: number[] = phasesResult.value;
   const child: AutoMovieVector3Tuple[] = phases.map(
     (phase: number): AutoMovieVector3Tuple =>
       humanCalibratedValue(childReader.point(childRail(phase), phase)),
   );
   const level: IAutoMovieHumanF1NativeRoot.ILevelOriginal =
-    readOriginalHumanF1RootLevels(input, parentReader, charts, parent);
+    readHumanRootLevels(input, parentReader, charts, parent);
   return {
     input,
     charts,
