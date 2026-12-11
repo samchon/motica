@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
@@ -61,10 +62,12 @@ export function thread(
   // A jacket another performer holds open at this performer's collar is
   // where that hold puts it, its wear socket on the collar, so the wearer
   // threads without reading the holder, who reads the wearer (`coatPartner`).
+  const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context);
+  if (!collarAt.success) return withContactWarnings(collarAt, wear);
   const socket: IAutoMovieRigidTransform = wardrobeAffordanceFrame(wear.value);
   const model: IAutoMovieRigidTransform = held
     ? AutoMovieEngineRigidTransform.prepareParent(socket)(
-        wardrobeCollar(context),
+        collarAt.value,
       )
     : reader.frame(context.offset - 1e-6);
   const mounted: IAutoMovieRigidTransform =
@@ -74,10 +77,10 @@ export function thread(
       params.prop,
       AutoMovieEngineVector3.distance(
         mounted.position,
-        wardrobeCollar(context).position,
+        collarAt.value.position,
       ),
     );
-    if (!mountedSleeve.success) return mountedSleeve;
+    if (!mountedSleeve.success) return withContactWarnings(mountedSleeve, wear, collarAt);
   }
   const fitted = wardrobeSleeve(
     context,
@@ -85,7 +88,7 @@ export function thread(
     model,
     side,
   );
-  if (!fitted.success) return fitted;
+  if (!fitted.success) return withContactWarnings(fitted, wear, collarAt);
   const { before, after, passage } = fitted.value;
   const first: IAutoMovieRigidTransform = reverse ? after : before;
   const last: IAutoMovieRigidTransform = reverse ? before : after;
@@ -133,7 +136,7 @@ export function thread(
     prepareVerifyWardrobeGrip(context, side, WARDROBE_GRIP_MISS);
   const failure = verify(posture(prepare), first, context.offset + prepare) ??
     verify(posture(finish), last, context.offset + finish);
-  if (failure !== undefined) return failure;
+  if (failure !== undefined) return withContactWarnings(failure, wear, collarAt, fitted);
   // The threading arm is laid as one trajectory over the hand's goal
   // (`trajectoryArmGoal`): the planner's reach to the sleeve's near end, then
   // the passage read at every second with branch and swivel continuity, in
@@ -160,5 +163,5 @@ export function thread(
       preparePosture,
     },
   });
-  return { ...fitted, value };
+  return withContactWarnings({ ...fitted, value }, wear, collarAt);
 }

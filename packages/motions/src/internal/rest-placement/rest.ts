@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionError } from "@automovie/interface";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -158,24 +159,31 @@ export function rest(
     crossed === undefined ? "lowered" : "lifted";
   // The farther hand's travel times each shared movement. The fold begins
   // from the prepared lift, with its distance measured between the two marks.
+  const warnings: IAutoMovieMotionError[] = [];
   let reach: number = 0;
   let fold: number = 0;
   for (const { side, goal } of moving) {
     const port: IAutoMovieMotionHumanEffectorGoal | undefined = ports?.[side];
     const first: IAutoMovieMotionHumanEffectorGoal = port ?? goal;
-    const measured: IAutoMovieMotionHumanReach.IMeasuredFrame =
+    const result: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasureFrame>> =
       AutoMovieMotionHumanReach.prepareMeasureFrame(context, {
         limb: `${side}Arm`,
         side,
         target: first.target,
         effector: first.effector,
       })(0);
+    if (!result.success) return withContactWarnings(result, admitted, held, { warnings });
+    warnings.push(...(result.warnings ?? []));
+    const measured: IAutoMovieMotionHumanReach.IMeasuredFrame = result.value;
     reach = Math.max(reach, measured.measured.travel);
     if (port !== undefined) {
-      const placed: IAutoMovieRigidTransform =
+      const placement: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
         AutoMovieMotionHumanFrame.prepareAt(context, { target: goal.target })(
           0,
         );
+      if (!placement.success) return withContactWarnings(placement, admitted, held, { warnings });
+      warnings.push(...(placement.warnings ?? []));
+      const placed: IAutoMovieRigidTransform = placement.value;
       fold = Math.max(
         fold,
         AutoMovieEngineVector3.distance(measured.frame.position, placed.position),
@@ -216,7 +224,7 @@ export function rest(
             ]),
       ],
     });
-  if (!timed.success) return withContactWarnings(timed, admitted, held);
+  if (!timed.success) return withContactWarnings(timed, admitted, held, { warnings });
   const phases: IAutoMovieMotionHumanPhases<RestInstant> = timed.value;
   function armOf({
     side,
@@ -324,7 +332,7 @@ export function rest(
     context.carrier === undefined
       ? AutoMovieMotionHumanBase.stand(context, { phases })
       : { success: true, value: AutoMovieMotionHumanBase.entered(context, { phases }) };
-  if (!standing.success) return withContactWarnings(standing, admitted, held, timed);
+  if (!standing.success) return withContactWarnings(standing, admitted, held, { warnings }, timed);
   const base: IAutoMovieMotionHumanPreparedPart = standing.value;
   // Fit both closures against the same base and reaching parts the take plays.
   // The upper arms have folded by `wrapped`, where the hand and the contacted
@@ -334,7 +342,7 @@ export function rest(
     if (!part.success)
       return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases, base, decisive: "placed", parts: reaching, interrupts: INTERRUPTS, overlay: true,
-      }), admitted, held, timed, standing);
+      }), admitted, held, { warnings }, timed, standing);
     reached.push(part.value);
   }
   const closing: IAutoMovieMotionHumanActionContext =
@@ -407,5 +415,5 @@ export function rest(
     ],
     interrupts: INTERRUPTS,
     overlay: true,
-  }), admitted, held, timed, standing);
+  }), admitted, held, { warnings }, timed, standing);
 }

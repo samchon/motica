@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionFrameTargetSite,
@@ -41,16 +42,16 @@ export function prepareWardrobeZip(
     entity: prop,
     site: "zip",
   };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target,
     effector: { type: "hand", side, surface: "grip" },
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "approach" | "zipHeld" | "strokeEnd" | "relax" | "end"
-  > =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, free, slide);
+  const reach: number = measured.value.travel;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "zipHeld" | "strokeEnd", "relax">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "approach",
@@ -65,6 +66,10 @@ export function prepareWardrobeZip(
       ],
       names: { end: "relax" },
     });
+  if (!timed.success) return withContactWarnings(timed, free, slide, measured);
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "zipHeld" | "strokeEnd" | "relax" | "end"
+  > = timed.value;
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "wardrobe",
     interrupts: defineHumanCuts({
@@ -95,7 +100,5 @@ export function prepareWardrobeZip(
     ],
     decisive: "strokeEnd",
   });
-  return warnings.length === 0
-    ? prepared
-    : { ...prepared, warnings: [...warnings, ...(prepared.warnings ?? [])] };
+  return withContactWarnings(prepared, { warnings }, measured, timed);
 }

@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
@@ -62,18 +63,25 @@ export function coatPartner(
     entity: params.partner,
     link: "chest",
   };
+  const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context, params.partner);
+  if (!collarAt.success) return collarAt;
   const collar: IAutoMovieMotionFrameTargetWorld = {
     type: "world",
-    transform: wardrobeCollar(context, params.partner),
+    transform: collarAt.value,
   };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const offset: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> =
+    AutoMovieMotionHumanFrame.prepareRelative(context, { target: collar, in: chest })(0);
+  if (!offset.success) return withContactWarnings(offset, collarAt);
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target: collar,
     effector: { type: "held", prop: params.prop, site: "wear" },
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, collarAt, offset);
+  const reach: number = measured.value.travel;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "approach",
@@ -89,7 +97,9 @@ export function coatPartner(
       ],
       names: { end: "relax" },
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timed.success) return withContactWarnings(timed, collarAt, offset, measured);
+  const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "coatPartner",
     interrupts: {
       any: [
@@ -106,10 +116,7 @@ export function coatPartner(
         target: {
           type: "wear",
           on: chest,
-          offset: AutoMovieMotionHumanFrame.prepareRelative(context, {
-            target: collar,
-            in: chest,
-          })(0),
+          offset: offset.value,
         },
         via: "wear",
         setback: 0,
@@ -122,5 +129,5 @@ export function coatPartner(
       }),
     ],
     decisive: "jacketWorn",
-  });
+  }), collarAt, offset, measured, timed);
 }

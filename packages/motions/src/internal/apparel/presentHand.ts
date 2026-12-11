@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
@@ -13,7 +14,6 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { INWARD } from "./present-hand/INWARD";
 import { PALM_DOWN } from "./present-hand/PALM_DOWN";
 
@@ -52,28 +52,28 @@ export function presentHand(
     align: "frame",
     track: "frozen",
   };
-  const reach: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const reach: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target: presented.target,
     effector: presented.effector,
-  })(0).travel);
+  })(0);
   if (!reach.success) return reach;
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
     AutoMovieMotionHumanPhases.sequenceResult<string>(context, {
       phases: [
         {
           name: "approach",
-          length: { type: "transport", reach: reach.value },
+          length: { type: "transport", reach: reach.value.travel },
           event: false,
         },
         { name: "ready", length: hold.value, fixed: true },
-        { name: "relax", length: { type: "transport", reach: reach.value } },
+        { name: "relax", length: { type: "transport", reach: reach.value.travel } },
       ],
     });
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, reach);
   const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "presentHand",
     interrupts: {},
     phases,
@@ -91,5 +91,5 @@ export function presentHand(
       }),
     ],
     decisive: "ready",
-  });
+  }), reach, timed);
 }

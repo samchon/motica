@@ -1,9 +1,11 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
@@ -18,7 +20,7 @@ export function oppositeSide(
   context: IAutoMovieMotionHumanActionContext<object>,
   prop: string,
   holder: AutoMovieHumanSide,
-): string | undefined {
+): IAutoMovieResult<string | undefined, IAutoMovieMotionError, null> {
   const sites: readonly string[] = ["hold", "brace"];
   const declared: readonly IAutoMovieAffordance[] =
     context.prop(prop).prop.affordances ?? [];
@@ -29,16 +31,24 @@ export function oppositeSide(
       ),
     )
   )
-    return undefined;
-  const hand: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, {
+    return { success: true, value: undefined };
+  const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", link: `${holder}Hand` },
-  })(0).position;
-  const far = (site: string): number =>
-    AutoMovieEngineVector3.distance(
-      hand,
-      AutoMovieMotionHumanFrame.prepareAt(context, {
-        target: { type: "site", entity: prop, site },
-      })(0).position,
-    );
-  return far("hold") >= far("brace") ? "hold" : "brace";
+  })(0);
+  if (!hand.success) return hand;
+  function far(site: string): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+    const target: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
+      target: { type: "site", entity: prop, site },
+    })(0);
+    return target.success
+      ? { ...target, value: AutoMovieEngineVector3.distance(hand.value.position, target.value.position) }
+      : target;
+  }
+  const hold: ReturnType<typeof far> = far("hold");
+  if (!hold.success) return withContactWarnings(hold, hand);
+  const brace: ReturnType<typeof far> = far("brace");
+  if (!brace.success) return withContactWarnings(brace, hand, hold);
+  return withContactWarnings({
+    success: true, value: hold.value >= brace.value ? "hold" : "brace",
+  }, hand, hold, brace);
 }

@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTargetSite,
@@ -41,7 +42,7 @@ export function planDressPartner(
     entity: params.partner,
     site: params.region,
   };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target: region,
@@ -50,9 +51,11 @@ export function planDressPartner(
       prop: params.prop,
       ...(params.point === undefined ? {} : { site: params.point }),
     },
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!measured.success) return measured;
+  const reach: number = measured.value.travel;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "approach",
@@ -66,7 +69,9 @@ export function planDressPartner(
         { name: "relax", length: { type: "transport", reach } },
       ],
     });
-  return { success: true, value: {
+  if (!timed.success) return withContactWarnings(timed, measured);
+  const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
+  return withContactWarnings({ success: true, value: {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -87,5 +92,5 @@ export function planDressPartner(
       }),
     ],
     decisive: "stroke",
-  } };
+  } }, measured, timed);
 }

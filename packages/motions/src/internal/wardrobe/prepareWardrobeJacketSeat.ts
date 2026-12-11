@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTargetLink,
@@ -50,25 +51,29 @@ export function prepareWardrobeJacketSeat(
   if (!held.success) return held;
   const side: AutoMovieHumanSide = held.value;
   const chest: IAutoMovieMotionFrameTargetLink = { type: "link", link: "chest" };
+  const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context);
+  if (!collarAt.success) return withContactWarnings(collarAt, held);
   const collar: IAutoMovieMotionFrameTargetWorld = {
     type: "world",
-    transform: wardrobeCollar(context),
+    transform: collarAt.value,
   };
+  const offset: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> =
+    AutoMovieMotionHumanFrame.prepareRelative(context, { target: collar, in: chest })(0);
+  if (!offset.success) return withContactWarnings(offset, held, collarAt);
   const target: IAutoMovieMotionHumanCustodyWear = {
     type: "wear",
     on: chest,
-    offset: AutoMovieMotionHumanFrame.prepareRelative(context, {
-      target: collar,
-      in: chest,
-    })(0),
+    offset: offset.value,
   };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: `${side}Arm`,
     side,
     target: collar,
     effector: { type: "held", prop, site: "wear" },
-  })(0).travel;
-  return { success: true, value: {
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, held, collarAt, offset);
+  const reach: number = measured.value.travel;
+  return withContactWarnings({ success: true, value: {
     reach,
     place<Instant extends string>(
       phases: IAutoMovieMotionHumanPhases<Instant>,
@@ -89,5 +94,5 @@ export function prepareWardrobeJacketSeat(
         end,
       });
     },
-  } };
+  } }, held, collarAt, offset, measured);
 }

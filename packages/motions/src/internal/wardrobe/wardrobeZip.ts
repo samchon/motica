@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -56,14 +57,16 @@ export function wardrobeZip(
     entity: prop,
     site: "zip",
   };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target,
     effector: { type: "hand", side, surface: "grip" },
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, free, found);
+  const reach: number = measured.value.travel;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "approach",
@@ -78,6 +81,8 @@ export function wardrobeZip(
       ],
       names: { end: "relax" },
     });
+  if (!timed.success) return withContactWarnings(timed, free, found, measured);
+  const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
   const driven: ReturnType<typeof AutoMovieMotionHumanGrip.drive> = AutoMovieMotionHumanGrip.drive(context, {
     phases,
     target,
@@ -87,7 +92,7 @@ export function wardrobeZip(
     holdEnd: "strokeEnd",
     end: "end",
   });
-  const warnings: readonly IAutoMovieMotionError[] = [...(free.warnings ?? []), ...(found.warnings ?? []), ...(driven.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(free.warnings ?? []), ...(found.warnings ?? []), ...(measured.warnings ?? []), ...(timed.warnings ?? []), ...(driven.warnings ?? [])];
   if (!driven.success) return { ...driven, warnings };
   const value: IAutoMovieMotionHumanAuthoring.IPrepare = {
     phases,

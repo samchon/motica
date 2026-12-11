@@ -108,16 +108,14 @@ export function wipe(
   );
   if (!opening.success) return withContactWarnings(opening, placement);
   const start: IAutoMovieMotionFrameTarget = opening.value;
-  const measured: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, (): number =>
-    AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: `${side}Arm`,
       side,
       target: start,
       effector: palm,
-    })(0).travel,
-  );
+    })(0);
   if (!measured.success) return withContactWarnings(measured, placement, opening);
-  const travel: number = measured.value;
+  const travel: number = measured.value.travel;
   const speed: IAutoMovieMotionHumanDefault.INumbered =
     defaulted("repeat.speed");
   const length: ReturnType<typeof AutoMovieMotionHumanTrace.length> = AutoMovieMotionHumanTrace.length(context, { path, frame, speed: speed.value });

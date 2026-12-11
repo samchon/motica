@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineRigidTransform,
@@ -78,7 +79,9 @@ function prepareSleeve(
   const worn = readWardrobeAffordance(reader.prop, "wear", "socket");
   if (!worn.success) return worn;
   const socket: IAutoMovieRigidTransform = wardrobeAffordanceFrame(worn.value);
-  const collar: IAutoMovieRigidTransform = wardrobeCollar(context);
+  const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context);
+  if (!collarAt.success) return withContactWarnings(collarAt, worn);
+  const collar: IAutoMovieRigidTransform = collarAt.value;
   const held: IAutoMovieMotionHumanHeld.IHeld | undefined =
     holder === undefined
       ? undefined
@@ -89,7 +92,7 @@ function prepareSleeve(
       props.held.site,
       "handle",
     );
-    if (!handle.success) return handle;
+    if (!handle.success) return withContactWarnings(handle, worn, collarAt);
     const gripInProp: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareParent(held!.frame)({
         position: { x: 0, y: 0, z: 0 },
@@ -110,7 +113,7 @@ function prepareSleeve(
         collar.position,
       ),
     );
-    if (!mounted.success) return mounted;
+    if (!mounted.success) return withContactWarnings(mounted, worn, collarAt);
   }
   const row: IAutoMovieMotionHumanWardrobeSide = {
     kind: reverse ? "sleeveOut" : "sleeveIn",
@@ -124,7 +127,7 @@ function prepareSleeve(
     side,
     prepareHumanThreadRoll(context, side),
   );
-  if (!fitted.success) return fitted;
+  if (!fitted.success) return withContactWarnings(fitted, worn, collarAt);
   const sleeve = fitted.value;
   const first: IAutoMovieRigidTransform = reverse
     ? sleeve.after
@@ -224,7 +227,7 @@ function prepareSleeve(
       return { success: true, value };
     },
   };
-  return { ...fitted, value };
+  return withContactWarnings({ ...fitted, value }, worn, collarAt);
 }
 
 export { prepareSleeve as prepareHumanThreadSleeve };

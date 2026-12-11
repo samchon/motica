@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -61,12 +62,14 @@ export function jacket(
     "socket",
   );
   if (!wear.success) return wear;
+  const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context);
+  if (!collarAt.success) return withContactWarnings(collarAt, wear);
   const target: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareParent(wardrobeAffordanceFrame(wear.value))(
-      wardrobeCollar(context),
+      collarAt.value,
     );
   const fitted = wardrobeSleeve(context, reader, target, side);
-  if (!fitted.success) return fitted;
+  if (!fitted.success) return withContactWarnings(fitted, wear, collarAt);
   const reach = fitted.value;
   const kept: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareParent(held.frame)(target);
@@ -123,7 +126,7 @@ export function jacket(
     threads(arrived, reach.before, context.offset + arrival) ??
     threads(posture(over), reach.after, context.offset + over) ??
     carries(posture(finish), kept, context.offset + finish);
-  if (failure !== undefined) return failure;
+  if (failure !== undefined) return withContactWarnings(failure, wear, collarAt, fitted);
   const roll: ReturnType<typeof prepareWardrobeGripRoll> =
     prepareWardrobeGripRoll(body, hand);
   const worn: number = finish / end;
@@ -162,5 +165,5 @@ export function jacket(
     wears: [{ prop: params.prop, bone: "chest", start: worn }],
     posture,
   };
-  return { ...fitted, value };
+  return withContactWarnings({ ...fitted, value }, wear, collarAt);
 }

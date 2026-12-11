@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineVector3,
@@ -33,7 +34,6 @@ import { fingerOf } from "./slip-ring/fingerOf";
 import { ringRoll } from "./slip-ring/ringRoll";
 import { underside } from "./slip-ring/underside";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { readWardrobeHoldingHand } from "../wardrobe/readWardrobeHoldingHand";
 
 /**
@@ -106,14 +106,18 @@ export function slipRing(
     entity: params.partner,
     site: fingertipSite,
   };
-  const seated: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  const wornAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: seat },
   )(0);
-  const fingertip: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+  if (!wornAt.success) return withContactWarnings(wornAt, held);
+  const seated: IAutoMovieRigidTransform = wornAt.value;
+  const tipAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: tip },
-  )(0).position;
+  )(0);
+  if (!tipAt.success) return withContactWarnings(tipAt, held, wornAt);
+  const fingertip: IAutoMovieVector3 = tipAt.value.position;
   const axial: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     fingertip,
     seated.position,
@@ -127,13 +131,13 @@ export function slipRing(
       rotation: fingerFrame(axial, seated.rotation),
     },
   };
+  const offset: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> =
+    AutoMovieMotionHumanFrame.prepareRelative(context, { target: aligned, in: seat })(0);
+  if (!offset.success) return withContactWarnings(offset, held, wornAt, tipAt);
   const destination: IAutoMovieMotionHumanCustodyWear = {
     type: "wear",
     on: seat,
-    offset: AutoMovieMotionHumanFrame.prepareRelative(context, {
-      target: aligned,
-      in: seat,
-    })(0),
+    offset: offset.value,
   };
   // The steadying palm under the partner's forearm, halfway along it.
   const segment: IAutoMovieMotionFrameTargetSegment = {
@@ -142,35 +146,34 @@ export function slipRing(
     link: left ? "leftLowerArm" : "rightLowerArm",
     share: 0.5,
   };
+  const segmentAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, { target: segment })(0);
+  if (!segmentAt.success) return withContactWarnings(segmentAt, held, wornAt, tipAt, offset);
   const forearm: IAutoMovieMotionFrameTargetSegment = {
     ...segment,
-    face: underside(
-      AutoMovieMotionHumanFrame.prepareAt(context, { target: segment })(0)
-        .rotation,
-    ),
+    face: underside(segmentAt.value.rotation),
   };
 
   const roll = ringRoll(context, side);
-  if (!roll.success) return roll;
-  const carrying: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => AutoMovieMotionHumanReach.prepareMeasure(context, {
+  if (!roll.success) return withContactWarnings(roll, held, wornAt, tipAt, offset, segmentAt);
+  const carrying: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target: seat,
     effector: { type: "held", prop: params.prop, site: "wear" },
-  })(0).travel);
-  if (!carrying.success) return carrying;
-  const ringReach: number = carrying.value;
+  })(0);
+  if (!carrying.success) return withContactWarnings(carrying, held, wornAt, tipAt, offset, segmentAt, roll);
+  const ringReach: number = carrying.value.travel;
   const freedom: IAutoMovieMotionContactFreedomSlab | undefined = roll.value;
-  const bracing: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => AutoMovieMotionHumanReach.prepareMeasure(
+  const bracing: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(
     context,
     {
       limb: steady === "left" ? "leftArm" : "rightArm",
       side: steady,
       target: forearm,
     },
-  )(0).travel);
-  if (!bracing.success) return bracing;
-  const steadyReach: number = bracing.value;
+  )(0);
+  if (!bracing.success) return withContactWarnings(bracing, held, wornAt, tipAt, offset, segmentAt, roll, carrying);
+  const steadyReach: number = bracing.value.travel;
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, "ready">> =
     AutoMovieMotionHumanPhases.sequenceResult<string, "ready">(context, {
       phases: [
@@ -201,7 +204,7 @@ export function slipRing(
       ],
       names: { strokeStart: "ready" },
     });
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, held, wornAt, tipAt, offset, segmentAt, roll, carrying, bracing);
   const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "slipRing",
@@ -251,6 +254,5 @@ export function slipRing(
     ],
     decisive: "strokeEnd",
   });
-  const warnings: readonly IAutoMovieMotionError[] = [...(held.warnings ?? []), ...(roll.warnings ?? []), ...(timed.warnings ?? []), ...(prepared.warnings ?? [])];
-  return warnings.length === 0 ? prepared : { ...prepared, warnings };
+  return withContactWarnings(prepared, held, wornAt, tipAt, offset, segmentAt, roll, carrying, bracing, timed);
 }
