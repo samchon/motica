@@ -302,12 +302,15 @@ function radial(
       value: { residual: Math.hypot(u, v), station, phase },
     };
   try {
-    const local: [number, number] =
-      AutoMovieEngineLoftSectionNative.point(values)(phase);
+    const prepared: ReturnType<typeof AutoMovieEngineLoftSectionNative.point> =
+      AutoMovieEngineLoftSectionNative.point(values);
+    if (!prepared.success) return prepared;
+    const sampled: ReturnType<typeof prepared.value> = prepared.value(phase);
+    if (!sampled.success) return sampled;
     return {
       success: true,
       value: {
-        residual: Math.hypot(u, v) - Math.hypot(...local),
+        residual: Math.hypot(u, v) - Math.hypot(...sampled.value),
         station,
         phase,
       },

@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -28,7 +29,7 @@ export function humanTrunkConnectionCaptureOriginal(
   const inputsResult = AutoMovieEngineLoftViewRead.jets(source, station);
   if (!inputsResult.success) throw new Error(humanResultReason(inputsResult));
   const inputs = inputsResult.value;
-  AutoMovieEngineLoftSectionNative.jet(inputs)(0);
+  humanCalibratedSection(AutoMovieEngineLoftSectionNative.jet(inputs))(0);
   const frame: ReturnType<NonNullable<IAutoMovieViewPart["axis"]["jet"]>> =
     part.axis.jet?.(station) ?? null;
   if (

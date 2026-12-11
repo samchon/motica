@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import { AutoMovieEngineLoftPoint } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
@@ -22,10 +23,10 @@ export function humanFootPathMinimum(
   address: IAutoMovieHumanFootPath.IAddress,
   score: IAutoMovieHumanFootPath.MinimumScore,
 ): IAutoMovieHumanFootPath.IMinimum {
-  const sample: (phase: number) => AutoMovieVector3Tuple = AutoMovieEngineLoftPoint.sampler(
+  const sample: (phase: number) => AutoMovieVector3Tuple = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
     address.chain,
     address.station,
-  );
+  ));
   function at(phase: number): IAutoMovieHumanFootPath.IMinimum {
     const point: AutoMovieVector3Tuple = sample(phase);
     return { phase, point, score: score(point) };

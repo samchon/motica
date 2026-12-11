@@ -203,7 +203,7 @@ export function humanArmSourcesCreate(
 
   return {
     definition: armDefinition,
-    arm: (): Omit<IAutoMovieHumanBodyLane.ISide["arm"], "trunk"> => ({
+    arm: (): Omit<IAutoMovieHumanBodyLane.ISideArm, "trunk"> => ({
       definition: armDefinition(),
       bones: { shoulder, elbow, wrist },
       knuckle,

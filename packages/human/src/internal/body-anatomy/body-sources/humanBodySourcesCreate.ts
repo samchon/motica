@@ -11,7 +11,6 @@ import type {
   IAutoMovieHumanNeckSource,
   IAutoMovieHumanSkeletonLaw,
   IAutoMovieHumanTrunkSolution,
-  IAutoMovieLoftChain,
   IAutoMovieLoftContract,
   IAutoMovieResult,
   IAutoMovieViewPart,

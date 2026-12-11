@@ -38,10 +38,11 @@ export function humanMassPartDefine(
   // where the caller asks) and the caller's up.
   let j: IAutoMovieSolidSurface.IJet;
   if (input.originalSource === undefined) {
-    const host = input.host?.jet(input.centre[0], input.centre[1]);
+    const host: ReturnType<IAutoMovieSolidSurface["jet"]> | undefined = input.host?.jet(input.centre[0], input.centre[1]);
     if (host === undefined)
       return fail("The mass has no actual parent world2 reader");
-    j = host;
+    if (!host.success) return fail(humanResultReason(host));
+    j = host.value;
   } else {
     const original = AutoMovieEngineConstruction.loftViewWorldJet(
       input.originalSource.source,

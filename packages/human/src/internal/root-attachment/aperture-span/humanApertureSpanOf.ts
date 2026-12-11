@@ -31,6 +31,7 @@ export function humanApertureSpanOf(
   const margin: readonly [number, number, number][] = prepared.edge;
   const range: [number, number] = humanLoftApertureRange(margin);
   const tolerance: number = prepared.aperture.depth;
+  const warnings: IAutoMovieGeometryError[] = [];
 
   // Feet of every margin point on every chain whose surface comes near it,
   // searched over the stations whose sections do: a tilted section's front
@@ -38,16 +39,19 @@ export function humanApertureSpanOf(
   // front-down), so a station is no height.
   const feet: Map<string, IFoot[]> = new Map();
   for (const chain of chains) {
-    const reach: [number, number] | null = window(
+    const reach: ReturnType<typeof window> = window(
       chain,
       margin,
       tolerance + REACH,
     );
-    if (reach === null) continue;
-    feet.set(
-      chain.name,
-      footing(chain, margin, prepared.outline.forward, reach),
-    );
+    if (reach.warnings !== undefined) warnings.push(...reach.warnings);
+    if (!reach.success) return { ...reach, warnings };
+    if (reach.value === null) continue;
+    const measured: ReturnType<typeof footing> =
+      footing(chain, margin, prepared.outline.forward, reach.value);
+    if (measured.warnings !== undefined) warnings.push(...measured.warnings);
+    if (!measured.success) return { ...measured, warnings };
+    feet.set(chain.name, measured.value);
   }
 
   // Each margin point on the chain whose foot inside it lies on its line of
@@ -83,13 +87,13 @@ export function humanApertureSpanOf(
         return `${name}: ${inside.length} inside, worst ${worst.toFixed(3)} mm`;
       })
       .join("; ");
-    return humanResultFailure(
+    return { ...humanResultFailure(
       `${kept.length} of ${owners.length} margin points have a foot over heights ${range[0].toFixed(1)} to ${range[1].toFixed(1)} (${reading})`,
       "$input.prepared.edge",
       range,
       "source footing for every aperture margin point",
       "surface",
-    );
+    ), warnings };
   }
   const names: string[] = [
     ...new Set(kept.map((i: number): string => owners[i]!)),
@@ -111,6 +115,7 @@ export function humanApertureSpanOf(
     const points: IAutoMovieHumanApertureSpan.IPoint[] = kept.map(at);
     return {
       success: true,
+      warnings,
       value: {
         chains: names,
         points,
@@ -129,13 +134,13 @@ export function humanApertureSpanOf(
     };
   }
   if (names.length !== 2)
-    return humanResultFailure(
+    return { ...humanResultFailure(
       `margin on ${names.length} chains: ${names.join(", ")}`,
       "$input.chains",
       names,
       "one or two owning chains for the margin",
       "surface",
-    );
+    ), warnings };
 
   // The two chains must meet at one ring; its owner is the event's parent.
   const ring: IRing | null = shared(
@@ -143,13 +148,13 @@ export function humanApertureSpanOf(
     byName.get(names[1]!)!,
     events,
   );
-  if (ring === null) return humanResultFailure(
+  if (ring === null) return { ...humanResultFailure(
     `chains ${names.join(" and ")} share no ring`,
     "$input.chains",
     names,
     "two owning chains on one common ring",
     "surface",
-  );
+  ), warnings };
   const owner: IAutoMovieLoftChain = byName.get(ring.owner)!;
   const neighbour: IAutoMovieLoftChain = byName.get(ring.neighbour)!;
 
@@ -166,28 +171,35 @@ export function humanApertureSpanOf(
     const q: IAutoMovieHumanApertureSpan.IPoint = at(j);
     const a: [number, number, number] = margin[i]!;
     const b: [number, number, number] = margin[j]!;
-    const t: number = humanApertureSpanNearest(
+    const nearest: ReturnType<typeof humanApertureSpanNearest> = humanApertureSpanNearest(
       owner,
       ring.station,
       (x: readonly number[]): number => chord(x, a, b),
       (p.chain === ring.owner ? p : q).t,
     );
-    const point: [number, number, number] = AutoMovieEngineLoftPoint.point(
+    if (nearest.warnings !== undefined) warnings.push(...nearest.warnings);
+    if (!nearest.success) return { ...nearest, warnings };
+    const t: number = nearest.value;
+    const sampled: ReturnType<typeof AutoMovieEngineLoftPoint.point> = AutoMovieEngineLoftPoint.point(
       owner,
       ring.station,
       t,
     );
-    const other: number = humanApertureSpanPhaseOf(
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success) return { ...sampled, warnings };
+    const other: ReturnType<typeof humanApertureSpanPhaseOf> = humanApertureSpanPhaseOf(
       neighbour,
       ring.station,
-      point,
+      sampled.value,
       (p.chain === ring.neighbour ? p : q).t,
     );
+    if (other.warnings !== undefined) warnings.push(...other.warnings);
+    if (!other.success) return { ...other, warnings };
     sequence.push({
       chain: ring.owner,
       s: ring.station,
       t,
-      also: { chain: ring.neighbour, s: ring.station, t: other },
+      also: { chain: ring.neighbour, s: ring.station, t: other.value },
     });
   }
 
@@ -229,6 +241,7 @@ export function humanApertureSpanOf(
   }
   return {
     success: true,
+    warnings,
     value: { chains: names, points: kept.map(at), loops },
   };
 }
@@ -312,7 +325,8 @@ function footing(
   margin: readonly [number, number, number][],
   forward: readonly number[],
   stations: [number, number],
-): IFoot[] {
+): IAutoMovieResult<IFoot[], IAutoMovieGeometryError, null> {
+  const warnings: IAutoMovieGeometryError[] = [];
   const y0: number = chain.layers[0]!.y;
   const y1: number = chain.layers[chain.layers.length - 1]!.y;
 
@@ -328,25 +342,31 @@ function footing(
   // The coarse search's grid, its points read once for every margin point
   // (a solve that stalls searches again): every half millimetre of the
   // window by 512 phases, `[s, t, x, y, z]` rows.
-  let grid: Float64Array | null = null;
-  function points(): Float64Array {
-    if (grid !== null) return grid;
+  function points(): IAutoMovieResult<Float64Array, IAutoMovieGeometryError, null> {
     const rows: number[] = [];
     for (
       let s: number = Math.max(y0, stations[0] - REACH);
       s <= Math.min(y1, stations[1] + REACH);
       s += 0.5
     ) {
-      const at: (t: number) => [number, number, number] =
+      const section: ReturnType<typeof AutoMovieEngineLoftPoint.sampler> =
         AutoMovieEngineLoftPoint.sampler(chain, s);
+      if (section.warnings !== undefined) warnings.push(...section.warnings);
+      if (!section.success) return { ...section, warnings };
       for (let i: number = 0; i < 512; i++) {
         const t: number = (2 * Math.PI * i) / 512;
-        const p: [number, number, number] = at(t);
+        const sample: ReturnType<typeof section.value> = section.value(t);
+        if (sample.warnings !== undefined) warnings.push(...sample.warnings);
+        if (!sample.success) return { ...sample, warnings };
+        const p: typeof sample.value = sample.value;
         rows.push(s, t, p[0], p[1], p[2]);
       }
     }
-    return (grid = Float64Array.from(rows));
+    return { success: true, value: Float64Array.from(rows), warnings };
   }
+  const grid: ReturnType<typeof points> = points();
+  if (!grid.success) return grid;
+  const g: Float64Array = grid.value;
   // A coarse search of the front-most skin nearest a margin point's line.
   function seed(target: readonly number[]): [number, number] {
     let found: [number, number] = [
@@ -354,7 +374,6 @@ function footing(
       0,
     ];
     let best: number = Infinity;
-    const g: Float64Array = points();
     for (let k: number = 0; k < g.length; k += 5) {
       const off: number[] = [
         g[k + 2]! - target[0]!,
@@ -372,34 +391,37 @@ function footing(
     return found;
   }
 
-  /**
-   * Gauss-Newton on the squared distance to a margin point's line of sight.
-   */
-  function solve(start: [number, number], target: readonly number[]): IFoot {
-    let [s, t] = start;
+  /** Keep the chain's findings in the order of the difference probes. */
+  function sample(s: number, t: number): ReturnType<typeof AutoMovieEngineLoftPoint.point> {
+    const result: ReturnType<typeof AutoMovieEngineLoftPoint.point> =
+      AutoMovieEngineLoftPoint.point(chain, s, t);
+    if (result.warnings !== undefined) warnings.push(...result.warnings);
+    return result;
+  }
+
+  /** Gauss-Newton on the squared distance to a margin point's line of sight. */
+  function solve(
+    start: [number, number],
+    target: readonly number[],
+  ): IAutoMovieResult<IFoot, IAutoMovieGeometryError, null> {
+    let [s, t]: [number, number] = start;
     let past: boolean = false;
+    let current: ReturnType<typeof sample> = sample(s, t);
+    if (!current.success) return { ...current, warnings };
     for (let iteration: number = 0; iteration < 30; iteration++) {
-      const p: [number, number, number] = AutoMovieEngineLoftPoint.point(
-        chain,
-        s,
-        t,
-      );
+      const p: [number, number, number] = current.value;
       const r: number[] = square([
         p[0] - target[0]!,
         p[1] - target[1]!,
         p[2] - target[2]!,
       ]);
       const h: number = s + STEP <= y1 ? STEP : -STEP;
-      const ps: [number, number, number] = AutoMovieEngineLoftPoint.point(
-        chain,
-        s + h,
-        t,
-      );
-      const pt: [number, number, number] = AutoMovieEngineLoftPoint.point(
-        chain,
-        s,
-        t + HUMAN_APERTURE_SPAN_TURN,
-      );
+      const station: ReturnType<typeof sample> = sample(s + h, t);
+      if (!station.success) return { ...station, warnings };
+      const ps: typeof station.value = station.value;
+      const phase: ReturnType<typeof sample> = sample(s, t + HUMAN_APERTURE_SPAN_TURN);
+      if (!phase.success) return { ...phase, warnings };
+      const pt: typeof phase.value = phase.value;
       const du: number[] = square([
         (ps[0] - p[0]) / h,
         (ps[1] - p[1]) / h,
@@ -431,19 +453,21 @@ function footing(
       if (Math.abs(next - s) < 1e-7 && Math.abs(dt) < 1e-9) break;
       s = next;
       t += dt;
+      current = sample(s, t);
+      if (!current.success) return { ...current, warnings };
     }
-    const p: [number, number, number] = AutoMovieEngineLoftPoint.point(
-      chain,
-      s,
-      t,
-    );
+    const p: [number, number, number] = current.value;
     return {
-      s,
-      t,
-      distance: Math.hypot(
-        ...square([p[0] - target[0]!, p[1] - target[1]!, p[2] - target[2]!]),
-      ),
-      past,
+      success: true,
+      value: {
+        s,
+        t,
+        distance: Math.hypot(
+          ...square([p[0] - target[0]!, p[1] - target[1]!, p[2] - target[2]!]),
+        ),
+        past,
+      },
+      warnings,
     };
   }
 
@@ -452,15 +476,20 @@ function footing(
   // a local solve can stall in a neighbouring valley of the distance (the
   // lips' groove beside a slit) that the line never reaches.
   let guess: [number, number] = seed(margin[0]!);
-  return margin.map((target: [number, number, number]): IFoot => {
-    let foot: IFoot = solve(guess, target);
+  const feet: IFoot[] = [];
+  for (const target of margin) {
+    const first: ReturnType<typeof solve> = solve(guess, target);
+    if (!first.success) return first;
+    let foot: IFoot = first.value;
     if (foot.distance > SOLVED) {
-      const again: IFoot = solve(seed(target), target);
-      if (again.distance < foot.distance) foot = again;
+      const again: ReturnType<typeof solve> = solve(seed(target), target);
+      if (!again.success) return again;
+      if (again.value.distance < foot.distance) foot = again.value;
     }
     guess = [foot.s, foot.t];
-    return foot;
-  });
+    feet.push(foot);
+  }
+  return { success: true, value: feet, warnings };
 }
 
 /**
@@ -472,7 +501,8 @@ function window(
   chain: IAutoMovieLoftChain,
   margin: readonly [number, number, number][],
   reach: number,
-): [number, number] | null {
+): IAutoMovieResult<[number, number] | null, IAutoMovieGeometryError, null> {
+  const warnings: IAutoMovieGeometryError[] = [];
   const low: number[] = [Infinity, Infinity, Infinity];
   const high: number[] = [-Infinity, -Infinity, -Infinity];
   for (const m of margin)
@@ -483,11 +513,17 @@ function window(
   const layers: readonly IAutoMovieLoftChain.ILayer[] = chain.layers;
   let first: number = -1;
   let last: number = -1;
-  layers.forEach((layer: IAutoMovieLoftChain.ILayer, k: number): void => {
-    const at: (t: number) => [number, number, number] =
+  for (const [k, layer] of layers.entries()) {
+    const section: ReturnType<typeof AutoMovieEngineLoftPoint.sampler> =
       AutoMovieEngineLoftPoint.sampler(chain, layer.y);
+    if (section.warnings !== undefined) warnings.push(...section.warnings);
+    if (!section.success) return { ...section, warnings };
     for (let i: number = 0; i < PHASES; i++) {
-      const p: [number, number, number] = at((2 * Math.PI * i) / PHASES);
+      const sample: ReturnType<typeof section.value> =
+        section.value((2 * Math.PI * i) / PHASES);
+      if (sample.warnings !== undefined) warnings.push(...sample.warnings);
+      if (!sample.success) return { ...sample, warnings };
+      const p: typeof sample.value = sample.value;
       if (
         p.every(
           (v: number, c: number): boolean => low[c]! <= v && v <= high[c]!,
@@ -495,15 +531,19 @@ function window(
       ) {
         if (first < 0) first = k;
         last = k;
-        return;
+        break;
       }
     }
-  });
-  if (first < 0) return null;
-  return [
-    layers[Math.max(0, first - 1)]!.y,
-    layers[Math.min(layers.length - 1, last + 1)]!.y,
-  ];
+  }
+  if (first < 0) return { success: true, value: null, warnings };
+  return {
+    success: true,
+    value: [
+      layers[Math.max(0, first - 1)]!.y,
+      layers[Math.min(layers.length - 1, last + 1)]!.y,
+    ],
+    warnings,
+  };
 }
 
 /**

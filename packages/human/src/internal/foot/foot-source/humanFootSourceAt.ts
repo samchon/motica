@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -29,9 +30,9 @@ export function humanFootSourceAt(
   const values = valuesResult.value;
   const jets = AutoMovieEngineLoftViewRead.jets(owner.field, station);
   return {
-    phase: AutoMovieEngineLoftSectionNative.phase(values),
+    phase: humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(values)),
     jet:
-      !jets.success ? null : AutoMovieEngineLoftSectionNative.jet(jets.value),
+      !jets.success ? null : humanCalibratedSection(AutoMovieEngineLoftSectionNative.jet(jets.value)),
     unavailable: !jets.success ? humanResultReason(jets) : null,
   };
 }

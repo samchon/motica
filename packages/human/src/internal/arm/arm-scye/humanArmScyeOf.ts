@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
@@ -65,11 +66,11 @@ export function humanArmScyeOf(
     if (found === undefined)
       rows.set(
         run,
-        (found = AutoMovieEngineLoftChain.ring(
+        (found = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
           shoulders,
           bottom - run,
           phases,
-        ).map(
+        )).map(
           (p: AutoMovieVector3Tuple): AutoMovieVector3Tuple =>
             humanHandSideSided(p, sign),
         )),

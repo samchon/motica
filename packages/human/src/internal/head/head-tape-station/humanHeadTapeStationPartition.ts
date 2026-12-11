@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -64,8 +65,8 @@ export function humanHeadTapeStationPartition(
     if (!inputsResult.success)
       throw new Error(`Head tape original span: ${humanResultReason(inputsResult)}`);
     const inputs = inputsResult.value;
-    const native: ReturnType<typeof AutoMovieEngineLoftSectionNative.point> =
-      AutoMovieEngineLoftSectionNative.point(inputs);
+    const native: (phase: number) => [number, number] =
+      humanCalibratedSection(AutoMovieEngineLoftSectionNative.point(inputs));
     const frame: IAutoMovieLoftSectionFrame = reader.part.axis.at(station);
     if (
       Math.hypot(

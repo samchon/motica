@@ -1,3 +1,5 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineConstructionPortCurve,
   AutoMovieEngineLoftViewFullSource,
@@ -20,23 +22,23 @@ export function readHumanBreastChords(
   count: number,
 ): AutoMovieVector3Tuple[] | null {
   const chest: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(attachment.trunk);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(attachment.trunk));
   const mound: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(attachment.breast);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(attachment.breast));
   const station: number = mound.domain[0] + attachment.rail;
-  const ring: (phase: number) => AutoMovieVector3Tuple = mound.pointAt(station);
+  const ring: (phase: number) => AutoMovieVector3Tuple = humanCalibratedSection(mound.pointAt(station));
   const skin: AutoMovieVector3Tuple[] =
     AutoMovieEngineConstructionPortCurve.chart(
       attachment.loop,
       count,
     ).addresses.map(
-      ([s, t]: [number, number]): AutoMovieVector3Tuple => chest.point(s, t),
+      ([s, t]: [number, number]): AutoMovieVector3Tuple => humanCalibratedValue(chest.point(s, t)),
     );
   const surface: IAutoMovieSolidSurface = {
     name: attachment.breast.name,
     orientation: 1,
     point: (s: number, t: number): AutoMovieVector3Tuple =>
-      s === station ? ring(t) : mound.point(s, t),
+      s === station ? ring(t) : humanCalibratedValue(mound.point(s, t)),
     jet: mound.jet,
   };
   const phases: ReturnType<

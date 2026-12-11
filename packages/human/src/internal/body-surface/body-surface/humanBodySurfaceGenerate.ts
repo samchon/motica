@@ -69,6 +69,7 @@ export function humanBodySurfaceGenerate(
     rims: new Map(),
   };
   const errors: IAutoMovieSolidMesh.IError[] = [];
+  const warnings: IAutoMovieSolidMesh.IError[] = [];
   for (const appendage of calibration.appendages ?? []) {
     const list = context.roots.get(appendage.base) ?? [];
     list.push({
@@ -102,6 +103,7 @@ export function humanBodySurfaceGenerate(
           : calibration.chains,
         calibration.events,
       );
+    if (spanResult.warnings !== undefined) warnings.push(...spanResult.warnings);
     if (!spanResult.success) {
       errors.push(...spanResult.errors);
       continue;
@@ -153,31 +155,35 @@ export function humanBodySurfaceGenerate(
 
   // 3a. The solids: every chain a merge names, drawn as trimmed faces and
   // blends with their rails shared.
-  const solid = humanBodySurfaceSolidsDraw(context, calibration);
+  const solid: ReturnType<typeof humanBodySurfaceSolidsDraw> = humanBodySurfaceSolidsDraw(context, calibration);
+  if (solid.warnings !== undefined) warnings.push(...solid.warnings);
   calibration.diagnostics?.push(...solid.value);
   if (!solid.success) errors.push(...solid.errors);
 
   // 3b. Every appendage joined to its base through its strip, and every
   // opening on a base closed from its trim loop.
   for (const appendage of calibration.appendages ?? []) {
-    const joined = humanBodySurfaceLoftJoin(context, appendage);
+    const joined: ReturnType<typeof humanBodySurfaceLoftJoin> = humanBodySurfaceLoftJoin(context, appendage);
+    if (joined.warnings !== undefined) warnings.push(...joined.warnings);
     if (!joined.success) errors.push(...joined.errors);
   }
   const construction: IAutoMovieHumanConstructionPath[] = [];
   for (const { opening, span } of spans) {
-    const opened = humanBodySurfaceOpeningOpen(
+    const opened: ReturnType<typeof humanBodySurfaceOpeningOpen> = humanBodySurfaceOpeningOpen(
       context,
       opening,
       span,
       calibration.events,
     );
+    if (opened.warnings !== undefined) warnings.push(...opened.warnings);
     if (opened.success) construction.push(...opened.value);
     else errors.push(...opened.errors);
   }
   construction.push(...contacts.webs);
 
   const faces: number[] = humanLoftMeshNormals(context.mesh);
-  const normals = humanBodySurfaceNormals(calibration, context.coordinates, faces);
+  const normals: ReturnType<typeof humanBodySurfaceNormals> = humanBodySurfaceNormals(calibration, context.coordinates, faces);
+  if (normals.warnings !== undefined) warnings.push(...normals.warnings);
   if (!normals.success) errors.push(...normals.errors);
   const value: IAutoMovieHumanBodySurface.IOutput = {
     mesh: context.mesh,
@@ -206,8 +212,8 @@ export function humanBodySurfaceGenerate(
     ],
   };
   return errors.length === 0
-    ? { success: true, value }
-    : { success: false, value, errors };
+    ? { success: true, value, warnings }
+    : { success: false, value, errors, warnings };
 }
 
 /**

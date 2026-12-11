@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftPoint,
   AutoMovieEngineNaturalSpline,
@@ -67,10 +68,10 @@ export function humanF1LegacyMammary(
   ];
   const chest: (clock: number) => number =
     AutoMovieEngineNaturalSpline.periodic(HUMAN_F1_BREAST_CHEST_MM);
-  const railAt: (t: number) => number[] = AutoMovieEngineLoftPoint.sampler(
+  const railAt: (t: number) => number[] = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
     chain,
     rail,
-  );
+  ));
   const ring: number[][] = Array.from(
     { length: 4 * HUMAN_F1_SHOULDER_COLUMNS },
     (_: unknown, j: number): number[] => {

@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftChain,
   AutoMovieEngineSolidVector,
@@ -26,11 +27,11 @@ export function humanFootPath(
   phases: number[],
   scale: number,
 ): IAutoMovieHumanFootSurface.IPath {
-  const points: AutoMovieVector3Tuple[] = AutoMovieEngineLoftChain.ring(
+  const points: AutoMovieVector3Tuple[] = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
     address.chain,
     address.station,
     phases,
-  ).map(
+  )).map(
     (point: AutoMovieVector3Tuple): AutoMovieVector3Tuple => [
       point[0] * scale,
       point[1] * scale,

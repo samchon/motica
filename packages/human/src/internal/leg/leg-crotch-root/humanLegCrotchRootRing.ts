@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
@@ -22,10 +23,10 @@ export function humanLegCrotchRootRing(
   );
   return taken.arcs.flatMap(
     ([from, to]: [number, number]): AutoMovieVector3Tuple[] =>
-      AutoMovieEngineLoftChain.ring(
+      humanCalibratedValue(AutoMovieEngineLoftChain.ring(
         taken.trunk,
         taken.trunk.layers[0]!.y,
         humanLegCrotchRootPhases(from, to),
-      ),
+      )),
   );
 }

@@ -61,28 +61,17 @@ export function humanGlutealConnectionCreate(
     input.footprint[2],
     input.footprint[input.lateral === 1 ? 3 : 1],
   ];
-  let read: ReturnType<typeof AutoMovieEngineLoftSectionNative.phase>;
-  try {
-    read = AutoMovieEngineLoftSectionNative.phase({
+  const section: ReturnType<typeof AutoMovieEngineLoftSectionNative.phase> =
+    AutoMovieEngineLoftSectionNative.phase({
       extents,
-      shoulders: [
-        input.shoulder,
-        input.shoulder,
-        input.shoulder,
-        input.shoulder,
-      ],
+      shoulders: [input.shoulder, input.shoulder, input.shoulder, input.shoulder],
     });
-  } catch (error: unknown) {
-    return humanResultFailure(
-      `Gluteal own footprint: ${error instanceof Error ? error.message : String(error)}`,
-      "$input.footprint",
-      input.footprint,
-      "an admitted gluteal footprint",
-      "construction",
-    );
-  }
+  if (!section.success) return section;
+  const read: typeof section.value = section.value;
   function chordAt(phi: number): IAutoMovieResult<FootprintContact, IAutoMovieGeometryError, null> {
-    const local: ReturnType<typeof read> = read(phi);
+    const sample: ReturnType<typeof read> = read(phi);
+    if (!sample.success) return sample;
+    const local: typeof sample.value = sample.value;
     const y: number = wall[1] + local.p[0];
     const z: number = wall[2] + local.p[1];
     const chords: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null> =

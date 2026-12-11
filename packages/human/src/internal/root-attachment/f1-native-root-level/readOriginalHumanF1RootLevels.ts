@@ -18,27 +18,23 @@ import { humanF1NativeRootLevelRadius } from "./humanF1NativeRootLevelRadius";
  * original root.
  */
 export function readOriginalHumanF1RootLevels(
-  input: IAutoMovieHumanF1NativeRoot.IOriginal,
-  reader: IAutoMovieLoftViewFullSource.IReader,
+  input: Pick<IAutoMovieHumanF1NativeRoot.IOriginal, "basis" | "metric" | "loop" | "count">,
+  reader: Pick<IAutoMovieLoftViewFullSource.IReader, "jet">,
   charts: readonly (readonly [number, number])[],
   points: readonly AutoMovieVector3Tuple[],
 ): IAutoMovieHumanF1NativeRoot.ILevelOriginal {
-  const metric: Metric | undefined = input.metric;
-  if (metric === undefined)
-    throw new Error(
-      "root elliptic level requires its explicit material-site calipers",
-    );
+  const metric: IAutoMovieHumanF1NativeRoot.IOriginalMetric = input.metric;
   const field: IHumanF1NativeRootLevelField = humanF1NativeRootLevelRadius(
     input.basis,
     metric.depth,
     metric.breadth,
   );
   const levels: number[] = points.map(field.value);
-  const derivatives: (number | null)[] = [];
-  const unavailable: (string | null)[] = [];
-  charts.forEach((at: readonly [number, number], k: number): void => {
-    try {
-      const jet: IAutoMovieSolidSurface.IJet = reader.jet(at[0], at[1]);
+  const derivatives: IAutoMovieHumanF1NativeRoot.ILevelOriginal["derivatives"] =
+    charts.map((at: readonly [number, number], k: number): IAutoMovieHumanF1NativeRoot.ILevelOriginal["derivatives"][number] => {
+      const sampled: ReturnType<typeof reader.jet> = reader.jet(at[0], at[1]);
+      if (!sampled.success) return sampled;
+      const jet: IAutoMovieSolidSurface.IJet = sampled.value;
       const c: number = (2 * Math.PI * k) / input.count;
       const ray: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.add(
         AutoMovieEngineSolidVector.scale(
@@ -50,19 +46,10 @@ export function readOriginalHumanF1RootLevels(
           input.loop.sense * input.loop.semi.phaseRadians * Math.sin(c),
         ),
       );
-      derivatives.push(
-        AutoMovieEngineSolidVector.dot(field.gradient(points[k]!), ray),
-      );
-      unavailable.push(null);
-    } catch (error: unknown) {
-      derivatives.push(null);
-      unavailable.push(error instanceof Error ? error.message : String(error));
-    }
-  });
-  return { metric, levels, derivatives, unavailable };
+      return {
+        ...sampled,
+        value: AutoMovieEngineSolidVector.dot(field.gradient(points[k]!), ray),
+      };
+    });
+  return { metric, levels, derivatives };
 }
-
-/**
- * The explicitly supplied original bare calipers and their material site.
- */
-type Metric = NonNullable<IAutoMovieHumanF1NativeRoot.IOriginal["metric"]>;

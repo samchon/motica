@@ -373,10 +373,8 @@ export namespace IAutoMovieHumanF1NativeRoot {
     metric: IOriginal["metric"];
     /** Original dimensionless radius level at every original parent control. */
     levels: number[];
-    /** Actual derivative in original radial chart share, or null if unavailable. */
-    derivatives: (number | null)[];
-    /** Exact source failure for an unavailable derivative, otherwise null. */
-    unavailable: (string | null)[];
+    /** Original radial derivatives with each source's findings at that address. */
+    derivatives: IAutoMovieResult<number, IAutoMovieGeometryError, null>[];
   }
 
   /** Source-domain evidence for one generated radial root control. */

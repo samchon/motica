@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftChain,
   AutoMovieEngineLoftPoint,
@@ -65,27 +66,27 @@ export function humanWebColumnsOf(
       const sc: number = down
         ? child.layers[child.layers.length - 1]!.y
         : child.layers[0]!.y;
-      const onChild: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
+      const onChild: (t: number) => Vec3 = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
         child,
         sc,
-      );
-      const inChild: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
+      ));
+      const inChild: (t: number) => Vec3 = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
         child,
         sc + (down ? -HUMAN_WEB_CURVE_H : HUMAN_WEB_CURVE_H),
-      );
+      ));
       function into(t: number): Vec3 {
         return AutoMovieEngineVector3.normalizeTuple(
           AutoMovieEngineSolidVector.sub(inChild(t), onChild(t)),
         );
       }
       // The child's station curve at a phase, entering it from its end ring.
-      const deepChild: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
+      const deepChild: (t: number) => Vec3 = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
         child,
         sc +
           (down
             ? -2 * HUMAN_WEB_CURVE_H
             : 2 * HUMAN_WEB_CURVE_H),
-      );
+      ));
       function childJet(t: number): IAutoMovieArcLengthJet {
         return humanWebCurveLeaving(
           onChild(t),

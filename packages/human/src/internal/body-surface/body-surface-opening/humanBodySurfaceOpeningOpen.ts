@@ -44,10 +44,10 @@ export function humanBodySurfaceOpeningOpen(
   events: readonly IAutoMovieHumanBranchEvent[],
 ): IAutoMovieResult<IAutoMovieHumanConstructionPath[], IAutoMovieGeometryError, null> {
   // A slit's rim is drawn on its chains as the line it closes on.
-  const seam = prepared.aperture.seam;
-  const points: IPoint[] =
+  const seam: typeof prepared.aperture.seam = prepared.aperture.seam;
+  const drawn: ReturnType<typeof humanApertureSeamDrawn> =
     seam === undefined
-      ? span.points
+      ? { success: true, value: span.points }
       : humanApertureSeamDrawn(
           span.points,
           seam,
@@ -60,6 +60,9 @@ export function humanBodySurfaceOpeningOpen(
           ): IAutoMovieLoftChain | null =>
             beyond(context, events, name, end, t),
         );
+  if (!drawn.success) return drawn;
+  const points: IPoint[] = drawn.value;
+  const warnings: IAutoMovieGeometryError[] = [...(drawn.warnings ?? [])];
   const single: boolean =
     span.chains.length === 1 &&
     points.every((p: IPoint): boolean => p.chain === span.chains[0]);
@@ -76,19 +79,21 @@ export function humanBodySurfaceOpeningOpen(
   // The rim's vertices, each the surface at its own chain's chart point.
   const rim: AutoMovieVector3Tuple[] = [];
   for (const p of points) {
-    const sampled = AutoMovieEngineLoftPoint.point(
+    const sampled: ReturnType<typeof AutoMovieEngineLoftPoint.point> = AutoMovieEngineLoftPoint.point(
       humanBodySurfaceReadChain(context, p.chain),
       p.s,
       p.t,
     );
-    if (!sampled.success) return sampled;
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success) return { ...sampled, warnings };
     rim.push(sampled.value);
   }
-  const normal = humanBodyRootsOutward(base, points[0]!.s, points[0]!.t);
-  if (!normal.success) return normal;
-  const reference = normal.value;
-  const lid = prepared.lid;
-  const leavesRimOpen = lid === null && prepared.aperture.pocket! <= 0;
+  const normal: ReturnType<typeof humanBodyRootsOutward> = humanBodyRootsOutward(base, points[0]!.s, points[0]!.t);
+  if (normal.warnings !== undefined) warnings.push(...normal.warnings);
+  if (!normal.success) return { ...normal, warnings };
+  const reference: typeof normal.value = normal.value;
+  const lid: typeof prepared.lid = prepared.lid;
+  const leavesRimOpen: boolean = lid === null && prepared.aperture.pocket! <= 0;
   const slopes: AutoMovieVector3Tuple[] = [];
   if (!leavesRimOpen) {
     // Each chain's unit tangent across the loop, away from the opening: the
@@ -120,14 +125,15 @@ export function humanBodySurfaceOpeningOpen(
       const a: [number, number] = near(-1);
       const b: [number, number] = near(1);
       const sense: number = senses.get(p.chain) ?? senses.get(base.name) ?? 1;
-      const across = humanBodyStripAcross(
+      const across: ReturnType<typeof humanBodyStripAcross> = humanBodyStripAcross(
         humanBodySurfaceReadChain(context, p.chain),
         p.s,
         p.t,
         sense * (b[0] - a[0]),
         -sense * (b[1] - a[1]),
       );
-      if (!across.success) return across;
+      if (across.warnings !== undefined) warnings.push(...across.warnings);
+      if (!across.success) return { ...across, warnings };
       slopes.push(across.value.tangent);
     }
   }
@@ -142,8 +148,8 @@ export function humanBodySurfaceOpeningOpen(
         p[2]! * prepared.outline.up[2],
     ];
   }
-  const rimChart = single
-    ? points.map((p): AutoMovieVector2Tuple => [p.s, p.t])
+  const rimChart: AutoMovieVector2Tuple[] = single
+    ? points.map((p: IPoint): AutoMovieVector2Tuple => [p.s, p.t])
     : rim.map(flat);
   let boundary: IAutoMovieHumanBodySurfaceLoft.HoleEdgeResult;
   if (single)
@@ -154,20 +160,21 @@ export function humanBodySurfaceOpeningOpen(
     );
   else {
     // The span may own a hole cut across two chains.
-    const key = span.chains.length > 1
+    const key: string = span.chains.length > 1
       ? humanApertureSpanKey(prepared.aperture.name)
       : base.name;
-    const result = spanEdge(context, key, rimChart, flat);
-    if (!result.success) return result;
+    const result: ReturnType<typeof spanEdge> = spanEdge(context, key, rimChart, flat);
+    if (result.warnings !== undefined) warnings.push(...result.warnings);
+    if (!result.success) return { ...result, warnings };
     boundary = result.value;
   }
-  const [edge, charts] = boundary;
+  const [edge, charts]: IAutoMovieHumanBodySurfaceLoft.HoleEdgeResult = boundary;
   humanLoftMeshGroup(
     context.mesh,
     humanBodySurfaceReadInterval(base, middle, middle),
   );
   context.rims.set(prepared.aperture.name, rim);
-  const ring = humanLoftMeshVertices(context.mesh, rim);
+  const ring: number[] = humanLoftMeshVertices(context.mesh, rim);
   for (const p of points)
     context.coordinates.push(
       context.indices.get(p.chain)!,
@@ -184,7 +191,7 @@ export function humanBodySurfaceOpeningOpen(
       single ? undefined : Infinity,
     ),
   );
-  if (leavesRimOpen) return { success: true, value: [] };
+  if (leavesRimOpen) return { success: true, value: [], warnings };
 
   let construction: IAutoMovieHumanConstructionPath[] = [];
   function emit(_: string, ...corners: number[]): void {
@@ -213,7 +220,7 @@ export function humanBodySurfaceOpeningOpen(
   // Vertices the closure added carry no loft coordinates.
   while (context.coordinates.length < context.mesh.positions.length)
     context.coordinates.push(Infinity);
-  return { success: true, value: construction };
+  return { success: true, value: construction, warnings };
 }
 
 /**
@@ -294,16 +301,18 @@ function spanEdge(
     [0, 0],
   );
   const loops: IAutoMovieHumanBodySurfaceLoft.HoleEdgeResult[] = [];
+  const warnings: IAutoMovieGeometryError[] = [];
   for (const loop of humanBodySurfaceLoftBoundaryLoops(hole.cells)) {
     const charts: ReturnType<typeof flat>[] = [];
     for (const v of loop) {
-      const [s, t] = hole.charts.get(v)!;
-      const sampled = AutoMovieEngineLoftPoint.point(
+      const [s, t]: AutoMovieVector2Tuple = hole.charts.get(v)!;
+      const sampled: ReturnType<typeof AutoMovieEngineLoftPoint.point> = AutoMovieEngineLoftPoint.point(
         humanBodySurfaceReadChain(context, hole.owners.get(v)!),
         s,
         t,
       );
-      if (!sampled.success) return sampled;
+      if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+      if (!sampled.success) return { ...sampled, warnings };
       charts.push(flat(sampled.value));
     }
     loops.push([loop, charts]);
@@ -325,7 +334,7 @@ function spanEdge(
   )[0];
   if (edge === undefined)
     throw new Error(`Hole ${key} has no edge near its rim`);
-  return { success: true, value: edge };
+  return { success: true, value: edge, warnings };
 }
 
 type IPoint = IAutoMovieHumanApertureSpan.IPoint;

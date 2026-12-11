@@ -1,5 +1,4 @@
 import {
-  AutoMovieEngineIllinois,
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
 } from "@automovie/engine";
@@ -10,6 +9,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { humanTrunkSectionCrossing } from "../trunk-mass-placement/humanTrunkSectionCrossing";
 import { humanResultFailure } from "../../result/humanResultFailure";
 import { HUMAN_GLUTEAL_PARENT_TOLERANCE } from "./HUMAN_GLUTEAL_PARENT_TOLERANCE";
 import type { HumanGlutealParentField } from "./HumanGlutealParentField";
@@ -67,18 +67,17 @@ export function humanGlutealParentTrunkChord(
   try {
     const read: ReturnType<typeof AutoMovieEngineLoftSectionNative.point> =
       AutoMovieEngineLoftSectionNative.point(values);
+    if (!read.success) return read;
+    const point: typeof read.value = read.value;
     function at(
       a: number,
       b: number,
     ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IBoundary, IAutoMovieGeometryError, null> {
-      const phase: number | null = AutoMovieEngineIllinois.root(
-        (phi: number): number => read(phi)[1] - across,
-        a,
-        b,
-        HUMAN_GLUTEAL_PARENT_TOLERANCE,
-        100,
+      const crossing: ReturnType<typeof humanTrunkSectionCrossing> = humanTrunkSectionCrossing(
+        point, across, a, b, HUMAN_GLUTEAL_PARENT_TOLERANCE,
       );
-      if (phase === null || Math.abs(read(phase)[1] - across) > HUMAN_GLUTEAL_PARENT_TOLERANCE)
+      if (!crossing.success) return crossing;
+      if (crossing.value === null)
         return humanResultFailure(
           `${field.part.name}: no admitted local AP chord root.`,
           "$input.z",
@@ -90,9 +89,9 @@ export function humanGlutealParentTrunkChord(
         success: true,
         value: humanGlutealParentBoundary(
           field,
-          frame.origin[0] + read(phase)[0],
+          frame.origin[0] + crossing.value.point[0],
           y,
-          phase,
+          crossing.value.phase,
         ),
       };
     }

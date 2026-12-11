@@ -1,8 +1,10 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
 } from "@automovie/engine";
 import type {
+  IAutoMovieLoftSectionPhase,
   IAutoMovieHumanHeadDomeHost,
   IAutoMovieLoftSectionFrame,
 } from "@automovie/interface";
@@ -40,9 +42,7 @@ export function humanHeadDomeHostRadius(host: IAutoMovieHumanHeadDomeHost.IHost)
         0,
       ),
   ) as [number, number];
-  const read: ReturnType<
-    ReturnType<typeof AutoMovieEngineLoftSectionNative.phase>
-  > = AutoMovieEngineLoftSectionNative.phase(inputs)(
+  const read: IAutoMovieLoftSectionPhase = humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs))(
     Math.atan2(local[1], local[0]),
   );
   const speed: number = Math.hypot(...read.t);

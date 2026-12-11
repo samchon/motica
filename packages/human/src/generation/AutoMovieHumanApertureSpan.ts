@@ -82,7 +82,7 @@ export namespace AutoMovieHumanApertureSpan {
     s: number,
     point: readonly number[],
     guess: number,
-  ): number {
+  ): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
     return humanApertureSpanPhaseOf(chain, s, point, guess);
   }
 }

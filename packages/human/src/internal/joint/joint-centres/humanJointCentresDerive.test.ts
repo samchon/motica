@@ -5,6 +5,12 @@ import type { AutoMovieVector3Tuple, IAutoMovieHumanBodyCalibration, IAutoMovieH
 import { humanLimbFrameLayers } from "../../kinematics/limb-frame/humanLimbFrameLayers";
 import { humanJointCentresDerive } from "./humanJointCentresDerive";
 
+function accepted(...args: Parameters<typeof humanJointCentresDerive>): NonNullable<ReturnType<typeof humanJointCentresDerive>["value"]> {
+  const result: ReturnType<typeof humanJointCentresDerive> = humanJointCentresDerive(...args);
+  assert.ok(result.success);
+  return result.value;
+}
+
 describe("humanJointCentresDerive", () => {
   const S: number = 1750;
   const skeleton: IAutoMovieHumanCalibrationBone[] = [
@@ -19,7 +25,7 @@ describe("humanJointCentresDerive", () => {
   ];
 
   test("keeps the bind skeleton's bones and order, adding a radius to each", () => {
-    const joints: IAutoMovieHumanJointCentres.IJoint[] = humanJointCentresDerive(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
+    const joints: IAutoMovieHumanJointCentres.IJoint[] = accepted(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
     assert.deepEqual(
       joints.map((j: IAutoMovieHumanJointCentres.IJoint): IAutoMovieHumanCalibrationBone => ({
         bone: j.bone,
@@ -33,7 +39,7 @@ describe("humanJointCentresDerive", () => {
   });
 
   test("takes a trunk bone's radius from the trunk's girth", () => {
-    const joints: IAutoMovieHumanJointCentres.IJoint[] = humanJointCentresDerive(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
+    const joints: IAutoMovieHumanJointCentres.IJoint[] = accepted(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
     // A section through 16 points on a 100 mm circle has a girth radius just under 100.
     for (const name of ["hips", "spine", "chest"]) {
       const radius: number = radiusOf(joints, name);
@@ -42,12 +48,12 @@ describe("humanJointCentresDerive", () => {
   });
 
   test("gives the head without a head mass half its segment's length", () => {
-    const joints: IAutoMovieHumanJointCentres.IJoint[] = humanJointCentresDerive(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
+    const joints: IAutoMovieHumanJointCentres.IJoint[] = accepted(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
     assert.equal(radiusOf(joints, "head"), 100);
   });
 
   test("gives a limb that is not lofted its stature girth as a radius", () => {
-    const joints: IAutoMovieHumanJointCentres.IJoint[] = humanJointCentresDerive(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
+    const joints: IAutoMovieHumanJointCentres.IJoint[] = accepted(calibration(skeleton, [column("trunk", [800, 1100, 1450])]));
     assert.equal(radiusOf(joints, "leftUpperLeg"), (0.3 * S) / (2 * Math.PI));
     assert.equal(radiusOf(joints, "leftFoot"), ((0.14 * S) / (2 * Math.PI)) * 0.6);
     assert.equal(radiusOf(joints, "leftMidfoot"), ((0.14 * S) / (2 * Math.PI)) * 0.6 * 0.8);
@@ -55,7 +61,7 @@ describe("humanJointCentresDerive", () => {
   });
 
   test("measures a lofted limb by its own chain at the section nearest the segment's middle", () => {
-    const joints: IAutoMovieHumanJointCentres.IJoint[] = humanJointCentresDerive(
+    const joints: IAutoMovieHumanJointCentres.IJoint[] = accepted(
       calibration(skeleton, [column("trunk", [800, 1100, 1450]), column("leg.left", [500, 700, 900], 60)]),
     );
     const radius: number = radiusOf(joints, "leftUpperLeg");

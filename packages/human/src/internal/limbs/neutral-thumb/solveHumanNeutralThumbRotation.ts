@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineSolidFoot,
   AutoMovieEngineSolidVector,
@@ -140,7 +141,7 @@ export function solveHumanNeutralThumbRotation(
       params.footToleranceMm,
     );
     if (foot === null) return false;
-    const jet: IAutoMovieSolidSurface.IJet = handSheet!.jet(foot.u, foot.v);
+    const jet: IAutoMovieSolidSurface.IJet = humanCalibratedValue(handSheet!.jet(foot.u, foot.v));
     const normal: AutoMovieVector3Tuple = humanSegmentFrameUnit(
       AutoMovieEngineSolidVector.cross(jet.u, jet.v),
     );
@@ -221,7 +222,7 @@ function sampleRing(
   return Array.from(
     { length: phases },
     (_: unknown, m: number): AutoMovieVector3Tuple =>
-      sheet.jet(station, (2 * Math.PI * m) / phases).p,
+      humanCalibratedValue(sheet.jet(station, (2 * Math.PI * m) / phases)).p,
   );
 }
 

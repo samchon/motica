@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import { AutoMovieEngineLoftPoint } from "@automovie/engine";
 import type {
   IAutoMovieHumanSurfaceContext,
@@ -27,7 +28,7 @@ export function humanBodySurfacePhasesWebPhases(
         ? target.layers[0]!.y
         : target.layers[target.layers.length - 1]!.y;
     const at: (t: number) => [number, number, number] =
-      AutoMovieEngineLoftPoint.sampler(target, s);
+      humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(target, s));
     const pairs: Map<string, [number, number]> = new Map();
     for (const split of event.splits)
       split.arcs.forEach((arc: [number, number], k: number): void => {

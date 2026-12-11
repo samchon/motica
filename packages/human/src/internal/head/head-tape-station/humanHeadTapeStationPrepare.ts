@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -37,7 +38,7 @@ export function humanHeadTapeStationPrepare(
    * station.
    */
   function native(): IAutoMovieLoftSectionNative.ICurve {
-    curve ??= AutoMovieEngineLoftSectionNative.curve(inputs);
+    curve ??= humanCalibratedValue(AutoMovieEngineLoftSectionNative.curve(inputs));
     return curve;
   }
   return {
@@ -47,7 +48,7 @@ export function humanHeadTapeStationPrepare(
       if (pointReader !== undefined) return pointReader(phase);
       const frame: IAutoMovieLoftSectionFrame = reader.part.axis.at(station);
       function read(phi: number): AutoMovieVector3Tuple {
-        return humanHeadTapeStationVector(frame, native().point(phi)).map(
+        return humanHeadTapeStationVector(frame, humanCalibratedValue(native().point(phi))).map(
           (x: number, i: number): number => x + frame.origin[i]!,
         ) as AutoMovieVector3Tuple;
       }
@@ -58,7 +59,7 @@ export function humanHeadTapeStationPrepare(
     value(phase: number): IAutoMovieHumanHeadTapeStation.IReading {
       const frame: IAutoMovieLoftSectionFrame = reader.part.axis.at(station);
       const local: IAutoMovieHumanHeadTapeStation.IReading["local"] =
-        native().phase(phase);
+        humanCalibratedValue(native().phase(phase));
       const point: AutoMovieVector3Tuple = humanHeadTapeStationVector(frame, local.p).map(
         (x: number, i: number): number => x + frame.origin[i]!,
       ) as AutoMovieVector3Tuple;

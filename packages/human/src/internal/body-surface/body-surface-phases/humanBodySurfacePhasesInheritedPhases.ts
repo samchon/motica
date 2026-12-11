@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftChain,
   AutoMovieEngineLoftPoint,
@@ -33,7 +34,7 @@ export function humanBodySurfacePhasesInheritedPhases(
   );
   // Dense samples of the chain's own section at this station.
   const at: (phase: number) => [number, number, number] =
-    AutoMovieEngineLoftPoint.sampler(target, station);
+    humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(target, station));
   const n: number = Math.max(1024, 8 * target.order);
   const curve: [number, number][] = AutoMovieEngineLoftChain.local(
     target,

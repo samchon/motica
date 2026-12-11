@@ -99,7 +99,10 @@ export function humanMassSourceRebase(
   function originalContact(
     phi: number,
   ): IAutoMovieResult<IAutoMovieHumanMassSource.IContact, IAutoMovieGeometryError, null> {
-    const local: [number, number] = rootShape(phi);
+    if (!rootShape.success) return rootShape;
+    const sampled: ReturnType<typeof rootShape.value> = rootShape.value(phi);
+    if (!sampled.success) return sampled;
+    const local: typeof sampled.value = sampled.value;
     const point: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.add(
       rootFrame.origin,
       AutoMovieEngineSolidVector.add(

@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   IAutoMovieHumanLoftMesh,
@@ -23,7 +24,7 @@ export function humanLoftMeshSampled(
     (_: unknown, k: number): number => (2 * Math.PI * k) / phases,
   );
   for (const station of stations)
-    for (const p of AutoMovieEngineLoftChain.ring(chain, station, around))
+    for (const p of humanCalibratedValue(AutoMovieEngineLoftChain.ring(chain, station, around)))
       mesh.positions.push(p[0]!, p[1]!, p[2]!);
   for (let i: number = 0; i + 1 < stations.length; ++i)
     for (let k: number = 0; k < phases; ++k) {

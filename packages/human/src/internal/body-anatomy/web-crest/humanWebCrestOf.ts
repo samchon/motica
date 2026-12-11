@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftPoint,
   AutoMovieEngineSolidVector,
@@ -26,14 +27,14 @@ export function humanWebCrestOf(input: IAutoMovieHumanWebInput): IAutoMovieHuman
   const sp: number = down
     ? parent.layers[0]!.y
     : parent.layers[parent.layers.length - 1]!.y;
-  const onParent: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
+  const onParent: (t: number) => Vec3 = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
     parent,
     sp,
-  );
-  const inParent: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
+  ));
+  const inParent: (t: number) => Vec3 = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
     parent,
     sp + (down ? HUMAN_WEB_CURVE_H : -HUMAN_WEB_CURVE_H),
-  );
+  ));
   function outward(t: number): Vec3 {
     return AutoMovieEngineVector3.normalizeTuple(
       AutoMovieEngineSolidVector.sub(onParent(t), inParent(t)),
@@ -42,11 +43,11 @@ export function humanWebCrestOf(input: IAutoMovieHumanWebInput): IAutoMovieHuman
   // The parent's station curve at a phase, leaving its ring outward: its
   // first and second derivatives by the one-sided three-point rule, the jet
   // a column copies so it leaves the parent G2 (`AutoMovieHumanSeam`, J1).
-  const deepParent: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
+  const deepParent: (t: number) => Vec3 = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
     parent,
     sp +
       (down ? 2 * HUMAN_WEB_CURVE_H : -2 * HUMAN_WEB_CURVE_H),
-  );
+  ));
   function parentJet(t: number): IAutoMovieArcLengthJet {
     return humanWebCurveLeaving(onParent(t), inParent(t), deepParent(t), -1);
   }

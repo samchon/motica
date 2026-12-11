@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   IAutoMovieHumanBodyApertures,
@@ -28,7 +29,7 @@ export function humanBodyAperturesRefine(
 ): number[] {
   if (!apertures.length) return [...heights];
   function near(s: number): boolean {
-    return AutoMovieEngineLoftChain.ring(target, s, phases).some(
+    return humanCalibratedValue(AutoMovieEngineLoftChain.ring(target, s, phases)).some(
       (p: [number, number, number]): boolean =>
         apertures.some(
           (a: IAutoMovieHumanBodyApertures.IPrepared): boolean =>

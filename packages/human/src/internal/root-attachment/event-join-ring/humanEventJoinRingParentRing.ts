@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineEnvelope,
   AutoMovieEngineLoftChain,
@@ -24,14 +25,14 @@ export function humanEventJoinRingParentRing(
   const last: number = parent.layers.length - 1;
   const sp: number =
     direction === "down" ? parent.layers[0]!.y : parent.layers[last]!.y;
-  const ring: AutoMovieVector3Tuple[] = AutoMovieEngineLoftChain.ring(
+  const ring: AutoMovieVector3Tuple[] = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
     parent,
     sp,
     Array.from(
       { length: HUMAN_EVENT_JOIN_RING_RING },
       (_: unknown, i: number): number => (2 * Math.PI * i) / HUMAN_EVENT_JOIN_RING_RING,
     ),
-  );
+  ));
   const length: number[] = [0];
   for (let i: number = 1; i <= HUMAN_EVENT_JOIN_RING_RING; i++)
     length.push(

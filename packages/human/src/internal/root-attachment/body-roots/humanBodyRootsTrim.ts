@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieHumanBodyRoots,
@@ -28,7 +29,7 @@ export function humanBodyRootsTrim(
   const y0: number = chain.layers[0]!.y;
   const y1: number = chain.layers[chain.layers.length - 1]!.y;
   function project(s: number, t: number): [number, number, number] {
-    const p: AutoMovieVector3Tuple = humanBodyStripSurface(chain, s, t);
+    const p: AutoMovieVector3Tuple = humanCalibratedValue(humanBodyStripSurface(chain, s, t));
     return [
       dot(p, outline.lateral),
       dot(p, outline.up),

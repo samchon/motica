@@ -1,7 +1,6 @@
 import type {
   IAutoMovieHumanBindingInputs,
   IAutoMovieHumanBodyCalibration,
-  IAutoMovieHumanChainRings,
 } from "@automovie/interface";
 
 import { HUMAN_BINDING_INPUTS_PHASES } from "../internal/joint/binding-inputs/HUMAN_BINDING_INPUTS_PHASES";
@@ -41,7 +40,7 @@ export namespace AutoMovieHumanBindingInputs {
   export function derive(
     calibration: IAutoMovieHumanBodyCalibration,
     scale: number,
-  ): IAutoMovieHumanBindingInputs.IInputs {
+  ): ReturnType<typeof humanBindingInputsDerive> {
     return humanBindingInputsDerive(calibration, scale);
   }
 
@@ -55,7 +54,7 @@ export namespace AutoMovieHumanBindingInputs {
   export function rings(
     calibration: IAutoMovieHumanBodyCalibration,
     names: RegExp | null,
-  ): IAutoMovieHumanChainRings[] {
+  ): ReturnType<typeof humanBindingInputsRings> {
     return humanBindingInputsRings(calibration, names);
   }
 

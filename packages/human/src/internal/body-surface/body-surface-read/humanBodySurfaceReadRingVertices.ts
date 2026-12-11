@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   IAutoMovieHumanSurfaceContext,
@@ -21,6 +22,6 @@ export function humanBodySurfaceReadRingVertices(
   for (const t of phases) context.coordinates.push(chain, station, t);
   return humanLoftMeshVertices(
     context.mesh,
-    AutoMovieEngineLoftChain.ring(target, station, phases),
+    humanCalibratedValue(AutoMovieEngineLoftChain.ring(target, station, phases)),
   );
 }

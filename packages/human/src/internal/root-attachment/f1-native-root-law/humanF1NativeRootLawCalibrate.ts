@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineConstructionPortCurve,
   AutoMovieEngineLoftViewFullSource,
@@ -23,9 +24,9 @@ export function humanF1NativeRootLawCalibrate(
       "complete original root clock/rail required: " + input.name,
     );
   const parentReader: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(input.parent);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(input.parent));
   const childReader: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(input.child);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(input.child));
   const charts: [number, number][] =
     AutoMovieEngineConstructionPortCurve.chart(
       input.loop,
@@ -33,7 +34,7 @@ export function humanF1NativeRootLawCalibrate(
     ).addresses;
   const parent: AutoMovieVector3Tuple[] = charts.map(
     ([s, t]: [number, number]): AutoMovieVector3Tuple =>
-      parentReader.point(s, t),
+      humanCalibratedValue(parentReader.point(s, t)),
   );
   const childRail: (phase: number) => number =
     input.rails.length === 1
@@ -43,7 +44,7 @@ export function humanF1NativeRootLawCalibrate(
     surface: surface(input.child.name, childReader),
     station: input.rails[0]!,
     into: 1,
-    along: childRail,
+    along: (phase: number): ReturnType<NonNullable<IAutoMovieConstructionSplitBand.ISide["along"]>> => ({ success: true, value: childRail(phase) }),
   };
   const phasesResult = AutoMovieEngineConstructionPortCurve.correspondence(
     side,
@@ -55,7 +56,7 @@ export function humanF1NativeRootLawCalibrate(
   const phases: number[] = phasesResult.value;
   const child: AutoMovieVector3Tuple[] = phases.map(
     (phase: number): AutoMovieVector3Tuple =>
-      childReader.point(childRail(phase), phase),
+      humanCalibratedValue(childReader.point(childRail(phase), phase)),
   );
   const level: IAutoMovieHumanF1NativeRoot.ILevelOriginal =
     readOriginalHumanF1RootLevels(input, parentReader, charts, parent);

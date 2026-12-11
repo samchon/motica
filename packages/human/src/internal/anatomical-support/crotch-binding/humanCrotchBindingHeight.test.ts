@@ -5,20 +5,26 @@ import type { AutoMovieVector3Tuple, IAutoMovieHumanBodyCalibration, IAutoMovieH
 import { humanLimbFrameLayers } from "../../kinematics/limb-frame/humanLimbFrameLayers";
 import { humanCrotchBindingHeight } from "./humanCrotchBindingHeight";
 
+function accepted(...args: Parameters<typeof humanCrotchBindingHeight>): NonNullable<ReturnType<typeof humanCrotchBindingHeight>["value"]> {
+  const result: ReturnType<typeof humanCrotchBindingHeight> = humanCrotchBindingHeight(...args);
+  assert.ok(result.success);
+  return result.value;
+}
+
 describe("humanCrotchBindingHeight", () => {
   test("reads the trunk's lowest midline skin, scaled to metres", () => {
     // Round horizontal sections at 820, 900 and 1100 mm cross the median plane at their front and back.
-    const height: number = humanCrotchBindingHeight(body([column("trunk", [820, 900, 1100])]), 0.001);
+    const height: number = accepted(body([column("trunk", [820, 900, 1100])]), 0.001);
     assert.ok(Math.abs(height - 0.82) <= 1e-12, `${height}`);
   });
 
   test("ignores every chain but the trunk", () => {
-    const height: number = humanCrotchBindingHeight(body([column("leg.left", [100, 500]), column("trunk", [820, 1100])]), 1);
+    const height: number = accepted(body([column("leg.left", [100, 500]), column("trunk", [820, 1100])]), 1);
     assert.ok(Math.abs(height - 820) <= 1e-9, `${height}`);
   });
 
   test("gives infinity for a body without a trunk", () => {
-    assert.equal(humanCrotchBindingHeight(body([column("leg.left", [100, 500])]), 0.001), Infinity);
+    assert.equal(accepted(body([column("leg.left", [100, 500])]), 0.001), Infinity);
   });
 });
 

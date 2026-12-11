@@ -57,7 +57,7 @@ export namespace AutoMovieHumanSkeletonChain {
   }
 
   /** Girth radius, perimeter / 2pi, of the section at a station clamped into the chain. */
-  export function girth(chain: IAutoMovieLoftChain, s: number): number {
+  export function girth(chain: IAutoMovieLoftChain, s: number): ReturnType<typeof humanSkeletonChainGirth> {
     return humanSkeletonChainGirth(chain, s);
   }
 

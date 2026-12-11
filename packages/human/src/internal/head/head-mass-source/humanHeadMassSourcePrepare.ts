@@ -266,7 +266,7 @@ export function humanHeadMassSourcePrepare(
       ? 0
       : radial === null
         ? frame.origin[0] - humanHeadBackProfileAt(profile, station)
-        : (neck!.extents[2] * radial.value) / neck!.lateral;
+        : (neck!.extents.back * radial.value) / neck!.lateral;
     const l: number = atPole
       ? 0
       : radial === null
@@ -288,8 +288,8 @@ export function humanHeadMassSourcePrepare(
       const first: number = radial.parameterJet[0] * rootSpan;
       const second: number = radial.parameterJet[1] * rootSpan * rootSpan;
       back.at(-1)!.jet = {
-        first: (-neck!.extents[2] * first) / neck!.lateral,
-        second: (-neck!.extents[2] * second) / neck!.lateral,
+        first: (-neck!.extents.back * first) / neck!.lateral,
+        second: (-neck!.extents.back * second) / neck!.lateral,
       };
       left.at(-1)!.jet = { first, second };
       right.at(-1)!.jet = { first: -first, second: -second };

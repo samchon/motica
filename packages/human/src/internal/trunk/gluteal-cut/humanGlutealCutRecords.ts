@@ -88,7 +88,10 @@ export function humanGlutealCutRecords(
           success: true,
           value: { point: [...station.frame.origin], collapsed: true },
         };
-      const local: [number, number] = station.point(phi);
+      if (!station.point.success) return station.point;
+      const sampled: ReturnType<typeof station.point.value> = station.point.value(phi);
+      if (!sampled.success) return sampled;
+      const local: typeof sampled.value = sampled.value;
       return {
         success: true,
         value: {

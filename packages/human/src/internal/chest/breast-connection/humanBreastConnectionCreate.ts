@@ -73,8 +73,12 @@ export function humanBreastConnectionCreate(
         input.shoulder,
       ],
     });
+  if (!shape.success) return shape;
+  const phase: typeof shape.value = shape.value;
   function read(phi: number): IAutoMovieResult<IHumanBreastConnectionContact, IAutoMovieGeometryError, null> {
-    const local: [number, number] = shape(phi).p;
+    const sampled: ReturnType<typeof phase> = phase(phi);
+    if (!sampled.success) return sampled;
+    const local: typeof sampled.value.p = sampled.value.p;
     const y: number = wall[1] + local[0];
     const z: number = wall[2] - local[1];
     const chords: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null> =

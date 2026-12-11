@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -81,6 +82,6 @@ export function humanHeadEarRidgePort(
           reading.stationJet![1],
       ) as [number, number, number],
     ],
-    phase: AutoMovieEngineLoftSectionNative.phase(inputs),
+    phase: humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs)),
   };
 }

@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftChain,
   AutoMovieEngineLoftParameter,
@@ -30,16 +31,16 @@ export function humanNeckSurfaceSamplingSection(
   phases: readonly number[],
   scale: number,
 ): IAutoMovieHumanNeckSurface.ISection {
-  const points: AutoMovieVector3Tuple[] = AutoMovieEngineLoftChain.ring(
+  const points: AutoMovieVector3Tuple[] = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
     chain,
     station,
     phases,
-  );
-  const dense: AutoMovieVector3Tuple[] = AutoMovieEngineLoftChain.ring(
+  ));
+  const dense: AutoMovieVector3Tuple[] = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
     chain,
     station,
     HUMAN_NECK_SURFACE_SAMPLING_PHASES,
-  );
+  ));
   let circumference: number = 0;
   let minX: number = Infinity;
   let maxX: number = -Infinity;

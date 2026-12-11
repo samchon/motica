@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -236,7 +237,7 @@ export function humanHeadEarPlateOf(
       jetFailure: !jets.success ? humanResultReason(jets) : null,
       phase: inputs.extents.every((value: number): boolean => value === 0)
         ? null
-        : AutoMovieEngineLoftSectionNative.phase(inputs),
+        : humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs)),
     };
   }
   return {

@@ -30,13 +30,13 @@ export function humanTrunkChainsBuild(
 ): IAutoMovieResult<IAutoMovieHumanTrunkChains.IChains, IAutoMovieGeometryError, null> {
   const l: IAutoMovieHumanTrunkLandmarks = solution.landmarks;
   const original: IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> | undefined =
-    solution.neck === undefined ? solution.rawNeck?.() : { success: true, value: solution.neck };
+    solution.neck === null ? solution.rawNeck?.() : { success: true, value: solution.neck };
   if (original === undefined)
     throw new Error(
       "The explicit legacy trunk loft has no actual neck supplier",
     );
   if (!original.success) return original;
-  const neck = original.value;
+  const neck: IAutoMovieLoftChain = original.value;
   if (
     neck.basis !== "spline" ||
     neck.order !== HUMAN_TRUNK_QUADRANT_ORDER

@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineCurveMath64,
   AutoMovieEngineLoftChain,
@@ -273,11 +274,11 @@ export function humanLegChainOf(
     if (found === undefined)
       footRows.set(
         run,
-        (found = AutoMovieEngineLoftChain.ring(
+        (found = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
           foot,
           footTop + run,
           HUMAN_LEG_SAMPLING_PHASES,
-        ).map((p: AutoMovieVector3Tuple): AutoMovieVector3Tuple => [p[0], p[1], sign * p[2]])),
+        )).map((p: AutoMovieVector3Tuple): AutoMovieVector3Tuple => [p[0], p[1], sign * p[2]])),
       );
     return found;
   }

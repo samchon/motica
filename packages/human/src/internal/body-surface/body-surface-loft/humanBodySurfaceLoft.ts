@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftSection,
   AutoMovieEngineLoftStations,
@@ -80,12 +81,12 @@ export function humanBodySurfaceLoft(
     humanBodyAperturesRefine(
       context.apertures,
       target,
-      AutoMovieEngineLoftStations.bisect(
+      humanCalibratedValue(AutoMovieEngineLoftStations.bisect(
         target,
         bottomY,
         topY,
         context.tolerance,
-      ),
+      )),
       phases,
     ),
     phases,
@@ -221,16 +222,17 @@ function positiveEnd(
   target: IAutoMovieLoftChain,
   end: "bottom" | "top",
 ): boolean {
-  const source: ReturnType<typeof AutoMovieEngineLoftSection.phase> =
+  const prepared: ReturnType<typeof AutoMovieEngineLoftSection.phase> =
     AutoMovieEngineLoftSection.phase(
       target,
       humanBodySurfaceReadEndHeight(target, end),
     );
+  const source: (typeof prepared)["value"] = humanCalibratedValue(prepared);
   if (source === null) return false;
-  const first: readonly number[] = source(0).p;
+  const first: readonly number[] = humanCalibratedValue(source(0)).p;
   return [Math.PI / 2, Math.PI, (3 * Math.PI) / 2].some(
     (phase: number): boolean =>
-      source(phase).p.some(
+      humanCalibratedValue(source(phase)).p.some(
         (value: number, axis: number): boolean => value !== first[axis],
       ),
   );

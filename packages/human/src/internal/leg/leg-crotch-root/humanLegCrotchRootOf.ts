@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftChain,
   AutoMovieEngineSolidVector,
@@ -55,11 +56,11 @@ export function humanLegCrotchRootOf(
     if (found === undefined)
       rows.set(
         run,
-        (found = AutoMovieEngineLoftChain.ring(
+        (found = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
           trunk,
           y - run,
           ringPhases,
-        ).map(
+        )).map(
           (p: AutoMovieVector3Tuple): AutoMovieVector3Tuple => [
             p[0],
             p[1],

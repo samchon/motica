@@ -92,9 +92,9 @@ export function humanBodyLaneInterimOf(
         };
       },
       get arm(): IAutoMovieHumanBodyLane.ISide["arm"] {
-        const source = input.sources.arm(name);
+        const source: ReturnType<IAutoMovieHumanLimbSources.IOutput["arm"]> = input.sources.arm(name);
         return source.success
-          ? { success: true, value: { ...source.value.arm(), trunk: fold(0, 0.4) } }
+          ? { ...source, value: { ...source.value.arm(), trunk: fold(0, 0.4) } }
           : source;
       },
       get foot(): IAutoMovieHumanBodyLane.ISide["foot"] {

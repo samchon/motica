@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftPoint,
   AutoMovieEngineNaturalSpline,
@@ -78,7 +79,7 @@ export function humanF1LegacyArmscye(
     (_: unknown, j: number): [number, number] => {
       const psi: number = (2 * Math.PI * j) / (4 * HUMAN_F1_SHOULDER_COLUMNS);
       const p: IHumanF1Chart = chart(
-        AutoMovieEngineLoftPoint.point(chain, along(psi), psi),
+        humanCalibratedValue(AutoMovieEngineLoftPoint.point(chain, along(psi), psi)),
       );
       // The floor under the crease, met by a smooth maximum: held by a plain one, the loop ran level along the floor and turned up at a
       // corner at each end, and the band stood a box-shaped notch at the back of the armpit. Behind the crease, where the rail comes up to

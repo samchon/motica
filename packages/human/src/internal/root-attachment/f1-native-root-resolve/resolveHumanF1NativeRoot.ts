@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineConstructionPortCurve,
   AutoMovieEngineLoftViewFullSource,
@@ -6,6 +7,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieConstructionSplitBand,
   IAutoMovieHumanF1NativeRoot,
   IAutoMovieLoftViewFullSource,
@@ -17,8 +19,6 @@ import type {
 import { readHumanF1RootTargets } from "../f1-native-root-control/readHumanF1RootTargets";
 import { prepareHumanF1RootLevel } from "../f1-native-root-level/prepareHumanF1RootLevel";
 import { prepareHumanRootVectorJet } from "../root-clock/prepareHumanRootVectorJet";
-import { humanResultReason } from "../../result/humanResultReason";
-import { humanResultFailure } from "../../result/humanResultFailure";
 
 /*
  * Resolve F1 native root operator correspondences.
@@ -32,9 +32,9 @@ export function resolveHumanF1NativeRoot(
   input: IInput,
 ): IAutoMovieHumanF1NativeRoot.IRootSpec {
   const { original, parent, scale, reader, candidate, placement }: IInput = input;
-  const child: IAutoMovieLoftViewFullSource.IReader = AutoMovieEngineLoftViewFullSource.create(
+  const child: IAutoMovieLoftViewFullSource.IReader = humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(
     candidate,
-  );
+  ));
   const cut: IAutoMovieHumanF1NativeRoot.ILevelResult = prepareHumanF1RootLevel(
     {
       original,
@@ -49,7 +49,7 @@ export function resolveHumanF1NativeRoot(
   const rails: number[] = placement === undefined
     ? [...original.input.rails]
     : original.input.rails.map(
-        (station): number => station + placement.stationAdvance,
+        (station: number): number => station + placement.stationAdvance,
       );
   const periodic: IAutoMoviePeriodicCubic.IPrepared | undefined =
     rails.length === 1 ? undefined : AutoMovieEnginePeriodicCubic.create(rails);
@@ -62,12 +62,13 @@ export function resolveHumanF1NativeRoot(
     );
   const railAt: (phase: number) => number =
     periodic === undefined ? (): number => rails[0]! : periodic.at;
-  const ring = periodic === undefined ? child.pointAt(rails[0]!) : undefined;
+  const ring: NonNullable<ReturnType<typeof child.pointAt>["value"]> | undefined =
+    periodic === undefined ? humanCalibratedValue(child.pointAt(rails[0]!)) : undefined;
   function childPoint(stage: string, station: number, phase: number): V {
     if (ring === undefined || station !== rails[0]!)
       return point(child, candidate.name, stage, station, phase);
     try {
-      return ring(phase);
+      return humanCalibratedValue(ring(phase));
     } catch (error: unknown) {
       throw refusal(error, candidate.name, stage, child.domain, station, phase);
     }
@@ -84,23 +85,23 @@ export function resolveHumanF1NativeRoot(
     period: turn,
     orientation: 1,
     domain: [...child.domain],
-    point: (s: number, t: number): V => childPoint("operator-child-ring", s, t),
-    jet: (s: number, t: number): IAutoMovieSolidSurface.IJet =>
-      jet(child, candidate.name, "operator-child-ring-physical2", s, t),
+    point: (s: number, t: number): ReturnType<typeof child.point> =>
+      ring === undefined || s !== rails[0]! ? child.point(s, t) : ring(t),
+    jet: (s: number, t: number): ReturnType<typeof child.jet> => child.jet(s, t),
   };
   const side: IAutoMovieConstructionSplitBand.ISide = {
     surface,
     station: rails[0]!,
     into: 1,
-    along: railAt,
+    along: (phase: number): ReturnType<NonNullable<IAutoMovieConstructionSplitBand.ISide["along"]>> => ({ success: true, value: railAt(phase) }),
   };
-  const phasesResult = AutoMovieEngineConstructionPortCurve.correspondence(
+  const phasesResult: ReturnType<typeof AutoMovieEngineConstructionPortCurve.correspondence> = AutoMovieEngineConstructionPortCurve.correspondence(
     side,
     points,
     original.input.correspondence,
   );
   if (!phasesResult.success)
-    throw new Error(original.input.name + ": actual source clock: " + humanResultReason(phasesResult));
+    throw new AggregateError(phasesResult.errors, original.input.name + ": actual source clock", { cause: phasesResult });
   const phases: number[] = phasesResult.value;
 
   // A local source-control identity borrows the original clock exactly. It
@@ -183,35 +184,37 @@ export function resolveHumanF1NativeRoot(
   const inspect: IAutoMovieHumanF1NativeRoot.IRootSpec["inspect"] = (
     part: IAutoMovieViewPart,
   ): IAutoMovieHumanF1NativeRoot.IInspection[] => {
-    const final: IAutoMovieLoftViewFullSource.IReader = AutoMovieEngineLoftViewFullSource.create(
-      part,
-    );
+    const final: ReturnType<typeof AutoMovieEngineLoftViewFullSource.create> =
+      AutoMovieEngineLoftViewFullSource.create(part);
     return rows.map(
       (
         row: IAutoMovieHumanF1NativeRoot.IRootRow,
       ): IAutoMovieHumanF1NativeRoot.IInspection => {
         const [s, phase]: [number, number] = row.targetChildAddress;
-        try {
-          const parent2: IAutoMovieSolidSurface.IJet = jet(
-            reader,
-            parent.name,
-            "inspect-parent-physical2",
-            ...row.parentAddress,
-          );
-          const candidate2: IAutoMovieSolidSurface.IJet = jet(
-            child,
-            candidate.name,
-            "inspect-candidate-physical2",
-            s,
-            phase,
-          );
-          const actual2: IAutoMovieSolidSurface.IJet = jet(
-            final,
-            part.name,
-            "inspect-final-physical2",
-            s,
-            phase,
-          );
+        if (!final.success) return { ...final, value: { ...row, reading: null } };
+        const host: ReturnType<typeof reader.jet> = reader.jet(...row.parentAddress);
+        const provisional: ReturnType<typeof child.jet> = child.jet(s, phase);
+        const emitted: ReturnType<typeof final.value.jet> = final.value.jet(s, phase);
+        const warnings: IAutoMovieGeometryError[] = [
+          ...(final.warnings ?? []),
+          ...(host.warnings ?? []),
+          ...(provisional.warnings ?? []),
+          ...(emitted.warnings ?? []),
+        ];
+        if (!host.success || !provisional.success || !emitted.success)
+          return {
+            success: false,
+            value: { ...row, reading: null },
+            errors: [
+              ...(host.success ? [] : host.errors),
+              ...(provisional.success ? [] : provisional.errors),
+              ...(emitted.success ? [] : emitted.errors),
+            ],
+            warnings,
+          };
+        const parent2: IAutoMovieSolidSurface.IJet = host.value;
+        const candidate2: IAutoMovieSolidSurface.IJet = provisional.value;
+        const actual2: IAutoMovieSolidSurface.IJet = emitted.value;
           const eQ: V = AutoMovieEngineSolidVector.sub(actual2.p, row.targetChild);
           const signed: IAutoMovieSolidSurface.IJet = {
             p: AutoMovieEngineSolidVector.sub(actual2.p, candidate2.p),
@@ -249,16 +252,7 @@ export function resolveHumanF1NativeRoot(
             units:
               "actual physical2: station-mm/phase-radians; affine-target clock2 and eC/eQ/g are discarded-hypothesis diagnostics, not the new source-membership residual",
           };
-          return { success: true, value: { ...row, reading } };
-        } catch (error: unknown) {
-          return {
-            ...humanResultFailure(
-              message(error), "$input.part", { part: part.name, station: s, phase },
-              "native second-order surface readings at the original addresses", "surface",
-            ),
-            value: { ...row, reading: null },
-          };
-        }
+        return { success: true, value: { ...row, reading }, warnings };
       },
     );
   };
@@ -277,10 +271,10 @@ export function resolveHumanF1NativeRoot(
     )
       throw new Error("original seed window must be ordered");
     const before: IAutoMovieLoftViewFullSource.IReader =
-      AutoMovieEngineLoftViewFullSource.create(beforePart);
-    const after: IAutoMovieLoftViewFullSource.IReader = AutoMovieEngineLoftViewFullSource.create(
+      humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(beforePart));
+    const after: IAutoMovieLoftViewFullSource.IReader = humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(
       afterPart,
-    );
+    ));
     const controls: IAutoMovieHumanF1NativeRoot.ISeedTransport["controls"] = [
       old.from,
       (old.from + old.to) / 2,
@@ -433,7 +427,7 @@ function point(
   t: number,
 ): V {
   try {
-    return reader.point(s, t);
+    return humanCalibratedValue(reader.point(s, t));
   } catch (error: unknown) {
     throw refusal(error, source, stage, reader.domain, s, t);
   }
@@ -450,7 +444,7 @@ function jet(
   t: number,
 ): IAutoMovieSolidSurface.IJet {
   try {
-    return reader.jet(s, t);
+    return humanCalibratedValue(reader.jet(s, t));
   } catch (error: unknown) {
     throw refusal(error, source, stage, reader.domain, s, t);
   }
@@ -483,5 +477,6 @@ function refusal(
             ? "infinite:" + String(value)
             : value,
       ),
+    { cause: error },
   );
 }

@@ -50,10 +50,12 @@ export function humanSkeletonPrepare(
 
   // The skeleton is derived from the same calibration the skin is lofted
   // from, the shape law's output for these parameters.
+  const warnings: IAutoMovieGeometryError[] = [];
   let calibration: IAutoMovieHumanBodyCalibration;
   if (options.calibration === undefined) {
     const authored = humanBodyLawCalibrate(params);
     if (!authored.success) return authored;
+    if (authored.warnings !== undefined) warnings.push(...authored.warnings);
     calibration = authored.value.body;
   } else calibration = options.calibration;
   const mmScale: number = height / calibration.stature;
@@ -72,13 +74,14 @@ export function humanSkeletonPrepare(
         )
       : undefined;
 
-  const bind: IAutoMovieHumanJointCentres.IJoint[] =
-    humanJointCentresDerive(calibration);
-  const neutral: IAutoMovieHumanNeutral.IOutput =
-    humanNeutralDerive(
-      humanBindingInputsRings(calibration, HUMAN_NEUTRAL_LEVEL),
-      bind,
-    );
+  const centres: ReturnType<typeof humanJointCentresDerive> = humanJointCentresDerive(calibration);
+  if (centres.warnings !== undefined) warnings.push(...centres.warnings);
+  if (!centres.success) return { ...centres, warnings };
+  const bind: IAutoMovieHumanJointCentres.IJoint[] = centres.value;
+  const rings: ReturnType<typeof humanBindingInputsRings> = humanBindingInputsRings(calibration, HUMAN_NEUTRAL_LEVEL);
+  if (rings.warnings !== undefined) warnings.push(...rings.warnings);
+  if (!rings.success) return { ...rings, warnings };
+  const neutral: IAutoMovieHumanNeutral.IOutput = humanNeutralDerive(rings.value, bind);
   const joints: IAutoMovieHumanJointCentres.IJoint[] = neutral.joints;
   const kinematics: IAutoMovieHumanPreparedKinematics.IPrepared =
     humanPreparedKinematicsPrepare(joints, neutral, scale, mmScale);
@@ -129,5 +132,5 @@ export function humanSkeletonPrepare(
     ): IAutoMovieHumanPoseProjection =>
       kinematics.evaluate(input, clamp, selection);
   };
-  return { success: true, value: evaluate };
+  return { success: true, value: evaluate, warnings };
 }

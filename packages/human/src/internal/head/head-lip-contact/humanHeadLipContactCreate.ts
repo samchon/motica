@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineConstruction,
   AutoMovieEngineLoftSectionNative,
@@ -5,6 +6,7 @@ import {
   AutoMovieEngineLoftViewSource,
 } from "@automovie/engine";
 import type {
+  IAutoMovieLoftSectionPhase,
   AutoMovieVector3Tuple,
   IAutoMovieHumanHeadLipContact,
   IAutoMovieLoftSectionFrame,
@@ -54,8 +56,8 @@ export function humanHeadLipContactCreate(
       throw new Error(
         "Lip material parent requires its declared world-level X/Z chart",
       );
-    const point: ReturnType<typeof AutoMovieEngineLoftSectionNative.point> =
-      AutoMovieEngineLoftSectionNative.point(inputs);
+    const point: (phase: number) => [number, number] =
+      humanCalibratedSection(AutoMovieEngineLoftSectionNative.point(inputs));
     const target: number = z - plane.origin[2];
     const lower: number = point(-Math.PI / 2)[1];
     const upper: number = point(Math.PI / 2)[1];
@@ -76,9 +78,7 @@ export function humanHeadLipContactCreate(
         : target === upper
           ? Math.PI / 2
           : (low + high) / 2;
-    const local: ReturnType<
-      ReturnType<typeof AutoMovieEngineLoftSectionNative.phase>
-    > = AutoMovieEngineLoftSectionNative.phase(inputs)(phase);
+    const local: IAutoMovieLoftSectionPhase = humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs))(phase);
     const first: number = local.t[0] / local.t[1];
     const second: number =
       (local.tt[0] * local.t[1] - local.t[0] * local.tt[1]) / local.t[1] ** 3;

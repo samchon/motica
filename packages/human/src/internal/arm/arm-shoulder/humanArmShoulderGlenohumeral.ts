@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
@@ -29,11 +30,11 @@ export function humanArmShoulderGlenohumeral(
   const radius: number = rootRadius(upper, calibration, side);
   const below: number = HUMAN_ARM_BONES_ACROMION * acromionRadiale;
   function deltoid(y: number): AutoMovieVector3Tuple {
-    const cap: AutoMovieVector3Tuple[] = AutoMovieEngineLoftChain.ring(
+    const cap: AutoMovieVector3Tuple[] = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
       upper,
       Math.min(hi, Math.max(lo, y)),
       PHASES,
-    ).filter((p: AutoMovieVector3Tuple): boolean => s * p[2] > 0);
+    )).filter((p: AutoMovieVector3Tuple): boolean => s * p[2] > 0);
     const lateral: number = Math.max(
       ...cap.map((p: AutoMovieVector3Tuple): number => s * p[2]),
     );
@@ -54,10 +55,10 @@ export function humanArmShoulderGlenohumeral(
   function top(x: number, z: number, from: number): number {
     let a: number = Math.max(lo, from);
     let b: number = hi;
-    if (!inside(AutoMovieEngineLoftChain.ring(upper, a, PHASES), x, z)) return a;
+    if (!inside(humanCalibratedValue(AutoMovieEngineLoftChain.ring(upper, a, PHASES)), x, z)) return a;
     for (let i: number = 0; i < STEPS; i++) {
       const m: number = (a + b) / 2;
-      if (inside(AutoMovieEngineLoftChain.ring(upper, m, PHASES), x, z)) a = m;
+      if (inside(humanCalibratedValue(AutoMovieEngineLoftChain.ring(upper, m, PHASES)), x, z)) a = m;
       else b = m;
     }
     return (a + b) / 2;
@@ -139,14 +140,14 @@ function rootRadius(
     )!
     .arcs.flatMap(([from, to]: [number, number]): AutoMovieVector3Tuple[] => {
       const span: number = to >= from ? to - from : to + 2 * Math.PI - from;
-      return AutoMovieEngineLoftChain.ring(
+      return humanCalibratedValue(AutoMovieEngineLoftChain.ring(
         upper,
         upper.layers[0]!.y,
         Array.from(
           { length: RING },
           (_: unknown, i: number): number => from + (span * i) / RING,
         ),
-      );
+      ));
     });
   let perimeter: number = 0;
   ring.forEach((p: AutoMovieVector3Tuple, i: number): void => {

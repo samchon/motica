@@ -1,5 +1,9 @@
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
-import type { IAutoMovieHumanBodyCalibration } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+  IAutoMovieHumanBodyCalibration,
+} from "@automovie/interface";
 
 /**
  * The crotch's height: the trunk's lowest skin on the midline.
@@ -11,18 +15,24 @@ import type { IAutoMovieHumanBodyCalibration } from "@automovie/interface";
 export function humanCrotchBindingHeight(
   calibration: IAutoMovieHumanBodyCalibration,
   scale: number,
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   const trunk: IAutoMovieHumanBodyCalibration["chains"][number] | undefined =
     calibration.chains.find(
       (c: IAutoMovieHumanBodyCalibration["chains"][number]): boolean =>
         c.name === "trunk",
     );
+  const warnings: IAutoMovieGeometryError[] = [];
   let low: number = Infinity;
   if (trunk !== undefined)
-    for (const layer of trunk.layers)
-      for (const p of AutoMovieEngineLoftChain.ring(trunk, layer.y, PHASES))
+    for (const layer of trunk.layers) {
+      const ring: ReturnType<typeof AutoMovieEngineLoftChain.ring> =
+        AutoMovieEngineLoftChain.ring(trunk, layer.y, PHASES);
+      if (ring.warnings !== undefined) warnings.push(...ring.warnings);
+      if (!ring.success) return { ...ring, warnings };
+      for (const p of ring.value)
         if (Math.abs(p[2]) < BAND) low = Math.min(low, p[1]);
-  return low * scale;
+    }
+  return { success: true, value: low * scale, warnings };
 }
 
 /**

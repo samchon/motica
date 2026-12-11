@@ -1,4 +1,4 @@
-import type { IAutoMovieHumanF1, IAutoMovieMark } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieHumanF1, IAutoMovieMark, IAutoMovieResult } from "@automovie/interface";
 import * as THREE from "three";
 
 import { AutoMovieHumanCaptureCurves } from "./AutoMovieHumanCaptureCurves";
@@ -63,7 +63,7 @@ export namespace AutoMovieHumanCaptureFigure {
    * Returns: The figure's object, its marks, and the call that releases its
    * geometry and material.
    */
-  export function build(input: IInput): IOutput {
+  export function build(input: IInput): IAutoMovieResult<IOutput, IAutoMovieGeometryError> {
     const { name } = input;
     const person: string = AutoMovieHumanCaptureSubject.resolve({
       name: name,
@@ -97,10 +97,11 @@ export namespace AutoMovieHumanCaptureFigure {
       object.add(mesh);
     }
     object.updateMatrixWorld(true);
-    return {
+    const curves: AutoMovieHumanCaptureCurves.IOutput = AutoMovieHumanCaptureCurves.mark({ person, members: offered.members });
+    const value: IOutput = {
       object,
       marks: [
-        ...AutoMovieHumanCaptureCurves.mark({ person: person, members: offered.members }),
+        ...curves.value,
         ...AutoMovieHumanCaptureProbes.mark({
           person: person,
           probes: offered.probes(),
@@ -113,5 +114,6 @@ export namespace AutoMovieHumanCaptureFigure {
         material.dispose();
       },
     };
+    return { ...curves, value };
   }
 }

@@ -1,9 +1,11 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
   AutoMovieEngineLoftViewSource,
 } from "@automovie/engine";
 import type {
+  IAutoMovieLoftSectionPhase,
   IAutoMovieHumanHeadDome,
   IAutoMovieHumanHeadDomeHost,
   IAutoMovieLoftSectionFrame,
@@ -129,11 +131,11 @@ export function humanHeadDomeHostContact(
   }
   const values: IAutoMovieLoftViewRead.IValues | null =
     fixed === null ? null : readValues(fixed.station);
-  const phase: ReturnType<typeof AutoMovieEngineLoftSectionNative.phase> | null =
+  const phase: ((phase: number) => IAutoMovieLoftSectionPhase) | null =
     values === null ||
     values.extents.some((extent: number): boolean => extent === 0)
       ? null
-      : AutoMovieEngineLoftSectionNative.phase(values);
+      : humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(values));
   function read(parameter: number): IContactReadResult {
     const point: [number, number, number] = dome.origin.map(
       (value: number, i: number): number =>
@@ -193,9 +195,7 @@ export function humanHeadDomeHostContact(
       return { host, residual: Math.hypot(...local), regular: false };
     if (inputs.extents.some((extent: number): boolean => extent === 0))
       throw new Error(`Dome ${dome.name} reached a singular parent section`);
-    const native: ReturnType<
-      ReturnType<typeof AutoMovieEngineLoftSectionNative.phase>
-    > = (phase ?? AutoMovieEngineLoftSectionNative.phase(inputs))(
+    const native: IAutoMovieLoftSectionPhase = (phase ?? humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs)))(
       Math.atan2(local[1], local[0]),
     );
     return {

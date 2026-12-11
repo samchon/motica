@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   IAutoMovieHumanSurfaceContext,
@@ -38,11 +39,11 @@ export function humanBodySurfacePolesDomeBase(
     (_: unknown, i: number): number => (2 * Math.PI * i) / 32,
   );
   function measure(y: number): [number, [number, number, number]] {
-    const ring: [number, number, number][] = AutoMovieEngineLoftChain.ring(
+    const ring: [number, number, number][] = humanCalibratedValue(AutoMovieEngineLoftChain.ring(
       target,
       y,
       probes,
-    );
+    ));
     const c: [number, number, number] = [0, 1, 2].map(
       (k: number): number =>
         ring.reduce(

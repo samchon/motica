@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftRelief,
   AutoMovieEngineSolidVector,
@@ -60,7 +61,7 @@ export function humanConicReliefRecentreConvert(props: AutoMovieHumanConicRelief
           const tau: number | null = root(offset, start, 1e-5);
           if (tau !== null) height = AutoMovieEngineLoftRelief.height(stored, s, tau)[0];
         } else {
-          const e: AutoMovieHumanConicReliefRecentre.V3 = AutoMovieEngineLoftRelief.along(laid, s, t);
+          const e: AutoMovieHumanConicReliefRecentre.V3 = humanCalibratedValue(AutoMovieEngineLoftRelief.along(laid, s, t));
           if (flat && Math.abs(AutoMovieEngineSolidVector.dot(e, normal)) <= PLANAR && Math.abs(AutoMovieEngineSolidVector.dot(stored.axis, normal)) <= PLANAR && (stored.turn === undefined || Math.abs(AutoMovieEngineSolidVector.dot(stored.turn, normal)) <= PLANAR)) {
             // Within the section plane: the stored phase at which the stored skin with this net crosses the line through `q` along `e`.
             const across: AutoMovieHumanConicReliefRecentre.V3 = unit(AutoMovieEngineSolidVector.cross(normal, e));
