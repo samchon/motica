@@ -11,6 +11,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
 import { SHIFT_TRANSFER } from "./SHIFT_TRANSFER";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
@@ -76,7 +77,7 @@ export function everydayShiftStandingWeight(
       "trunkTurn",
     ],
     phases,
-    base: { ...clock, value: AutoMovieMotionHumanBase.stand(context, { phases }) },
+    base: withContactWarnings(AutoMovieMotionHumanBase.stand(context, { phases }), clock),
     decisive: "shifted",
     parts: [
       AutoMovieMotionHumanTrunk.lean(context, {

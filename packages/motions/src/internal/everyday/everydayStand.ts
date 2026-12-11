@@ -2,7 +2,6 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStand,
 } from "@automovie/interface";
 
@@ -12,7 +11,8 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { UPPER_BODY_YIELDS } from "../entry-support/UPPER_BODY_YIELDS";
 import { STAND_SECONDS } from "../locomotion/STAND_SECONDS";
 import { STAND_SETTLE } from "../locomotion/STAND_SETTLE";
-import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Stand quietly for `hold` seconds (1.5 when absent): both feet planted
@@ -23,20 +23,24 @@ import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound"
 export function everydayStand(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStand.IParams>,
   side: AutoMovieHumanSide,
-): IAutoMovieMotionHumanPrepared {
-  const { hold = STAND_SECONDS, sway, on } = context.params;
-  HumanMotionBound.above("hold", hold, 0, "s");
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const { hold = STAND_SECONDS, sway, on }: IAutoMovieMotionHumanStand.IParams = context.params;
+  const duration: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", hold, {
+    kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
+  });
+  if (!duration.success) return duration;
   const settle: IAutoMovieMotionHumanPhases.IFittedDuration =
     AutoMovieMotionHumanPhases.fit(hold, STAND_SETTLE);
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "settling" | "settled" | "end"
-  > = AutoMovieMotionHumanPhases.sequence<"settling" | "settled">(context, {
-    phases: [
-      { name: "settling", length: settle.opening, fixed: true, event: false },
-      { name: "settled", length: settle.remaining, fixed: true },
-    ],
-  });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"settling" | "settled">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [
+        { name: "settling", length: settle.opening, fixed: true, event: false },
+        { name: "settled", length: settle.remaining, fixed: true },
+      ],
+    });
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // Every action can cut into the stand at any point in its duration.
     interrupts: {
       any: [{ window: { start: 0, end: 1 }, kind: "inertialize", entry: 0 }],
@@ -51,5 +55,5 @@ export function everydayStand(
       ...(on === undefined ? {} : { on: on.prop }),
     }),
     parts: [],
-  });
+  }), clock);
 }

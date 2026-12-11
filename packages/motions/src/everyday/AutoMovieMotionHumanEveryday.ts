@@ -265,8 +265,7 @@ export namespace AutoMovieMotionHumanEveryday {
    * @param context The occurrence, with the hold, sway and support bound.
    * @param side The side that signs lateral sway, the right when absent; the
    *   left mirrors only the lateral sway on the same seed.
-   * @returns The prepared stand.
-   * @throws {Error} `parameter` on `hold` or `sway`
+   * @returns The stand or findings on `hold` or `sway`
    *   (positive seconds, nonnegative metres); `base` on `base` from a seated
    *   or lying entry, or a body entering too far above the floor to settle.
    * @mechanics delegated
@@ -274,7 +273,7 @@ export namespace AutoMovieMotionHumanEveryday {
   export function stand(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStand.IParams>,
     side: AutoMovieHumanSide = "right",
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof everydayStand> {
     return everydayStand(context, side);
   }
 

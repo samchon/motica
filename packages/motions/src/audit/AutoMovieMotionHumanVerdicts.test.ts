@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -229,9 +230,7 @@ describe("audit inclined ground support", () => {
   test("A fixed ground plane carries its heel pivot, shape clearance and footprint", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, { hold: 1 });
-    const stood: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanEveryday.stand(
-      context,
-    );
+    const stood: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.stand(context));
     const standing: IAutoMovieResolvedBones = auditStanceMotion(body).bones(SUBJECT)(
       0,
     );
@@ -319,7 +318,7 @@ describe("audit inclined ground support", () => {
         name: "stand",
         params: { hold: 1 },
         template: (given): IAutoMovieMotionHumanPrepared => ({
-          ...AutoMovieMotionHumanEveryday.stand(given),
+          ...requireMotionValue(AutoMovieMotionHumanEveryday.stand(given)),
           contacts: [{
             ...plant,
             material: {

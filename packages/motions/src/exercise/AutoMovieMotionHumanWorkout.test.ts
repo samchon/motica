@@ -684,9 +684,9 @@ describe("exercise workout template plan standing", () => {
       assert.ok(near(time(clean, cue), seconds), `${cue} at its original stage`);
     assert.deepStrictEqual(clean.holds, [], "the clean names no held equipment");
 
-    const mountain: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanWorkout.mountainPose(
+    const mountain: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanWorkout.mountainPose(
       motionActionContext(body, { sway: 0 }, { tempo: 2, offset: 5 }),
-    );
+    ));
     assert.ok(nclose(mountain.end, 10), "mountain keeps its ten-second stand");
     assert.deepStrictEqual(mountain.events.map(({ name }) => name), ["settled"], "mountain keeps the stand's cue");
 

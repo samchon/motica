@@ -236,7 +236,7 @@ test("a conflicting initial grip preserves both admissible held props", async ()
         assert.equal(loose.prop.held, undefined);
         assert.equal(loose.holderAt?.(context.offset), undefined);
         assert.deepEqual(loose.frame(context.offset), ball.frame);
-        return AutoMovieMotionHumanEveryday.stand({ ...context, params: { sway: 0 } });
+        return requireMotionValue(AutoMovieMotionHumanEveryday.stand({ ...context, params: { sway: 0 } }));
       },
       params: {},
       anchor: "inspection",
@@ -299,7 +299,7 @@ test("plays the motion a failed template actually prepared", async () => {
       anchor: "attempt",
       params: { hold: 0.5, sway: 0 },
       template: (context) => {
-        const stand = AutoMovieMotionHumanEveryday.stand(context);
+        const stand: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.stand(context));
         return {
           success: false,
           value: { ...stand, tracks: [...stand.tracks, track] },
@@ -345,7 +345,7 @@ test("keeps a settled preparation refusal out of the published schedule", async 
       anchor: "settled-attempt",
       params: { hold: 0.5, sway: 0 },
       template: (context) => {
-        const motion = AutoMovieMotionHumanEveryday.stand(context);
+        const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.stand(context));
         return context.settled === true
           ? { success: false, value: motion, errors: [finding] }
           : motion;
@@ -535,7 +535,7 @@ test("keeps a playable attempt separate from the following schedule entry", asyn
         anchor: "attempt",
         template: (context) => ({
           success: false,
-          value: AutoMovieMotionHumanEveryday.stand(context),
+          value: requireMotionValue(AutoMovieMotionHumanEveryday.stand(context)),
           errors: [toHumanMotionError({
             kind: "reach",
             axis: "target",
@@ -1635,7 +1635,7 @@ describe("perform displayed performer", () => {
         name: "stand",
         template: (context): IAutoMovieMotionHumanPrepared => {
           const stand: IAutoMovieMotionHumanPrepared =
-            AutoMovieMotionHumanEveryday.stand(context);
+            requireMotionValue(AutoMovieMotionHumanEveryday.stand(context));
           return {
             ...stand,
             contacts: [
@@ -6836,7 +6836,7 @@ describe("perform display missing support", () => {
         name: "stand",
         params: { hold: 1 },
         template: (context): IAutoMovieMotionHumanPrepared => ({
-          ...AutoMovieMotionHumanEveryday.stand(context),
+          ...requireMotionValue(AutoMovieMotionHumanEveryday.stand(context)),
           contacts: supports.map((support) => ({
             kind: "bear",
             part: "rightHand",

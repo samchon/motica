@@ -1,10 +1,5 @@
 import type {
-  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieResult,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import {
@@ -13,6 +8,7 @@ import {
   AutoMovieMotionHumanBearing,
   AutoMovieMotionHumanPhases,
 } from "../../authoring";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 
 /**
@@ -22,16 +18,17 @@ import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHuman
  */
 export function prepareHumanCprChestResponse(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanTasks.ICprChestResponse>,
-): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { by, depth, seconds }: AutoMovieMotionHumanTasks.ICprChestResponse = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "compressionWindow" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [{ name: "compressionWindow", length: seconds, fixed: true }],
-  });
-  const base: IAutoMovieMotionHumanPreparedPart =
-    AutoMovieMotionHumanBase.lie(context, { phases });
-  const response = AutoMovieMotionHumanBearing.compress(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"compressionWindow">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [{ name: "compressionWindow", length: seconds, fixed: true }],
+    });
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.lie> = AutoMovieMotionHumanBase.lie(context, { phases });
+  if (!base.success) return withContactWarnings(base, clock);
+  const response: ReturnType<typeof AutoMovieMotionHumanBearing.compress> = AutoMovieMotionHumanBearing.compress(context, {
     phases,
     site: { type: "site", site: "sternum" },
     by,
@@ -39,10 +36,9 @@ export function prepareHumanCprChestResponse(
     start: "compressionWindow",
     end: "end",
   });
-  const value = AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases: response.success ? phases : { ...phases, events: () => [] },
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
     base,
-    parts: response.success ? [response.value] : [],
-  });
-  return { ...response, value };
+    parts: [response],
+  }), clock);
 }

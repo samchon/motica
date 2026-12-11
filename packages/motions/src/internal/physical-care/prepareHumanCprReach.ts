@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import {
@@ -10,7 +9,6 @@ import {
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanReach,
 } from "../../authoring";
-import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 
@@ -34,9 +32,8 @@ export function prepareHumanCprReach(
   });
   if (!clock.success) return clock;
   const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "handsPlaced" | "end"> = clock.value;
-  const kneeling: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "kneeling");
-  if (!kneeling.success) return withContactWarnings(kneeling, clock);
-  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.kneel> = AutoMovieMotionHumanBase.kneel(context, { phases });
+  if (!base.success) return withContactWarnings(base, clock);
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,

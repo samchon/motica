@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import {
@@ -12,7 +11,7 @@ import {
 } from "../../authoring";
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Place the working palm while preserving the lying supports.
@@ -33,8 +32,8 @@ export function prepareHumanUnderbodyReach(
   });
   if (!clock.success) return clock;
   const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "contact" | "withdraw" | "end"> = clock.value;
-  const base: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPreparedPart>> = readHumanValidation(context, (): IAutoMovieMotionHumanPreparedPart =>
-    AutoMovieMotionHumanBase.lie(context, { phases }));
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.lie> =
+    withContactWarnings(AutoMovieMotionHumanBase.lie(context, { phases }), clock);
   if (!base.success) return base;
   const free: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side, axis: "side" });
   if (!free.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [free] });

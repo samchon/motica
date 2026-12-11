@@ -350,13 +350,12 @@ export namespace AutoMovieMotionHumanWorkout {
    * The stand's sway, support and cuts apply.
    *
    * @param context The occurrence with the stand's optional sway and support.
-   * @returns The standing plan and its settled cue.
-   * @throws {Error} As the standing plan refuses the entry.
+   * @returns The standing plan and its settled cue or the standing entry findings.
    * @mechanics delegated
    */
   export function mountainPose(
     context: IAutoMovieMotionHumanActionContext<Omit<IAutoMovieMotionHumanStand.IParams, "hold">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareMountainPose> {
     return prepareMountainPose(context);
   }
 

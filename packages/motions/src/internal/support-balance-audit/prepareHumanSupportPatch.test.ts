@@ -1,7 +1,8 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieMotionHumanContactWindowGround } from "@automovie/interface";
+import type { IAutoMovieMotionHumanContactWindowGround, IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -43,7 +44,7 @@ describe("prepareHumanSupportPatch", async () => {
           part, kind: "plant", support,
         })),
       });
-      const stand = AutoMovieMotionHumanEveryday.stand(ready);
+      const stand: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.stand(ready));
       const displayed = body.poseResolution.resolveMap(ready.entry.pose);
       const left = stand.contacts.find(({ part }) => part === "leftFoot")!;
       const clearance = prepareHumanGroundClearance(prepareHumanGroundFrame(support));
