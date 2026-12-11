@@ -5,6 +5,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareStepFollowSource } from "../prepared-track-sampling/prepareStepFollowSource";
 import type { IFollowSource } from "./IFollowSource";
@@ -40,8 +41,7 @@ export function prepareStepFollowWindow(
   const prepared: ReturnType<typeof prepareStepFollowSource> = prepareStepFollowSource(
     context, { ...props, anchor }, placed.value, partner, () => context.performer(partner).body,
   );
-  const warnings: readonly IAutoMovieMotionError[] = [...(placed.warnings ?? []), ...(prepared.warnings ?? [])];
   return prepared.success
-    ? { success: true, value: prepared.value.place(), ...(warnings.length === 0 ? {} : { warnings }) }
-    : { ...prepared, ...(warnings.length === 0 ? {} : { warnings }) };
+    ? withContactWarnings(prepared.value.place(), placed, prepared)
+    : withContactWarnings(prepared, placed);
 }

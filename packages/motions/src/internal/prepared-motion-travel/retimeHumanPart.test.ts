@@ -7,9 +7,10 @@ import { test } from "vitest";
 
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { retimeHumanPart } from "./retimeHumanPart";
 
-test("moves prepared track times and refuses scaling a gravity launch", () => {
+test("moves prepared track times and refuses scaling a gravity launch", (): void => {
   const joint: IAutoMovieMotionHumanPreparedJoint = prepareHumanJointTrack({
     start: 0,
     end: 1,
@@ -17,7 +18,7 @@ test("moves prepared track times and refuses scaling a gravity launch", () => {
     blend: "add",
     angles: [{ type: "stop", time: 0, value: { x: 10, y: 0, z: 0 } }],
   });
-  const part: IAutoMovieMotionHumanPreparedPart = retimeHumanPart(
+  const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(retimeHumanPart(
     prepareHumanPart({
       tracks: [joint],
       events: [{ name: "hit", time: 0.5 }],
@@ -36,7 +37,7 @@ test("moves prepared track times and refuses scaling a gravity launch", () => {
       ],
     }),
     { offset: 1, scale: 2, sourceEnd: 1, targetEnd: 4 },
-  );
+  ));
   assert.deepEqual(
     [
       part.tracks[0]!.start,
@@ -61,18 +62,14 @@ test("moves prepared track times and refuses scaling a gravity launch", () => {
       },
     ],
   });
-  assert.throws(
-    (): IAutoMovieMotionHumanPreparedPart =>
-      retimeHumanPart(throwing, {
-        offset: 0,
-        scale: 2,
-        sourceEnd: 1,
-        targetEnd: 2,
-      }),
-    "scaled launch",
-  );
+  const refused: ReturnType<typeof retimeHumanPart> = retimeHumanPart(throwing, {
+    offset: 0, scale: 2, sourceEnd: 1, targetEnd: 2,
+  });
+  assert.ok(!refused.success, "scaled launch");
+  assert.equal(refused.value, null);
+  assert.equal(refused.errors[0]!.axis, "scale");
   assert.equal(
-    retimeHumanPart(throwing, { offset: 1, scale: 1, sourceEnd: 1, targetEnd: 2 })
+    requireMotionValue(retimeHumanPart(throwing, { offset: 1, scale: 1, sourceEnd: 1, targetEnd: 2 }))
       .launches[0]!.time,
     1.5,
     "moved launch",

@@ -128,7 +128,7 @@ export function prepareStepFollowSource(
       placed.offset + contact.end * motion.end >= filmEnd,
     )))
       return refuse("the stationary root does not have two fixed foot plants for the window");
-    return { success: true, value: { events: [], place: () => prepareHumanPart({}) } };
+    return { success: true, value: { events: [], place: (): ReturnType<IPreparedStepFollow["place"]> => ({ success: true, value: prepareHumanPart({}) }) } };
   }
   function refuseWindow(lastPlant: number): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
     return refuseHumanMotion({
@@ -263,8 +263,8 @@ export function prepareStepFollowSource(
   const rootStart: number = root.start;
   return { success: true, value: { events: swings, place } };
 
-  function place(): IAutoMovieMotionHumanPreparedPart {
-    const placedPart: IAutoMovieMotionHumanPreparedPart = retimeHumanPart(
+  function place(): ReturnType<IPreparedStepFollow["place"]> {
+    const moved: ReturnType<typeof retimeHumanPart> = retimeHumanPart(
       prepareHumanPart({
         tracks,
         events: swings,
@@ -278,10 +278,12 @@ export function prepareStepFollowSource(
         targetEnd: props.actionEnd,
       },
     );
+    if (!moved.success) return moved;
+    const placedPart: IAutoMovieMotionHumanPreparedPart = moved.value;
     const delta: readonly number[] = [shift.x, shift.y, shift.z];
-    return {
+    const value: IAutoMovieMotionHumanPreparedPart = {
       ...placedPart,
-      tracks: placedPart.tracks.map((track): IAutoMovieMotionHumanPreparedTrack => {
+      tracks: placedPart.tracks.map((track: IAutoMovieMotionHumanPreparedTrack): IAutoMovieMotionHumanPreparedTrack => {
         if (track.type !== "root" && track.type !== "limb") return { ...track, start, end: props.actionEnd };
         const powers: number = track.position.degree + 1;
         // A constant translation changes the constant coefficient of each axis.
@@ -291,17 +293,18 @@ export function prepareStepFollowSource(
           end: props.actionEnd,
           position: {
             ...track.position,
-            coefficients: track.position.coefficients.map((value, i): number =>
+            coefficients: track.position.coefficients.map((value: number, i: number): number =>
               i % powers === 0 ? value + delta[(i / powers) % 3]! : value,
             ),
           },
         };
       }),
-      contacts: placedPart.contacts.map((contact, i): IAutoMovieMotionHumanPreparedContact => ({
+      contacts: placedPart.contacts.map((contact: IAutoMovieMotionHumanPreparedContact, i: number): IAutoMovieMotionHumanPreparedContact => ({
         ...contact,
         start: Math.max(start / props.actionEnd, contact.start),
         end: feet[i]!.end === 1 ? 1 : contact.end,
       })),
     };
+    return { ...moved, value };
   }
 }

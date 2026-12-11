@@ -71,7 +71,7 @@ export function prepareGroupReaction(
     return withTimingWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [bound], overlay: true }));
   warnings.push(...(bound.warnings ?? []));
   const changed: IAutoMovieMotionHumanPreparedPart = bound.value.part;
-  const placed: IAutoMovieMotionHumanPreparedPart = retimeHumanPart({
+  const placed: ReturnType<typeof retimeHumanPart> = retimeHumanPart({
     ...changed,
     // The enclosing action carries the entered support through all phases.
     contacts: [],
@@ -82,8 +82,10 @@ export function prepareGroupReaction(
     sourceEnd: stroke.phases.end,
     targetEnd: phases.end,
   });
+  if (!placed.success)
+    return withTimingWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [placed], overlay: true }));
   const watching: IAutoMovieMotionHumanActionContext =
-    AutoMovieMotionHumanAuthoring.over(context, [base, placed]);
+    AutoMovieMotionHumanAuthoring.over(context, [base, placed.value]);
   const focus: IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> =
     AutoMovieMotionHumanFrame.ofResult(context, { target });
   if (focus.success) warnings.push(...(focus.warnings ?? []));

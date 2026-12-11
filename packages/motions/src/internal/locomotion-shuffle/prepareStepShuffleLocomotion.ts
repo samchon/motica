@@ -155,15 +155,17 @@ export function prepareStepShuffleLocomotion(
     place<Instant extends string>(window: IAutoMovieMotionHumanStep.ILocomoteWindow<Instant>): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError> {
       const start: number = window.phases.time(window.start);
       const arrival: number = start + end;
-      const admitted = admitHumanNumericRange("end", window.phases.time(window.end), {
+      const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("end", window.phases.time(window.end), {
         kind: "range", minimum: arrival, maximum: null, unit: "s",
       });
       const entered: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases: window.phases });
       if (!admitted.success) return { ...admitted, value: entered };
-      const moved: IAutoMovieMotionHumanPreparedPart = retimeHumanPart(local, {
+      const retimed: ReturnType<typeof retimeHumanPart> = retimeHumanPart(local, {
         offset: start, scale: 1, sourceEnd: localPhases.end, targetEnd: window.phases.end,
       });
-      return { success: true, value: joinHumanParts([
+      if (!retimed.success) return { ...retimed, value: entered };
+      const moved: IAutoMovieMotionHumanPreparedPart = retimed.value;
+      return { ...retimed, value: joinHumanParts([
         { ...entered, contacts: entered.contacts.filter(({ part }) => part !== "leftFoot" && part !== "rightFoot") },
         {
           ...moved,

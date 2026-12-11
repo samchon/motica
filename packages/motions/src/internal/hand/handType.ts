@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { retimeHumanPart } from "../prepared-motion-travel/retimeHumanPart";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
@@ -30,11 +31,11 @@ export function handType<Instant extends string>(
   });
   if (!admitted.success)
     return { ...prepared, ...humanValidationFailure(context, admitted.errors, start + end) };
-  const value: IAutoMovieMotionHumanPreparedPart = retimeHumanPart(part, {
+  const moved: ReturnType<typeof retimeHumanPart> = retimeHumanPart(part, {
     offset: start,
     scale: 1,
     sourceEnd: end,
     targetEnd: props.phases.end,
   });
-  return { ...prepared, value };
+  return withContactWarnings(moved, prepared, admitted);
 }
