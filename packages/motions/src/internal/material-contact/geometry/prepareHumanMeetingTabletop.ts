@@ -136,28 +136,31 @@ export function prepareHumanMeetingTabletop(
         other.subject !== selections.second.subject
       )
         return refuseTabletopCast(roles, instants.stroke);
-      const a: ReturnType<typeof fit> = fit(first, own, instants);
-      const b: ReturnType<typeof fit> = fit(second, other, instants);
+      const warnings: IAutoMovieMotionError[] = [];
+      const a: ReturnType<typeof fit> = fit(first, own, instants, warnings);
+      const b: ReturnType<typeof fit> = fit(second, other, instants, warnings);
       if (!a.success || !b.success)
         return {
           success: false,
           value: null,
-          errors: [a, b].flatMap((result) => result.success ? [] : result.errors),
+          errors: [...(a.success ? [] : a.errors), ...(b.success ? [] : b.errors)],
+          ...(warnings.length === 0 ? {} : { warnings }),
         };
       if (
         !nearTabletopEdge(a.value.palm.point, b.value.palm.point) ||
         AutoMovieEngineVector3.dot(a.value.palm.normal, b.value.palm.normal) > -TABLETOP_COSINE ||
         !clearTabletopArm(a.value, b.value)
       )
-        return refuseHumanMotion({
+        return { ...refuseHumanMotion({
           kind: "reach",
           axis: "clasp",
           value: props.clasp,
           reason: "the displayed tabletop clasp separates the palms or intersects the other performer",
           fix: "place the seated performers and the clasp where both palms meet and their arms clear",
-        }, instants.stroke, position);
+        }, instants.stroke, position), ...(warnings.length === 0 ? {} : { warnings }) };
       return {
         success: true,
+        ...(warnings.length === 0 ? {} : { warnings }),
         value: {
           frames,
           elbows: { first: a.value.support, second: b.value.support },
@@ -176,6 +179,7 @@ export function prepareHumanMeetingTabletop(
     name: "first" | "second",
     role: IAutoMovieMotionMeetingRole,
     instants: IAutoMovieMotionMeetingTiming,
+    warnings: IAutoMovieMotionError[],
   ): IAutoMovieResult<ITabletopArm, IAutoMovieMotionError, null> {
     const { side, support } = selections[name];
     if (role.seated !== true || role.entry === undefined)
@@ -218,7 +222,10 @@ export function prepareHumanMeetingTabletop(
       prepareHumanMaterialContact(prop, support.point)(instants.stroke);
     if (site === undefined)
       return refuseSupport("the declared elbow support has no finite receiving face");
-    const face: IHumanMaterialContactFace = site.opening();
+    const opening: ReturnType<typeof site.openingResult> = site.openingResult();
+    warnings.push(...(opening.warnings ?? []));
+    if (!opening.success) return { ...opening, value: null };
+    const face: IHumanMaterialContactFace = opening.value;
     const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       face.frame.rotation,
       HUMAN_MATERIAL_CONTACT_NORMAL,

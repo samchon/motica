@@ -2,7 +2,6 @@ import { AutoMovieEngineBoneNames } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
-  IAutoMovieAffordance,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanPropReader,
@@ -153,12 +152,12 @@ export function HumanPerformancePlaceProp(
     const snapshot: (t: number) => IHumanPerformancePropSnapshot =
       prepareHumanPerformancePropSnapshot(prop, frame, (t) => state.travel(t));
     // Each reader prepares a site once, in its own preparation.
-    function prepareSite(id: string): (
-      t: number, sampled?: IHumanPerformancePropSnapshot, named?: IAutoMovieAffordance,
-    ) => IAutoMovieRigidTransform {
-      const read: ReturnType<typeof prepareHumanPropSite> = prepareHumanPropSite(state!, frame, id);
-      return (t: number, sampled?: IHumanPerformancePropSnapshot, named?: IAutoMovieAffordance): IAutoMovieRigidTransform =>
-        requireHumanValidation(read(t, sampled, named));
+    function prepareSiteResult(id: string): ReturnType<typeof prepareHumanPropSite> {
+      return prepareHumanPropSite(state!, frame, id);
+    }
+    function prepareSite(id: string): (t: number) => IAutoMovieRigidTransform {
+      const read: ReturnType<typeof prepareHumanPropSite> = prepareSiteResult(id);
+      return (t: number): IAutoMovieRigidTransform => requireHumanValidation(read(t));
     }
     return {
       prop,
@@ -170,11 +169,10 @@ export function HumanPerformancePlaceProp(
       [HUMAN_PERFORMANCE_PROP_MATERIAL]: {
         fixed: prop.poseAt === undefined && prop.articulate === undefined,
         snapshot,
-        prepareSite,
+        prepareSiteResult,
       },
       prepareSite,
-      prepareSiteResult: (id: string): ReturnType<typeof prepareHumanPropSite> =>
-        prepareHumanPropSite(state, frame, id),
+      prepareSiteResult,
       prepareSites: (ids: readonly string[]): ReturnType<typeof prepareHumanPropSites> =>
         prepareHumanPropSites(state, frame, ids),
       restsThrough: prepareHumanPerformanceRest(self, subject),

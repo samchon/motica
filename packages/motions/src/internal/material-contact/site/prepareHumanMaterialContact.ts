@@ -10,6 +10,8 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPerformancePropMaterial } from "../../human-performance-reading/IHumanPerformancePropMaterial";
+import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { requireHumanValidation } from "../../human-refusal-diagnostics/requireHumanValidation";
 import { prepareFirstHumanBinding } from "../../reference-frames/prepareFirstHumanBinding";
 import type { IHumanMaterialContactFace } from "../geometry/IHumanMaterialContactFace";
 import { humanMaterialContactPerimeter } from "../geometry/humanMaterialContactPerimeter";
@@ -33,9 +35,14 @@ export function prepareHumanMaterialContact(
 ) => IHumanPreparedMaterialContactSite | undefined {
   const performance: IHumanPerformancePropMaterial | undefined =
     reader[HUMAN_PERFORMANCE_PROP_MATERIAL];
-  const readSite = prepareFirstHumanBinding(
-    () => performance?.prepareSite(id) ?? reader.prepareSite?.(id),
-  );
+  type Read = ReturnType<IHumanPerformancePropMaterial["prepareSiteResult"]>;
+  const readSite: () => Read | undefined = prepareFirstHumanBinding((): Read | undefined => {
+    if (reader.prepareSiteResult !== undefined) return reader.prepareSiteResult(id);
+    if (performance !== undefined) return performance.prepareSiteResult(id);
+    const raw: ((t: number) => IAutoMovieRigidTransform) | undefined = reader.prepareSite?.(id);
+    return raw === undefined ? undefined : (t: number): ReturnType<Read> =>
+      readHumanValidation({ subject: reader.prop.subject, offset: t }, (): IAutoMovieRigidTransform => raw(t));
+  });
   function selected(
     declarations: readonly IAutoMovieAffordance[],
   ): IAutoMovieAffordance | undefined {
@@ -53,22 +60,23 @@ export function prepareHumanMaterialContact(
       position: named.frame.translation,
       rotation: named.frame.rotation,
     };
-    function at(
+    function face(
       t: number,
       snap?: IHumanMaterialContactSnapshot,
-    ): IHumanMaterialContactFace {
-      return {
-        frame:
-          readSite()?.(t, snap?.placed, named) ??
-          AutoMovieEngineRigidTransform.prepareCompose(
-            snap?.frame ?? reader.frame(t),
-          )(local),
-        outline,
-      };
+    ): ReturnType<IHumanPreparedMaterialContactSite["openingResult"]> {
+      const sampled: ReturnType<Read> | undefined = readSite()?.(t, snap?.placed, named);
+      if (sampled !== undefined) {
+        if (sampled.success) return { ...sampled, value: { frame: sampled.value, outline } };
+        return { ...sampled, value: sampled.value === null ? null : { frame: sampled.value, outline } };
+      }
+      const frame: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(
+        snap?.frame ?? reader.frame(t),
+      )(local);
+      return { success: true, value: { frame, outline } };
     }
-    return (opening, sampled): IHumanPreparedMaterialContactSite => ({
+    return (opening: number, sampled?: IHumanMaterialContactSnapshot): IHumanPreparedMaterialContactSite => ({
       support: { kind: "prop", subject: reader.prop.subject, point: id },
-      prepareContact: () =>
+      prepareContact: (): ReturnType<typeof AutoMovieEnginePhysics.preparePhysicalShapeFaceContact> =>
         AutoMovieEnginePhysics.preparePhysicalShapeFaceContact(
           {
             position: { x: 0, y: 0, z: 0 },
@@ -76,17 +84,18 @@ export function prepareHumanMaterialContact(
           },
           outline,
         ),
-      opening: (): IHumanMaterialContactFace => at(opening, sampled),
-      at: (t: number): IHumanMaterialContactFace => at(t),
+      openingResult: (): ReturnType<typeof face> => face(opening, sampled),
+      opening: (): IHumanMaterialContactFace => requireHumanValidation(face(opening, sampled)),
+      at: (t: number): IHumanMaterialContactFace => requireHumanValidation(face(t)),
     });
   }
-  const fixed =
+  const fixed: (() => MaterialSite | null) | undefined =
     reader.snapshot === undefined || performance?.fixed === true
-      ? prepareFirstHumanBinding(() =>
+      ? prepareFirstHumanBinding((): MaterialSite | null =>
           prepareSite(selected(reader.prop.affordances ?? [])),
         )
       : undefined;
-  return (t, snapshot): IHumanPreparedMaterialContactSite | undefined => {
+  return (t: number, snapshot?: IHumanMaterialContactSnapshot): IHumanPreparedMaterialContactSite | undefined => {
     if (fixed !== undefined) return fixed()?.(t, snapshot);
     const sampled: IHumanMaterialContactSnapshot =
       snapshot ?? readHumanMaterialContactSnapshot(reader, t);

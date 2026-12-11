@@ -25,7 +25,7 @@ import {
 import { HUMAN_MATERIAL_CONTACT_NORMAL } from "./HUMAN_MATERIAL_CONTACT_NORMAL";
 import { HUMAN_SEATED_MATERIAL_BONES } from "./HUMAN_SEATED_MATERIAL_BONES";
 import type { IHumanMaterialContactFace } from "./IHumanMaterialContactFace";
-import type { IHumanMaterialContactSite } from "./IHumanMaterialContactSite";
+import type { IHumanPreparedMaterialContactSite } from "../site/IHumanPreparedMaterialContactSite";
 import type { ISeat as IPrepareSeatedMaterialSeat } from "./prepare-seated-material/ISeat";
 import { refusal as prepareSeatedMaterialRefusal } from "./prepare-seated-material/refusal";
 import { seatAffordance } from "./prepare-seated-material/seatAffordance";
@@ -54,23 +54,36 @@ export function prepareSeatedMaterial(
   if (!named.success) return withContactWarnings(named, bound);
   const point: string | undefined = named.value;
   if (point === undefined) return withContactWarnings({ ...named, value: undefined }, bound);
-  const site: IHumanMaterialContactSite | undefined =
+  const site: IHumanPreparedMaterialContactSite | undefined =
     prepareHumanMaterialContact(reader, point)(context.offset);
   if (site === undefined) return withContactWarnings({ success: true, value: undefined }, bound, named);
-  const back: IHumanMaterialContactSite | undefined =
+  const back: IHumanPreparedMaterialContactSite | undefined =
     seat.back === undefined
       ? undefined
       : prepareHumanMaterialContact(
           reader,
           seat.backrest ?? "back",
         )(context.offset);
+  const seatOpening: ReturnType<typeof site.openingResult> = site.openingResult();
+  const backOpening: ReturnType<typeof site.openingResult> | undefined = back?.openingResult();
+  if (!seatOpening.success || backOpening?.success === false)
+    return withContactWarnings({
+      success: false,
+      value: null,
+      errors: [
+        ...(seatOpening.success ? [] : seatOpening.errors),
+        ...(backOpening?.success === false ? backOpening.errors : []),
+      ],
+    }, bound, named, seatOpening, backOpening);
+  const first: IHumanMaterialContactFace = seatOpening.value;
+  const backFace: IHumanMaterialContactFace | undefined = backOpening?.value;
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(context.body);
   const placed: IHumanPoseBones = preparePoseBones(
     context.body,
     HUMAN_SEATED_MATERIAL_BONES,
   );
-  const contact = site.prepareContact();
+  const contact: ReturnType<typeof site.prepareContact> = site.prepareContact();
   const pelvis: ReturnType<typeof prepareHumanMaterialContactBody> =
     prepareHumanMaterialContactBody(context.body, ["hips"], contact);
   const left: ReturnType<typeof prepareHumanMaterialContactBody> =
@@ -86,9 +99,6 @@ export function prepareSeatedMaterial(
           "spine",
           "chest",
         ]);
-  const backFace: IHumanMaterialContactFace | undefined =
-    back === undefined ? undefined : back.at(context.offset);
-  const first: IHumanMaterialContactFace = site.at(context.offset);
   const vertical: number = AutoMovieEngineQuaternion.rotateVectorY(
     first.frame.rotation,
     HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -96,7 +106,7 @@ export function prepareSeatedMaterial(
   if (vertical <= 0)
     return withContactWarnings(
       refuseHumanMotion(prepareSeatedMaterialRefusal("seat", point), context.offset, first.frame.position),
-      bound, named,
+      bound, named, seatOpening, backOpening,
     );
   const value: IPrepareSeatedMaterialSeat = {
     support: site.support,
@@ -143,5 +153,5 @@ export function prepareSeatedMaterial(
           },
         }),
   };
-  return withContactWarnings({ success: true, value }, bound, named);
+  return withContactWarnings({ success: true, value }, bound, named, seatOpening, backOpening);
 }
