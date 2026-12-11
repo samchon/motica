@@ -13,14 +13,14 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 import type { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
 import { everydayPointAt } from "./everydayPointAt";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
-describe("everydayPointAt", () => {
-  test("points at 0.75 s, relaxes at 1.5 s, aims the index at the target and refuses a holding hand", async () => {
+describe("everydayPointAt", (): void => {
+  test("points at 0.75 s, relaxes at 1.5 s, aims the index at the target and refuses a holding hand", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const entry: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
     const shoulder: IAutoMovieVector3 = body.poseResolution
@@ -38,7 +38,7 @@ describe("everydayPointAt", () => {
       approach: 0.75,
       recovery: 0.75,
     };
-    const plan: IAutoMovieMotionHumanPrepared = everydayPointAt({ ...entry, params });
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(everydayPointAt({ ...entry, params }));
 
     assert.deepEqual(
       plan.events.map(({ name }: IAutoMovieMotionEvent): string => name),
@@ -54,23 +54,19 @@ describe("everydayPointAt", () => {
     );
     assert.ok(aim?.type === "aim");
     assert.equal(aim.chain.at(-1)?.bone, "rightIndexProximal");
-    assert.ok(plan.inputs.some((input): boolean => input.name === aim.input && input.target === params.target));
+    assert.ok(plan.inputs.some((input: IAutoMovieMotionHumanPrepared["inputs"][number]): boolean => input.name === aim.input && input.target === params.target));
     assert.deepEqual(
-      plan.contacts.map(({ part, kind }): [string, string] => [part, kind]),
+      plan.contacts.map(({ part, kind }: IAutoMovieMotionHumanPrepared["contacts"][number]): [string, string] => [part, kind]),
       [
         ["leftFoot", "plant"],
         ["rightFoot", "plant"],
       ],
     );
-    const refusal: HumanMotionAbort | null = captureRefusal(
-      isHumanMotionAbort,
-      () =>
-        everydayPointAt({
-          ...entry,
-          params,
-          entry: { ...entry.entry, holds: { right: "cup" } },
-        }),
-    );
-    assert.deepEqual([refusal?.kind, refusal?.axis], ["affordance", "side"]);
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(everydayPointAt({
+      ...entry,
+      params,
+      entry: { ...entry.entry, holds: { right: "cup" } },
+    }));
+    assert.deepEqual([refusal.kind, refusal.axis], ["affordance", "side"]);
   });
 });

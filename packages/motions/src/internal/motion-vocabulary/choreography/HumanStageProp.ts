@@ -90,7 +90,7 @@ function plan(
   );
   const other: AutoMovieHumanSide = hand === "left" ? "right" : "left";
   const duration: number = params.duration ?? beat.duration;
-  if (!(duration > 0) || !Number.isFinite(duration))
+  if (duration <= 0)
     return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "duration",

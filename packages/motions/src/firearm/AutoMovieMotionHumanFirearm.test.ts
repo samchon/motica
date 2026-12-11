@@ -203,7 +203,7 @@ describe("firearm template plan", () => {
       ["fire", AutoMovieMotionHumanFirearm.fire],
     ] as const) {
       const context = await shooter({ gun: "gun", target: DOWNRANGE });
-      const plan: IAutoMovieMotionHumanPrepared = act(context);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(act(context));
       const grip = plan.contacts.find(
         (c) => c.part === "rightHand" && c.kind === "grip" && c.support.kind === "prop" && c.support.subject === "gun",
       );
@@ -266,11 +266,11 @@ describe("firearm draw and holster rows", () => {
     const drawing = motionActionContext(body, { prop: "gun" }, { props: [holstered] });
     assert.deepStrictEqual(
       outline((): IAutoMovieMotionHumanPrepared => requireMotionValue(AutoMovieMotionHumanFirearm.draw(drawing))),
-      outline(() =>
-        AutoMovieMotionHumanHandling.pickUp({
+      outline((): IAutoMovieMotionHumanPrepared =>
+        requireMotionValue(AutoMovieMotionHumanHandling.pickUp({
           ...drawing,
           params: { prop: "gun", handle: "grip", lift: 0.15, use: { tip: "muzzle", line: "forearm" } },
-        }),
+        })),
       ),
       "draw",
     );

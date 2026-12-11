@@ -1,12 +1,14 @@
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionEvent,
   IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanDefault,
+  IAutoMovieMotionHumanEffectorHand,
+  IAutoMovieMotionHumanReach,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieVector3,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanTrace,
   IAutoMovieMotionHumanWipe,
@@ -20,13 +22,12 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { AutoMovieMotionHumanTrace } from "../../authoring/AutoMovieMotionHumanTrace";
-import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
-import { balanced } from "./balanced";
-import { cut } from "./cut";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { composeWipe } from "./composeWipe";
 
 /**
  * Wiping a table, counter or other level surface with the flat palm in
@@ -68,10 +69,11 @@ export function wipe(
     context,
     params.hand,
   );
-  const defaulted = (
+  function defaulted(
     key: IAutoMovieMotionHumanDefault.Key,
-  ): IAutoMovieMotionHumanDefault.INumbered =>
-    AutoMovieMotionHumanDefaults.number(context, { key });
+  ): IAutoMovieMotionHumanDefault.INumbered {
+    return AutoMovieMotionHumanDefaults.number(context, { key });
+  }
   const counted: IAutoMovieMotionHumanDefault.INumbered | undefined =
     params.count === undefined ? defaulted("wipe.count") : undefined;
   const turns: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
@@ -81,16 +83,14 @@ export function wipe(
   );
   if (!turns.success) return humanValidationFailure(context, turns.errors);
   // The circles lie on the aimed surface point, yawed to the entry heading.
-  const placement: ReturnType<typeof readHumanValidation<ReturnType<typeof AutoMovieMotionHumanFrame.of>>> = readHumanValidation(context, (): ReturnType<typeof AutoMovieMotionHumanFrame.of> =>
-    AutoMovieMotionHumanFrame.of(context, {
-      target: {
-        kind: "point",
-        at: context.prepareAim(params.on)(context.offset).point,
-        frame: "world",
-      },
+  const point: ReturnType<typeof readHumanValidation<IAutoMovieVector3>> =
+    readHumanValidation(context, (): IAutoMovieVector3 => context.prepareAim(params.on)(context.offset).point);
+  if (!point.success) return point;
+  const placement: ReturnType<typeof AutoMovieMotionHumanFrame.ofResult> =
+    AutoMovieMotionHumanFrame.ofResult(context, {
+      target: { kind: "point", at: point.value, frame: "world" },
       facing: "entry",
-    }),
-  );
+    });
   if (!placement.success) return placement;
   const frame: IAutoMovieMotionFrameTarget = placement.value;
   const radius: IAutoMovieMotionHumanDefault.INumbered =
@@ -101,12 +101,12 @@ export function wipe(
     start: "near",
     turns: turns.value,
   };
-  const palm = { type: "hand", side, surface: "palm" } as const;
+  const palm: IAutoMovieMotionHumanEffectorHand = { type: "hand", side, surface: "palm" };
   const opening: ReturnType<typeof AutoMovieMotionHumanTrace.start> = AutoMovieMotionHumanTrace.start(
     context,
     { path, frame },
   );
-  if (!opening.success) return opening;
+  if (!opening.success) return withContactWarnings(opening, placement);
   const start: IAutoMovieMotionFrameTarget = opening.value;
   const measured: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, (): number =>
     AutoMovieMotionHumanReach.prepareMeasure(context, {
@@ -116,12 +116,12 @@ export function wipe(
       effector: palm,
     })(0).travel,
   );
-  if (!measured.success) return measured;
+  if (!measured.success) return withContactWarnings(measured, placement, opening);
   const travel: number = measured.value;
   const speed: IAutoMovieMotionHumanDefault.INumbered =
     defaulted("repeat.speed");
   const length: ReturnType<typeof AutoMovieMotionHumanTrace.length> = AutoMovieMotionHumanTrace.length(context, { path, frame, speed: speed.value });
-  if (!length.success) return length;
+  if (!length.success) return withContactWarnings(length, placement, opening, measured);
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, string>> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       ...(params.manner === undefined ? {} : { manner: params.manner }),
@@ -139,7 +139,7 @@ export function wipe(
       ],
       names: { strokeStart: "ready", strokeEnd: "relax" },
     });
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, placement, opening, measured, length);
   const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
   const support: IAutoMovieMotionHumanContactWindow["support"] =
     params.on.kind === "prop"
@@ -172,7 +172,8 @@ export function wipe(
     },
   );
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
-  const preparedWarnings: readonly IAutoMovieMotionError[] = [...(timed.warnings ?? []), ...(stroke.warnings ?? [])];
+  const preparedWarnings: readonly IAutoMovieMotionError[] =
+    withContactWarnings(stroke, placement, opening, measured, length, timed).warnings ?? [];
   if (!stroke.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
@@ -180,76 +181,19 @@ export function wipe(
       parts: [{ ...stroke, ...(preparedWarnings.length === 0 ? {} : { warnings: preparedWarnings }) }],
     });
   const traced: IAutoMovieMotionHumanPreparedPart = joinHumanParts([...stroke.value.base, stroke.value.part]);
-  const strokeStart: number = phases.time("strokeStart");
-  const strokeEnd: number = phases.time("strokeEnd");
-  const approach: ReturnType<typeof AutoMovieMotionHumanReach.trajectory> = AutoMovieMotionHumanReach.trajectory(context, {
-    part: traced,
-    side,
-    span: {
-      start: phases.time("start"),
-      ready: strokeStart,
-      relax: strokeStart,
-      end: strokeStart,
-    },
-  });
-  const approachWarnings: readonly IAutoMovieMotionError[] = [...preparedWarnings, ...(approach.warnings ?? [])];
-  if (!approach.success)
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases,
-      base,
-      parts: [{ ...approach, ...(approachWarnings.length === 0 ? {} : { warnings: approachWarnings }) }],
-    });
-  const approached: IAutoMovieMotionHumanPreparedPart = approach.value;
-  const withdrawal: ReturnType<typeof AutoMovieMotionHumanReach.trajectory> = AutoMovieMotionHumanReach.trajectory(context, {
-    part: approached,
-    side,
-    span: {
-      start: strokeEnd,
-      ready: strokeEnd,
-      relax: strokeEnd,
-      end: phases.end,
-    },
-  });
-  const warnings: readonly IAutoMovieMotionError[] = [
-    ...approachWarnings,
-    ...(withdrawal.success ? (withdrawal.warnings ?? []) : []),
-  ];
-  const arm: IAutoMovieMotionHumanPreparedPart = withdrawal.value;
-  const remaining: ReturnType<typeof balanced> = withdrawal.success
-    ? balanced(context, phases, arm)
-    : [{ ...withdrawal, value: null }];
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases,
+  return composeWipe(context, {
     base,
-    parts: [
-      { success: true, value: arm, ...(warnings.length === 0 ? {} : { warnings }) },
-      prepareHumanPart({
-        ...(withdrawal.success ? {} : {
-          events: phases.events().filter(({ time }: IAutoMovieMotionEvent): boolean => time <= strokeEnd),
-        }),
-        defaults: [
-          ...(counted === undefined ? [] : [counted.use]),
-          radius.use,
-          speed.use,
-        ],
-        contacts: [
-          {
-            kind: "plant",
-            part: `${side}Hand`,
-            support,
-            start: strokeStart / phases.end,
-            end: strokeEnd / phases.end,
-          },
-        ],
-      }),
-      ...remaining,
+    traced,
+    side,
+    phases,
+    support,
+    defaults: [
+      ...(counted === undefined ? [] : [counted.use]),
+      radius.use,
+      speed.use,
     ],
-    decisive: "strokeStart",
-    overlay: true,
-    interrupts: {
-      stand: [cut()],
-      walk: [cut()],
-      operate: [cut()],
-    },
+    warnings: preparedWarnings,
+    transport: (goal: IAutoMovieMotionHumanReach.ITracedGoal): ReturnType<typeof AutoMovieMotionHumanReach.trajectory> =>
+      AutoMovieMotionHumanReach.trajectory(context, goal),
   });
 }

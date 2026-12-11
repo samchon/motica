@@ -385,7 +385,7 @@ describe("entity spacecraft plans", () => {
   }
 
   function admitted(
-    result: AutoMovieMotionSpacecraft.IResult<"hull">,
+    result: AutoMovieMotionSpacecraft.IResult<"hull"> | ReturnType<typeof spacecraftSlew<"hull">>,
   ): IAutoMovieMotionEntityPlan<"hull"> {
     if (!result.success) throw new Error(result.errors[0]?.fix);
     assert.ok(result.value !== null);

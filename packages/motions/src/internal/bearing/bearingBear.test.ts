@@ -87,9 +87,9 @@ test("refuses a bounded bearing that replaces every support", async () => {
     { type: "foot", side: "left" },
     { type: "foot", side: "right" },
   ] as const;
-  const declined = bearingBear(context, { effector: { type: "pelvis" }, target: SEAT, phases, start: "contact", end: "release", replaces: feet });
+  const declined: ReturnType<typeof bearingBear> = bearingBear(context, { effector: { type: "pelvis" }, target: SEAT, phases, start: "contact", end: "release", replaces: feet });
   assert.equal(declined.value, null);
-  const finding = readMotionFinding(declined);
+  const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
   assert.equal(finding.kind, "base");
   assert.equal(finding.path, "replaces");
   // Kept past the action, the bearing becomes the base.
@@ -106,9 +106,9 @@ test("refuses a hand shape or a hand alignment on a part that is not a hand", as
     { axis: "shape", more: { shape: "bridge" } },
     { axis: "align", more: { align: "frame" } },
   ] as const) {
-    const declined = bearingBear(context, { effector: { type: "pelvis" }, target: SEAT, phases, start: "contact", ...more });
+    const declined: ReturnType<typeof bearingBear> = bearingBear(context, { effector: { type: "pelvis" }, target: SEAT, phases, start: "contact", ...more });
     assert.equal(declined.value, null);
-    const finding = readMotionFinding(declined);
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
     assert.equal(finding.kind, "parameter");
     assert.equal(finding.path, axis, `a pelvis given ${axis} is refused on it`);
   }
@@ -156,9 +156,9 @@ test("carries a hand's reach margin and recourse into its arm and refuses them w
       { axis: "elbow", more: { elbow: { type: "preset", preset: "front" } } },
       { axis: "recourse", more: { recourse: [] } },
     ] as const) {
-      const declined = bearingBear(context, { effector, target: SEAT, phases, start: "contact", ...more });
+      const declined: ReturnType<typeof bearingBear> = bearingBear(context, { effector, target: SEAT, phases, start: "contact", ...more });
       assert.equal(declined.value, null);
-      const finding = readMotionFinding(declined);
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
       assert.equal(finding.kind, "parameter");
       assert.equal(finding.path, axis, `a ${effector.type} given ${axis} is refused on it`);
     }
