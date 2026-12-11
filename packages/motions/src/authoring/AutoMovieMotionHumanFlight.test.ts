@@ -32,6 +32,7 @@ import type {
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanPropReader,
   IAutoMoviePose,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
@@ -56,6 +57,7 @@ import {
   prepareHumanFlightFeetFirstWaterEntry,
 } from "../internal/airborne-motion/prepareHumanFlightFeetFirstWaterEntry";
 import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
+import { toHumanMotionError } from "../internal/human-refusal-diagnostics/toHumanMotionError";
 import { JUMP_PUSH_DESCENT } from "../internal/jump/JUMP_PUSH_DESCENT";
 import { jumpLandingHeading } from "../internal/jump/jumpLandingHeading";
 import { ZERO } from "../internal/reference-frames/ZERO";
@@ -1740,6 +1742,22 @@ describe("flight neutral", () => {
     };
     const push: IAutoMovieVector3 = { ...ZERO, x: 0.1 };
     const start: number = 0.2;
+    const detached: IAutoMovieMotionError = toHumanMotionError({
+      kind: "affordance", axis: "seat", value: seat,
+      reason: "the carrier lost its seat", fix: "release before detachment",
+    }, offset + start);
+    type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>;
+    const carrier: IAutoMovieMotionHumanPropReader = {
+      ...context.prop("seat"),
+      prepareSiteResult: (): SiteReader => (): ReturnType<SiteReader> =>
+        ({ success: false, value: null, errors: [detached] }),
+    };
+    const unavailable: IAutoMovieMotionHumanFlight.ILeapMeasure = AutoMovieMotionHumanFlight.measureLeap(
+      { ...context, prop: (): IAutoMovieMotionHumanPropReader => carrier },
+      { seat, push, time: start },
+    );
+    assert.ok(!unavailable.success && unavailable.value === null);
+    assert.equal(unavailable.errors[0], detached);
     const measured = requireHumanValidation(AutoMovieMotionHumanFlight.measureLeap(
       context,
       { seat, push, time: start },

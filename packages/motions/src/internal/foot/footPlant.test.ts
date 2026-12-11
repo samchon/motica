@@ -1,18 +1,22 @@
 import { AutoMovieEngineBoneIndex, AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
+  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -108,6 +112,37 @@ const plant = (side: AutoMovieHumanSide, ahead: number = 0.12) => {
 const samples = (): number[] => Array.from({ length: Math.floor(phases.end / 0.1) + 1 }, (_, i) => i * 0.1);
 
 void describe("footPlant", () => {
+  test("a live plant keeps its opening warning when the support loses the closing site", (): void => {
+    const props: ReturnType<typeof plant> = plant("left");
+    const frame: IAutoMovieRigidTransform = props.target.transform;
+    const warning: IAutoMovieMotionError = toHumanMotionError({
+      kind: "reach", axis: "travel", value: "deck",
+      reason: "the carrier has reached the rail", fix: "leave travel on the rail",
+    }, phases.time("on"), undefined, "warning");
+    const error: IAutoMovieMotionError = toHumanMotionError({
+      kind: "affordance", axis: "surface", value: "deck",
+      reason: "the platform has retracted", fix: "hold on a stationary support",
+    }, phases.time("off"));
+    type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>;
+    const deck: IAutoMovieMotionHumanPropReader = {
+      prop: { subject: "deck", frame, points: {} },
+      frame: (): IAutoMovieRigidTransform => frame,
+      prepareSiteResult: (): SiteReader => (film: number): ReturnType<SiteReader> =>
+        film < phases.time("off")
+          ? { success: true, value: frame, warnings: [warning] }
+          : { success: false, value: null, errors: [error] },
+    };
+    const result: ReturnType<typeof footPlant> = footPlant({
+      ...context, prop: (): IAutoMovieMotionHumanPropReader => deck,
+    }, {
+      ...props, target: { type: "site", entity: "deck", site: "top" }, track: "live",
+    });
+    assert.ok(!result.success && result.value === null);
+    assert.equal(result.warnings?.length, 1);
+    assert.equal(result.warnings?.[0], warning);
+    assert.equal(result.errors[0], error);
+  });
+
   test("bears the sole on the frame's origin with its rotation over the window", () => {
     const props = plant("left");
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(footPlant(context, props));
