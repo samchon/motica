@@ -10,8 +10,11 @@ import {
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanTemplate,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import {
@@ -52,6 +55,37 @@ function perform<P extends AutoMovieMotionHumanAerial.IJump>(
 }
 
 describe("AutoMovieMotionHumanAerial jump, salto and land", () => {
+  test("a landing that rises beyond the apex leaves only the admitted push", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const params: AutoMovieMotionHumanAerial.ISalto = {
+      apex: 0.7, push: 0.5, depth: 90, shape: "tuck", somersaults: 1,
+      to: { type: "root", entity: "lift" },
+    };
+    function rise(second: number): IAutoMovieRigidTransform {
+      return {
+        position: { x: 0, y: 10 * second, z: 0 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+      };
+    }
+    const result: ReturnType<typeof AutoMovieMotionHumanAerial.salto> =
+      AutoMovieMotionHumanAerial.salto(motionActionContext(body, params, {
+        props: [{ subject: "lift", frame: rise(0), points: {}, motion: rise }],
+      }));
+    assert.ok(!result.success && result.value !== null);
+    assert.equal(result.errors[0]!.axis, "land");
+    const { contacts, end, events, tracks }: typeof result.value = result.value;
+    assert.equal(events.length, 1);
+    assert.equal(events[0]!.name, "takeoff");
+    assert.ok(nclose(end, events[0]!.time));
+    assert.ok(tracks.every((track: IAutoMovieMotionHumanPreparedTrack): boolean => track.end <= end));
+    const pivots: readonly IAutoMovieMotionHumanPreparedContact[] = contacts.filter(
+      (contact: IAutoMovieMotionHumanPreparedContact): boolean => contact.kind === "pivot",
+    );
+    assert.equal(pivots.length, 2);
+    assert.ok(pivots.every((contact: IAutoMovieMotionHumanPreparedContact): boolean => nclose(contact.end, 1)));
+    assert.equal(result.value.decisive, undefined);
+  });
+
   /**
    * Jump, somersault and land from standing.
    *
