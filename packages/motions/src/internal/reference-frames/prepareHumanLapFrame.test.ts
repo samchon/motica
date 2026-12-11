@@ -140,8 +140,8 @@ test("presents the forearm ahead of the root and requires a side", async (): Pro
     posture: { ...entry, root: { ...entry.root, y: entry.root.y + 0.3 } },
   });
   const target = { type: "place", name: "presented", side: "left" } as const;
-  const low = prepareHumanFrameReader(base, target)().at(0);
-  const high = prepareHumanFrameReader(elevated, target)().at(0);
+  const low: IAutoMovieRigidTransform = requireMotionValue(prepareHumanFrameReader(base, target)().at(0));
+  const high: IAutoMovieRigidTransform = requireMotionValue(prepareHumanFrameReader(elevated, target)().at(0));
   assert(low.position.z - entry.root.z > 0.1);
   close(high.position, { ...low.position, y: low.position.y + 0.3 }, 1e-7);
   for (const axis of [lateral, up, forward])
@@ -151,7 +151,7 @@ test("presents the forearm ahead of the root and requires a side", async (): Pro
       1e-7,
     );
   const result: ReturnType<HumanFrameAtResult> =
-    prepareHumanFrameReader(base, { type: "place", name: "presented" })().atResult(0);
+    prepareHumanFrameReader(base, { type: "place", name: "presented" })().at(0);
   assert.equal(result.success, false);
   assert.equal(result.value, null);
   assert.equal(result.errors[0]?.axis, "target.side");

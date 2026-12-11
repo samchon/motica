@@ -206,14 +206,14 @@ describe("repeated between stroke", () => {
     const reader =
       (context: IAutoMovieMotionHumanActionContext<object>): IHumanStrokeArm["reader"] =>
       (goal: IAutoMovieMotionHumanEffectorGoal): ReturnType<IHumanStrokeArm["reader"]> => {
-        const frame = AutoMovieMotionHumanFrame.prepareAt(context, {
+        const frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> = AutoMovieMotionHumanFrame.prepareAt(context, {
           target: goal.target,
         });
         return { success: true, value: (
           _posture: IAutoMovieMotionHumanPosture,
           time: number,
         ): IAutoMovieHumanLimbGoal => {
-          const point: IAutoMovieVector3 = frame(time).position;
+          const point: IAutoMovieVector3 = requireMotionValue(frame(time)).position;
           return { point, bend: { x: point.x, y: point.y - 0.3, z: point.z } };
         } };
       };
@@ -407,7 +407,7 @@ describe("repeated trace stroke", () => {
     const reader: IHumanStrokeArm["reader"] = (goal: IAutoMovieMotionHumanEffectorGoal): ReturnType<IHumanStrokeArm["reader"]> => ({
       success: true,
       value: (_posture: IAutoMovieMotionHumanPosture, seconds: number): IAutoMovieHumanLimbGoal => {
-        const point: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, { target: goal.target })(seconds).position;
+        const point: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: goal.target })(seconds)).position;
         return { point, bend: { x: point.x, y: point.y - 0.3, z: point.z } };
       },
     });
@@ -501,7 +501,7 @@ describe("repeated trace stroke", () => {
       speed: 100,
     }));
     assert.ok(vclose(
-        AutoMovieMotionHumanFrame.prepareAt(context, { target: requireMotionValue(AutoMovieMotionHumanRepeat.start(context, { stroke })) })(0).position,
+        requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: requireMotionValue(AutoMovieMotionHumanRepeat.start(context, { stroke })) })(0)).position,
         ORIGIN,
         1e-12,
       ) &&

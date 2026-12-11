@@ -38,7 +38,7 @@ import { humanValidationFailure } from "../../human-refusal-diagnostics/humanVal
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { joinHumanParts } from "../../part-composition/joinHumanParts";
 import { prepareBasePhaseSupport } from "../../phase-clock/prepareBasePhaseSupport";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import { readHumanFrameProp } from "../../reference-frames/readHumanFrameProp";
 import { BRACE_PALM_OPPOSITION } from "./BRACE_PALM_OPPOSITION";
 import { HUMAN_MATERIAL_CONTACT_NORMAL } from "./HUMAN_MATERIAL_CONTACT_NORMAL";
@@ -135,9 +135,12 @@ export function prepareBaseBracePalms<Instant extends string>(
       if (!fitted.success) return declined(fitted.errors);
       bearings.push(fitted.value);
     }
-    const held: IAutoMovieMotionHumanPosture = prepareHumanBeneath(
+    const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> = prepareHumanBeneathObservation(
       AutoMovieMotionHumanAuthoring.over(lowered, bearings),
     )(set);
+    if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+    if (!observed.success) return declined(observed.errors);
+    const held: IAutoMovieMotionHumanPosture = observed.value;
     const shown: IAutoMovieResolvedBones = bones(display(held));
     const certified: IAutoMovieMotionHumanPreparedPart[] = [];
     for (const [index, { side, check }] of contacts.entries()) {
@@ -201,8 +204,8 @@ export function prepareBaseBracePalms<Instant extends string>(
         reason: "a palm bearing needs a free hand and a fixture proven stationary through the hold",
         fix: "free the hand and name a stationary fixture in the performance",
       }], set);
-    const opening: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareFaceResult>> =
-      AutoMovieMotionHumanFrame.prepareFaceResult(context, pad)(set);
+    const opening: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareFace>> =
+      AutoMovieMotionHumanFrame.prepareFace(context, pad)(set);
     if (!opening.success) return opening;
     const face: IAutoMovieMotionHumanFrame.IFace | null = opening.value;
     if (face === null)
@@ -241,9 +244,11 @@ export function prepareBaseBracePalms<Instant extends string>(
       );
     const palmContact: ReturnType<typeof prepareHumanMaterialContactBody> =
       prepareHumanMaterialContactBody(body, [handBone], query);
+    if (!palmContact.success) return withContactWarnings(palmContact, opening);
     const fingerContact: ReturnType<typeof prepareHumanMaterialContactBody> =
       prepareHumanMaterialContactBody(body, fingers, query);
-    return { ...opening, value: {
+    if (!fingerContact.success) return withContactWarnings(fingerContact, opening);
+    return withContactWarnings({ ...palmContact, value: {
       side,
       bones: [handBone, ...fingers],
       target: {
@@ -257,10 +262,10 @@ export function prepareBaseBracePalms<Instant extends string>(
         const gap: number =
           bearing === undefined ? Infinity : AutoMovieEngineVector3.length(bearing.point);
         const opposition: number = AutoMovieEngineVector3.dot(hand.normal, outward);
-        const material: ReturnType<typeof palmContact> =
-          palmContact(shown, face.frame);
-        const digit: ReturnType<typeof fingerContact> =
-          fingerContact(shown, face.frame);
+        const material: ReturnType<typeof palmContact.value> =
+          palmContact.value(shown, face.frame);
+        const digit: ReturnType<typeof fingerContact.value> =
+          fingerContact.value(shown, face.frame);
         if (
           material === undefined ||
           gap > AutoMovieEngineFilmTolerance.SITE ||
@@ -278,6 +283,6 @@ export function prepareBaseBracePalms<Instant extends string>(
           }], set, hand.point);
         return { success: true, value: material };
       },
-    } };
+    } }, opening);
   }
 }

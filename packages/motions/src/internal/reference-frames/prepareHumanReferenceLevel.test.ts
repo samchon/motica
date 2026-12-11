@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
 
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanReferenceLevel } from "./prepareHumanReferenceLevel";
 
 /** A world frame turned about +X by `degrees`. */
@@ -13,7 +14,7 @@ const tilted = (degrees: number) => {
   };
 };
 const level = (degrees: number): boolean =>
-  prepareHumanReferenceLevel({} as IAutoMovieMotionHumanActionContext, { target: tilted(degrees) })(0);
+  requireMotionValue(prepareHumanReferenceLevel({} as IAutoMovieMotionHumanActionContext, { target: tilted(degrees) })(0));
 
 describe("prepareHumanReferenceLevel", () => {
   test("accepts an upright frame and one tilted within the film's half-degree refinement", () => {

@@ -56,8 +56,8 @@ export function prepareToolTraceElbow(
       time: number,
       frame: IAutoMovieRigidTransform,
     ): ElbowResult => {
-      const target: ReturnType<typeof pole.atResult> =
-        pole.atResult((): IAutoMovieMotionHumanPosture => posture, time);
+      const target: ReturnType<typeof pole.at> =
+        pole.at((): IAutoMovieMotionHumanPosture => posture, time);
       if (!target.success) return target;
       return {
         ...target,

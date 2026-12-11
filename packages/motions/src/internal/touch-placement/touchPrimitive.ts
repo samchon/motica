@@ -30,7 +30,7 @@ import { prepareTouchGoal } from "./prepareTouchGoal";
  * `relax` when a support is given and the hand, not a held tool, is what
  * touches it, and one `lie` window over the same span for each of its
  * segments declared resting (`ITouch.rests`).
- * When the count is not a positive whole number.
+ * The count is the positive whole number admitted by the action.
  */
 export function touchPrimitive(
   props: IAutoMovieMotionHumanTouch.ITouch,

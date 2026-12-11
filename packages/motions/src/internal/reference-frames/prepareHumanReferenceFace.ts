@@ -26,7 +26,7 @@ export function prepareHumanReferenceFace(
     const film: number = context.offset + t;
     const site: IHumanPreparedMaterialContactSite | undefined = sited()(film);
     if (site === undefined) return { success: true, value: null };
-    const opening: ReturnType<typeof site.openingResult> = site.openingResult();
+    const opening: ReturnType<typeof site.opening> = site.opening();
     if (!opening.success) return { ...opening, value: null };
     const read: IHumanMaterialContactFace = opening.value;
     return { ...opening, value: {

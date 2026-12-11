@@ -28,7 +28,7 @@ test("an absent rigid site reports the authored site and its requested film seco
     prepareHumanFrameReader({ ...context, prop: (): IAutoMovieMotionHumanPropReader => prop }, {
       type: "site", entity: "handle", site: "left",
     })();
-  const result: ReturnType<HumanFrameAtResult> = read.atResult(0.25);
+  const result: ReturnType<HumanFrameAtResult> = read.at(0.25);
   assert.equal(result.success, false);
   assert.equal(result.value, null);
   assert.equal(result.errors[0]!.kind, "affordance");
@@ -50,12 +50,9 @@ test("a moving pair of sites retains both warnings and refuses a missing endpoin
   const prop: IAutoMovieMotionHumanPropReader = {
     prop: { subject: "handle", frame: ORIGIN, points: {} },
     frame: (): IAutoMovieRigidTransform => ORIGIN,
-    prepareSite(): never {
-      throw new Error("a checked site must not bind the unchecked reader");
-    },
-    prepareSiteResult(site: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>> {
+    prepareSite(site: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
       bound.push(site);
-      return (film: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>> => {
+      return (film: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> => {
         const warning: IAutoMovieMotionError = toHumanMotionError({
           kind: "reach", axis: site, value: film, reason: "at travel limit", fix: "shorten travel",
         }, film, undefined, "warning");
@@ -77,7 +74,7 @@ test("a moving pair of sites retains both warnings and refuses a missing endpoin
     })();
   assert.deepEqual(bound, []);
   for (const time of [0.25, 0.5, 0.25]) {
-    const result: ReturnType<HumanFrameAtResult> = reader.atResult(time);
+    const result: ReturnType<HumanFrameAtResult> = reader.at(time);
     assert.deepEqual(result.warnings?.map((item: IAutoMovieMotionError): string => item.axis), ["left", "right"]);
     if (time === 0.5) {
       assert.equal(result.success, false);
@@ -89,13 +86,13 @@ test("a moving pair of sites retains both warnings and refuses a missing endpoin
       assert.ok(vclose(result.value.position, { x: 2.25, y: 0, z: 0 }, 1e-12));
     }
   }
-  const sampled: ReturnType<typeof reader.sampleResult> = reader.sampleResult(0.25);
+  const sampled: ReturnType<typeof reader.sample> = reader.sample(0.25);
   assert.equal(sampled.success, true);
   assert.ok(vclose(sampled.value.velocity, { x: 1, y: 0, z: 0 }, 1e-10));
   assert.deepEqual(sampled.warnings?.map((item: IAutoMovieMotionError): string => item.axis),
     ["left", "right", "left", "right", "left", "right"]);
-  const failed: ReturnType<typeof reader.sampleResult> =
-    reader.sampleResult(0.5 - AutoMovieEngineMotionFrame.STEP);
+  const failed: ReturnType<typeof reader.sample> =
+    reader.sample(0.5 - AutoMovieEngineMotionFrame.STEP);
   assert.equal(failed.success, false);
   assert.equal(failed.value, null);
   assert.equal(failed.errors.length, 1);

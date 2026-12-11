@@ -19,6 +19,7 @@ import { humanValidationFailure } from "../human-refusal-diagnostics/humanValida
 import type { IHumanMaterialContactFace } from "../material-contact/geometry/IHumanMaterialContactFace";
 import type { IHumanPreparedMaterialContactSite } from "../material-contact/site/IHumanPreparedMaterialContactSite";
 import { prepareHumanMaterialContact } from "../material-contact/site/prepareHumanMaterialContact";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { HUMAN_FRAME_WALL_REFINEMENT_SINE } from "./HUMAN_FRAME_WALL_REFINEMENT_SINE";
 import { UP } from "./UP";
 import { frameHumanSurface } from "./frameHumanSurface";
@@ -49,7 +50,9 @@ export function readHumanFrameWall(
     prepareHumanMaterialContact(reader, "face")(context.offset + props.time);
   if (site === undefined)
     return humanValidationFailure(context, [missingHumanFrameWallFace(props.wall)], props.time);
-  const face: IHumanMaterialContactFace = site.opening();
+  const opening: ReturnType<typeof site.opening> = site.opening();
+  if (!opening.success) return { ...opening, value: null };
+  const face: IHumanMaterialContactFace = opening.value;
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     face.frame.rotation,
     UP,
@@ -60,7 +63,10 @@ export function readHumanFrameWall(
   );
   const horizontalLength: number = AutoMovieEngineVector3.length(horizontal);
   if (horizontalLength < HUMAN_FRAME_WALL_REFINEMENT_SINE)
-    return humanValidationFailure(context, [missingHumanFrameWallFace(props.wall)], props.time, face.frame.position);
+    return withContactWarnings(
+      humanValidationFailure(context, [missingHumanFrameWallFace(props.wall)], props.time, face.frame.position),
+      opening,
+    );
 
   // wallRunHumanWallRun.before keeps the toe's coordinate along the wall.
   const axis: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
@@ -68,10 +74,13 @@ export function readHumanFrameWall(
     1 / horizontalLength,
   );
   const up: IAutoMovieVector3 = AutoMovieEngineVector3.cross(normal, axis);
-  const toe: IAutoMovieRigidTransform = prepareExternalHumanFrame(context, {
+  const toeFrame: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, {
     type: "link",
     link: props.side === "left" ? "leftToes" : "rightToes",
-  }).at(props.time);
+  });
+  const placed: ReturnType<typeof toeFrame.at> = toeFrame.at(props.time);
+  if (!placed.success) return withContactWarnings(placed, opening);
+  const toe: IAutoMovieRigidTransform = placed.value;
   const forward: IAutoMovieVector3 = humanFrameForward(
     context.entry.posture.yaw,
   );
@@ -109,13 +118,13 @@ export function readHumanFrameWall(
     }),
   );
   if (!AutoMovieEnginePlanarGeometry.pointInPolygon({ x: local.x, y: local.z }, outline))
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "reach",
       axis: "height",
       value: props.height,
       feasible: null,
       reason: `the point at height ${props.height} m and along offset ${props.along ?? 0} m lies off ${props.wall}'s face`,
       fix: "choose a height and along offset within the face",
-    }], props.time, position);
-  return { success: true, value: frameHumanSurface(position, normal, up) };
+    }], props.time, position), opening, placed);
+  return withContactWarnings({ ...placed, value: frameHumanSurface(position, normal, up) }, opening);
 }

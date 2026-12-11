@@ -184,30 +184,33 @@ export function act(
       ? prepareTarget("left")
       : undefined;
   if (alternate?.success === false) return withContactWarnings(alternate, targetReader, primary);
-  const sites: readonly [typeof targetReader, typeof primary, typeof alternate] =
-    [targetReader, primary, alternate];
   const leftTarget: IAutoMovieMotionFrameTarget | undefined = alternate?.value;
   // A close partner is an obstacle along the approach and withdrawal.
   // Start from the shoulder with more room to the contact site.
-  const compared: ReturnType<typeof readHumanValidation<Readonly<Record<AutoMovieHumanSide, IAutoMovieMotionHumanReach.IMeasured>>>> | undefined =
-    partnerContact && named === undefined
-      ? readHumanValidation(context, () => ({
-          left: AutoMovieMotionHumanReach.prepareMeasure(context, {
-            limb: "leftArm",
-            side: "left",
-            target: leftTarget ?? probeTarget,
-            effector: { type: "hand", side: "left", surface: used.surface },
-          })(0),
-          right: AutoMovieMotionHumanReach.prepareMeasure(context, {
-            limb: "rightArm",
-            side: "right",
-            target: probeTarget,
-            effector: probe.effector,
-          })(0),
-        }))
-      : undefined;
-  if (compared?.success === false) return withContactWarnings(compared, ...sites);
-  const partnerReach: Readonly<Record<AutoMovieHumanSide, IAutoMovieMotionHumanReach.IMeasured>> | undefined = compared?.value;
+  const compare: boolean = partnerContact && named === undefined;
+  const left: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> | undefined =
+    compare ? AutoMovieMotionHumanReach.prepareMeasure(context, {
+      limb: "leftArm",
+      side: "left",
+      target: leftTarget ?? probeTarget,
+      effector: { type: "hand", side: "left", surface: used.surface },
+    })(0) : undefined;
+  const right: typeof left = compare ? AutoMovieMotionHumanReach.prepareMeasure(context, {
+    limb: "rightArm",
+    side: "right",
+    target: probeTarget,
+    effector: probe.effector,
+  })(0) : undefined;
+  const sites: readonly (Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> | undefined)[] =
+    [targetReader, primary, alternate, left, right];
+  if (left?.success === false || right?.success === false)
+    return withContactWarnings({
+      success: false,
+      value: null,
+      errors: [...(left?.success === false ? left.errors : []), ...(right?.success === false ? right.errors : [])],
+    }, ...sites);
+  const partnerReach: Readonly<Record<AutoMovieHumanSide, IAutoMovieMotionHumanReach.IMeasured>> | undefined =
+    left !== undefined && right !== undefined ? { left: left.value, right: right.value } : undefined;
   const near: AutoMovieHumanSide | undefined =
     partnerReach === undefined ||
     partnerReach.left.slack === partnerReach.right.slack
@@ -336,17 +339,15 @@ export function act(
   );
 
   // The approach and the return over the first hand's travel.
-  const measuredTravel: ReturnType<typeof readHumanValidation<number>> =
-    partnerReach === undefined ? readHumanValidation(context, () =>
-      AutoMovieMotionHumanReach.prepareMeasure(context, {
-        limb: `${first}Arm`,
-        side: first,
-        target: siteOf(firstGoal),
-        effector: firstGoal.effector,
-      })(0).travel,
-    ) : { success: true, value: partnerReach[first].travel };
-  if (!measuredTravel.success) return withContactWarnings(measuredTravel, ...sites, picked);
-  const travel: number = measuredTravel.value;
+  const measuredTravel: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> | undefined =
+    partnerReach === undefined ? AutoMovieMotionHumanReach.prepareMeasure(context, {
+      limb: `${first}Arm`,
+      side: first,
+      target: siteOf(firstGoal),
+      effector: firstGoal.effector,
+    })(0) : undefined;
+  if (measuredTravel?.success === false) return withContactWarnings(measuredTravel, ...sites, picked);
+  const travel: number = (measuredTravel?.value ?? partnerReach![first]).travel;
   const measured: IAutoMovieResult<number, IAutoMovieMotionError, null> =
     stroke === null
       ? { success: true, value: 0 }
@@ -355,7 +356,7 @@ export function act(
           count,
           ...(duration === undefined ? {} : { cycleSeconds: duration }),
         });
-  if (!measured.success) return withContactWarnings(measured, ...sites, picked);
+  if (!measured.success) return withContactWarnings(measured, ...sites, picked, measuredTravel);
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "strokeStart" | "strokeEnd" | "relax", "ready">> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
@@ -371,7 +372,7 @@ export function act(
       names: { strokeStart: "ready" },
       ...(p.manner === undefined ? {} : { manner: p.manner }),
     });
-  if (!clock.success) return withContactWarnings(clock, ...sites, picked, measured);
+  if (!clock.success) return withContactWarnings(clock, ...sites, picked, measuredTravel, measured);
   const phases: IAutoMovieMotionHumanPhases<TouchInstant> = clock.value;
 
   // A grounded body reaches a region off itself by rising, leaning, turning
@@ -557,5 +558,5 @@ export function act(
       decisive: "strokeStart",
       parts,
     },
-  }, ...sites, picked, measured, clock);
+  }, ...sites, picked, measuredTravel, measured, clock);
 }

@@ -13,7 +13,7 @@ import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { humanStrokeFramed } from "./humanStrokeFramed";
 import { humanStrokeNeeded } from "./humanStrokeNeeded";
 import { humanStrokeSideOf } from "./humanStrokeSideOf";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -28,15 +28,17 @@ export function excursion(
   effector: IAutoMovieMotionHumanRepeat.ILength["effector"],
 ): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   function at(target: IAutoMovieMotionFrameTarget): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
-    return readHumanValidation(context, (): IAutoMovieVector3 => prepareHumanFrame(context, target)().at(0).position);
+    const placed: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+      prepareHumanFrame(context, target)().at(0);
+    return placed.success ? { ...placed, value: placed.value.position } : placed;
   }
   switch (stroke.type) {
     case "between": {
       const from: ReturnType<typeof at> = at(stroke.from.target);
       if (!from.success) return from;
       const to: ReturnType<typeof at> = at(stroke.to.target);
-      if (!to.success) return to;
-      return { success: true, value: AutoMovieEngineVector3.distance(from.value, to.value) };
+      if (!to.success) return withContactWarnings(to, from);
+      return withContactWarnings({ ...to, value: AutoMovieEngineVector3.distance(from.value, to.value) }, from);
     }
     case "slide":
       return { success: true, value: stroke.travel };
@@ -44,11 +46,11 @@ export function excursion(
       const needed: ReturnType<typeof humanStrokeNeeded> = humanStrokeNeeded(effector === undefined ? {} : { effector }, stroke, context);
       if (!needed.success) return needed;
       const side: ReturnType<typeof humanStrokeSideOf> = humanStrokeSideOf(context, needed.value);
-      if (!side.success) return side;
+      if (!side.success) return withContactWarnings(side, needed);
       const target: ReturnType<typeof humanStrokeFramed> = humanStrokeFramed(context, needed.value);
-      if (!target.success) return target;
+      if (!target.success) return withContactWarnings(target, needed, side);
       const point: ReturnType<typeof at> = at(target.value);
-      if (!point.success) return point;
+      if (!point.success) return withContactWarnings(point, needed, side, target);
       const joint: ReturnType<typeof at> = at({
         type: "link",
         link:
@@ -60,12 +62,12 @@ export function excursion(
               ? "rightHand"
               : "rightLowerArm",
       });
-      if (!joint.success) return joint;
-      return {
-        success: true,
+      if (!joint.success) return withContactWarnings(joint, needed, side, target, point);
+      return withContactWarnings({
+        ...joint,
         value: ((Math.abs(stroke.angle) * Math.PI) / 180) *
           AutoMovieEngineVector3.distance(point.value, joint.value),
-      };
+      }, needed, side, target, point);
     }
     case "meeting":
       return { success: true, value: Math.abs(stroke.amplitude) };

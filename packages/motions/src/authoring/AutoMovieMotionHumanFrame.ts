@@ -19,10 +19,8 @@ import { frameBinding } from "../internal/frame/frameBinding";
 import { frameFormation } from "../internal/frame/frameFormation";
 import { framePrepareSample } from "../internal/frame/framePrepareSample";
 import { prepareHumanHandContactVerification } from "../internal/gesture-vocabulary/phrases/prepareHumanHandContactVerification";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 import { humanFrameHeading } from "../internal/reference-frames/humanFrameHeading";
 import { measureHumanReferenceDistance } from "../internal/reference-frames/measureHumanReferenceDistance";
-import { prepareExternalHumanFrame } from "../internal/reference-frames/prepareExternalHumanFrame";
 import { prepareHumanOnTop } from "../internal/reference-frames/prepareHumanOnTop";
 import { prepareHumanReferenceBodyHit } from "../internal/reference-frames/prepareHumanReferenceBodyHit";
 import { prepareHumanReferenceDistance } from "../internal/reference-frames/prepareHumanReferenceDistance";
@@ -282,12 +280,11 @@ export namespace AutoMovieMotionHumanFrame {
    * @param context The action's context.
    * @param props The two targets.
    * @returns The reader, at `t` seconds of the action: metres, not negative.
-   * @throws {Error} As `prepareAt`, for either target.
    */
   export function prepareDistance(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanFrame.IDistanceProps, "from" | "to">,
-  ): (t: number) => number {
+  ): ReturnType<typeof prepareHumanReferenceDistance> {
     return prepareHumanReferenceDistance(context, props);
   }
 
@@ -303,12 +300,11 @@ export namespace AutoMovieMotionHumanFrame {
    * @param context The action's context.
    * @param props The target.
    * @returns The reader, at `t` seconds of the action: whether it is level.
-   * @throws {Error} As `prepareAt`.
    */
   export function prepareLevel(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanFrame.ILevelProps, "target">,
-  ): (t: number) => boolean {
+  ): ReturnType<typeof prepareHumanReferenceLevel> {
     return prepareHumanReferenceLevel(context, props);
   }
 
@@ -359,32 +355,11 @@ export namespace AutoMovieMotionHumanFrame {
    * @param props The prop and its surface.
    * @returns The reader, at `t` seconds of the action: the surface, or null
    *   where the prop has no such surface or the surface states no extent (a
-   *   point-only site).
+   *   point-only site). A refused articulation returns the site's findings
+   *   and no face for a contact.
    * @throws {Error} When the performance has no prop of that subject.
    */
   export function prepareFace(
-    context: IAutoMovieMotionHumanActionContext,
-    props: Pick<IAutoMovieMotionHumanFrame.IFaceProps, "prop" | "site">,
-  ): (t: number) => IAutoMovieMotionHumanFrame.IFace | null {
-    const read: ReturnType<typeof prepareHumanReferenceFace> = prepareHumanReferenceFace(context, props);
-    return (t: number): IAutoMovieMotionHumanFrame.IFace | null => {
-      const face: ReturnType<typeof read> = read(t);
-      if (!face.success) requireHumanValidation(face);
-      return face.value;
-    };
-  }
-
-  /**
-   * Read the displayed material face and the findings from its articulation.
-   * A prop without a finite face returns a successful null. An unavailable
-   * pose returns the site's findings and no face for contact.
-   *
-   * @param context The action's context.
-   * @param props The prop and its surface.
-   * @returns The checked face reader at action seconds.
-   * @throws {Error} When the performance has no prop of that subject.
-   */
-  export function prepareFaceResult(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanFrame.IFaceProps, "prop" | "site">,
   ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanFrame.IFace | null, IAutoMovieMotionError, null> {
@@ -424,16 +399,8 @@ export namespace AutoMovieMotionHumanFrame {
   export function prepareAt(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanFrame.IAt, "target" | "delay">,
-  ): (t: number) => IAutoMovieRigidTransform {
+  ): ReturnType<typeof prepareReferenceFrameAt> {
     return prepareReferenceFrameAt(context, props);
-  }
-
-  /** Read the same target and return its located finding at the requested second. */
-  export function prepareAtResult(
-    context: IAutoMovieMotionHumanActionContext,
-    props: Pick<IAutoMovieMotionHumanFrame.IAt, "target" | "delay">,
-  ): (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
-    return prepareExternalHumanFrame(context, props.target, props.delay).atResult;
   }
 
   /**
@@ -452,23 +419,15 @@ export namespace AutoMovieMotionHumanFrame {
    * @param context The action's context.
    * @param props The target and the reaction delay.
    * @returns The reader, at `t` seconds of the action: world metres, metres per
-   *   second, radians per second and metres per second squared.
-   * @throws {Error} As {@link prepareAt}.
+   *   second, radians per second and metres per second squared, with the
+   *   findings reported by the sampled frames.
    * @throws {Error} As {@link prepareAt}.
    */
   export function prepareSample(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanFrame.IAt, "target" | "delay">,
-  ): (t: number) => IAutoMovieMotionFrameSample {
-    return framePrepareSample(context, props);
-  }
-
-  /** Read the frame and rates, retaining the finding if the target cannot be sampled. */
-  export function prepareSampleResult(
-    context: IAutoMovieMotionHumanActionContext,
-    props: Pick<IAutoMovieMotionHumanFrame.IAt, "target" | "delay">,
   ): (t: number) => IAutoMovieResult<IAutoMovieMotionFrameSample, IAutoMovieMotionError, null> {
-    return prepareExternalHumanFrame(context, props.target, props.delay).sampleResult;
+    return framePrepareSample(context, props);
   }
 
   /**
@@ -491,7 +450,7 @@ export namespace AutoMovieMotionHumanFrame {
   export function prepareRelative(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanFrame.IRelative, "target" | "in">,
-  ): (t: number) => IAutoMovieRigidTransform {
+  ): ReturnType<typeof prepareRelativeReferenceFrame> {
     return prepareRelativeReferenceFrame(context, props);
   }
 
@@ -517,31 +476,13 @@ export namespace AutoMovieMotionHumanFrame {
    * @param props The performer, the ray's length (`distance`, 1 m when
    *   absent), the links and the delay.
    * @returns The reader, of a ray and its second: the frame, world metres.
-   * @throws {Error} `parameter` (axis `direction`) for a
+   *   Returns a `parameter` finding (axis `direction`) for a
    *   zero direction or (axis `distance`) a length that is not positive, and
    *   `reach` (axis `direction`) when the ray passes the body within its length
    *   (fix: aim the ray at the body from outside it, or lengthen it).
    * @throws {Error} When the entity is no performer of the action.
    */
   export function prepareHit(
-    context: IAutoMovieMotionHumanActionContext,
-    props: Pick<
-      IAutoMovieMotionHumanFrame.IHit,
-      "entity" | "distance" | "links" | "delay"
-    >,
-  ): (
-    ray: Pick<
-      IAutoMovieMotionHumanFrame.IHit,
-      "from" | "direction" | "time"
-    >,
-  ) => IAutoMovieRigidTransform {
-    const hit: ReturnType<typeof prepareHumanReferenceBodyHit> = prepareHitResult(context, props);
-    return (ray: Parameters<typeof hit>[0]): IAutoMovieRigidTransform =>
-      requireHumanValidation(hit(ray));
-  }
-
-  /** Read the body frame hit by the ray, returning a finding for an invalid ray or a miss. */
-  export function prepareHitResult(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<
       IAutoMovieMotionHumanFrame.IHit,
@@ -570,14 +511,6 @@ export namespace AutoMovieMotionHumanFrame {
    *   target that names nothing to read (`none`).
    */
   export function of(
-    context: IAutoMovieMotionHumanActionContext,
-    props: IAutoMovieMotionHumanFrame.IOf,
-  ): IAutoMovieMotionFrameTarget {
-    return requireHumanValidation(ofResult(context, props));
-  }
-
-  /** Resolve a screenplay reference or return the finding when it has no place. */
-  export function ofResult(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFrame.IOf,
   ): ReturnType<typeof resolveHumanReferenceTarget> {

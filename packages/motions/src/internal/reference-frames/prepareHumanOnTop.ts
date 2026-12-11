@@ -36,9 +36,7 @@ export function prepareHumanOnTop(
       position: surface.frame.translation,
       rotation: surface.frame.rotation,
     };
-    const frame = reader.prepareSite?.(id) ??
-      ((film: number): IAutoMovieRigidTransform =>
-        AutoMovieEngineRigidTransform.prepareCompose(reader.frame(film))(local));
+    const frame: ReturnType<NonNullable<typeof reader.prepareSite>> | undefined = reader.prepareSite?.(id);
     const outline: readonly IAutoMoviePlanarPoint[] | undefined =
       humanMaterialContactPerimeter(surface)?.map((point) => ({ x: point.x, y: point.z }));
     // vault.ts at 2c653dcd24ccf875a80650c74d3017e8d8fe2265 treats each unstated
@@ -50,7 +48,11 @@ export function prepareHumanOnTop(
       ? Infinity
       : (surface.depth * surface.frame.scale.z) / 2;
     return (query: IAutoMovieMotionHumanFrame.IOnTopQuery): boolean => {
-      const top: IAutoMovieRigidTransform = frame(context.offset + query.time);
+      const film: number = context.offset + query.time;
+      const placed: ReturnType<NonNullable<typeof frame>> | undefined = frame?.(film);
+      if (placed?.success === false) return false;
+      const top: IAutoMovieRigidTransform = placed?.value ??
+        AutoMovieEngineRigidTransform.prepareCompose(reader.frame(film))(local);
       const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(top.rotation, UP);
       if (up.y < HUMAN_ON_TOP_LEVEL) return false;
       const point: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(

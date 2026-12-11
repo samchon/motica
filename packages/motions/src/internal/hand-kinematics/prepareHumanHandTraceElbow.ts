@@ -43,7 +43,7 @@ export function prepareHumanHandTraceElbow(
   side: AutoMovieHumanSide,
   surface: IAutoMovieMotionHumanHand.Surface,
   rule: IAutoMovieMotionHumanReach.IElbow,
-): (posture: IAutoMovieMotionHumanPosture, time: number) => ITraceElbowAt {
+): (posture: IAutoMovieMotionHumanPosture, time: number) => IAutoMovieResult<ITraceElbowAt, IAutoMovieMotionError, null> {
   const { body } = context;
   const limb = `${side}Arm` as const;
   const chain = body.chains[limb]!.chain;
@@ -88,15 +88,21 @@ export function prepareHumanHandTraceElbow(
       wrist: { position: wrist.worldPosition, rotation: wrist.worldRotation },
     };
   }
-  return (posture, time): ITraceElbowAt => {
+  return (
+    posture: IAutoMovieMotionHumanPosture,
+    time: number,
+  ): IAutoMovieResult<ITraceElbowAt, IAutoMovieMotionError, null> => {
+    const placed: ReturnType<NonNullable<typeof pole>["at"]> | undefined =
+      pole?.at((): IAutoMovieMotionHumanPosture => posture, time);
+    if (placed?.success === false) return placed;
     const hint: IAutoMovieVector3 | undefined =
-      preset?.(posture) ?? pole?.at(() => posture, time).position;
-    const rank = strain?.({ posture });
+      preset?.(posture) ?? placed?.value.position;
+    const rank: ReturnType<NonNullable<typeof strain>> | undefined = strain?.({ posture });
     function bend({ position, rotation }: IAutoMovieRigidTransform): IAutoMovieVector3 {
       return hint ?? rank?.({ point: position, rotation }) ??
         level!({ posture, point: position, rotation });
     }
-    return {
+    return { success: true, ...(placed?.warnings === undefined ? {} : { warnings: placed.warnings }), value: {
       bend,
       fit(
         pose: IAutoMoviePose,
@@ -174,7 +180,7 @@ export function prepareHumanHandTraceElbow(
         if (tangle(bones) > 0) return { success: true, value: "the displayed arm crosses the body's clearance" };
         return { success: true, value: undefined };
       },
-    };
+    } };
   };
 }
 

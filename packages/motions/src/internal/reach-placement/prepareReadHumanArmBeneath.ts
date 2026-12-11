@@ -5,6 +5,8 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
@@ -33,7 +35,7 @@ export function prepareReadHumanArmBeneath(
 ): (
   posture: IAutoMovieMotionHumanPosture,
   t: number,
-) => IAutoMovieHumanLimbGoal {
+) => IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const left: boolean = side === "left";
   const elbowIndex: number = left
@@ -50,13 +52,17 @@ export function prepareReadHumanArmBeneath(
   return (
     posture: IAutoMovieMotionHumanPosture,
     t: number,
-  ): IAutoMovieHumanLimbGoal => {
+  ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> => {
     const bones: IAutoMovieResolvedBones = posed(assemble(posture).pose);
     const elbow: IAutoMovieResolvedBone = bones[elbowIndex]!;
     const hand: IAutoMovieResolvedBone = bones[handIndex]!;
     const source: IHumanLimbBeneath | undefined = beneath(t);
-    const goal: IHumanLimbBeneathGoal | undefined = source?.goal(t);
-    return {
+    // A posture goal already placed the hand in the supplied posture.
+    const observed: ReturnType<IHumanLimbBeneath["goal"]> | undefined =
+      source?.track === undefined ? undefined : source.goal(t);
+    if (observed?.success === false) return observed;
+    const goal: IHumanLimbBeneathGoal | undefined = observed?.value;
+    return { success: true, ...(observed?.warnings === undefined ? {} : { warnings: observed.warnings }), value: {
       point: goal?.world ?? hand.worldPosition,
       rotation:
         goal === undefined || source?.track?.wrist !== undefined
@@ -68,6 +74,6 @@ export function prepareReadHumanArmBeneath(
                 goal.rotation,
               ),
       bend: elbow.worldPosition,
-    };
+    } };
   };
 }

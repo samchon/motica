@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
@@ -78,13 +79,13 @@ test("locates the independently sized inside rim and rejects an unsized ring", a
   const centre = { x: 1, y: 3.041, z: 2 };
   const of = { type: "world", transform: { position: centre, rotation: identity } } as const;
   const ring = prepareHumanFrameReader(context, { type: "ring", share: 0.25, radius: 0.225, of })();
-  const point = ring.at(0).position;
+  const point: IAutoMovieVector3 = requireMotionValue(ring.at(0)).position;
   close(point, { x: 1, y: 3.041, z: 2.225 });
   const planar = Math.hypot(point.x - centre.x, point.z - centre.z);
   const pipe = Math.hypot(planar - 0.234, point.y - centre.y);
   assert(Math.abs(pipe - 0.009) < 1e-12);
   const refused: ReturnType<HumanFrameAtResult> =
-    prepareHumanFrameReader(context, { type: "ring", share: 0, of })().atResult(0);
+    prepareHumanFrameReader(context, { type: "ring", share: 0, of })().at(0);
   assert.equal(refused.success, false);
   assert.equal(refused.value, null);
   assert.equal(refused.errors[0]?.axis, "target.radius");
@@ -101,9 +102,9 @@ test("the named shoulder follows the raised upper-arm origin and requires its si
   const read = prepareHumanFrameReader(context, {
     type: "place", name: "shoulder", side: "right",
   })(() => raised);
-  close(read.at(0).position, { ...upperArm.worldPosition, y: upperArm.worldPosition.y + 0.3 });
+  close(requireMotionValue(read.at(0)).position, { ...upperArm.worldPosition, y: upperArm.worldPosition.y + 0.3 });
   const refused: ReturnType<HumanFrameAtResult> =
-    prepareHumanFrameReader(context, { type: "place", name: "shoulder" })().atResult(0);
+    prepareHumanFrameReader(context, { type: "place", name: "shoulder" })().at(0);
   assert.equal(refused.success, false);
   assert.equal(refused.value, null);
   assert.equal(refused.errors[0]?.axis, "target.side");

@@ -23,7 +23,7 @@ import { AutoMovieMotionHumanObject } from "../../perform";
 import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 
@@ -50,36 +50,39 @@ export function prepareHumanStickStroke(
     prop: stick,
     sites: ["grip", "face"],
   });
-  if (!stickCheck.success) return atInput(stickCheck, "stick");
+  if (!stickCheck.success) return withContactWarnings(atInput(stickCheck, "stick"), grip);
   const fixture: ReturnType<typeof AutoMovieMotionHumanObject.check> = AutoMovieMotionHumanObject.check(context, { prop, kind: "fixture" });
-  if (!fixture.success) return atInput(fixture, axis);
+  if (!fixture.success) return withContactWarnings(atInput(fixture, axis), grip, stickCheck);
   const admittedSite: ReturnType<typeof AutoMovieMotionHumanObject.site> = AutoMovieMotionHumanObject.site(context, {
     prop,
     site,
     axis,
     kinds: ["surface"],
   });
-  if (!admittedSite.success) return admittedSite;
-  const surface: IAutoMovieMotionFrameTargetWorld = {
-    type: "world",
-    transform: AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: { type: "site", entity: prop, site },
-    })(0),
-  };
-  if (!AutoMovieMotionHumanFrame.prepareLevel(context, { target: surface })(0))
-    return humanValidationFailure(context, [{
+  if (!admittedSite.success) return withContactWarnings(admittedSite, grip, stickCheck, fixture);
+  const placed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", entity: prop, site } })(0);
+  if (!placed.success) return withContactWarnings(placed, grip, stickCheck, fixture, admittedSite);
+  const prior: readonly Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings">[] =
+    [grip, stickCheck, fixture, admittedSite, placed];
+  const surface: IAutoMovieMotionFrameTargetWorld = { type: "world", transform: placed.value };
+  const level: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareLevel>> =
+    AutoMovieMotionHumanFrame.prepareLevel(context, { target: surface })(0);
+  if (!level.success) return withContactWarnings(level, ...prior);
+  if (!level.value)
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "affordance",
       axis,
       value: prop,
       reason: `the ${site} must face up at the start of the stroke`,
       fix: `stage the ${axis} with its ${site} level`,
-    }]);
+    }]), ...prior);
   const height: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range });
   const admittedHeight: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("height", height.value, {
     kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "m",
   });
-  if (!admittedHeight.success) return humanValidationFailure(context, admittedHeight.errors);
+  if (!admittedHeight.success) return withContactWarnings(humanValidationFailure(context, admittedHeight.errors), ...prior);
   const clearance: number = admittedHeight.value;
   const raised: IAutoMovieMotionFrameTargetOffset = {
     type: "offset",
@@ -94,13 +97,13 @@ export function prepareHumanStickStroke(
     prop: stick,
     site: "face",
   };
-  const measured: IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieMotionHumanReach.IMeasured => AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: hand === "left" ? "leftArm" : "rightArm",
     side: hand,
     target: raised,
     effector: face,
-  })(0));
-  if (!measured.success) return measured;
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, ...prior);
   const travel: number = measured.value.travel;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"raise" | "ready" | "contact1" | "recover">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
@@ -114,7 +117,7 @@ export function prepareHumanStickStroke(
       { name: "recover", length: { type: "transport", reach: travel } },
     ],
   });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, ...prior, measured);
   const phases: AutoMovieMotionHumanInstrumentStroke.IStickStrokePlan["phases"] = {
     ...clock.value,
     uses: [height.use, ...(clock.value.uses ?? [])],
@@ -142,11 +145,11 @@ export function prepareHumanStickStroke(
     ],
     back: "end",
   });
-  if (!arm.success) return { ...arm, value: { phases } };
-  return {
+  if (!arm.success) return withContactWarnings({ ...arm, value: { phases } }, ...prior, measured, clock);
+  return withContactWarnings({
     ...arm,
     value: { phases, arm: joinHumanParts([...arm.value.base, arm.value.part]) },
-  };
+  }, ...prior, measured, clock);
 
   function atInput(
     checked: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>,

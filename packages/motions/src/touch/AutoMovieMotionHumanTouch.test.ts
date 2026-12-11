@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -672,7 +673,7 @@ describe("touch observed prop", () => {
         frame.bone,
         "rightHand",
       ]);
-      const siteAt = performance.site("tote", "inside");
+      const siteAt: ReturnType<AutoMovieMotionHumanPerformance["site"]> = performance.site("tote", "inside");
       const tip = (t: number): IAutoMovieVector3 =>
         placeTip(bonesAt(t)[AutoMovieEngineBoneIndex[frame.bone]]!).point;
       return {
@@ -681,7 +682,7 @@ describe("touch observed prop", () => {
         wrist: (t: number): IAutoMovieResolvedBone =>
           bonesAt(t)[AutoMovieEngineBoneIndex.rightHand]!,
         gap: (t: number): number =>
-          AutoMovieEngineVector3.distance(tip(t), siteAt(t).position),
+          AutoMovieEngineVector3.distance(tip(t), requireMotionValue(siteAt(t)).position),
       };
     }
     function contact(take: ITake): number {

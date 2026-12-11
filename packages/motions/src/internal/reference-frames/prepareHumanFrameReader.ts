@@ -1,17 +1,18 @@
-import { AutoMovieEngineMotionFrame, AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
+import { AutoMovieEngineMotionFrame } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameSample,
+  IAutoMovieResult,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanFrameDifference } from "./prepareHumanFrameDifference";
 import type { HumanFrameBefore } from "./HumanFrameBefore";
 import type { HumanFrameDelay } from "./HumanFrameDelay";
 import type { HumanFrameAtResult } from "./HumanFrameAtResult";
 import type { HumanPostureAt } from "./HumanPostureAt";
-import type { IHumanFrameEntityReader } from "./IHumanFrameEntityReader";
 import type { IHumanFrameScope } from "./IHumanFrameScope";
 import type { IEntityReader } from "./IEntityReader";
 import type { EntityStage } from "./EntityStage";
@@ -22,8 +23,10 @@ import { prepareFrameTargetTransform } from "./prepareFrameTargetTransform";
 import { prepareHumanFrameEntity } from "./prepareHumanFrameEntity";
 import { prepareHumanFrameScope } from "./prepareHumanFrameScope";
 import { solveHumanFramePlaces } from "./solveHumanFramePlaces";
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * Bind an authored target for reads at action seconds.
@@ -41,71 +44,48 @@ export function prepareHumanFrameReader(
     prepareHumanFrameScope(context, delay);
   const offset: number = context.offset;
   return (before?: HumanFrameBefore): IPreparedHumanFrameReader => {
-    const supplied: IHumanFrameScope = scoped(before);
-    const providers = new Map<
-      string,
-      IHumanFrameEntityReader
-    >();
-    const scope: IHumanFrameScope = {
-      actor: supplied.actor,
-      reader: (
-        subject: string,
-      ): IHumanFrameEntityReader => {
-        const known: IHumanFrameEntityReader | undefined = providers.get(subject);
-        if (known !== undefined) return known;
-        const bound: IHumanFrameEntityReader = supplied.reader(subject);
-        providers.set(subject, bound);
-        return bound;
-      },
-    };
+    const scope: IHumanFrameScope = scoped(before);
     const read: IEntityReader = entity({ before, scope, delay: delay ?? 0 });
     const at: () => HumanFrameAtResult = prepareFirstHumanBinding((): HumanFrameAtResult =>
       prepareFrameTargetTransform(scope, read),
     );
-    function atResult(t: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> {
-      const placed: ReturnType<typeof readHumanValidation<ReturnType<HumanFrameAtResult>>> =
-        readHumanValidation(context, (): ReturnType<HumanFrameAtResult> => at()(offset + t, input), t);
+    // Lookup distinguishes a missing performance subject from structural
+    // corruption. Locate a missing subject at the requested film second.
+    function observe<T>(t: number, get: () => T): IAutoMovieResult<T, IAutoMovieMotionError, null> {
+      try {
+        return readHumanValidation(context, get, t);
+      } catch (error: unknown) {
+        if (!isHumanMotionAbort(error) || typeof error.value !== "string" ||
+            !isHumanMissing(error, "prop", error.value)) throw error;
+        return humanValidationFailure(context, [error], t);
+      }
+    }
+    function atFilm(film: number, t: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> {
+      const placed: ReturnType<typeof observe<ReturnType<HumanFrameAtResult>>> =
+        observe(t, (): ReturnType<HumanFrameAtResult> => at()(film, input));
       return placed.success ? placed.value : placed;
     }
-    const sample: () => IPreparedHumanFrameReader["sampleResult"] =
-      prepareFirstHumanBinding((): IPreparedHumanFrameReader["sampleResult"] => {
+    const sample: () => IPreparedHumanFrameReader["sample"] =
+      prepareFirstHumanBinding((): IPreparedHumanFrameReader["sample"] => {
         if (read.fixed !== undefined) {
-          const fixed: IPreparedHumanFrameReader["sample"] =
-            AutoMovieEngineMotionFrame.prepareSample(scope, read.shape)(read.fixed);
-          return (t: number, input?: HumanPostureAt): ReturnType<IPreparedHumanFrameReader["sampleResult"]> =>
-            readHumanValidation(context, (): IAutoMovieMotionFrameSample => fixed(offset + t, input), t);
+          type Sample = ReturnType<ReturnType<typeof AutoMovieEngineMotionFrame.prepareSample<HumanPostureAt>>>;
+          const fixed: () => Sample = prepareFirstHumanBinding((): Sample =>
+            AutoMovieEngineMotionFrame.prepareSample(scope, read.shape)(read.fixed!));
+          return (t: number, input?: HumanPostureAt): ReturnType<IPreparedHumanFrameReader["sample"]> =>
+            observe(t, (): IAutoMovieMotionFrameSample => fixed()(offset + t, input));
         }
-        const step: number = AutoMovieEngineMotionFrame.STEP;
-        const difference: ReturnType<typeof AutoMovieEngineMotionFrame.prepareDifference> =
-          AutoMovieEngineMotionFrame.prepareDifference(step);
-        // A provider can reuse the same storage on its next read.
-        function copy(frame: IAutoMovieRigidTransform): IAutoMovieRigidTransform {
-          return {
-            position: AutoMovieEngineVector3.copy(frame.position),
-            rotation: AutoMovieEngineQuaternion.copy(frame.rotation),
-          };
-        }
-        return (t: number, input?: HumanPostureAt): ReturnType<IPreparedHumanFrameReader["sampleResult"]> => {
-          const center: ReturnType<HumanFrameAtResult> = atResult(t, input);
-          if (!center.success) return center;
-          const here: IAutoMovieRigidTransform = copy(center.value);
-          const earlier: ReturnType<HumanFrameAtResult> = atResult(t - step, input);
-          if (!earlier.success) return withContactWarnings(earlier, center);
-          const prior: IAutoMovieRigidTransform = copy(earlier.value);
-          const later: ReturnType<HumanFrameAtResult> = atResult(t + step, input);
-          if (!later.success) return withContactWarnings(later, center, earlier);
-          return withContactWarnings({
-            ...later, value: difference(prior, here, later.value),
-          }, center, earlier);
-        };
+        return prepareHumanFrameDifference(offset, atFilm);
       });
     return {
-      at: (t: number, input?: HumanPostureAt): IAutoMovieRigidTransform =>
-        requireHumanValidation(at()(offset + t, input)),
-      atResult,
-      sample: (t: number, input?: HumanPostureAt): IAutoMovieMotionFrameSample =>
-        requireHumanValidation(sample()(t, input)),
-      sampleResult: (t: number, input?: HumanPostureAt): ReturnType<IPreparedHumanFrameReader["sampleResult"]> =>
+      pose: (t: number, input?: HumanPostureAt): IAutoMovieRigidTransform => {
+        const pose: ReturnType<HumanFrameAtResult> = at()(offset + t, input);
+        if (!pose.success)
+          throw new Error("An admitted frame lost its transform during playback.", { cause: pose });
+        return pose.value;
+      },
+      at: (t: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> =>
+        atFilm(offset + t, t, input),
+      sample: (t: number, input?: HumanPostureAt): ReturnType<IPreparedHumanFrameReader["sample"]> =>
         sample()(t, input),
     };
   };

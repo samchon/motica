@@ -5,7 +5,6 @@ import type { IAutoMovieMotionHumanBowViolinParams } from "@automovie/interface"
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareHumanBowViolin } from "./prepareHumanBowViolin";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 const PARAMS: IAutoMovieMotionHumanBowViolinParams = {
@@ -31,13 +30,11 @@ describe("prepareHumanBowViolin", () => {
       { holds: { right: "bow" } },
     ));
     assert.equal(readMotionFinding(instant).axis, "duration");
-    assert.throws(
-      () =>
-        prepareHumanBowViolin(
-          motionActionContext(body, PARAMS, { holds: { right: "bow" } }),
-        ),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) && error.axis === "violin",
+    const missing: ReturnType<typeof prepareHumanBowViolin> = prepareHumanBowViolin(
+      motionActionContext(body, PARAMS, { holds: { right: "bow" } }),
     );
+    assert.equal(missing.success, false);
+    assert.equal(missing.value, null);
+    assert.equal(readMotionFinding(missing).axis, "violin");
   });
 });

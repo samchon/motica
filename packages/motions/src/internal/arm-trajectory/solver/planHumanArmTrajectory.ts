@@ -127,10 +127,12 @@ export function planHumanArmTrajectory(
           humanArmTrajectoryModelPrepareRanged(context, a);
         return grid.map((t: number): number[] => ranged(curve(t).coordinates));
       });
-    trajectory = prepareUnseededHumanArmTrajectory(
+    const seeded: ReturnType<typeof prepareUnseededHumanArmTrajectory> = prepareUnseededHumanArmTrajectory(
       { problem, context, of: contextOf, ...(flip ? { mirrored: true } : {}) },
       proposed,
     );
+    if (!seeded.success) return seeded;
+    trajectory = seeded.value;
   }
   const fine: IHumanArmTrajectoryModelContext = trajectory.read.context;
   const evaluate: ReturnType<typeof prepareHumanArmTrajectoryEvaluate> =

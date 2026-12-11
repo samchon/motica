@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanArmClearance } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanArmClearance, IAutoMovieResult } from "@automovie/interface";
 
 import { prepareDecodeHumanArm } from "../../arm-placement/prepareDecodeHumanArm";
 import type { IHolds } from "../clearance/human-arm-seed/IHolds";
@@ -10,9 +10,11 @@ import { prepareLaidHumanArmTrajectory } from "./prepareLaidHumanArmTrajectory";
 export function prepareUnseededHumanArmTrajectory(
   prepared: Parameters<typeof prepareLaidHumanArmTrajectory>[0],
   proposed: readonly (readonly (readonly number[])[])[] | undefined,
-): IAdmittedHumanArmTrajectory {
+): IAutoMovieResult<IAdmittedHumanArmTrajectory, IAutoMovieMotionError, null> {
   const { problem, context }: typeof prepared = prepared;
-  const pinned: IHolds = prepareHolds(problem, context)(proposed);
+  const solved: ReturnType<ReturnType<typeof prepareHolds>> = prepareHolds(problem, context)(proposed);
+  if (!solved.success) return solved;
+  const pinned: IHolds = solved.value;
   const held = context.setups.map((setup, a) => {
     const decode: ReturnType<typeof prepareDecodeHumanArm> =
       prepareDecodeHumanArm(setup);
@@ -23,5 +25,5 @@ export function prepareUnseededHumanArmTrajectory(
       },
     );
   });
-  return prepareLaidHumanArmTrajectory(prepared, held, 1, undefined);
+  return { ...solved, value: prepareLaidHumanArmTrajectory(prepared, held, 1, undefined) };
 }

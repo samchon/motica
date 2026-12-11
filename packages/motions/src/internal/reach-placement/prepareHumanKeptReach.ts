@@ -20,7 +20,10 @@ import { humanArmPlannedPlanned } from "../arm-pose-planning/humanArmPlannedPlan
 import { humanClearanceSubjectsPerformerOf } from "../pose-clearance/humanClearanceSubjectsPerformerOf";
 import { prepareHumanClearanceSubjectsEntityMissing } from "../pose-clearance/prepareHumanClearanceSubjectsEntityMissing";
 import { prepareHumanClearanceSubjectsKeeper } from "../pose-clearance/prepareHumanClearanceSubjectsKeeper";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import type { IPartnerOverlap } from "./prepare-human-kept-reach-admission/IPartnerOverlap";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { observeStrokeGoal } from "../repeat-placement/observeStrokeGoal";
 import type { IKeptReach } from "./prepare-human-kept-reach/IKeptReach";
 import { prepareHumanKeptReachAdmission } from "./prepareHumanKeptReachAdmission";
 import { prepareHumanReachPartnerClearance } from "./prepareHumanReachPartnerClearance";
@@ -31,8 +34,8 @@ export function prepareHumanKeptReach(
   context: IAutoMovieMotionHumanActionContext,
   props: IKeptReach,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPosture, IAutoMovieMotionError, null> {
-  const { side, span } = props;
-  const before: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(
+  const { side, span }: IKeptReach = props;
+  const lower: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(
     context,
     props.end,
   );
@@ -50,33 +53,48 @@ export function prepareHumanKeptReach(
   const { share }: ReturnType<typeof AutoMovieEngineMotionSampling.prepareMinimumJerk> =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const rise: (ratio: number) => number = props.rise ?? share;
-  // The arm planner reads raw goals synchronously. A missing subject
-  // invalidates the whole candidate, including any unguarded trajectory.
-  let refusal: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined;
-  const warnings: IAutoMovieMotionError[] = [];
-  function guard(goal: IAutoMovieHumanLimbGoal, t: number): IAutoMovieHumanLimbGoal {
-    if (refusal !== undefined) return goal;
-    const kept: ReturnType<typeof keep> = keep(goal, t);
-    warnings.push(...(kept.warnings ?? []));
-    if (kept.success) return kept.value;
-    refusal = kept;
-    return goal;
+  type Observation = ReturnType<typeof lower>;
+  type Goal = ReturnType<typeof observeStrokeGoal>;
+  function checked(posture: IAutoMovieMotionHumanPosture, t: number): Goal {
+    const measured: Goal = observeStrokeGoal(props.goal, posture, t);
+    if (!measured.success) return measured;
+    const goal: IAutoMovieHumanLimbGoal = measured.value;
+    if (partner === undefined) return withContactWarnings(keep(goal, t), measured);
+    const { clear, rests }: ReturnType<typeof partner> = partner(t);
+    return withContactWarnings(keep({
+      ...goal,
+      clear: goal.clear === undefined ? clear : [...goal.clear, ...clear],
+      rests: goal.rests === undefined ? rests : [...goal.rests, ...rests],
+    }, t), measured);
   }
+  // The synchronous solver starts with the goal family at ready. Keep that
+  // observation for its first read and abandon the whole candidate on loss
+  // of any later input. No callback may publish a failed trial.
+  const opening: Observation = lower(span.ready);
+  if (!opening.success) return opening;
+  const target: Goal = withContactWarnings(checked(opening.value, span.ready), opening);
+  if (!target.success) return target;
+  const warnings: IAutoMovieMotionError[] = [...(target.warnings ?? [])];
+  let refusal: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined;
+  const before: (t: number) => IAutoMovieMotionHumanPosture =
+    (t: number): IAutoMovieMotionHumanPosture => {
+      if (t === span.ready || refusal !== undefined) return opening.value;
+      const measured: Observation = lower(t);
+      if (measured.warnings !== undefined) warnings.push(...measured.warnings);
+      if (measured.success) return measured.value;
+      refusal = measured;
+      return opening.value;
+    };
   const arm: IAutoMovieMotionHumanArmPlanned.IPlanned = {
     side,
     rest: prepareHumanArmAnglesAngles(side)(context.entry.pose),
-    goal: (posture, t): IAutoMovieHumanLimbGoal => {
-      const goal: IAutoMovieHumanLimbGoal = props.goal(posture, t);
-      if (partner === undefined) return guard(goal, t);
-      const { clear, rests } = partner(t);
-      return guard(
-        {
-          ...goal,
-          clear: goal.clear === undefined ? clear : [...goal.clear, ...clear],
-          rests: goal.rests === undefined ? rests : [...goal.rests, ...rests],
-        },
-        t,
-      );
+    goal: (posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieHumanLimbGoal => {
+      if (t === span.ready || refusal !== undefined) return target.value;
+      const measured: Goal = checked(posture, t);
+      if (measured.warnings !== undefined) warnings.push(...measured.warnings);
+      if (measured.success) return measured.value;
+      refusal = measured;
+      return target.value;
     },
     weight: (t: number): number => {
       if (t < span.ready) return rise((t - span.start) / (span.ready - span.start));
@@ -90,7 +108,7 @@ export function prepareHumanKeptReach(
   ): ReturnType<typeof humanArmPlannedPlanned> {
     const result: ReturnType<typeof humanArmPlannedPlanned> =
       humanArmPlannedPlanned(context.body, span, [arm], before);
-    warnings.push(...(result.warnings ?? []));
+    if (refusal === undefined && result.warnings !== undefined) warnings.push(...result.warnings);
     const outcome: typeof result = refusal ?? result;
     return warnings.length === 0 ? outcome : { ...outcome, warnings };
   }
@@ -107,12 +125,19 @@ export function prepareHumanKeptReach(
       performer,
     );
     for (let attempt = 0; ; ++attempt) {
-      const overlap = admit(refined, (t) => {
-        const arm = played(t);
-        return write(before(t), arm, arm.digits);
+      const admitted: ReturnType<typeof admit> = admit(refined, (t: number): Observation => {
+        const measured: Observation = lower(t);
+        if (!measured.success) return measured;
+        const arm: IAutoMovieMotionHumanArmTrajectory.IPlayed = played(t);
+        return { ...measured, value: write(measured.value, arm, arm.digits) };
       });
+      if (!admitted.success) return withContactWarnings(admitted, { warnings });
+      if (admitted.warnings !== undefined) warnings.push(...admitted.warnings);
+      const overlap: readonly IPartnerOverlap[] = admitted.value;
       if (overlap.length === 0) break;
-      const worst = overlap.reduce((a, b) => a.depth >= b.depth ? a : b);
+      const worst: IPartnerOverlap = overlap.reduce(
+        (a: IPartnerOverlap, b: IPartnerOverlap): IPartnerOverlap => a.depth >= b.depth ? a : b,
+      );
       if (attempt === 2) {
         const failed: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
           kind: "reach",
@@ -131,7 +156,7 @@ export function prepareHumanKeptReach(
       }
       refined = {
         ...refined,
-        knots: [...new Set([...(refined.knots ?? []), ...overlap.map(({ time }) => time)])],
+        knots: [...new Set([...(refined.knots ?? []), ...overlap.map(({ time }: IPartnerOverlap): number => time)])],
       };
       planned = plan(refined);
       if (!planned.success) return planned;
@@ -139,7 +164,8 @@ export function prepareHumanKeptReach(
     }
   }
   return {
-    ...planned,
+    success: true,
+    ...(warnings.length === 0 ? {} : { warnings }),
     value: {
       type: "posture",
       name: `reach.keep.${side}.${span.start}.${span.end}`,

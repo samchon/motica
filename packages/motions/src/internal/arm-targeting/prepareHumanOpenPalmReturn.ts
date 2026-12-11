@@ -34,7 +34,8 @@ import { frameBones as humanHandFrameBones } from "../hand-placement/human-hand/
 import { preparePoint as humanHandPreparePoint } from "../hand-placement/human-hand/preparePoint";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import { prepareHumanReachTrajectoryArmResult } from "../reach-placement/prepareHumanReachTrajectoryArmResult";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -106,7 +107,10 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
     if (!amplitude.success) return humanValidationFailure(context, amplitude.errors, ready);
   }
 
-  const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+  const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(0);
+  if (!observed.success) return observed;
+  const entry: IAutoMovieMotionHumanPosture = observed.value;
   const angles: ReturnType<typeof AutoMovieMotionHumanReach.prepareAngles> =
     AutoMovieMotionHumanReach.prepareAngles(side);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
@@ -155,26 +159,26 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
       { ...goal, reach: "exact" },
       [side === "left" ? "right" : "left"],
     ).pose, ready);
-    if (!fitted.success) return fitted;
+    if (!fitted.success) return withContactWarnings(fitted, planned);
     const pose: IAutoMoviePose = fitted.value;
     const gap: number = AutoMovieEngineVector3.distance(
       palm(bones(pose)),
       target.position,
     );
     if (gap > AutoMovieEngineFilmTolerance.SITE)
-      return humanValidationFailure(context, [{
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "reach",
         axis,
         value: gap,
         feasible: { kind: "range", minimum: 0, maximum: AutoMovieEngineFilmTolerance.SITE, unit: "m" },
         reason: `${context.subject}'s ${side} palm misses the offer at ${ready} s by ${gap} m`,
         fix: "put the target within reach of the open palm",
-      }], ready, target.position);
-    return { ...planned, value: armJoints(side, angles(pose)) };
+      }], ready, target.position), planned, fitted);
+    return withContactWarnings({ ...fitted, value: armJoints(side, angles(pose)) }, planned);
   }
 
   const from: Joints = armJoints(side, angles(context.entry.pose));
-  const arrival: ReturnType<typeof fitAt> = fitAt(frame, "palm");
+  const arrival: ReturnType<typeof fitAt> = withContactWarnings(fitAt(frame, "palm"), observed);
   if (!arrival.success) return arrival;
   const atPalm: Joints = arrival.value;
   const blend: ReturnType<typeof AutoMovieMotionHumanHand.prepareBlend> =

@@ -54,14 +54,14 @@ export function prepareInstrumentPlayAction(
     ? undefined
     : prepareSupportedInstrument(context, score.prop, support);
   if (supported?.success === false) return supported;
-  const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "link", link: `${firstHand}Hand` },
     })(0);
   if (!hand.success) return withContactWarnings(hand, supported);
   const site: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> =
-    score.prop.prepareSiteResult?.(first.site)(context.offset) ??
-    AutoMovieMotionHumanFrame.prepareAtResult(context, {
+    score.prop.prepareSite?.(first.site)(context.offset) ??
+    AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "site", entity: instrument.prop, site: first.site },
     })(0);
   if (!site.success) return withContactWarnings({ ...site, value: null }, supported, hand);

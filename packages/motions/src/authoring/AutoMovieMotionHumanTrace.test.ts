@@ -887,7 +887,8 @@ describe("trace surface", () => {
       ...base,
       prop: (name: string): IAutoMovieMotionHumanPropReader => ({
         ...base.prop(name),
-        prepareSite: () => (): IAutoMovieRigidTransform => desk.frame,
+        prepareSite: () => (): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> =>
+          ({ success: true, value: desk.frame }),
       }),
     };
     const windows: readonly IAutoMovieMotionHumanPreparedContact[] =

@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type { IContext as IHumanArmTrajectoryModelContext } from "../../human-arm-trajectory-model/IContext";
 import type { ISite as IHumanArmTrajectoryModelSite } from "../../human-arm-trajectory-model/ISite";
 import { prepareInner as humanArmTrajectoryModelPrepareInner } from "../../human-arm-trajectory-model/prepareInner";
@@ -12,14 +14,14 @@ import type { IProblem as IHumanArmSeedProblem } from "./IProblem";
  * @param context Its context.
  * @returns The reader of the solved pose, or undefined if there is no shared
  *   hold, at a proposed trajectory's coordinates at these knots, by arm.
- * @throws When the first shared hold has no feasible pose.
+ *   An infeasible first hold returns the original reach findings.
  */
 export function prepareHeld(
   problem: IHumanArmSeedProblem,
   context: IHumanArmTrajectoryModelContext,
 ): (
   from: readonly (readonly (readonly number[])[])[],
-) => number[][] | undefined {
+) => IAutoMovieResult<number[][] | undefined, IAutoMovieMotionError, null> {
   const inner: ReturnType<typeof humanArmTrajectoryModelPrepareInner> =
     humanArmTrajectoryModelPrepareInner(context);
   let k: number = 1;
@@ -35,7 +37,7 @@ export function prepareHeld(
     )
   )
     ++k;
-  if (k === context.n) return (): undefined => undefined;
+  if (k === context.n) return (): IAutoMovieResult.ISuccess<undefined, IAutoMovieMotionError> => ({ success: true, value: undefined });
   const hold: number = k;
   const solve: ReturnType<typeof prepareHumanArmSeedHold> =
     prepareHumanArmSeedHold(
@@ -46,7 +48,7 @@ export function prepareHeld(
     );
   return (
     from: readonly (readonly (readonly number[])[])[],
-  ): number[][] =>
+  ): ReturnType<typeof solve> =>
     solve(
       undefined,
       from.map(

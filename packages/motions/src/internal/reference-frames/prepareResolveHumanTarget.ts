@@ -82,13 +82,9 @@ export function prepareResolveHumanTarget(
     );
   return (film: number): IAutoMovieResult<IAutoMovieMotionHumanTarget.IPlace, IAutoMovieMotionError, null> => {
     if (!aim.success) return locateHumanFrameFailure(aim, performer, film);
-    return readHumanValidation(
-      {
-        offset: film,
-        subject: performer,
-        ...(context.handover === undefined ? {} : { handover: context.handover }),
-      },
-      (): IAutoMovieMotionHumanTarget.IPlace => ({ ...aim.value(film), solid }),
-    );
+    const aimed: ReturnType<typeof aim.value> = aim.value(film);
+    return aimed.success
+      ? { ...aimed, value: { ...aimed.value, solid } }
+      : locateHumanFrameFailure(aimed, performer, film);
   };
 }

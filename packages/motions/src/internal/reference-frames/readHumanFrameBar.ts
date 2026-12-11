@@ -47,11 +47,11 @@ export function readHumanFrameBar(
     return humanValidationFailure(context, [missingHumanFrameBar(props)], props.time);
 
   const film: number = context.offset + props.time;
-  const checked: ReturnType<ReturnType<NonNullable<typeof reader.prepareSiteResult>>> | undefined =
-    reader.prepareSiteResult?.(target.site)(film);
+  const checked: ReturnType<ReturnType<NonNullable<typeof reader.prepareSite>>> | undefined =
+    reader.prepareSite?.(target.site)(film);
   if (checked !== undefined && !checked.success) return { ...checked, value: null };
   const site: IAutoMovieRigidTransform =
-    checked?.value ?? reader.prepareSite?.(target.site)(film) ??
+    checked?.value ??
     AutoMovieEngineRigidTransform.prepareCompose(reader.frame(film))({
       position: bar.frame.translation,
       rotation: bar.frame.rotation,

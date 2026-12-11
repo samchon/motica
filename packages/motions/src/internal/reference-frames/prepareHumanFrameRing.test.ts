@@ -1,3 +1,5 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IAutoMovieRigidTransform } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
@@ -44,12 +46,12 @@ test("places the quarter point on a moving circular aperture and faces it outwar
     [0, { x: 4, y: 2, z: 0.25 }, { x: 0, y: 0, z: 1 }],
     [0.5, { x: 4.5 + diagonal / 4, y: 2, z: diagonal / 4 }, { x: diagonal, y: 0, z: diagonal }],
   ] as const) {
-    const sample = ring.at(time);
+    const sample: IAutoMovieRigidTransform = requireMotionValue(ring.at(time));
     close(sample.position, position);
     close(AutoMovieEngineQuaternion.rotateVector(sample.rotation, { x: 0, y: 1, z: 0 }), direction);
   }
   const refused: ReturnType<HumanFrameAtResult> =
-    prepareHumanFrameReader(context, { type: "ring", of, share: 1.1 })().atResult(0);
+    prepareHumanFrameReader(context, { type: "ring", of, share: 1.1 })().at(0);
   assert.equal(refused.success, false);
   assert.equal(refused.value, null);
   assert.equal(refused.errors[0]?.axis, "target.share");

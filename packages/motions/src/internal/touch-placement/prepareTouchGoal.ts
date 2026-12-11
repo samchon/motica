@@ -22,7 +22,6 @@ import { prepareHumanTouchEffectorPad } from "./prepareHumanTouchEffectorPad";
 import { prepareHumanTouchFormTangent } from "./prepareHumanTouchFormTangent";
 import { prepareHumanTouchLaidLie } from "./prepareHumanTouchLaidLie";
 import { prepareHumanTouchUprightTip } from "./prepareHumanTouchUprightTip";
-import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
 
 /**
  * The goal a touch's arm is carried toward at each second: the effector laid on
@@ -37,12 +36,11 @@ import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound"
  * same goal.
  * Parameter props: The touch.
  * Returns: The goal reader and, for a turn, its selected-goal preparation.
- * When the count is not a positive whole number.
+ * The action has admitted the stroke count before either goal is bound.
  */
 export function prepareTouchGoal(
   props: IAutoMovieMotionHumanTouch.ITouch,
 ): Pick<IAutoMovieMotionHumanArmCarry.ICarry, "goal" | "prepareChosenGoal"> {
-  HumanMotionBound.whole("count", props.count);
   const { body, clock, side } = props;
   const form: IAutoMovieMotionHumanTouchForm.IForm =
     HUMAN_TOUCH_FORM_FORMS[props.kind];

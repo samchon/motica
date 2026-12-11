@@ -167,12 +167,14 @@ describe("prepareHumanArmTrajectoryContext end hold", () => {
     assert.deepStrictEqual([ending?.open, inner?.open], [false, true], "a window ending on the fixed waypoint stays fixed there");
   
     const seeded = [expected];
-    const holds = humanArmSeedPrepareHolds(
+    const solved: ReturnType<ReturnType<typeof humanArmSeedPrepareHolds>> = humanArmSeedPrepareHolds(
       ended,
       fixed,
       [1, 1.5, 2],
       [seeded, seeded, seeded],
     )();
+    assert.equal(solved.success, true);
+    const holds: typeof solved.value = solved.value;
     assert.ok(holds[last - 1] === seeded, "the preceding hold keeps its supplied seed");
     assert.ok(holds[last] === undefined, "the seed solves no hold pose at the fixed last waypoint");
   });

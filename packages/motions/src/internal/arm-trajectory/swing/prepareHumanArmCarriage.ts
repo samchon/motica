@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDefault,
@@ -14,7 +16,7 @@ import type {
 import {
   prepareHumanArmSwingClearance as prepareCleared,
 } from "./prepareHumanArmSwingClearance";
-import { HumanMotionBound } from "../../human-refusal-diagnostics/HumanMotionBound";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * The carriage of a gait's swinging arms: for each named arm, the one
@@ -47,23 +49,21 @@ export function prepareHumanArmCarriage(
 ): (
   times: readonly number[],
   posture: IAutoMovieMotionHumanActionPlan.Read,
-) => Record<AutoMovieHumanSide, number> {
+) => IAutoMovieResult<Record<AutoMovieHumanSide, number>, IAutoMovieMotionError, null> {
   const project: IAutoMovieMotionHumanPosture.Projection =
     projection ?? body.projection;
   const cap: number = clearance?.value ?? HUMAN_ARM_SWING_SPAN;
   const authored: boolean = clearance?.use.overridden ?? false;
-  if (authored)
-    HumanMotionBound.least(
+  if (authored) {
+    const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
       "clearance.armSwing",
       cap,
-      0,
-      "degrees",
+      { kind: "range", minimum: 0, maximum: null, unit: "degrees" },
     );
-  const { write: cleared }: IPreparedSwingClearance = prepareCleared(
-    body,
-    sides,
-    cap,
-  );
+    if (!admitted.success)
+      return (): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> => admitted;
+  }
+  const { write: cleared }: IPreparedSwingClearance = prepareCleared(body)(sides)(cap);
   const left: boolean = sides.some(
     (side: AutoMovieHumanSide): boolean => side === "left",
   );
@@ -73,13 +73,13 @@ export function prepareHumanArmCarriage(
   return (
     times: readonly number[],
     posture: IAutoMovieMotionHumanActionPlan.Read,
-  ): Record<AutoMovieHumanSide, number> => {
+  ): IAutoMovieResult<Record<AutoMovieHumanSide, number>, IAutoMovieMotionError, null> => {
     const most: Record<AutoMovieHumanSide, number> = { left: 0, right: 0 };
     for (let i: number = 0; i < times.length; ++i) {
       const t: number = times[i]!;
       const at: IAutoMovieMotionHumanPosture = posture(t, project);
       const raw: IAutoMovieMotionHumanPosture["joints"] = at.joints;
-      const clear: IAutoMovieMotionHumanPosture["joints"] = cleared(
+      const checked: ReturnType<typeof cleared> = cleared(
         at,
         undefined,
         most,
@@ -87,7 +87,9 @@ export function prepareHumanArmCarriage(
         undefined,
         undefined,
         authored ? t : undefined,
-      ).joints;
+      );
+      if (!checked.success) return checked;
+      const clear: IAutoMovieMotionHumanPosture["joints"] = checked.value.joints;
       if (left)
         most.left = Math.max(
           most.left,
@@ -99,6 +101,6 @@ export function prepareHumanArmCarriage(
           abduction(clear.rightUpperArm) - abduction(raw.rightUpperArm),
         );
     }
-    return most;
+    return { success: true, value: most };
   };
 }

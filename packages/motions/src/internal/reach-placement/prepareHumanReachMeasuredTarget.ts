@@ -9,7 +9,7 @@ import type {
 
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import type {
   IHumanReachMeasuredResult as IMeasuredReach,
@@ -19,8 +19,6 @@ import { prepareHumanReachLaidEnd } from "./prepareHumanReachLaidEnd";
 import {
   prepareHumanReachMeasuredPoint as prepareMeasuredPoint,
 } from "./prepareHumanReachMeasuredPoint";
-
-type Measured = IAutoMovieResult<IMeasuredReach, IAutoMovieMotionError, null>;
 
 /**
  * `AutoMovieMotionHumanReach.prepareMeasure` with its defaults' uses, by the
@@ -33,11 +31,12 @@ type Measured = IAutoMovieResult<IMeasuredReach, IAutoMovieMotionError, null>;
 export function prepareHumanReachMeasuredTarget(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
-): (target: IAutoMovieMotionFrameTarget) => (t: number) => Measured {
+): (target: IAutoMovieMotionFrameTarget) => (t: number) => IAutoMovieResult<IMeasuredReach, IAutoMovieMotionError, null> {
+  type Measured = IAutoMovieResult<IMeasuredReach, IAutoMovieMotionError, null>;
   const measure: ReturnType<typeof prepareMeasuredPoint> = prepareMeasuredPoint(context, props);
   if (!measure.success) return (): ((t: number) => Measured) => (): Measured => measure;
-  const beneath: ((t: number) => IAutoMovieMotionHumanPosture) | undefined =
-    context.beneath?.length ? prepareHumanBeneath(context) : undefined;
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> | undefined =
+    context.beneath?.length ? prepareHumanBeneathObservation(context) : undefined;
   const lay: ReturnType<typeof prepareHumanReachLaidEnd> = prepareHumanReachLaidEnd(context, props);
   return (target: IAutoMovieMotionFrameTarget): ((t: number) => Measured) => {
     const laid: ReturnType<NonNullable<typeof lay>> | undefined = lay?.(target);
@@ -48,18 +47,20 @@ export function prepareHumanReachMeasuredTarget(
     return (t: number): Measured => {
       const frame: ReturnType<typeof frameAt> = frameAt(t);
       if (!frame.success) return withContactWarnings(frame, measure, laid);
+      const under: ReturnType<NonNullable<typeof beneath>> | undefined = beneath?.(t);
+      if (under?.success === false) return withContactWarnings(under, measure, laid, frame);
       const measured: Measured = readHumanValidation(context, (): IMeasuredReach => ({
         frame: frame.value,
         ...measure.value(
           frame.value.position,
-          beneath?.(t),
+          under?.value,
           laid === undefined
             ? undefined
             : (posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3 =>
                 laid.value(posture, t),
         ),
       }), t);
-      return withContactWarnings(measured, measure, laid, frame);
+      return withContactWarnings(measured, measure, laid, frame, under);
     };
   };
 }

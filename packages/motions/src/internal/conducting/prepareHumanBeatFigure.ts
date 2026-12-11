@@ -23,7 +23,7 @@ import { HUMAN_BEAT_FIGURE_REBOUND } from "./HUMAN_BEAT_FIGURE_REBOUND";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 
 /**
@@ -103,15 +103,15 @@ export function prepareHumanBeatFigure(
         [`beat.${beats.length}`]: "strokeEnd",
       },
     });
-  if (!placed.success) return { ...placed, errors: [...(clock.success ? [] : clock.errors), ...placed.errors] };
+  if (!placed.success) return withContactWarnings({ ...placed, errors: [...(clock.success ? [] : clock.errors), ...placed.errors] }, held, tipSite, clock);
   const phases: IAutoMovieMotionHumanPhases<string> = placed.value;
   const frame: IAutoMovieMotionFrameTargetRoot = { type: "root" };
-  const traced: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieVector3 => AutoMovieMotionHumanFrame.prepareRelative(
+  const traced: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> = AutoMovieMotionHumanFrame.prepareRelative(
     context,
     { target: { type: "site", entity: baton, site: "tip" }, in: frame },
-  )(0).position);
-  if (!traced.success) return { ...traced, errors: [...(clock.success ? [] : clock.errors), ...traced.errors] };
-  const tip: IAutoMovieVector3 = traced.value;
+  )(0);
+  if (!traced.success) return withContactWarnings({ ...traced, errors: [...(clock.success ? [] : clock.errors), ...traced.errors] }, held, tipSite, clock, placed);
+  const tip: IAutoMovieVector3 = traced.value.position;
   const { shoulderHalfWidth, shoulderHeight, forearm, upperArm } =
     context.body.measure;
   const inward: number = side === "right" ? 1 : -1;
@@ -156,6 +156,6 @@ export function prepareHumanBeatFigure(
   }
   points.push(tip);
   ratios.push(1);
-  const warnings: readonly IAutoMovieMotionError[] = [...(clock.warnings ?? []), ...(placed.warnings ?? []), ...(traced.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(held.warnings ?? []), ...(tipSite.warnings ?? []), ...(clock.warnings ?? []), ...(placed.warnings ?? []), ...(traced.warnings ?? [])];
   return { ...clock, value: { phases, side, path: { type: "polyline", points }, ratios }, ...(warnings.length === 0 ? {} : { warnings }) };
 }

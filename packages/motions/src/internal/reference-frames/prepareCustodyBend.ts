@@ -12,6 +12,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanHeld,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedDrive,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPropReader,
@@ -28,12 +29,11 @@ import { humanHeldHold } from "../held-prop/humanHeldHold";
 import { preparePoleVaultLinks } from "../pole-vault/preparePoleVaultLinks";
 import { humanCustodyGrip } from "../prop-custody/humanCustodyGrip";
 import type { ICustodyBendKey } from "./ICustodyBendKey";
-import type { IHumanFrameReader } from "./IHumanFrameReader";
 import { ORIGIN } from "./ORIGIN";
 import { ZERO } from "./ZERO";
 import { custodyBendTrackTimes } from "./custodyBendTrackTimes";
-import { prepareHumanBeneath } from "./prepareHumanBeneath";
-import { prepareHumanFrame } from "./prepareHumanFrame";
+import { prepareHumanBeneathObservation } from "./prepareHumanBeneathObservation";
+import { prepareLiveHumanFrame } from "./prepareLiveHumanFrame";
 import { prepareHumanPostureLinkFrame } from "./prepareHumanPostureLinkFrame";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
@@ -107,13 +107,19 @@ export function prepareCustodyBend<Instant extends string>(
     for (const [index, hinge] of hinges.entries()) state[hinge.id] = travel[index]!;
     return state;
   }
-  const beneath: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(context);
+  const observe: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
+  function beneath(t: number): IAutoMovieMotionHumanPosture {
+    const admitted: ReturnType<typeof observe> = observe(t);
+    if (!admitted.success)
+      throw new Error("The admitted pole bend lost its supporting posture.", { cause: admitted });
+    return admitted.value;
+  }
   const wrist: ReturnType<typeof prepareHumanPostureLinkFrame> =
     prepareHumanPostureLinkFrame(context.body, `${side}Hand`);
   const socket: IAutoMovieVector3 = humanHandPrepareOffset(context.body, side, "grip")().point;
-  const plant: IHumanFrameReader = prepareHumanFrame(context, props.plant)(beneath);
-  function grip(t: number): IAutoMovieRigidTransform {
-    const frame: IAutoMovieRigidTransform = wrist(beneath(t));
+  const plant: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, props.plant);
+  function grip(posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform {
+    const frame: IAutoMovieRigidTransform = wrist(posture);
     return {
       position: AutoMovieEngineRigidTransform.preparePoint(frame)(socket),
       rotation: frame.rotation,
@@ -193,10 +199,14 @@ export function prepareCustodyBend<Instant extends string>(
   }
 
   function chord(time: number): IAutoMovieResult<number, IAutoMovieMotionError, null> {
-    const planted: ReturnType<IHumanFrameReader["atResult"]> = plant.atResult(time);
+    const lower: ReturnType<typeof observe> = observe(time);
+    if (lower.warnings !== undefined) warnings.push(...lower.warnings);
+    if (!lower.success) return { ...lower, warnings };
+    const planted: ReturnType<typeof plant.at> =
+      plant.at((): IAutoMovieMotionHumanPosture => lower.value, time);
     warnings.push(...(planted.warnings ?? []));
     return planted.success
-      ? { ...planted, value: AutoMovieEngineVector3.distance(planted.value.position, grip(time).position) }
+      ? { ...planted, value: AutoMovieEngineVector3.distance(planted.value.position, grip(lower.value).position) }
       : { ...planted, warnings };
   }
 
@@ -281,8 +291,8 @@ export function prepareCustodyBend<Instant extends string>(
         if (t < start) return ORIGIN;
         const time: number = Math.min(end, t);
         const hand: IAutoMovieRigidTransform =
-          (t <= end ? shown : shownAt?.(filmEnd)) ?? grip(time);
-        const planted: IAutoMovieVector3 = plant.at(time).position;
+          (t <= end ? shown : shownAt?.(filmEnd)) ?? grip(beneath(time));
+        const planted: IAutoMovieVector3 = plant.pose(beneath, time).position;
         const i: number = Math.min(keys.length - 2, after(time) - 1);
         const at: number = time - knots[i]!;
         const travel: readonly number[] = curves.map(({ travel }) =>
@@ -310,7 +320,7 @@ export function prepareCustodyBend<Instant extends string>(
   }) };
 
   function refuse(time: number, distance: number, minimum: number, maximum: number): ReturnType<typeof refuseHumanMotion> {
-    return refuseHumanMotion({
+    return { ...refuseHumanMotion({
       kind: "reach",
       axis: "plant",
       value: distance,
@@ -318,6 +328,6 @@ export function prepareCustodyBend<Instant extends string>(
       feasible: { kind: "range", minimum, maximum, unit: "m" },
       reason: `the pole cannot join its plant and grip at ${time} s across ${distance} m`,
       fix: "stage the plant and top hand within the pole's usable chord range",
-    }, context.offset + time);
+    }, context.offset + time), warnings };
   }
 }

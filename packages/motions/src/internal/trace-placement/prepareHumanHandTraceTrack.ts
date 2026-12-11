@@ -47,6 +47,7 @@ import { traceElbowRefusal } from "./prepare-human-hand-trace-track/traceElbowRe
 import { traceRefusal } from "./prepare-human-hand-trace-track/traceRefusal";
 import { traceTrack } from "./prepare-human-hand-trace-track/traceTrack";
 import { traceWristAim } from "./prepare-human-hand-trace-track/traceWristAim";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { ITraceDisplay } from "./prepare-human-hand-trace-track/ITraceDisplay";
@@ -80,10 +81,11 @@ export function prepareHumanHandTraceTrack(
     prepareFitHumanLimb(body, limb, "continuous");
   const fit: ReturnType<typeof prepareFitHumanLimb> =
     prepareFitHumanLimb(body, limb);
-  const elbowAt = props.elbow === undefined
+  const elbowAt: ReturnType<typeof prepareHumanHandTraceElbow> | undefined = props.elbow === undefined
     ? undefined
     : prepareHumanHandTraceElbow(context, side, props.surface, props.elbow);
   const stationary: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+  const warnings: IAutoMovieMotionError[] = [];
   const probes: Map<number, ITraceProbe> = new Map();
   const poses: Map<number, IAutoMoviePose> = new Map();
   function probe(time: number): IAutoMovieResult<ITraceProbe, IAutoMovieMotionError, null> {
@@ -92,9 +94,14 @@ export function prepareHumanHandTraceTrack(
     const placed: ReturnType<IHandTraceTrack["frame"]> = props.frame(time);
     if (!placed.success) return placed;
     const transform: IAutoMovieRigidTransform = placed.value;
+    const posture: IAutoMovieMotionHumanPosture = props.beneath(time);
+    const rule: ReturnType<NonNullable<typeof elbowAt>> | undefined = elbowAt?.(posture, time);
+    if (rule?.success === false) return rule;
+    if (rule?.warnings !== undefined) warnings.push(...rule.warnings);
     const read: ITraceProbe = {
       point: props.point(time),
-      posture: props.beneath(time),
+      posture,
+      ...(rule === undefined ? {} : { elbow: rule.value }),
       sample: {
         transform,
         velocity: stationary,
@@ -113,16 +120,7 @@ export function prepareHumanHandTraceTrack(
     poses.set(time, read);
     return read;
   }
-  type ElbowAt = ReturnType<NonNullable<typeof elbowAt>>;
-  const elbows: Map<number, ElbowAt> = new Map();
-  function elbowRule(time: number, posture: IAutoMovieMotionHumanPosture): ElbowAt | undefined {
-    if (elbowAt === undefined) return undefined;
-    const known: ElbowAt | undefined = elbows.get(time);
-    if (known !== undefined) return known;
-    const rule: ElbowAt = elbowAt(posture, time);
-    elbows.set(time, rule);
-    return rule;
-  }
+  type ElbowAt = NonNullable<ITraceProbe["elbow"]>;
 
   function prepareLay(
     track: IAutoMovieMotionHumanPreparedLimb,
@@ -185,13 +183,12 @@ export function prepareHumanHandTraceTrack(
       const located: ReturnType<typeof probe> = probe(time);
       if (!located.success) return located;
       const admitted: ITraceProbe = located.value;
-      const { point, sample, local, posture }: ITraceProbe = admitted;
+      const { point, sample, local, elbow: rule }: ITraceProbe = admitted;
       const type: ITraceKey["type"] = stopped.has(time) ? "stop" : "pass";
       const center: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
         point,
         lever,
       );
-      const rule: ElbowAt | undefined = elbowRule(time, posture);
       const world = rule === undefined
         ? undefined
         : AutoMovieEngineRigidTransform.prepareCompose(sample.transform);
@@ -389,9 +386,8 @@ export function prepareHumanHandTraceTrack(
       function displayed(time: number): IAutoMovieResult<ITraceDisplay, IAutoMovieMotionError, null> {
         const located: ReturnType<typeof probe> = probe(time);
         if (!located.success) return located;
-        const { local, posture }: ITraceProbe = located.value;
+        const { local, elbow: rule }: ITraceProbe = located.value;
         const laid: IAutoMovieMotionHumanPosture = lay(time, located.value);
-        const rule: ElbowAt | undefined = elbowRule(time, posture);
         if (rule === undefined)
           return { success: true, value: { point: local(naturalSurface(laid)) } };
         const shown: ReturnType<ElbowAt["read"]> = rule.read(laid);
@@ -550,46 +546,49 @@ export function prepareHumanHandTraceTrack(
     }
   }
 
-  const opening: ReturnType<typeof tryTurn> = tryTurn(held.rotation);
-  if (opening.success || opening.errors.some(({ kind }: IAutoMovieMotionError): boolean => kind !== "reach"))
-    return opening;
+  return withContactWarnings(select(), { warnings });
 
-  // Use the un-oriented hand on the middle of the stroke as a second
-  // attitude, with the same pole.
-  const middle: number = start + (end - start) / 2;
-  const located: ReturnType<typeof probe> = probe(middle);
-  if (!located.success) return located;
-  const { point, posture, sample: { transform: frame } }: ITraceProbe = located.value;
-  const goal = worldHumanLimbGoal(frame, {
-    point: AutoMovieEngineVector3.subtract(
-      point,
-      AutoMovieEngineQuaternion.rotateVector(held.rotation, held.offset),
-    ),
-    bend: held.elbow,
-    rotation: held.rotation,
-  });
-  context.work?.({ kind: "fit", operation: "fitHumanLimb", command });
-  const rule: ElbowAt | undefined = elbowRule(middle, posture);
-  const refit: ReturnType<typeof readHumanValidation<ReturnType<typeof fit>>> = readHumanValidation(context, (): ReturnType<typeof fit> => fit(pose(middle), {
-    point: goal.point,
-    bend: rule?.bend({ position: goal.point, rotation: goal.rotation! }) ?? goal.bend,
-    ...(rule === undefined ? {} : { elbow: "placed" }),
-  }, []), middle);
-  if (!refit.success)
-    return refit.errors.every(({ kind }: IAutoMovieMotionError): boolean => kind === "reach") ? opening : refit;
-  const neutral: IAutoMoviePose = refit.value.pose;
-  const lower: IAutoMovieQuaternion = body.poseResolution
-    .prepareBones([elbow])
-    .map(neutral)[AutoMovieEngineBoneIndex[elbow]]!.worldRotation;
-  const neutralTurn: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
-    AutoMovieEngineQuaternion.inverse(frame.rotation),
-    AutoMovieEngineQuaternion.multiply(
-      lower,
-      body.chains[limb]!.effectorBaseRotation,
-    ),
-  );
-  const alternative: ReturnType<typeof tryTurn> = tryTurn(neutralTurn);
-  return alternative.success || alternative.errors.some(({ kind }: IAutoMovieMotionError): boolean => kind !== "reach")
-    ? alternative
-    : opening;
+  function select(): ReturnType<typeof tryTurn> {
+    const opening: ReturnType<typeof tryTurn> = tryTurn(held.rotation);
+    if (opening.success || opening.errors.some(({ kind }: IAutoMovieMotionError): boolean => kind !== "reach"))
+      return opening;
+
+    // Use the un-oriented hand on the middle of the stroke as a second
+    // attitude, with the same pole.
+    const middle: number = start + (end - start) / 2;
+    const located: ReturnType<typeof probe> = probe(middle);
+    if (!located.success) return located;
+    const { point, elbow: rule, sample: { transform: frame } }: ITraceProbe = located.value;
+    const goal: ReturnType<typeof worldHumanLimbGoal> = worldHumanLimbGoal(frame, {
+      point: AutoMovieEngineVector3.subtract(
+        point,
+        AutoMovieEngineQuaternion.rotateVector(held.rotation, held.offset),
+      ),
+      bend: held.elbow,
+      rotation: held.rotation,
+    });
+    context.work?.({ kind: "fit", operation: "fitHumanLimb", command });
+    const refit: ReturnType<typeof readHumanValidation<ReturnType<typeof fit>>> = readHumanValidation(context, (): ReturnType<typeof fit> => fit(pose(middle), {
+      point: goal.point,
+      bend: rule?.bend({ position: goal.point, rotation: goal.rotation! }) ?? goal.bend,
+      ...(rule === undefined ? {} : { elbow: "placed" }),
+    }, []), middle);
+    if (!refit.success)
+      return refit.errors.every(({ kind }: IAutoMovieMotionError): boolean => kind === "reach") ? opening : refit;
+    const neutral: IAutoMoviePose = refit.value.pose;
+    const lower: IAutoMovieQuaternion = body.poseResolution
+      .prepareBones([elbow])
+      .map(neutral)[AutoMovieEngineBoneIndex[elbow]]!.worldRotation;
+    const neutralTurn: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
+      AutoMovieEngineQuaternion.inverse(frame.rotation),
+      AutoMovieEngineQuaternion.multiply(
+        lower,
+        body.chains[limb]!.effectorBaseRotation,
+      ),
+    );
+    const alternative: ReturnType<typeof tryTurn> = tryTurn(neutralTurn);
+    return alternative.success || alternative.errors.some(({ kind }: IAutoMovieMotionError): boolean => kind !== "reach")
+      ? alternative
+      : opening;
+  }
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieQuaternion,
@@ -10,6 +11,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareExternalHumanFrame } from "./prepareExternalHumanFrame";
 import { prepareHumanReferenceDistance } from "./prepareHumanReferenceDistance";
@@ -72,7 +74,7 @@ test("interpolates the same moving point in each authored axes choice", async ()
   ] as const) {
     const read = prepareExternalHumanFrame(context, { ...middle, axes });
     for (const second of [1, 0, 0.5, 1]) {
-      const frame = read.at(second);
+      const frame: IAutoMovieRigidTransform = requireMotionValue(read.at(second));
       equalVector(frame.position, { x: 0.75 * second + 0.5, y: 0.25, z: 0 });
       equalVector(axis(frame, forward), direction);
     }
@@ -86,7 +88,7 @@ test("interpolates the same moving point in each authored axes choice", async ()
     degrees: 90,
   });
   for (const second of [1, 0, 0.5])
-    equalVector(turn.at(second).position, {
+    equalVector(requireMotionValue(turn.at(second)).position, {
       x: 0,
       y: 0.25,
       z: -(0.75 * second + 0.5),
@@ -100,15 +102,15 @@ test("reads the moving aim, its rate and the distance in the same action clock",
   const level = prepareHumanReferenceLevel(context, { target: aimed });
   const levelWorld = prepareHumanReferenceLevel(context, { target: world(origin) });
   for (const second of [1, 0, 0.5]) {
-    const sample = read.sample(second);
+    const sample: IAutoMovieMotionFrameSample = requireMotionValue(read.sample(second));
     const length = Math.hypot(2 - second, 1);
     equalVector(sample.transform.position, { x: second, y: 0, z: 0 });
     equalVector(axis(sample.transform, up), { x: (2 - second) / length, y: 1 / length, z: 0 });
     equalVector(axis(sample.transform, forward), forward);
     equalVector(sample.velocity, { x: 1, y: 0, z: 0 }, 1e-7);
-    assert(Math.abs(distance(second) - length) <= 1e-10);
-    assert.equal(level(second), false);
-    assert.equal(levelWorld(second), true);
+    assert(Math.abs(requireMotionValue(distance(second)) - length) <= 1e-10);
+    assert.equal(requireMotionValue(level(second)), false);
+    assert.equal(requireMotionValue(levelWorld(second)), true);
   }
 });
 
@@ -121,7 +123,7 @@ test("names the invalid share, coincident aim or parallel roll at the read", asy
   ] as const) {
     const frame: ReturnType<typeof prepareExternalHumanFrame> =
       prepareExternalHumanFrame(context, target);
-    for (const result of [frame.atResult(0), frame.sampleResult(0)]) {
+    for (const result of [frame.at(0), frame.sample(0)]) {
       assert.equal(result.success, false);
       assert.equal(result.value, null);
       assert.equal(result.errors[0]?.axis, axis);

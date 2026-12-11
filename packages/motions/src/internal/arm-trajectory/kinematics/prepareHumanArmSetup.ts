@@ -17,6 +17,7 @@ import type {
 import type { HumanClinicalAxis } from "../../body-kinematics/HumanClinicalAxis";
 import { readHumanBone } from "../../body-kinematics/readHumanBone";
 import type { IHumanArmChart } from "../../arm-placement/IHumanArmChart";
+import type { IHumanArmPlanningSetup } from "../../arm-placement/IHumanArmPlanningSetup";
 import { prepareHumanArmChart } from "../../arm-placement/prepareHumanArmChart";
 
 /**
@@ -126,7 +127,7 @@ export function prepareHumanArmSetup(
     },
   };
   let chart: IHumanArmChart | undefined;
-  const prepared: typeof setup & { planningChart: () => IHumanArmChart } = {
+  const prepared: IHumanArmPlanningSetup = {
     ...setup,
     planningChart(): IHumanArmChart {
       chart ??= prepareHumanArmChart(setup);

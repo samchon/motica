@@ -6,8 +6,10 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFrame,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -16,6 +18,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import { readHumanFrameWall } from "./readHumanFrameWall";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 const up = { x: 0, y: 1, z: 0 };
 const forward = { x: 0, y: 0, z: 1 };
@@ -88,4 +91,35 @@ test("rejects points outside either rectangle dimension and horizontal surfaces"
     assert.equal(refusal.errors[0]!.kind, kind);
     assert.equal(refusal.errors[0]!.axis, axis);
   }
+});
+
+test("a blocked wall joint retains its material warning and cannot place the foot", async (): Promise<void> => {
+  const planted: IAutoMovieMotionHumanActionContext = await context();
+  const wall: IAutoMovieMotionHumanPropReader = planted.prop("wall");
+  const blocked: IAutoMovieMotionError = toHumanMotionError({
+    kind: "affordance", axis: "face.joint", value: "wall",
+    reason: "the face is still folding", fix: "finish opening before planting",
+  }, 2.5);
+  const warning: IAutoMovieMotionError = toHumanMotionError({
+    kind: "reach", axis: "face.travel", value: "wall",
+    reason: "the hinge is at its limit", fix: "reduce the angle",
+  }, 2.5, undefined, "warning");
+  const reader: IAutoMovieMotionHumanPropReader = {
+    ...wall,
+    prepareSite(site: string): ReturnType<NonNullable<typeof wall.prepareSite>> {
+      assert.equal(site, "face");
+      return (film: number): ReturnType<ReturnType<NonNullable<typeof wall.prepareSite>>> => ({
+        success: false, value: wall.frame(film), errors: [blocked], warnings: [warning],
+      });
+    },
+  };
+  const result: ReturnType<typeof readHumanFrameWall> = readHumanFrameWall({
+    ...planted, offset: 2, prop: (): IAutoMovieMotionHumanPropReader => reader,
+  }, { ...request, time: 0.5 });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0], blocked);
+  assert.equal(result.warnings?.length, 1);
+  assert.equal(result.warnings?.[0], warning);
 });

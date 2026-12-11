@@ -60,10 +60,10 @@ describe("resolveHumanReferenceTarget", () => {
       )(bones[AutoMovieEngineBoneIndex[frame.bone]]!).point;
     }
     function read(target: IAutoMovieMotionTargetPerson): IAutoMovieVector3 {
-      return prepareHumanFrameReader(
+      return requireMotionValue(prepareHumanFrameReader(
         context,
         requireMotionValue(resolveHumanReferenceTarget(context, { target })),
-      )().at(0.5).position;
+      )().at(0.5)).position;
     }
     const tangent: IAutoMovieHumanoidSurfaces.ITangent = { up: 0.03, out: 0.04 };
     const laid: IAutoMovieVector3 = world(

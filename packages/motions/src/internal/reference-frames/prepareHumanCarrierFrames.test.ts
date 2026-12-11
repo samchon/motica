@@ -1,3 +1,4 @@
+import type { IAutoMovieRigidTransform } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -13,6 +14,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparedMotion } from "../test/motions/preparedMotion";
 import { prepareHumanFrameReader } from "./prepareHumanFrameReader";
@@ -85,7 +87,7 @@ test("uses one exact carrier sample at each action second without reading the po
   assert.deepEqual(frameReads, []);
   const samples = [1, 0.25, 0.75, 0.25];
   for (const t of samples) {
-    const shown = root.sample(t);
+    const shown: IAutoMovieMotionFrameSample = requireMotionValue(root.sample(t));
     const x = Math.cos(2 * t);
     const z = Math.sin(2 * t);
     close(shown.transform.position, { x, y: context.entry.posture.root.y, z });
@@ -110,7 +112,7 @@ test("uses the centre-first stencil for a live surface even above an analytic ca
       ++bindings;
       return (film) => {
         aimReads.push(film);
-        return { point: at(film - context.offset).root, normal: up };
+        return { success: true, value: { point: at(film - context.offset).root, normal: up } };
       };
     },
   }, {
@@ -122,7 +124,7 @@ test("uses the centre-first stencil for a live surface even above an analytic ca
   const h = AutoMovieEngineMotionFrame.STEP;
   const samples = [0.75, 0.25];
   for (const t of samples) {
-    const shown = surface.sample(t);
+    const shown: IAutoMovieMotionFrameSample = requireMotionValue(surface.sample(t));
     const x = Math.cos(2 * t);
     const z = Math.sin(2 * t);
     close(shown.transform.position, { x, y: context.entry.posture.root.y, z });
@@ -152,7 +154,7 @@ test("composes a carried offset and expresses it back in its root coordinates", 
     const c = Math.cos(omega * t);
     const s = Math.sin(omega * t);
     const { root: p } = at(t);
-    close(world.at(t).position, {
+    close(requireMotionValue(world.at(t)).position, {
       x: p.x + 0.1 * c + 0.3 * s,
       y: p.y + 0.4,
       z: p.z - 0.1 * s + 0.3 * c,
@@ -173,18 +175,18 @@ test("binds a carried shoulder, uses the default forward place and refuses a fre
     const joint = bones[AutoMovieEngineBoneIndex.rightUpperArm];
     const chest = bones[AutoMovieEngineBoneIndex.chest];
     assert(joint && chest);
-    const sample = shoulder.at(t);
+    const sample: IAutoMovieRigidTransform = requireMotionValue(shoulder.at(t));
     close(sample.position, joint.worldPosition, 1e-6);
     close(rotate(sample.rotation, up), rotate(chest.worldRotation, up), 1e-6);
     close(rotate(sample.rotation, forward), rotate(chest.worldRotation, forward), 1e-6);
   }
-  const ahead = prepareHumanFrameReader(base, { type: "place", name: "ahead" })().at(0);
+  const ahead: IAutoMovieRigidTransform = requireMotionValue(prepareHumanFrameReader(base, { type: "place", name: "ahead" })().at(0));
   const { stature, upperArm, forearm } = context.body.measure;
   const p = base.entry.posture.root;
   close(ahead.position, { x: p.x, y: 0.72 * stature, z: p.z + 0.8 * (upperArm + forearm) });
   close(rotate(ahead.rotation, up), { x: 0, y: 0, z: -1 });
   const refused: ReturnType<HumanFrameAtResult> =
-    prepareHumanFrameReader(base, { type: "held", prop: "cup" })().atResult(0);
+    prepareHumanFrameReader(base, { type: "held", prop: "cup" })().at(0);
   assert.equal(refused.success, false);
   assert.equal(refused.value, null);
   assert.equal(refused.errors[0]?.axis, "target.prop");

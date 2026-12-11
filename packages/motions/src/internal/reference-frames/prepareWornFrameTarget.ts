@@ -6,7 +6,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import type { IEntityReader } from "./IEntityReader";
@@ -61,17 +60,12 @@ export function prepareWornFrameTarget(
       transform: wear.offset,
     };
   const site: string | undefined = target.site;
-  type ReadSite = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>;
+  type ReadSite = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
   const prepareSite: (() => ReadSite | undefined) | undefined =
     site === undefined
       ? undefined
       : prepareFirstHumanBinding((): ReadSite | undefined => {
-          if (reader.prepareSiteResult !== undefined) return reader.prepareSiteResult(site);
-          const raw: ((t: number) => IAutoMovieRigidTransform) | undefined =
-            reader.prepareSite?.(site);
-          return raw === undefined
-            ? undefined
-            : (film: number): ReturnType<ReadSite> => ({ success: true, value: raw(film) });
+          return reader.prepareSite?.(site);
         });
   const read: IEntityReader = {
     shape:

@@ -26,5 +26,5 @@ export interface IHandTraceTrack {
   point: (time: number) => IAutoMovieVector3;
   beneath: (time: number) => IAutoMovieMotionHumanPosture;
   pose: (time: number) => IAutoMoviePose;
-  frame: IHumanFrameReader["atResult"];
+  frame: IHumanFrameReader["at"];
 }

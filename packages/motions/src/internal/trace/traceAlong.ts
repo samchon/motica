@@ -14,9 +14,10 @@ import type {
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IHumanFrameReader } from "../reference-frames/IHumanFrameReader";
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import type { IHumanTraceSize } from "../trace-placement/IHumanTraceSize";
 import { humanTraceExtremes } from "../trace-placement/humanTraceExtremes";
 import { prepareHumanHandTraceTrack } from "../trace-placement/prepareHumanHandTraceTrack";
@@ -82,15 +83,25 @@ export function traceAlong<Instant extends string>(
   if (!timing.success) return timing;
   const traced: IHumanTraceTimed = timing.value;
   const size: IHumanTraceSize = traced.size;
-  const readBeneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
+  const readBeneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
+  const frame: ReturnType<typeof prepareLiveHumanFrame> =
+    prepareLiveHumanFrame(context, props.frame);
+  const warnings: IAutoMovieMotionError[] = [...(timing.warnings ?? [])];
   const postures: Map<number, IAutoMovieMotionHumanPosture> = new Map();
+  function observe(time: number): ReturnType<IHumanFrameReader["at"]> {
+    const lower: ReturnType<typeof readBeneath> = readBeneath(time);
+    if (!lower.success) return lower;
+    if (lower.warnings !== undefined) warnings.push(...lower.warnings);
+    const placed: ReturnType<typeof frame.at> =
+      frame.at((): IAutoMovieMotionHumanPosture => lower.value, time);
+    if (!placed.success) return placed;
+    if (placed.warnings !== undefined) warnings.push(...placed.warnings);
+    postures.set(time, lower.value);
+    return placed;
+  }
   function beneath(time: number): IAutoMovieMotionHumanPosture {
-    const known: IAutoMovieMotionHumanPosture | undefined = postures.get(time);
-    if (known !== undefined) return known;
-    const posture: IAutoMovieMotionHumanPosture = readBeneath(time);
-    postures.set(time, posture);
-    return posture;
+    return postures.get(time)!;
   }
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> | undefined =
     context.beneath?.length
@@ -99,9 +110,8 @@ export function traceAlong<Instant extends string>(
   function poseAt(time: number): IAutoMoviePose {
     return assemble?.(beneath(time)).pose ?? context.entry.pose;
   }
-  const frame: IHumanFrameReader = prepareHumanFrame(context, props.frame)(beneath);
-  const placed: ReturnType<IHumanFrameReader["atResult"]> = frame.atResult(begins);
-  if (!placed.success) return placed;
+  const placed: ReturnType<typeof observe> = observe(begins);
+  if (!placed.success) return withContactWarnings(placed, { warnings });
   const opening: IAutoMovieRigidTransform = placed.value;
   const opened: IAutoMoviePose = poseAt(begins);
   const holding: ReturnType<typeof holdAt> = holdAt(
@@ -114,7 +124,8 @@ export function traceAlong<Instant extends string>(
     traced.points.length,
     begins,
   );
-  if (!holding.success) return holding;
+  if (!holding.success) return withContactWarnings(holding, { warnings });
+  if (holding.warnings !== undefined) warnings.push(...holding.warnings);
   const held: IHeld = holding.value;
   const spans: readonly IHumanTracePathSpan[] = prepareHumanTraceSurfaceSpans(traced)(
     begins,
@@ -135,11 +146,11 @@ export function traceAlong<Instant extends string>(
         beneath,
         pose: (time: number): IAutoMoviePose =>
           time === begins ? opened : poseAt(time),
-        frame: (time: number): ReturnType<IHumanFrameReader["atResult"]> =>
-          time === begins ? placed : frame.atResult(time),
+        frame: (time: number): ReturnType<typeof observe> =>
+          time === begins ? placed : observe(time),
   });
-  if (!track.success) return track;
-  return { ...track, value: prepareHumanPart({
+  if (!track.success) return withContactWarnings(track, { warnings });
+  return withContactWarnings({ ...track, value: prepareHumanPart({
     tracks: [track.value],
     inputs: [{ name: input, target: props.frame }],
     contacts:
@@ -151,5 +162,5 @@ export function traceAlong<Instant extends string>(
           )(spans, props.phases.end),
     defaults: traced.uses,
     variations: size.use === undefined ? [] : [size.use],
-  }) };
+  }) }, { warnings });
 }

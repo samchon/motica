@@ -39,14 +39,14 @@ import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import { HUMAN_ARM_CLEARANCE_DIGITS } from "../../arm-clearance/HumanArmClearance";
 import { prepareHandReach } from "../../body-kinematics/prepareHandReach";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
-import { prepareReadHumanStance } from "../../foot-support/prepareReadHumanStance";
+import { prepareReadHumanStanceObservation } from "../../foot-support/prepareReadHumanStanceObservation";
 import { prepareOffset as humanHandPrepareOffset } from "../../hand-placement/human-hand/prepareOffset";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { joinHumanParts } from "../../part-composition/joinHumanParts";
 import type { IBaseFootSupports } from "../../phase-clock/IBaseFootSupports";
-import { prepareHumanReachTrajectoryArm } from "../../reach-placement/prepareHumanReachTrajectoryArm";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanReachTrajectoryArmResult } from "../../reach-placement/prepareHumanReachTrajectoryArmResult";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import { readHumanFrameProp } from "../../reference-frames/readHumanFrameProp";
 import {
   prepareHumanTrunkPoseHingeWithin,
@@ -104,8 +104,8 @@ export function prepareBaseKneelPalm<Instant extends string>(
     return refusal("affordance", "palm", pad,
       "the palm needs a free hand and a fixture proven stationary through the hold",
       "free the hand and name a fixed floor fixture");
-  const opening: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareFaceResult>> =
-    AutoMovieMotionHumanFrame.prepareFaceResult(context, pad)(arrival);
+  const opening: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareFace>> =
+    AutoMovieMotionHumanFrame.prepareFace(context, pad)(arrival);
   if (!opening.success) return opening;
   const received: IAutoMovieMotionHumanFrame.IFace | null = opening.value;
   if (received === null || AutoMovieEngineMath.prepareConvexHull2D()(received.outline).length < 3)
@@ -162,7 +162,10 @@ export function prepareBaseKneelPalm<Instant extends string>(
     { position: { x: 0, y: 0, z: 0 }, rotation: identity },
     face.outline,
   );
-  const palmMaterial = prepareHumanMaterialContactBody(body, [hand], faceQuery);
+  const binding: ReturnType<typeof prepareHumanMaterialContactBody> =
+    prepareHumanMaterialContactBody(body, [hand], faceQuery);
+  if (!binding.success) return withContactWarnings(binding, opening);
+  const palmMaterial: typeof binding.value = binding.value;
   const palmGround = prepareGroundPoint(body, [hand, ...fingers]);
   const palmFrame = AutoMovieMotionHumanHandFrame.prepareOf(
     body,
@@ -205,7 +208,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
   );
   const ease = AutoMovieEngineMotionSampling.prepareMinimumJerk().share;
 
-  return { ...opening, value: place };
+  return withContactWarnings({ ...binding, value: place }, opening);
 
   function place(
     descent: IAutoMovieMotionHumanPreparedPart,
@@ -219,14 +222,17 @@ export function prepareBaseKneelPalm<Instant extends string>(
         "place both knees and feet where they retain ground contact"));
 
     const stance = AutoMovieMotionHumanAuthoring.over(context, [descent]);
-    const opening: IAutoMovieMotionHumanPosture = prepareReadHumanStance(stance)(
-      rested,
-    );
+    const planted: ReturnType<ReturnType<typeof prepareReadHumanStanceObservation>> =
+      prepareReadHumanStanceObservation(stance)(rested);
+    if (!planted.success) return retain(planted);
+    const opening: IAutoMovieMotionHumanPosture = planted.value;
     const openingPose: IAutoMoviePose = show({ ...opening, limbs: {} });
-    const wrist: IAutoMovieHumanLimbGoal = prepareHumanReachTrajectoryArm(context, {
+    const trajectory: ReturnType<typeof prepareHumanReachTrajectoryArmResult> = withContactWarnings(prepareHumanReachTrajectoryArmResult(context, {
       side, goal, shape: "flat", opening: arrival, contact: arrival, back: 0,
       uses: [], variations: [],
-    })(opening, arrival);
+    }), planted);
+    if (!trajectory.success) return retain(trajectory);
+    const wrist: IAutoMovieHumanLimbGoal = trajectory.value(opening, arrival);
     const bent: ReturnType<ReturnType<typeof hinge>> = hinge(opening)([
       {
         side,
@@ -235,7 +241,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
         reach: reachWithBend,
       },
     ], context.offset + arrival);
-    if (!bent.success) return retain(bent);
+    if (!bent.success) return retain(withContactWarnings(bent, trajectory));
     const angle: number = bent.value;
 
     // Keep the hip axis fixed through the arc. A linear root translation
@@ -269,7 +275,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
         },
       ),
     };
-    const arm: ReturnType<typeof AutoMovieMotionHumanReach.arm> = AutoMovieMotionHumanReach.arm(
+    const arm: ReturnType<typeof AutoMovieMotionHumanReach.arm> = withContactWarnings(AutoMovieMotionHumanReach.arm(
       AutoMovieMotionHumanAuthoring.over(
         {
           ...context,
@@ -285,11 +291,13 @@ export function prepareBaseKneelPalm<Instant extends string>(
         recourse: [],
         stages: [{ type: "goal", goal, start: pad.arrival, touch: true }],
       },
-    );
+    ), trajectory, bent);
     if (!arm.success) return retain(arm);
-    const held: IAutoMovieMotionHumanPosture = prepareHumanBeneath(
+    const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> = withContactWarnings(prepareHumanBeneathObservation(
       AutoMovieMotionHumanAuthoring.over(context, [tipped, arm.value]),
-    )(arrival);
+    )(arrival), arm);
+    if (!observed.success) return retain(observed);
+    const held: IAutoMovieMotionHumanPosture = observed.value;
     const shown: IAutoMovieResolvedBones = bones(show(held));
     const before: IAutoMovieResolvedBones = bones(openingPose);
     const feetAndKnees: IAutoMovieVector3[] = [];
@@ -305,7 +313,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
           AutoMovieEngineQuaternion.angle(entered.worldRotation, placed.worldRotation) > ATTITUDE)
         return retain(refusal("base", "palm", { bone, clearance },
           "the palm hinge loses a retained knee or foot",
-          "place the palm where the trunk can reach without moving its knee or foot supports", placed.worldPosition), arm.warnings);
+          "place the palm where the trunk can reach without moving its knee or foot supports", placed.worldPosition), observed.warnings);
       feetAndKnees.push(bearing);
     }
     const flat = palmFrame(shown);
@@ -320,7 +328,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
         site: pad.site, gap: site === undefined ? undefined : AutoMovieEngineVector3.length(site.point),
         palm: material?.clearance, exterior: lowest,
       }, "the displayed palm does not land flat within its finite site",
-      "place and face the pad where the palm and fingers can lie above the floor", flat.point), arm.warnings);
+      "place and face the pad where the palm and fingers can lie above the floor", flat.point), observed.warnings);
 
     const supportPoints: readonly IAutoMovieVector3[] = [...feetAndKnees, ...(material.patch ?? [material.point]).map(
       (point): IAutoMovieVector3 => AutoMovieEngineVector3.add(
@@ -336,7 +344,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
     if (balanceMargin < 0)
       return retain(refusal("base", "palm", balanceMargin,
         "the displayed centre of mass lies outside the retained supports by the signed margin in metres",
-        "place a floor face where the kneeling body balances over its knees, feet and palm", balanceCentre), arm.warnings);
+        "place a floor face where the kneeling body balances over its knees, feet and palm", balanceCentre), observed.warnings);
 
     const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
       tipped,
@@ -371,7 +379,7 @@ export function prepareBaseKneelPalm<Instant extends string>(
         defaults: [margin.use],
       }),
     ]);
-    return { ...arm, value };
+    return { ...observed, value };
 
     function retain(
       result: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>,

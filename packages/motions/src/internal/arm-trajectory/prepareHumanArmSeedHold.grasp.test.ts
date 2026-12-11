@@ -28,7 +28,6 @@ import type { IProblem } from "./clearance/human-arm-seed/IProblem";
 import type { ISite } from "./human-arm-trajectory-model/ISite";
 import { prepareHumanArmSeedHold } from "./prepareHumanArmSeedHold";
 import { prepareHumanArmSeedInstant } from "./prepareHumanArmSeedInstant";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 const HOLD: number = 0.744;
 const TURN: number = 0.36;
@@ -102,8 +101,11 @@ test("corrects a near-miss of the bottle attitude at the 0.744 s grasp key", asy
       Math.abs(degrees(place(row).hand, site.rotation!) - TURN) <= AutoMovieEngineRomTolerance);
   assert.ok(seed !== undefined, "the seed has the reported 0.36-degree miss");
 
-  const [solved] = prepareHumanArmSeedHold(problem, frame, 1, instant)(undefined, [seed]);
-  const held = place(solved!);
+  const fit: ReturnType<ReturnType<typeof prepareHumanArmSeedHold>> =
+    prepareHumanArmSeedHold(problem, frame, 1, instant)(undefined, [seed]);
+  assert.equal(fit.success, true);
+  const [solved]: number[][] = fit.value;
+  const held: ReturnType<typeof place> = place(solved!);
   const contact: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     held.wrist,
     AutoMovieEngineQuaternion.rotateVector(held.hand, site.contact),
@@ -112,17 +114,18 @@ test("corrects a near-miss of the bottle attitude at the 0.744 s grasp key", asy
   assert.ok(degrees(held.hand, site.rotation!) <= AutoMovieEngineRomTolerance);
 
   const beyond: IProblem = staged({ ...site, point: { ...position, z: position.z + 2 } });
-  const unreachable = prepareHumanArmSeedInstant(beyond);
-  const model = unreachable([0, 1, 2]);
-  assert.throws(
-    () => prepareHumanArmSeedHold(beyond, model, 1, unreachable)(undefined, [seed]),
-    (error: unknown): boolean =>
-      isHumanMotionAbort(error) &&
-      error.kind === "reach" &&
-      error.axis === "region" &&
-      error.feasible?.kind === "range" &&
-      error.feasible.maximum !== null,
-  );
+  const unreachable: ReturnType<typeof prepareHumanArmSeedInstant> = prepareHumanArmSeedInstant(beyond);
+  const model: ReturnType<typeof unreachable> = unreachable([0, 1, 2]);
+  const blocked: ReturnType<ReturnType<typeof prepareHumanArmSeedHold>> =
+    prepareHumanArmSeedHold(beyond, model, 1, unreachable)(undefined, [seed]);
+  assert.equal(blocked.success, false);
+  assert.equal(blocked.value, null);
+  assert.equal(blocked.errors.length, 1);
+  const error: (typeof blocked.errors)[number] = blocked.errors[0]!;
+  assert.equal(error.kind, "reach");
+  assert.equal(error.axis, "region");
+  assert.ok(error.feasible?.kind === "range");
+  assert.notEqual(error.feasible.maximum, null);
 });
 
 function degrees(a: IAutoMovieQuaternion, b: IAutoMovieQuaternion): number {

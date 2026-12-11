@@ -13,7 +13,6 @@ import { AutoMovieMotionHumanBase } from "../../../authoring/AutoMovieMotionHuma
 import { AutoMovieMotionHumanGrip } from "../../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../../authoring/AutoMovieMotionHumanReach";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { GripInstant } from "./GripInstant";
 
@@ -29,26 +28,26 @@ export function gripped(
   side: AutoMovieHumanSide,
   hold: number,
 ): IAutoMovieResult<IAutoMovieMotionHumanAuthoring.IPrepareResult, IAutoMovieMotionError, null> {
-  const travel: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const travel: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: `${side}Arm`,
     side,
     target,
-  })(0).travel);
+  })(0);
   if (!travel.success) return travel;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"reach" | "strokeStart" | "relax", "ready" | "strokeEnd">> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "reach",
-          length: { type: "transport", reach: travel.value },
+          length: { type: "transport", reach: travel.value.travel },
           event: false,
         },
         { name: "strokeStart", length: hold, still: true },
-        { name: "relax", length: { type: "transport", reach: travel.value } },
+        { name: "relax", length: { type: "transport", reach: travel.value.travel } },
       ],
       names: { strokeStart: "ready", relax: "strokeEnd" },
     });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, travel);
   const phases: IAutoMovieMotionHumanPhases<GripInstant> = clock.value;
   const value: IAutoMovieMotionHumanAuthoring.IPrepareResult = {
     phases,
@@ -67,5 +66,5 @@ export function gripped(
       }),
     ],
   };
-  return withContactWarnings({ success: true, value }, clock);
+  return withContactWarnings({ success: true, value }, travel, clock);
 }

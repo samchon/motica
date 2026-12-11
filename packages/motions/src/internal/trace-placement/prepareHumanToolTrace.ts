@@ -25,7 +25,7 @@ import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleH
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import { humanStrokeSideOf } from "../repeat-placement/humanStrokeSideOf";
 import { humanTracePathLayout } from "../trace-timing/humanTracePathLayout";
@@ -112,8 +112,8 @@ export function prepareHumanToolTrace(
     context.body,
     props.elbow === undefined ? [hand, forearm] : [hand],
   );
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> | undefined =
     context.beneath?.length
       ? prepareAssembleHumanPosture(context.body)
@@ -135,13 +135,15 @@ export function prepareHumanToolTrace(
   if (!tip.success) return tip;
   const localTip: IAutoMovieVector3 =
     AutoMovieEngineRigidTransform.prepareLocalPoint(entryHand)(tip.value);
-  const posture: IAutoMovieMotionHumanPosture = beneath(start);
+  const first: ReturnType<typeof beneath> = beneath(start);
+  if (!first.success) return withContactWarnings(first, tip);
+  const posture: IAutoMovieMotionHumanPosture = first.value;
   const openingPose: IAutoMoviePose = assemble?.(posture).pose ?? context.entry.pose;
   const openingBones: IAutoMovieResolvedBones =
     assemble === undefined ? entryBones : posed(openingPose);
-  const placed: ReturnType<typeof readFrame.atResult> =
-    readFrame.atResult((): IAutoMovieMotionHumanPosture => posture, start);
-  if (!placed.success) return withContactWarnings(placed, tip);
+  const placed: ReturnType<typeof readFrame.at> =
+    readFrame.at((): IAutoMovieMotionHumanPosture => posture, start);
+  if (!placed.success) return withContactWarnings(placed, tip, first);
   const opening: IAutoMovieRigidTransform = placed.value;
   const rotation: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
     AutoMovieEngineQuaternion.inverse(opening.rotation),
@@ -162,11 +164,13 @@ export function prepareHumanToolTrace(
   const warnings: IAutoMovieMotionError[] = [...(tip.warnings ?? [])];
   for (const [i, tip] of points.entries()) {
     const time: number = times[i]!;
-    const under: IAutoMovieMotionHumanPosture =
-      i === 0 ? posture : beneath(time);
+    const observed: ReturnType<typeof beneath> = i === 0 ? first : beneath(time);
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+    const under: IAutoMovieMotionHumanPosture = observed.value;
     const targetResult: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = i === 0
       ? placed
-      : readFrame.atResult((): IAutoMovieMotionHumanPosture => under, time);
+      : readFrame.at((): IAutoMovieMotionHumanPosture => under, time);
     if (!targetResult.success) return withContactWarnings(targetResult, { warnings });
     if (targetResult.warnings !== undefined) warnings.push(...targetResult.warnings);
     const target: IAutoMovieRigidTransform = targetResult.value;

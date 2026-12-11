@@ -1,6 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanArmGeometry,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -31,7 +33,8 @@ import {
 import { prepareSolveHumanArmDifferentialStep } from "./prepareSolveHumanArmDifferentialStep";
 import { prepareHumanArmTrajectoryEvaluate } from "./solver/prepareHumanArmTrajectoryEvaluate";
 import { prepareOptimise } from "./timing/human-arm-optimiser/prepareOptimise";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * The arms' configuration at one waypoint of the hold with every hand on its
@@ -53,7 +56,7 @@ export function prepareHumanArmSeedHold(
 ): (
   given?: readonly (readonly number[])[],
   proposed?: readonly (readonly number[])[],
-) => number[][] {
+) => IAutoMovieResult<number[][], IAutoMovieMotionError, null> {
   // The waypoint between its neighbours; the last one, where a hold lasts
   // to the end, with itself after it: a still configuration reads neither
   // end's time nor its arm.
@@ -145,24 +148,25 @@ export function prepareHumanArmSeedHold(
         : readReachEnvelope(point, a, site);
     },
   );
-  function refuseReach(): void {
-    envelopes.forEach((envelope, a): void => {
+  const errors: IAutoMovieMotionError[] = [];
+  for (const [a, envelope] of envelopes.entries()) {
       if (envelope !== undefined && envelope.beyond > HUMAN_ARM_TRAJECTORY_TOLERANCE)
-        throw createHumanMotionAbort({
+        errors.push(toHumanMotionError({
           kind: "reach",
           axis: "region",
           value: envelope.required,
           feasible: { kind: "range", minimum: envelope.minimum, maximum: envelope.maximum, unit: "mm" },
           reason: `the ${problem.arms[a]!.side} hand's site misses its arm's reachable region by ${envelope.beyond.toFixed(1)} mm at ${context.times[k]!.toFixed(3)} s`,
           fix: "put the hand on a site its arm reaches",
-        });
-    });
+        }));
   }
+  if (errors.length !== 0) return (): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> => ({
+    success: false, value: null, errors,
+  });
   return (
     given?: readonly (readonly number[])[],
     proposed?: readonly (readonly number[])[],
-  ): number[][] => {
-    refuseReach();
+  ): IAutoMovieResult<number[][], IAutoMovieMotionError, null> => {
     // A carried pose within the site disc can still leave a staircase of pose
     // jumps as the target moves. Predict this knot from its target displacement
     // before testing the carried or authored poses (Wampler 1986).
@@ -186,7 +190,7 @@ export function prepareHumanArmSeedHold(
       );
       if (continued.every((arm): boolean => arm !== undefined)) {
         const joined: number[][] = continued.map((arm): number[] => arm!);
-        if (meets(evaluate(frame(joined)))) return joined;
+        if (meets(evaluate(frame(joined)))) return { success: true, value: joined };
       }
     }
     // One deterministic attempt from each seed the caller has, in turn: the
@@ -214,7 +218,7 @@ export function prepareHumanArmSeedHold(
     let closest: IInstantAt | undefined;
     for (const q of starts) {
       const tried: IAttempt = attempt(q);
-      if (tried.admitted !== undefined) return tried.admitted;
+      if (tried.admitted !== undefined) return { success: true, value: tried.admitted };
       closest = nearer(closest, tried.at!);
     }
     // A local solve can be on the wrong side of an obstacle even where it has
@@ -228,7 +232,7 @@ export function prepareHumanArmSeedHold(
         },
       );
       for (const q of HumanArmContactConfigurations(branches))
-        if (meets(evaluate(frame(q)))) return q;
+        if (meets(evaluate(frame(q)))) return { success: true, value: q };
     }
     // If the nearest projection pins a contact against an obstacle, use the
     // elastic TrajOpt step to find a different starting contact within the
@@ -238,7 +242,7 @@ export function prepareHumanArmSeedHold(
       prepareOptimise(anchored);
     for (const q of starts) {
       const exact: IInstantAt = hard(soft(frame(q)).x);
-      if (meets(exact.evaluation)) return middles(exact);
+      if (meets(exact.evaluation)) return { success: true, value: middles(exact) };
       closest = nearer(closest, exact);
     }
     // Give clearance an independent choice of the contact's exact coordinates
@@ -246,7 +250,7 @@ export function prepareHumanArmSeedHold(
     // not rule out the rest of the disc.
     if (chosen.some((site) => (site?.disc ?? 0) > 0)) {
       const exact: IInstantAt = prepareHard(anchored, "region")(closest!.x);
-      if (meets(exact.evaluation)) return middles(exact);
+      if (meets(exact.evaluation)) return { success: true, value: middles(exact) };
       closest = nearer(closest, exact);
     }
     // Test contacts at the ends of the disc's tangent diameters when the
@@ -283,7 +287,7 @@ export function prepareHumanArmSeedHold(
             true,
           )(closest!.x);
           if (meets(exact.evaluation) && meets(evaluate(exact.x)))
-            return middles(exact);
+            return { success: true, value: middles(exact) };
         }
     }
     // A narrow basin can be reached by continuation from the current branch
@@ -291,13 +295,13 @@ export function prepareHumanArmSeedHold(
     const continued: number[][] | undefined = continuation(
       given ?? proposed ?? point.rest,
     );
-    if (continued !== undefined) return continued;
+    if (continued !== undefined) return { success: true, value: continued };
     for (let i: number = 0; i < HUMAN_ARM_SEED_RESTARTS_RESTARTS; ++i) {
       const tried: IAttempt = attempt(restart(i));
-      if (tried.admitted !== undefined) return tried.admitted;
+      if (tried.admitted !== undefined) return { success: true, value: tried.admitted };
       closest = nearer(closest, tried.at!);
     }
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
       kind: "reach",
       axis: closest!.evaluation.worst.axis,
       value: closest!.evaluation.worst.value,

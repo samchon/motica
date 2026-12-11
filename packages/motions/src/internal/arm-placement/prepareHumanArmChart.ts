@@ -5,7 +5,6 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
-  IAutoMovieMotionHumanArmGeometry,
   IAutoMovieQuaternion,
   IAutoMovieSwingTwistChartPosition,
   IAutoMovieVector3,
@@ -13,6 +12,7 @@ import type {
 
 import { prepareReadHumanArmJointRotation } from "../arm-trajectory/kinematics/prepareReadHumanArmJointRotation";
 import type { IHumanArmChart } from "./IHumanArmChart";
+import type { IHumanArmPlanningSetup } from "./IHumanArmPlanningSetup";
 
 /** The chart's rays, one every 5 degrees of azimuth. */
 const RAYS: number = 72;
@@ -30,7 +30,7 @@ const HALVINGS: number = 24;
  * @returns The chart.
  */
 export function prepareHumanArmChart(
-  setup: IAutoMovieMotionHumanArmGeometry.ISetup & { planningChart?: () => IHumanArmChart },
+  setup: IHumanArmPlanningSetup,
 ): IHumanArmChart {
   if (setup.planningChart !== undefined) return setup.planningChart();
   const joint = setup.joint;

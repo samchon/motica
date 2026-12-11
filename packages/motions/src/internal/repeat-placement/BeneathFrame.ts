@@ -1,7 +1,8 @@
 import type {
   IAutoMovieMotionHumanPosture,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
+
+import type { HumanFrameAtResult } from "../reference-frames/HumanFrameAtResult";
 
 /**
  * A frame at a second on the posture so far there.
@@ -9,4 +10,4 @@ import type {
 export type BeneathFrame = (
   posture: IAutoMovieMotionHumanPosture,
   t: number,
-) => IAutoMovieRigidTransform;
+) => ReturnType<HumanFrameAtResult>;

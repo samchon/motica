@@ -43,9 +43,9 @@ function prop(
 /** A right-held stick over a drum whose head lies ahead of and below the hand. */
 async function stage(options: { fixed?: boolean; tilt?: number } = {}) {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const hand: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(motionActionContext(body, {}), {
+  const hand: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(motionActionContext(body, {}), {
     target: { type: "link", link: "rightHand" },
-  })(0).position;
+  })(0)).position;
   const drum: IAutoMovieMotionHumanProp = prop(
     "drum",
     [testAffordance("head", "surface", { x: 0, y: 0, z: 0 })],

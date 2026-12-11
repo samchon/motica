@@ -35,10 +35,6 @@ export function prepareHumanFrameScopeOther(
   const prop: IAutoMovieMotionHumanPropReader = context.prop(entity);
   type Site = (t: number) => IAutoMovieRigidTransform;
   function rawSite(site: string): Site | undefined {
-    const own: ((t: number) => IAutoMovieRigidTransform) | undefined =
-      prop.prepareSite?.(site);
-    if (own !== undefined)
-      return (t: number): IAutoMovieRigidTransform => own(t);
     // A prop placed without a site reader is rigid: its declared
     // affordance's frame rides its displayed frame.
     const declared: IAutoMovieAffordance | undefined =
@@ -77,10 +73,10 @@ export function prepareHumanFrameScopeOther(
   }
   return {
     entity,
-    prepareSiteResult(site: string): ReturnType<NonNullable<typeof prop.prepareSiteResult>> {
-      if (prop.prepareSiteResult !== undefined) return prop.prepareSiteResult(site);
+    prepareSite(site: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
+      if (prop.prepareSite !== undefined) return prop.prepareSite(site);
       const raw: Site | undefined = rawSite(site);
-      return (film: number): ReturnType<ReturnType<NonNullable<typeof prop.prepareSiteResult>>> =>
+      return (film: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> =>
         raw !== undefined
           ? { success: true, value: raw(film) }
           : refuseHumanMotion({

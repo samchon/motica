@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type { IContext as IHumanArmTrajectoryModelContext } from "../../human-arm-trajectory-model/IContext";
 import type { ISite as IHumanArmTrajectoryModelSite } from "../../human-arm-trajectory-model/ISite";
 import { prepareInner as humanArmTrajectoryModelPrepareInner } from "../../human-arm-trajectory-model/prepareInner";
@@ -39,7 +41,7 @@ export function prepareHolds(
   context: IHumanArmTrajectoryModelContext,
   times: readonly number[] = [],
   fixed: IHumanArmSeedHolds = [],
-): (from?: readonly (readonly (readonly number[])[])[]) => IHumanArmSeedHolds {
+): (from?: readonly (readonly (readonly number[])[])[]) => IAutoMovieResult<IHumanArmSeedHolds, IAutoMovieMotionError, null> {
   const inner: ReturnType<typeof humanArmTrajectoryModelPrepareInner> =
     humanArmTrajectoryModelPrepareInner(context);
   const still: ReturnType<typeof prepareStill> = prepareStill(problem);
@@ -83,21 +85,24 @@ export function prepareHolds(
   });
   return (
     from?: readonly (readonly (readonly number[])[])[],
-  ): IHumanArmSeedHolds => {
+  ): IAutoMovieResult<IHumanArmSeedHolds, IAutoMovieMotionError, null> => {
     const out: (number[][] | undefined)[] = [];
-    holds.forEach((hold: IHumanArmSeedHold, k: number): void => {
+    for (const [k, hold] of holds.entries()) {
       const previous: number[][] | undefined = out[k - 1];
       if (hold.kind === "fixed") out[k] = hold.pose;
       else if (hold.kind === "still") out[k] = previous;
-      else if (hold.kind === "solved")
-        out[k] = hold.solve(
+      else if (hold.kind === "solved") {
+        const solved: ReturnType<typeof hold.solve> = hold.solve(
           previous,
           from?.map(
             (arm: readonly (readonly number[])[]): readonly number[] =>
               arm[k]!,
           ),
         );
-    });
-    return out;
+        if (!solved.success) return solved;
+        out[k] = solved.value;
+      }
+    }
+    return { success: true, value: out };
   };
 }

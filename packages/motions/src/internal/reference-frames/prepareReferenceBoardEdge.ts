@@ -5,6 +5,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareFirstHumanBinding } from "./prepareFirstHumanBinding";
+import type { IHumanBoardSites } from "./IHumanBoardSites";
 import { prepareHumanBoardSites } from "./prepareHumanBoardSites";
 import { readHumanFrameProp } from "./readHumanFrameProp";
 
@@ -13,7 +14,7 @@ export function prepareReferenceBoardEdge(
   context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "prop">,
   props: IAutoMovieMotionHumanFrame.IBoardEdgeProps,
 ): (query: IAutoMovieMotionHumanFrame.IBoardEdgeQuery) => boolean {
-  const bind = prepareFirstHumanBinding(() => {
+  const bind: () => ReturnType<typeof prepareHumanBoardSites> = prepareFirstHumanBinding((): ReturnType<typeof prepareHumanBoardSites> => {
     const board: IAutoMovieMotionHumanPropReader | undefined =
       readHumanFrameProp(context, props.board);
     const other: IAutoMovieMotionHumanFrame.IBoardEdgeProps["edge"] =
@@ -22,10 +23,10 @@ export function prepareReferenceBoardEdge(
       ? undefined
       : prepareHumanBoardSites(board, props.edge, other);
   });
-  return (query) => {
-    const edges = bind()?.(context.offset + query.time);
-    if (edges === undefined) return false;
-    const [biting, free] = edges;
+  return (query: IAutoMovieMotionHumanFrame.IBoardEdgeQuery): boolean => {
+    const edges: ReturnType<NonNullable<ReturnType<typeof bind>>> | undefined = bind()?.(context.offset + query.time);
+    if (!edges?.success) return false;
+    const { first: biting, second: free }: IHumanBoardSites = edges.value;
     return biting.position.y < free.position.y &&
       Math.abs(biting.position.y - query.snow) <= 0.02;
   };

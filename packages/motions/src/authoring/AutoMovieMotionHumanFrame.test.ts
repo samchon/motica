@@ -89,14 +89,14 @@ describe("frame place body", () => {
   ): number {
     const { body, entry } = context;
     const phases = AutoMovieMotionHumanPhases.of(context, { approach: 1 });
-    const flat = AutoMovieMotionHumanHand.shape(context, {
+    const flat: ReturnType<typeof AutoMovieMotionHumanHand.shape> = AutoMovieMotionHumanHand.shape(context, {
       phases,
       side,
       shape: "flat",
       start: "start",
     });
     const flattened = AutoMovieMotionHumanEvaluator.prepareRead(body, {
-      ...flat,
+      ...requireMotionValue(flat),
       end: phases.end,
       interrupts: {},
     })(phases.time("contact"), [], undefined, entry.posture);
@@ -120,10 +120,10 @@ describe("frame place body", () => {
       },
       source: "provisional: flat hand on the behind-head place",
     });
-    const laid: IAutoMovieQuaternion = AutoMovieMotionHumanHand.facing({
+    const laid: IAutoMovieQuaternion = requireMotionValue(AutoMovieMotionHumanHand.facing({
       side,
       facing: { fingers: explicit(fingers), palm: explicit(palm) },
-    });
+    }));
     const posedDirection: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       wrist.worldRotation,
       AutoMovieEngineQuaternion.rotateVector(
@@ -208,7 +208,7 @@ describe("frame place body", () => {
         target: IFrame,
         time: number = 0,
       ): IAutoMovieRigidTransform =>
-        requireMotionValue(Frame.prepareAtResult(context, { target })(time));
+        requireMotionValue(Frame.prepareAt(context, { target })(time));
       const axis = (
         frame: IAutoMovieRigidTransform,
         v: IAutoMovieVector3,
@@ -382,8 +382,8 @@ describe("frame place body", () => {
           "leg",
         ],
       ] as const) {
-        const result: ReturnType<ReturnType<typeof Frame.prepareAtResult>> =
-          Frame.prepareAtResult(context, { target })(0);
+        const result: ReturnType<ReturnType<typeof Frame.prepareAt>> =
+          Frame.prepareAt(context, { target })(0);
         const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
         assert.equal(result.value, null);
         assert.deepEqual({
@@ -494,7 +494,7 @@ describe("frame place carry", () => {
       ],
     };
     const read = (target: IAutoMovieMotionFrameTarget): (t: number) => IAutoMovieRigidTransform => {
-      const prepared: ReturnType<typeof Frame.prepareAtResult> = Frame.prepareAtResult(context, { target });
+      const prepared: ReturnType<typeof Frame.prepareAt> = Frame.prepareAt(context, { target });
       return (t: number): IAutoMovieRigidTransform => requireMotionValue(prepared(t));
     };
     const hips = read({ type: "link", link: "hips" });
@@ -543,7 +543,7 @@ describe("frame place carry", () => {
       [{ type: "place", name: "boxCarry", limb: "leg" }, "target.limb"],
     ];
     for (const [target, axis] of invalid)
-      assert.equal(readMotionFinding(Frame.prepareAtResult(context, { target })(0)).axis, axis, `invalid carry place ${JSON.stringify(target)}`);
+      assert.equal(readMotionFinding(Frame.prepareAt(context, { target })(0)).axis, axis, `invalid carry place ${JSON.stringify(target)}`);
   });
 });
 

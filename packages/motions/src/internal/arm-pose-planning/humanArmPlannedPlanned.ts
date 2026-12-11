@@ -225,10 +225,10 @@ export function humanArmPlannedPlanned(
           ),
         )
       : undefined;
-  function stands(chosen: IChosen): void {
+  function stands(chosen: IChosen): ReturnType<ReturnType<typeof humanArmSeedPrepareHeld>> {
     const read: IHumanArmTrajectoryProblem = chosen.readers.problem(instants);
     const context: IHumanArmTrajectoryModelContext = contextOf!(read);
-    humanArmSeedPrepareHeld(
+    return humanArmSeedPrepareHeld(
       read,
       context,
     )(
@@ -292,8 +292,10 @@ export function humanArmPlannedPlanned(
     const reading: IChosen = readAt(choice);
     try {
       if (still === true) {
-        stands(reading);
-        return { chosen: reading, laid: undefined };
+        const held: ReturnType<typeof stands> = stands(reading);
+        return held.success
+          ? { chosen: reading, laid: undefined }
+          : { chosen: reading, laid: undefined, errors: held.errors };
       }
       return { chosen: reading, laid: lay(reading) };
     } catch (error: unknown) {

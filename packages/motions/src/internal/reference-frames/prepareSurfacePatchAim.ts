@@ -62,7 +62,7 @@ export function prepareSurfacePatchAim(
             : squareHumanFrameVector({ x: 0, y: 0, z: 1 }, normal),
         );
         return {
-          success: true,
+          ...aim,
           value: {
             type: "world",
             transform: frameHumanSurface(aim.value.point, normal, tangent),

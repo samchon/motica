@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -121,7 +122,7 @@ test("clears the trunk at the first quarter degree and carries the grip on the l
   const read = prepareHumanFrameReader(context, carry)((time) => time >= 0.5 ? moved : neutral);
   for (const [time, expected] of [[0.5, moved], [0, rest], [0.5, moved]] as const) {
     const parsed = bones(expected);
-    onSite(read.at(time), parsed, grip, 0.002);
+    onSite(requireMotionValue(read.at(time)), parsed, grip, 0.002);
     if (time === 0) {
       const wrist = placement(parsed, "rightHand").position;
       const joint = placement(parsed, "rightLowerArm").position;
@@ -148,8 +149,8 @@ test("hangs a straight arm clear of its thigh and uses the prescribed sole on a 
     ...neutral, limbs: rightLeg,
     joints: { ...neutral.joints, rightUpperLeg: [0, 0, 0], rightLowerLeg: [knee, 0, 0], rightFoot: [0, 0, 0] },
   });
-  onSite(prepareHumanFrameReader(context, { type: "place", name: "hang", side: "left" })().at(0), arm, body.surfaces.sockets.gripLeft);
-  onSite(prepareHumanFrameReader(context, { type: "place", name: "hang", side: "right", limb: "leg" })().at(0), leg, body.surfaces.regions.soleRight);
+  onSite(requireMotionValue(prepareHumanFrameReader(context, { type: "place", name: "hang", side: "left" })().at(0)), arm, body.surfaces.sockets.gripLeft);
+  onSite(requireMotionValue(prepareHumanFrameReader(context, { type: "place", name: "hang", side: "right", limb: "leg" })().at(0)), leg, body.surfaces.regions.soleRight);
   assert(placement(arm, "leftHand").position.y < placement(arm, "leftUpperArm").position.y);
   assert(placement(leg, "rightFoot").position.y < placement(leg, "rightUpperLeg").position.y);
 });
@@ -167,13 +168,13 @@ test("updates the shoulder's attached offset in chest axes and layers the clasp 
     const shown = bones(pose);
     const chest = placement(shown, "chest");
     const shoulder = placement(shown, "leftUpperArm");
-    const actual = frame.at(second);
+    const actual: IAutoMovieRigidTransform = requireMotionValue(frame.at(second));
     close(actual.position, add(shoulder.position, rotate(chest.rotation, offset)));
     close(rotate(actual.rotation, up), rotate(chest.rotation, up));
     close(rotate(actual.rotation, forward), rotate(chest.rotation, forward));
   }
   const readClasp = (side: "left" | "right") =>
-    prepareHumanFrameReader(context, { type: "place", name: "clasp", side })().at(0);
+    requireMotionValue(prepareHumanFrameReader(context, { type: "place", name: "clasp", side })().at(0));
   const upper = readClasp("right");
   const lower = readClasp("left");
   const surface = body.surfaces.regions.sternum;
@@ -195,7 +196,7 @@ test("leaves missing sides and a carrying leg to the typed target refusal", asyn
   ];
   for (const [target, axis, value] of cases) {
     const refused: ReturnType<HumanFrameAtResult> =
-      prepareHumanFrameReader(context, target)().atResult(0);
+      prepareHumanFrameReader(context, target)().at(0);
     assert.equal(refused.success, false);
     assert.equal(refused.value, null);
     assert.equal(refused.errors[0]?.kind, "parameter");
