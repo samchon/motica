@@ -67,8 +67,8 @@ export function give(
     rise: phases.time("stroke"),
     fall: phases.time("end") - phases.time("relax"),
   };
-  const target: ReturnType<typeof AutoMovieMotionHumanFrame.ofResult> | undefined =
-    p.target === undefined ? undefined : AutoMovieMotionHumanFrame.ofResult(context, { target: p.target });
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> | undefined =
+    p.target === undefined ? undefined : AutoMovieMotionHumanFrame.of(context, { target: p.target });
   if (target?.success === false) return withContactWarnings(target, clock);
   const contact: IAutoMovieMotionFrameTarget | undefined = target?.value;
   const pull: boolean = p.way === "toward";

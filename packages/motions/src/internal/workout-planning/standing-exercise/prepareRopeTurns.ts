@@ -76,8 +76,8 @@ export function prepareRopeTurns(
       reason: "the cable must turn on a fixed handle axle and declare the crown riding that axle",
       fix: "stage the swing profile of a rope with both grips on its axis",
     });
-  function frame(site: string): ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> {
-    return AutoMovieMotionHumanFrame.prepareAtResult(context, { target: { type: "site", entity: prop, site } })(0);
+  function frame(site: string): ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> {
+    return AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", entity: prop, site } })(0);
   }
   const pivot: ReturnType<typeof frame> = frame(rotation);
   if (!pivot.success) return pivot;
@@ -91,7 +91,7 @@ export function prepareRopeTurns(
     axle.position,
     AutoMovieEngineQuaternion.rotateVector(AutoMovieEngineQuaternion.prepareAxisAngle(axis)(180), relative),
   );
-  const contact: ReturnType<typeof frame> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const contact: ReturnType<typeof frame> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: AutoMovieMotionHumanFoot.entryContact(context, "left", "ball").target,
   })(0);
   if (!contact.success) return withContactWarnings(contact, pivot, arc);

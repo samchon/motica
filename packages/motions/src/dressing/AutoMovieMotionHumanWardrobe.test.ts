@@ -175,10 +175,10 @@ describe("dressing wardrobe template plan dress", () => {
       {},
     );
     const link: AutoMovieHumanoidBone = `${side}Hand`;
-    const hand: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const hand: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       context,
       { target: { type: "link", link } },
-    )(0);
+    )(0));
     const hat: boolean = item === "hat";
     const wear: IAutoMovieAffordance = {
       id: "wear",
@@ -360,9 +360,9 @@ describe("dressing wardrobe template plan helmet", () => {
       body,
       {},
     );
-    const crown: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       neutral, { target: { type: "site", site: "crown" } },
-    )(0);
+    )(0));
     const helmet: IAutoMovieMotionHumanProp = stagedWardrobeHelmet(crown);
     const entry: IAutoMovieMotionHumanActionContext =
       motionActionContext(body, {}, { props: [helmet] });
@@ -459,10 +459,10 @@ describe("dressing wardrobe template plan neck loop", () => {
       {},
       { at: { x: 0, y: -0.1, z: 0.4 } },
     );
-    const crown: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       partner,
       { target: { type: "site", site: "crown" } },
-    )(0);
+    )(0));
     const prop: IAutoMovieMotionHumanProp = stagedWardrobeNeckLoop(crown);
     const params: AutoMovieMotionHumanWardrobe.IPlaceOverHead = {
       prop: prop.subject,

@@ -75,9 +75,9 @@ export function prepareHumanGuardTake<Instant extends string>(
     context,
   );
   const entry: IAutoMovieMotionHumanActionContext["entry"] = context.entry;
-  const facing: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> | undefined = props.facing === undefined
+  const facing: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined = props.facing === undefined
     ? undefined
-    : AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.facing })(start);
+    : AutoMovieMotionHumanFrame.prepareAt(context, { target: props.facing })(start);
   if (facing !== undefined && !facing.success) return facing;
   const line: number = readHumanGuardHeading(
     facing === undefined ? read.line : AutoMovieEngineVector3.subtract(facing.value.position, entry.posture.root),

@@ -146,7 +146,7 @@ export function prepareHumanFootwork<Instant extends string>(
       frames.set(time, WORLD);
       return { success: true, value: WORLD };
     }
-    const sample: ReturnType<typeof frame.atResult> = frame.atResult(time);
+    const sample: ReturnType<typeof frame.at> = frame.at(time);
     if (sample.success) {
       frames.set(time, sample.value);
       warnings.push(...(sample.warnings ?? []));
@@ -548,7 +548,7 @@ export function prepareHumanFootwork<Instant extends string>(
     let previous: IAutoMovieMotionHumanFoot.IPlacement = standing[side];
     const moves: IMove[] = [];
     for (const step of own) {
-      const placed: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["atResult"]> = prepareExternalHumanFrame(context, step.target).atResult(step.end);
+      const placed: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> = prepareExternalHumanFrame(context, step.target).at(step.end);
       if (!placed.success) return placed;
       warnings.push(...(placed.warnings ?? []));
       const target: IAutoMovieRigidTransform = placed.value;

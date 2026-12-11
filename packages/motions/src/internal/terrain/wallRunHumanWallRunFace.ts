@@ -50,7 +50,7 @@ export function wallRunHumanWallRunFace(
       reason: `${subject} has no fixed face ${id} with a width`,
       fix: "stage the performer against a fixed wall within reach",
     }, context.offset);
-  const world: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(
+  const world: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "root", entity: subject } },
   )(0);
@@ -60,7 +60,7 @@ export function wallRunHumanWallRunFace(
     entity: subject,
     site: id,
   };
-  const placed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(
+  const placed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: site },
   )(0);

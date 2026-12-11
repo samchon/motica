@@ -47,8 +47,8 @@ export function duckUnder<Instant extends string>(
   );
   const ramp: number = Math.min(lead, (end - start) / 2);
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const edge: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> =
-    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.edge });
+  const edge: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.edge });
   const depth: ReturnType<typeof duckPrepareDepth> = duckPrepareDepth(context.body, {
     posture: entry,
     margin,

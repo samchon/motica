@@ -86,7 +86,7 @@ export function ropeSwing(
   );
   if (!target.success) return withContactWarnings(target, bound);
   const landing: IAutoMovieVector3 = target.value;
-  const hips: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const hips: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", link: "hips" },
   })(0);
   if (!hips.success) return withContactWarnings(hips, bound, target);

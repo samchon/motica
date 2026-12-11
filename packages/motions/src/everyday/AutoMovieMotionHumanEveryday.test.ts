@@ -102,7 +102,7 @@ describe("everyday lean on plan", () => {
         const target: IAutoMovieMotionFrameTargetSite = { type: "site", site };
         return {
           target,
-          expected: AutoMovieMotionHumanFrame.prepareAt(context, { target })(0)
+          expected: requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target })(0))
             .position,
         };
       },
@@ -123,10 +123,10 @@ describe("everyday lean on plan", () => {
         entry: { ...context.entry, posture },
       };
       for (const { target, expected } of placements) {
-        const actual: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+        const actual: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
           displayed,
           { target },
-        )(0).position;
+        )(0)).position;
         const slip: number = AutoMovieEngineVector3.distance(actual, expected);
         assert.ok(
           slip <= AutoMovieEngineFilmTolerance.SLIP,

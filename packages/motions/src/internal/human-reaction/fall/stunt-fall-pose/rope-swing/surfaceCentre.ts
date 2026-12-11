@@ -35,7 +35,7 @@ export function surfaceCentre(
       `${subject} has no fixed surface ${id}`,
       context.offset,
     );
-  const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: {
       type: "offset",
       of: { type: "root", entity: subject },

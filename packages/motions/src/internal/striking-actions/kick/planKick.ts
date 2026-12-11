@@ -99,10 +99,10 @@ export function planKick(
   const lead: AutoMovieHumanSide =
     lifted === undefined ? stance.lead : which === "lead" ? side : support;
   // A kick at nobody drives to a virtual opponent at the leg's range.
-  const target: ReturnType<typeof AutoMovieMotionHumanFrame.ofResult> =
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
     p.at.kind === "none"
       ? { success: true, value: AutoMovieMotionHumanGuard.opponent(context, { at: p.at, limb: "leg" }) }
-      : AutoMovieMotionHumanFrame.ofResult(context, { target: p.at, facing: "entry" });
+      : AutoMovieMotionHumanFrame.of(context, { target: p.at, facing: "entry" });
   if (!target.success) return target;
   const delivery: number = deliver(context);
   const recoil: number = AutoMovieMotionHumanVariation.quantity(context, {

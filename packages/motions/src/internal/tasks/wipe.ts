@@ -8,7 +8,6 @@ import type {
   IAutoMovieMotionHumanEffectorHand,
   IAutoMovieMotionHumanReach,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieVector3,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanTrace,
   IAutoMovieMotionHumanWipe,
@@ -24,7 +23,6 @@ import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanR
 import { AutoMovieMotionHumanTrace } from "../../authoring/AutoMovieMotionHumanTrace";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { composeWipe } from "./composeWipe";
@@ -83,15 +81,14 @@ export function wipe(
   );
   if (!turns.success) return humanValidationFailure(context, turns.errors);
   // The circles lie on the aimed surface point, yawed to the entry heading.
-  const point: ReturnType<typeof readHumanValidation<IAutoMovieVector3>> =
-    readHumanValidation(context, (): IAutoMovieVector3 => context.prepareAim(params.on)(context.offset).point);
+  const point: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim(params.on)(context.offset);
   if (!point.success) return point;
-  const placement: ReturnType<typeof AutoMovieMotionHumanFrame.ofResult> =
-    AutoMovieMotionHumanFrame.ofResult(context, {
-      target: { kind: "point", at: point.value, frame: "world" },
+  const placement: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
+    AutoMovieMotionHumanFrame.of(context, {
+      target: { kind: "point", at: point.value.point, frame: "world" },
       facing: "entry",
     });
-  if (!placement.success) return placement;
+  if (!placement.success) return withContactWarnings(placement, point);
   const frame: IAutoMovieMotionFrameTarget = placement.value;
   const radius: IAutoMovieMotionHumanDefault.INumbered =
     defaulted("wipe.radiusShare");
@@ -106,7 +103,7 @@ export function wipe(
     context,
     { path, frame },
   );
-  if (!opening.success) return withContactWarnings(opening, placement);
+  if (!opening.success) return withContactWarnings(opening, point, placement);
   const start: IAutoMovieMotionFrameTarget = opening.value;
   const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: `${side}Arm`,
@@ -114,12 +111,12 @@ export function wipe(
       target: start,
       effector: palm,
     })(0);
-  if (!measured.success) return withContactWarnings(measured, placement, opening);
+  if (!measured.success) return withContactWarnings(measured, point, placement, opening);
   const travel: number = measured.value.travel;
   const speed: IAutoMovieMotionHumanDefault.INumbered =
     defaulted("repeat.speed");
   const length: ReturnType<typeof AutoMovieMotionHumanTrace.length> = AutoMovieMotionHumanTrace.length(context, { path, frame, speed: speed.value });
-  if (!length.success) return withContactWarnings(length, placement, opening, measured);
+  if (!length.success) return withContactWarnings(length, point, placement, opening, measured);
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, string>> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       ...(params.manner === undefined ? {} : { manner: params.manner }),
@@ -137,7 +134,7 @@ export function wipe(
       ],
       names: { strokeStart: "ready", strokeEnd: "relax" },
     });
-  if (!timed.success) return withContactWarnings(timed, placement, opening, measured, length);
+  if (!timed.success) return withContactWarnings(timed, point, placement, opening, measured, length);
   const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
   const support: IAutoMovieMotionHumanContactWindow["support"] =
     params.on.kind === "prop"
@@ -171,7 +168,7 @@ export function wipe(
   );
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
   const preparedWarnings: readonly IAutoMovieMotionError[] =
-    withContactWarnings(stroke, placement, opening, measured, length, timed).warnings ?? [];
+    withContactWarnings(stroke, point, placement, opening, measured, length, timed).warnings ?? [];
   if (!stroke.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,

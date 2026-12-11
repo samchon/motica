@@ -31,7 +31,7 @@ export function wallRunHumanWallRunEdge(
       reason: `${subject} has no top ${id}`,
       fix: "stage the performer against a fixed wall within reach",
     }, context.offset);
-  const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult>> = AutoMovieMotionHumanFrame.prepareAtResult(context, {
+  const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", entity: subject, site: id },
   })(0);
   return frame.success ? { ...frame, value: frame.value.position } : frame;
