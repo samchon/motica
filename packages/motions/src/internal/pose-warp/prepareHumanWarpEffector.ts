@@ -128,10 +128,10 @@ function plan<Instant extends string>(
     limb,
   )(landTime);
   const input: IAutoMovieMotionHumanPreparedInput | undefined = beneath?.input;
-  const readInput: IHumanFrameReader["sampleResult"] | undefined =
+  const readInput: IHumanFrameReader["sample"] | undefined =
     input === undefined
       ? undefined
-      : prepareHumanFrame(context, input.target)().sampleResult;
+      : prepareHumanFrame(context, input.target)().sample;
   const delay: number = input?.delay ?? 0;
   const { chain, parent } = body.chains[limb]!;
   const effectorIndex: number = AutoMovieEngineBoneIndex[chain.effector];
