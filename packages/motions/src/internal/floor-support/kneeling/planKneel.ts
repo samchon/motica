@@ -135,15 +135,18 @@ export function planKneel(
     hold,
     rise,
   );
-  const display: IAutoMovieMotionClock = motionMannerTime(
-    motionClockSequence(
-      phases.map(
-        (p: IKneelPhase): IPlanDisplayResult => ({
-          name: p.name,
-          duration: p.duration,
-        }),
-      ),
+  const sequence: ReturnType<typeof motionClockSequence> = motionClockSequence(
+    phases.map(
+      (p: IKneelPhase): IPlanDisplayResult => ({
+        name: p.name,
+        duration: p.duration,
+      }),
     ),
+    context.offset,
+  );
+  if (!sequence.success) return withContactWarnings(sequence, opened, target, placed);
+  const display: IAutoMovieMotionClock = motionMannerTime(
+    sequence.value,
     modifiers,
     { holds: ["settled"] },
   );
@@ -156,13 +159,13 @@ export function planKneel(
     context.notice,
   );
   if (window !== null && window.by !== "hips")
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "balance.by",
       value: window.by,
       reason: "kneeling moves the hips along the supporting legs",
       fix: "give hips for balance.by",
-    }, context.offset, context.entry.posture.root);
+    }, context.offset, context.entry.posture.root), opened, target, placed, sequence);
   const settled: number = display.time("settled");
   const next: IKneelPhase | undefined =
     phases[
@@ -372,7 +375,7 @@ export function planKneel(
     k,
   );
   const rested: ReturnType<typeof standAtDuration> = standAtDuration(duration);
-  if (!rested.success) return withContactWarnings(rested, opened, target, placed);
+  if (!rested.success) return withContactWarnings(rested, opened, target, placed, sequence);
   const base: IAutoMovieMotionHumanActionPlan = rested.value;
   // A kneel that rises leaves the body standing; one that stays down
   // leaves it kneeling (a base transition declares the base it
@@ -383,7 +386,7 @@ export function planKneel(
     contact: marks[0]!,
     primitives: [kneelBody, ...handParts],
   });
-  if (!composed.success) return withContactWarnings(composed, opened, target, placed, rested);
+  if (!composed.success) return withContactWarnings(composed, opened, target, placed, sequence, rested);
   const trajectory = composed.value;
   const physics = humanPhysicsDeclared(context.params, window);
   const events = display.events();
@@ -414,5 +417,5 @@ export function planKneel(
     context.settled === true
       ? (trajectory.prepare?.() ?? trajectory)
       : trajectory,
-  )), opened, target, placed, rested, composed);
+  )), opened, target, placed, sequence, rested, composed);
 }

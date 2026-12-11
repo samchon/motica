@@ -785,7 +785,8 @@ describe("step board", () => {
       display(
         sample(
           t,
-          inputs.map((input) => input(t)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+            requireMotionValue(input(t))),
           undefined,
           entry.posture,
         ),
@@ -1674,7 +1675,8 @@ describe("step follow timed link", () => {
     for (const t of [phases.time("link"), phases.end, ...footfalls]) {
       const at: IAutoMovieMotionHumanPosture = read(
         t,
-        frames.map((frame) => frame(t)),
+        frames.map((frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(frame(t))),
         undefined,
         follower.entry.posture,
       );
@@ -1686,7 +1688,8 @@ describe("step follow timed link", () => {
     for (const t of [2.4, 0.29, 1.4, 3.5, 0.42, phases.end, 1.4]) {
       const at: IAutoMovieMotionHumanPosture = read(
         t,
-        frames.map((frame) => frame(t)),
+        frames.map((frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(frame(t))),
         undefined,
         follower.entry.posture,
       );
@@ -1835,7 +1838,8 @@ describe("step follow timed link", () => {
     function pairedFollowerAt(t: number): IAutoMovieMotionHumanPosture {
       return coupledFollowerRead(
         t,
-        coupledFrames.map((sample) => sample(t)),
+        coupledFrames.map((sample: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(sample(t))),
         undefined,
         follower.entry.posture,
       );
@@ -4658,8 +4662,8 @@ describe("carrier prepared dock transfer", () => {
 
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
-    const inputs: readonly ((time: number) => IAutoMovieMotionFrameSample)[] =
-      motion.inputs.map((input) =>
+    const inputs: readonly ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] =
+      motion.inputs.map((input: typeof motion.inputs[number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
         AutoMovieMotionHumanFrame.prepareSample(context, input),
       );
     const stance: IAutoMovieMotionHumanEntryState["feet"] = standing.entry.feet;
@@ -4672,7 +4676,8 @@ describe("carrier prepared dock transfer", () => {
       return display(
         read(
           time,
-          inputs.map((sample) => sample(time)),
+          inputs.map((sample: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+            requireMotionValue(sample(time))),
           undefined,
           context.entry.posture,
         ),
