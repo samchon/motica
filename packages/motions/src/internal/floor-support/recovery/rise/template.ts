@@ -1,7 +1,7 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanRise,
 } from "@automovie/interface";
 
@@ -16,19 +16,31 @@ import { plan as risePlan } from "./plan";
 /** Prepare the rise with its planned clock, seat-off events and cuts. */
 export function template(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRise.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const planned: IAutoMovieMotionHumanActionPlan = risePlan(context);
-  const motion = planHumanAction(planned, context);
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [{ name: "rise", length: motion.end, fixed: true, event: false }],
-  });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases: { ...phases, events: () => [] },
-    base: prepareHumanPlan(motion),
-    parts: [],
-    interrupts: riseInterrupts,
-    balance: riseBalance,
-    ...(planned.contact === undefined ? {} : { decisive: planned.contact }),
-    ...(planned.yields === undefined ? {} : { yields: planned.yields }),
-  });
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const rise: ReturnType<typeof risePlan> = risePlan(context);
+  if (!rise.success) return rise;
+  const planned: IAutoMovieMotionHumanActionPlan = rise.value;
+  const motion: ReturnType<typeof planHumanAction> = planHumanAction(planned, context);
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"rise">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [{ name: "rise", length: motion.end, fixed: true, event: false }],
+    });
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(rise.warnings ?? []),
+    ...(clock.warnings ?? []),
+  ];
+  if (!clock.success) return { ...clock, warnings };
+  const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+    AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: { ...clock.value, events: () => [] },
+      base: prepareHumanPlan(motion),
+      parts: [],
+      interrupts: riseInterrupts,
+      balance: riseBalance,
+      ...(planned.contact === undefined ? {} : { decisive: planned.contact }),
+      ...(planned.yields === undefined ? {} : { yields: planned.yields }),
+    });
+  return warnings.length === 0
+    ? result
+    : { ...result, warnings: [...warnings, ...(result.warnings ?? [])] };
 }

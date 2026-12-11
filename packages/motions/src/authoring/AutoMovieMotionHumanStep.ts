@@ -534,12 +534,12 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context, whose body is measured.
    * @param props The tread count and the pattern.
-   * @returns The steps, their seconds and the settle's seconds.
+   * @returns The steps, their duration and settle time, or the refused count.
    */
   export function climbing(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IClimbing,
-  ): IAutoMovieMotionHumanStep.IClimbed {
+  ): ReturnType<typeof measureStairClimb> {
     return measureStairClimb(context, props);
   }
 

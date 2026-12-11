@@ -6,6 +6,7 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
@@ -21,7 +22,8 @@ import type {
 
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareHumanFootSole } from "../foot-support/prepareHumanFootSole";
-import { planWalk } from "../gait-admission/planWalk";
+import { planWalkResult } from "../gait-admission/planWalkResult";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { UP as HUMAN_SUPPORT_STEP_DATA_UP } from "../reference-frames/UP";
 import { prepareHipJoints } from "../rider-placement/equestrian/prepareHipJoints";
 import { prepareHumanMountPushTip } from "../rider-placement/mount-transfers/prepareHumanMountPushTip";
@@ -71,7 +73,7 @@ import { admitRise as humanSupportStepAdmitRise } from "./human-support-step/adm
  */
 export function HumanSupportStep(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSurface.ISupportStepParams>,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof planWalkResult> {
   const { to, from, onto }: IAutoMovieMotionHumanSurface.ISupportStepParams =
     context.params;
 
@@ -218,7 +220,8 @@ export function HumanSupportStep(
   // leaves by more than a tread's thickness is a step up or down, the
   // swing clearing the edge and landing at the surface's height, which a
   // one-tread climb plans (`climbStairs`).
-  humanSupportStepAdmitRise(to.y - level, onto);
+  const rise: ReturnType<typeof humanSupportStepAdmitRise> = humanSupportStepAdmitRise(to.y - level, onto);
+  if (!rise.success) return rise;
   const lower: IAutoMovieMotionHumanSupportCarry.ICarry = translate(-level);
   const raise: IAutoMovieMotionHumanSupportCarry.ICarry = translate(level);
   const entry: IAutoMovieMotionHumanEntryState = context.entry;
@@ -258,17 +261,22 @@ export function HumanSupportStep(
       },
     },
   };
-  function planned(target: IAutoMovieVector3): IAutoMovieMotionHumanActionPlan {
-    const floor: IAutoMovieMotionHumanActionPlan = planWalk({
+  function planned(target: IAutoMovieVector3): ReturnType<typeof planWalkResult> {
+    const gait: ReturnType<typeof planWalkResult> = planWalkResult({
       ...context,
       params: { to: lower.point(target) },
       entry: lowered,
     });
+    const floor: IAutoMovieMotionHumanActionPlan | null = gait.value;
+    if (floor === null) return noHumanMotionValue(gait);
     return {
-      ...floor,
-      ...transformPosture(floor, (posture) =>
-        humanSupportCarryPosture(raise, posture),
-      ),
+      ...gait,
+      value: {
+        ...floor,
+        ...transformPosture(floor, (posture: IAutoMovieMotionHumanPosture): IAutoMovieMotionHumanPosture =>
+          humanSupportCarryPosture(raise, posture),
+        ),
+      },
     };
   }
   function touchdowns(plan: IAutoMovieMotionHumanActionPlan): number {
@@ -337,17 +345,30 @@ export function HumanSupportStep(
 
   // Aim where the arrival point will be when the last foot lands, in the
   // frame of the support left as it stood when the first foot left it.
-  let walked: IAutoMovieMotionHumanActionPlan = planned(to);
+  let gait: ReturnType<typeof planned> = planned(to);
+  if (gait.value === null) return noHumanMotionValue(gait);
+  let walked: IAutoMovieMotionHumanActionPlan = gait.value;
   let land: number = touchdowns(walked);
   let leave: number = land;
-  let plants: IHumanSupportStepPlantsAssigned = assign(walked, land, leave);
-  for (let pass: number = 0; pass < 2; ++pass) {
+  let plants: IHumanSupportStepPlantsAssigned;
+  for (let pass: number = 0; ; ++pass) {
+    const assigned: ReturnType<typeof assign> = assign(walked, land, leave);
+    if (!assigned.success) {
+      const errors: readonly IAutoMovieMotionError[] = [
+        ...(gait.success ? [] : gait.errors),
+        ...assigned.errors,
+      ];
+      return { ...assigned, errors, warnings: gait.warnings ?? [] };
+    }
+    plants = assigned.value;
+    // A prefix already ends at the last admitted stride. Do not aim it at
+    // the destination that the refused stride would have reached.
+    if (!gait.success || pass === 2) break;
     leave = arriving(plants, land);
-    walked = planned(
-      prepareMoved(from, leave)(0, prepareMoved(onto, 0)(land, to)),
-    );
+    gait = planned(prepareMoved(from, leave)(0, prepareMoved(onto, 0)(land, to)));
+    if (gait.value === null) return noHumanMotionValue(gait);
+    walked = gait.value;
     land = touchdowns(walked);
-    plants = assign(walked, land, leave);
   }
   const duration: number = walked.end;
   const fromStart: ReturnType<HumanSupportStepPlantsPrepareMoved> =
@@ -526,7 +547,7 @@ export function HumanSupportStep(
     left: prepareHumanMountPushTip(context.body, "left"),
     right: prepareHumanMountPushTip(context.body, "right"),
   };
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     ...walked,
     contacts: plants.contacts,
     ...transformPosture(walked, (posture, t) => {
@@ -607,4 +628,5 @@ export function HumanSupportStep(
       return out;
     }),
   };
+  return { ...gait, value };
 }

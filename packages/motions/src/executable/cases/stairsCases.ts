@@ -13,6 +13,7 @@ import { prepareHumanFootSockets } from "../../internal/foot-support/prepareHuma
 import { standFootprints } from "../../internal/foot-support/standFootprints";
 import { prepareHumanAuditLattice } from "../../internal/motion-audit-timing/prepareHumanAuditLattice";
 import { prepareHumanFrameLocal } from "../../internal/reference-frames/prepareHumanFrameLocal";
+import { admitStairCount } from "../../internal/stair-contact/admitStairCount";
 import {
   prepareClimbStairsFlightFlight,
 } from "../../internal/stair-contact/prepareClimbStairsFlightFlight";
@@ -86,12 +87,18 @@ export function* stairsCases(
           out.push(FamilyCaseKit.declined(name, footprints));
           continue;
         }
-        const flight: IAutoMovieMotionHumanClimbStairsFlight.IFlight =
-          prepareClimbStairsFlightFlight(who.body)(
-            footprints.value.standing,
-            params,
-            start,
-          );
+        const count: ReturnType<typeof admitStairCount> = admitStairCount(params.count);
+        if (!count.success) {
+          out.push(FamilyCaseKit.declined(name, count));
+          continue;
+        }
+        const resolved: ReturnType<ReturnType<typeof prepareClimbStairsFlightFlight>> =
+          prepareClimbStairsFlightFlight(who.body)(footprints.value.standing, params, start, count.value);
+        if (!resolved.success) {
+          out.push(FamilyCaseKit.declined(name, resolved));
+          continue;
+        }
+        const flight: IAutoMovieMotionHumanClimbStairsFlight.IFlight = resolved.value;
         function planted(side: AutoMovieHumanSide, t: number): boolean {
           return segment.motion.contacts.some(
             (c) =>

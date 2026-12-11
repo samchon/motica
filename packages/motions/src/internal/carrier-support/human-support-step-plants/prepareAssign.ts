@@ -5,6 +5,8 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPosture,
@@ -24,7 +26,7 @@ import { fit as humanSupportStepPlantsFit } from "./fit";
 import { holds as humanSupportStepPlantsHolds } from "./holds";
 import { local as humanSupportStepPlantsLocal } from "./local";
 import { outside } from "./outside";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 
 /*
  * The footprints of a support step (`HumanSupportStep`): which support each of
@@ -51,7 +53,7 @@ export function prepareAssign(
   walked: IAutoMovieMotionHumanActionPlan,
   land: number,
   leave: number,
-) => IHumanSupportStepPlantsAssigned {
+) => IAutoMovieResult<IHumanSupportStepPlantsAssigned, IAutoMovieMotionError, null> {
   const {
     context,
     prepareMoved,
@@ -74,7 +76,7 @@ export function prepareAssign(
     walked: IAutoMovieMotionHumanActionPlan,
     land: number,
     leave: number,
-  ): IHumanSupportStepPlantsAssigned => {
+  ): IAutoMovieResult<IHumanSupportStepPlantsAssigned, IAutoMovieMotionError, null> => {
     const leftSurfaces: IHumanSupportStepPlantsSurface[] =
       fromSurfaces === undefined ? [] : fromSurfaces(0);
     const rightSurfaces: IHumanSupportStepPlantsSurface[] =
@@ -112,6 +114,7 @@ export function prepareAssign(
             ...(plant.site === undefined ? {} : { point: plant.site }),
           };
     };
+    const errors: IAutoMovieMotionError[] = [];
     const contacts: IAutoMovieMotionHumanContactWindow[] =
       walked.contacts.map(
         (
@@ -206,14 +209,16 @@ export function prepareAssign(
                   own,
                   footprint,
                 );
-                if (correction === null)
-                  throw createHumanMotionAbort({
+                if (correction === null) {
+                  errors.push(...humanValidationFailure(context, [{
                     kind: "reach",
                     axis: "support",
                     value: bearing,
                     reason: `the ${side} sole is larger than the support it lands on`,
                     fix: "choose a wider or deeper landing surface",
-                  });
+                  }], down, mid).errors);
+                  return window;
+                }
                 shift = plant.arrived
                   ? { ...correction, y: correction.y - humanSupportStepPlantsLocal(own, mid).y }
                   : correction;
@@ -280,11 +285,11 @@ export function prepareAssign(
           return { ...window, support: supportOf(plant) };
         },
       );
+    if (errors.length > 0) return { success: false, value: null, errors };
     const byDown = (a: IHumanSupportStepPlantsPlant, b: IHumanSupportStepPlantsPlant): number => a.down - b.down;
     return {
-      left: leftPlants.sort(byDown),
-      right: rightPlants.sort(byDown),
-      contacts,
+      success: true,
+      value: { left: leftPlants.sort(byDown), right: rightPlants.sort(byDown), contacts },
     };
   };
 }

@@ -1,10 +1,10 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieMotionHumanContactWindow } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanContactWindow, IAutoMovieResult } from "@automovie/interface";
 
 import type { IBoardContext as IHumanSupportFrameBoardContext } from "./IBoardContext";
 import { entered as humanSupportFrameEntered } from "./entered";
 import { prepareAt as humanSupportFramePrepareAt } from "./prepareAt";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Refuse stepping from the ground onto a moving prop faster than the gait can
@@ -21,21 +21,23 @@ export function board(
   context: IHumanSupportFrameBoardContext,
   prop: string,
   speed: number,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const current: IAutoMovieMotionHumanContactWindow.ISupport =
     humanSupportFrameEntered(context);
-  if (current.kind === "prop" && current.subject === prop) return;
+  if (current.kind === "prop" && current.subject === prop)
+    return { success: true, value: undefined };
   const moving: number = AutoMovieEngineVector3.length(
     humanSupportFramePrepareAt(context, { kind: "prop", subject: prop })(context.offset)
       .velocity,
   );
   if (moving > speed)
-    throw createHumanMotionAbort({
+    return humanValidationFailure(context, [{
       kind: "base",
       axis: "on",
       value: moving,
       feasible: { kind: "range", minimum: 0, maximum: speed, unit: "m/s" },
       reason: `${prop} moves at ${moving.toFixed(2)} m/s, faster than the gait's ${speed.toFixed(2)} m/s, so it cannot be stepped onto`,
       fix: `slow ${prop} to the gait's speed before boarding it, or board it at a faster pace`,
-    });
+    }]);
+  return { success: true, value: undefined };
 }

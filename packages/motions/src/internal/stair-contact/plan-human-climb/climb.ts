@@ -86,8 +86,10 @@ export function climb<Instant extends string>(
   const flats: Record<AutoMovieHumanSide, IAutoMovieMotionHumanFoot.IPlacement> =
     stood.settled;
   const yaw: number = standing.yaw;
-  const stairs: IAutoMovieMotionHumanClimbStairsFlight.IFlight =
-    prepareClimbStairsFlightFlight(body)(standing, p, values.start);
+  const flight: ReturnType<ReturnType<typeof prepareClimbStairsFlightFlight>> =
+    prepareClimbStairsFlightFlight(body)(standing, p, values.start, values.count);
+  if (!flight.success) return flight;
+  const stairs: IAutoMovieMotionHumanClimbStairsFlight.IFlight = flight.value;
   const framed: IHumanFramePrepared = prepareHumanFrame(stairs.frame);
   const sign: number = stairs.direction === "up" ? 1 : -1;
 
@@ -318,23 +320,27 @@ export function climb<Instant extends string>(
   // The steps over the standing entry: the plants are the part's own, so
   // the legs' claim leaves them whole, and the steps' instants are its
   // events.
-  const composed = composeMotionHumanAction({
-      base: humanBaseStill(duration, standing),
-      clock: p.phases.clock,
-      primitives: [legs],
+  const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
+    base: humanBaseStill(duration, standing),
+    clock: p.phases.clock,
+    primitives: [legs],
   });
   if (!composed.success) return composed;
-  const planned = {
+  const planned: IAutoMovieMotionHumanActionPlan = {
     ...composed.value,
     events: [...p.phases.events(), ...clock.events()],
     contacts,
   };
   const prop: IAutoMovieMotionHumanPropReader | undefined =
     p.on === undefined ? undefined : context.prop(p.on);
-  const railed: IAutoMovieMotionHumanActionPlan =
-    p.rail === undefined
-      ? planned
-      : prepareClimbStairsRail(context, planned, p.rail, p.on, prop);
+  let railed: IAutoMovieMotionHumanActionPlan = planned;
+  if (p.rail !== undefined) {
+    const held: ReturnType<typeof prepareClimbStairsRail> =
+      prepareClimbStairsRail(context, planned, p.rail, p.on, prop);
+    if (!held.success)
+      return { ...held, warnings: [...(composed.warnings ?? []), ...(held.warnings ?? [])] };
+    railed = held.value;
+  }
 
   // A flight on a moving prop is planned where it stood at the start and
   // carried by the prop. A rider already on it (an escalator's inclined

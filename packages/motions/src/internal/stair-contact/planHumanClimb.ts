@@ -9,7 +9,6 @@ import type {
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { planHumanAction } from "../action-preparation/planHumanAction";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { IClimbStairsStepValues } from "./plan-human-climb/IClimbStairsStepValues";
 import { climb } from "./plan-human-climb/climb";
 
@@ -28,10 +27,8 @@ export function planHumanClimb<Instant extends string>(
   props: IAutoMovieMotionHumanStep.IClimb<Instant>,
   values: IClimbStairsStepValues,
 ): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
-  const read = readHumanValidation(context, () => climb(context, props, values));
-  if (!read.success) return read;
-  const planned = read.value;
-  const action = planned.value;
+  const planned: ReturnType<typeof climb<Instant>> = climb(context, props, values);
+  const action: typeof planned.value = planned.value;
   if (action === null) return noHumanMotionValue(planned);
   const plan: IHumanPlan = planHumanAction(action, context);
   const own: readonly string[] = props.phases

@@ -957,6 +957,7 @@ describe("step board", () => {
  * 5. Another seed times the steps otherwise, and planning it again replays the
  *    same step times.
  * 6. A 0.4 hip-height riser is refused on `riser` under either seed.
+ *    A shallow tread adds its own finding. A missing rail leaves no climb.
  *
  * @evidence contracts/development/common.md#meaningful-documentation The scenarios name the flight, the closed-form timing and the bounds with their sources.
  * @evidence contracts/development/testing.md#behavioral-verification Plans the climb through the public Step and Authoring owners and reads the composed plan's events, contacts and postures.
@@ -990,7 +991,7 @@ describe("step climb", () => {
       { seed },
     );
     const timed: IAutoMovieMotionHumanStep.IClimbed =
-      AutoMovieMotionHumanStep.climbing(context, params);
+      requireMotionValue(AutoMovieMotionHumanStep.climbing(context, params));
     const phases: IAutoMovieMotionHumanPhases<
       "start" | "climb" | "arrived" | "end"
     > = AutoMovieMotionHumanPhases.sequence(context, {
@@ -1041,12 +1042,12 @@ describe("step climb", () => {
       const period: number =
         (60 / 90) * Math.sqrt(body.measure.hipHeight / REFERENCE_HIP);
       const over: IAutoMovieMotionHumanStep.IClimbed =
-        AutoMovieMotionHumanStep.climbing(context, { count: 4 });
+        requireMotionValue(AutoMovieMotionHumanStep.climbing(context, { count: 4 }));
       const by: IAutoMovieMotionHumanStep.IClimbed =
-        AutoMovieMotionHumanStep.climbing(context, {
+        requireMotionValue(AutoMovieMotionHumanStep.climbing(context, {
           count: 4,
           pattern: "stepByStep",
-        });
+        }));
       assert.ok(over.steps === 5 &&
           by.steps === 8 &&
           nclose(over.duration, 5 * period, ROUNDING) &&
@@ -1141,6 +1142,25 @@ describe("step climb", () => {
         end: "end",
       }));
       assert.equal(finding.axis, "riser", `a steep riser is refused on riser (${seed})`);
+      const dimensions: ReturnType<typeof AutoMovieMotionHumanStep.climb<"start" | "climb" | "end">> =
+        AutoMovieMotionHumanStep.climb(context, { ...invalid, tread: 0, phases, end: "end" });
+      assert.equal(dimensions.success, false);
+      assert.equal(dimensions.value, null);
+      assert.deepEqual(
+        dimensions.errors.map((error: IAutoMovieMotionError): string => error.axis),
+        ["riser", "tread"],
+      );
+      const rail: ReturnType<typeof AutoMovieMotionHumanStep.climb<"start" | "climb" | "end">> =
+        AutoMovieMotionHumanStep.climb(context, {
+          count: 2,
+          phases,
+          end: "end",
+          rail: { hand: "left", point: "handrail" },
+        });
+      assert.equal(rail.success, false);
+      assert.equal(rail.value, null);
+      assert.equal(rail.errors[0]?.axis, "rail.point");
+      assert.equal(rail.errors[0]?.value, "handrail");
     }
   });
 });

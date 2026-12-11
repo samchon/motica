@@ -48,7 +48,7 @@ export function planHumanGait(
       ? planned
       : { ...planned, value: humanSupportCarryOn(context, planned.value, support) };
   }
-  const board = readHumanValidation(context, () => humanSupportFrameBoard(
+  const board: ReturnType<typeof humanSupportFrameBoard> = humanSupportFrameBoard(
     context,
     support,
     Math.sqrt(
@@ -56,7 +56,7 @@ export function planHumanGait(
         AutoMovieEngineGravity.STANDARD *
         context.body.measure.hipHeight,
     ),
-  ));
+  );
   if (!board.success) return { ...board, ...(planned.warnings === undefined ? {} : { warnings: planned.warnings }) };
   return { ...planned, value: humanSupportCarryOn(context, planned.value, support) };
 }

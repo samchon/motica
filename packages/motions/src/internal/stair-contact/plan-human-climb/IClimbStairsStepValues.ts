@@ -2,6 +2,9 @@
  * The defaults a climb reads, as the owner read them.
  */
 export interface IClimbStairsStepValues {
+  /** Whole treads admitted by the cadence measurement. */
+  count: number;
+
   /**
    * How far above an edge a swinging sole passes it, metres.
    */

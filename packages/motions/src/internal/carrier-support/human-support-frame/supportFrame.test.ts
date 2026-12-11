@@ -18,7 +18,6 @@ import { contact } from "./contact";
 import { entered } from "./entered";
 import { floor } from "./floor";
 import { prepareAt } from "./prepareAt";
-import { isHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 /** The identity rotation. */
 const LEVEL = { x: 0, y: 0, z: 0, w: 1 };
@@ -50,25 +49,24 @@ function boarding(supports: IAutoMovieMotionHumanEntryState.ISupport[]): IBoardC
 
 describe("board", () => {
   test("boards a prop no faster than the gait", () => {
-    assert.equal(board(boarding([]), "slow", GAIT), undefined);
+    assert.deepEqual(board(boarding([]), "slow", GAIT), { success: true, value: undefined });
   });
 
   test("refuses stepping onto a prop faster than the gait with its speed", () => {
-    assert.throws(
-      () => board(boarding([]), "fast", GAIT),
-      (error: unknown): boolean => {
-        assert.ok(isHumanMotionAbort(error));
-        assert.equal(error.kind, "base");
-        assert.equal(error.axis, "on");
-        assert.ok(Math.abs(Number(error.value) - (GAIT + 1e-3)) <= 1e-9);
-        assert.deepEqual(error.feasible, { kind: "range", minimum: 0, maximum: GAIT, unit: "m/s" });
-        return true;
-      },
-    );
+    const result: ReturnType<typeof board> = board(boarding([]), "fast", GAIT);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    const error: typeof result.errors[number] | undefined = result.errors[0];
+    assert.ok(error);
+    assert.equal(error.kind, "base");
+    assert.equal(error.axis, "on");
+    assert.equal(error.location?.filmTime, 0.5);
+    assert.ok(Math.abs(Number(error.value) - (GAIT + 1e-3)) <= 1e-9);
+    assert.deepEqual(error.feasible, { kind: "range", minimum: 0, maximum: GAIT, unit: "m/s" });
   });
 
   test("lets a body already standing on the fast prop stay on it", () => {
-    assert.equal(board(boarding([standingOn("fast")]), "fast", GAIT), undefined);
+    assert.deepEqual(board(boarding([standingOn("fast")]), "fast", GAIT), { success: true, value: undefined });
   });
 });
 

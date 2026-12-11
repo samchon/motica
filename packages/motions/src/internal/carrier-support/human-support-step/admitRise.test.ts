@@ -6,22 +6,21 @@ import { isHumanMotionAbort, type HumanMotionAbort } from "../../human-refusal-d
 /** The closed bearing interval a level step admits, metres. */
 const BEARING = { kind: "range", minimum: -0.1, maximum: 0.1, unit: "m" } as const;
 
-/** The refusal `admitRise` throws for a rise and its named arrival. */
-function refusal(rise: number, onto: string | undefined): HumanMotionAbort {
-  try {
-    admitRise(rise, onto);
-  } catch (error: unknown) {
-    assert.ok(isHumanMotionAbort(error));
-    return error;
-  }
-  assert.fail(`a ${rise} m rise was admitted`);
+/** The finding for a step outside its level bearing interval. */
+function refusal(rise: number, onto: string | undefined): IAutoMovieMotionError {
+  const result: ReturnType<typeof admitRise> = admitRise(rise, onto);
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  const finding: IAutoMovieMotionError | undefined = result.errors[0];
+  assert.ok(finding);
+  return finding;
 }
 
 describe("admitRise", () => {
   test("admits both ends of the bearing interval", () => {
-    assert.equal(admitRise(-0.1, undefined), undefined);
-    assert.equal(admitRise(0, "deck"), undefined);
-    assert.equal(admitRise(0.1, "deck"), undefined);
+    assert.deepEqual(admitRise(-0.1, undefined), { success: true, value: undefined });
+    assert.deepEqual(admitRise(0, "deck"), { success: true, value: undefined });
+    assert.deepEqual(admitRise(0.1, "deck"), { success: true, value: undefined });
   });
 
   test("refuses the first representable rise beyond either end", () => {
@@ -31,7 +30,7 @@ describe("admitRise", () => {
   });
 
   test("directs a rise onto the named support up a single riser", () => {
-    const up: HumanMotionAbort = refusal(0.101, "deck");
+    const up: IAutoMovieMotionError = refusal(0.101, "deck");
     assert.equal(up.kind, "base");
     assert.equal(up.axis, "to");
     assert.equal(up.value, 0.101);
@@ -47,7 +46,7 @@ describe("admitRise", () => {
   });
 
   test("directs a drop down an unnamed riser of the same height", () => {
-    const down: HumanMotionAbort = refusal(-0.101, undefined);
+    const down: IAutoMovieMotionError = refusal(-0.101, undefined);
     assert.equal(down.value, -0.101);
     assert.equal(
       down.reason,

@@ -16,7 +16,6 @@ import {
 } from "../../authoring/AutoMovieMotionHumanVariation";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { climbStairsStepTiming } from "./climbStairsStepTiming";
 import { planHumanClimb } from "./planHumanClimb";
 import { STAIR_STEP } from "./prepare-stair-climb/STAIR_STEP";
@@ -26,7 +25,7 @@ export function prepareStairClimb<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IClimb<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
-  const measured = readHumanValidation(context, () => climbStairsStepTiming(context.body, props));
+  const measured: ReturnType<typeof climbStairsStepTiming> = climbStairsStepTiming(context.body, props);
   if (!measured.success) return measured;
   function read(key: IAutoMovieMotionHumanDefault.Key): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
@@ -49,7 +48,8 @@ export function prepareStairClimb<Instant extends string>(
         repeat: j,
       }),
   );
-  const planned = planHumanClimb(context, props, {
+  const planned: ReturnType<typeof planHumanClimb<Instant>> = planHumanClimb(context, props, {
+    count: measured.value.count,
     clearance: clearance.value,
     edge: edge.value,
     swing: swing.value,

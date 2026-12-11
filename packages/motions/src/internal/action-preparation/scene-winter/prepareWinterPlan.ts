@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
@@ -17,25 +16,31 @@ export function prepareWinterPlan(
   law: Pick<IAutoMovieMotionHumanActionLaw, "interrupts" | "yields">,
   plan: IAutoMovieMotionHumanActionPlan,
   event?: { name: string; time: number },
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const motion: IHumanPlan = planHumanAction(plan, context);
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [{ name: "travel", length: motion.end, fixed: true, event: false }],
-  });
-  const yields = plan.yields ?? law.yields;
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases: { ...phases, events: () => [] },
-    base: prepareHumanPlan(
-      event === undefined
-        ? motion
-        : {
-            ...motion,
-            events: [...motion.events, { name: event.name, time: event.time }],
-          },
-    ),
-    parts: [],
-    interrupts: law.interrupts,
-    ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
-    ...(yields === undefined ? {} : { yields }),
-  });
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"travel">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [{ name: "travel", length: motion.end, fixed: true, event: false }],
+    });
+  if (!clock.success) return clock;
+  const yields: IAutoMovieMotionHumanActionPlan["yields"] = plan.yields ?? law.yields;
+  const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+    AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: { ...clock.value, events: () => [] },
+      base: prepareHumanPlan(
+        event === undefined
+          ? motion
+          : {
+              ...motion,
+              events: [...motion.events, { name: event.name, time: event.time }],
+            },
+      ),
+      parts: [],
+      interrupts: law.interrupts,
+      ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
+      ...(yields === undefined ? {} : { yields }),
+    });
+  return clock.warnings === undefined
+    ? result
+    : { ...result, warnings: [...clock.warnings, ...(result.warnings ?? [])] };
 }
