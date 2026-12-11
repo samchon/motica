@@ -47,6 +47,23 @@ function near(actual: IAutoMovieVector3 | undefined, expected: IAutoMovieVector3
   assert.ok(actual !== undefined && Math.hypot(actual.x - expected.x, actual.y - expected.y, actual.z - expected.z) <= 1e-12, JSON.stringify(actual));
 }
 
+test("a station with no representable key refuses the clock before publishing a clip", (): void => {
+  const route: IAutoMovieTrackedRide = ride();
+  const result: IAutoMovieEnvironmentModule.IResult = createTrackedRide({
+    ...route,
+    path: { ...route.path, stations: [0, 5, 10] },
+    schedule: [
+      { time: 0, distance: 0 },
+      { time: Number.MIN_VALUE, distance: 0 },
+      { time: 2 * Number.MIN_VALUE, distance: 10 },
+    ],
+  })(context(IDENTITY));
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.path, "$input.schedule[2].time");
+  assert.equal(result.errors[0]?.value, 2 * Number.MIN_VALUE);
+});
+
 test("scopes the car and track under the occurrence and starts the car at the first mark", (): void => {
   const contribution = requireArchetypeFixture(createTrackedRide(ride())(context({ ...IDENTITY, translation: { x: 3, y: 0, z: 0 } })));
   assert.deepEqual(contribution.models?.map(({ id }) => id), ["ride/track", "ride/carrier"]);
