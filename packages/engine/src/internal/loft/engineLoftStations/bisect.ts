@@ -28,8 +28,11 @@ export function bisect(
     to,
   ];
   const out: number[] = [from];
+  const warnings: IAutoMovieGeometryError[] = [];
   function at(s: number): IAutoMovieResult<Ring, IAutoMovieGeometryError, null> {
-    return AutoMovieEngineLoftChain.ring(chain, s, probes);
+    const ring: ReturnType<typeof AutoMovieEngineLoftChain.ring> = AutoMovieEngineLoftChain.ring(chain, s, probes);
+    if (ring.warnings !== undefined) warnings.push(...ring.warnings);
+    return ring.success || warnings.length === 0 ? ring : { ...ring, warnings };
   }
   function split(
     a: number,
@@ -70,5 +73,5 @@ export function bisect(
     if (!interval.success) return interval;
     last = next;
   }
-  return { success: true, value: out };
+  return { success: true, value: out, ...(warnings.length === 0 ? {} : { warnings }) };
 }

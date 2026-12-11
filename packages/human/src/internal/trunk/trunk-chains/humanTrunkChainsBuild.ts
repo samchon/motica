@@ -44,8 +44,10 @@ export function humanTrunkChainsBuild(
     throw new Error(
       "The old trunk boundary requires the same periodic spline basis and control order as its actual neck",
     );
-  const top: IAutoMovieLoftChain.ILayer =
-    humanTrunkNeckSeatLayer(neck);
+  const seat: ReturnType<typeof humanTrunkNeckSeatLayer> = humanTrunkNeckSeatLayer(neck);
+  const warnings: IAutoMovieGeometryError[] = [...(original.warnings ?? []), ...(seat.warnings ?? [])];
+  if (!seat.success) return { ...seat, warnings };
+  const top: IAutoMovieLoftChain.ILayer = seat.value;
   function spacing(): number {
     return HUMAN_TRUNK_ROWS_MAX_GAP;
   }
@@ -127,6 +129,7 @@ export function humanTrunkChainsBuild(
 
   return {
     success: true,
+    warnings,
     value: {
       trunk: { ...trunk, layers: trunk.layers.slice(0, vault + 1) },
       upper: { ...upper, layers: upper.layers.slice(vault) },

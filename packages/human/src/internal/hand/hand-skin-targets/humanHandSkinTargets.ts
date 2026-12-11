@@ -10,6 +10,8 @@ import type {
   IAutoMovieHumanKnuckleSection,
   IAutoMovieHumanSurfacePole,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
+  IAutoMovieSolidMesh,
 } from "@automovie/interface";
 
 import "../../../generation/AutoMovieHumanHandDigitChain";
@@ -19,7 +21,7 @@ import "../../../generation/AutoMovieHumanHandMap";
 import "../../../generation/AutoMovieHumanHandPalm";
 import "../../../generation/AutoMovieHumanHandSolve";
 import { HUMAN_ARM_PRIOR_PRIOR } from "../../arm/arm-prior/HUMAN_ARM_PRIOR_PRIOR";
-import { humanBodySurfaceGenerate } from "../../body-surface/body-surface/humanBodySurfaceGenerate";
+import { humanBodySurfaceMesh } from "../../body-surface/body-surface/humanBodySurfaceMesh";
 import { humanHandDigitChainFingerOf } from "../../digit/hand-digit-chain/humanHandDigitChainFingerOf";
 import { humanHandFingersDigitsOf } from "../../digit/hand-fingers/humanHandFingersDigitsOf";
 import { humanHandEvents } from "../hand-events/humanHandEvents";
@@ -40,7 +42,7 @@ import { humanKnuckleSectionMeasure } from "../knuckle-section/humanKnuckleSecti
  * solved, its palm and fingers are meshed by the body's own surface, the
  * skin's section is measured ({@link AutoMovieHumanKnuckleSection}), and the
  * solve's targets move by the skin's ratio to the inputs, in
- * {@link SKIN_ROUNDS} rounds; the ratio of skin to chain changes little with
+ * two rounds; the ratio of skin to chain changes little with
  * the scales, so each round shrinks the miss severalfold. Measured in the
  * left frame for either side, since the right is its reflection.
  */
@@ -51,17 +53,22 @@ export function humanHandSkinTargets(
   circumference: number,
   wristTape: number,
   makeArm: IAutoMovieHumanHandSkinTargets.SkinTargetsMakeArm,
-): IAutoMovieHumanHandSkinTargets.ISkinTargetsResult {
+): IAutoMovieResult<
+  IAutoMovieHumanHandSkinTargets.ISkinTargetsResult,
+  IAutoMovieSolidMesh.IError
+> {
+  const SKIN_ROUNDS: number = 2;
+  const warnings: IAutoMovieSolidMesh.IError[] = [];
   const targets: IAutoMovieHumanHandSkinTargets.ISkinTargetsResult = {
     breadth: given.breadth,
     girth: circumference,
   };
   const events: IAutoMovieHumanBranchEvent[] =
     humanHandEvents(hand).filter(
-      (event): boolean => event.parent === "hand.left.1",
+      (event: IAutoMovieHumanBranchEvent): boolean => event.parent === "hand.left.1",
     );
   for (let round: number = 0; round < SKIN_ROUNDS; round++) {
-    const { measures, law, joints } = humanHandSolve(
+    const { measures, law, joints }: ReturnType<typeof humanHandSolve> = humanHandSolve(
       hand,
       given,
       circumference,
@@ -70,7 +77,7 @@ export function humanHandSkinTargets(
       targets,
       calibration.diagnostics,
     );
-    function map(q: readonly [number, number, number]): Vec3 {
+    function map(q: readonly [number, number, number]): AutoMovieVector3Tuple {
       return humanHandMapHandPoint(q, measures, law.wrist);
     }
     const fingers: IAutoMovieHumanHandFinger[] = humanHandFingersDigitsOf(
@@ -88,10 +95,10 @@ export function humanHandSkinTargets(
             humanHandDigitChainFingerOf(d, i + 1, fingers[i + 1]!, "left", 1),
         ),
     ];
-    // This fit reads mesh positions and triangles. With no openings or
-    // appendages, refused shading samples leave that measurement intact.
-    const mesh = humanBodySurfaceGenerate({
-      ...calibration,
+    // Breadth and tape need the complete mesh, but no shading field.
+    const built: ReturnType<typeof humanBodySurfaceMesh> = humanBodySurfaceMesh({
+      stature: calibration.stature,
+      diagnostics: calibration.diagnostics,
       chains,
       events,
       poles: hand.digits.slice(1).map(
@@ -108,26 +115,20 @@ export function humanHandSkinTargets(
         }),
       ),
       apertures: [],
-      appendages: undefined,
-    }).value.mesh;
+      eyes: [],
+    });
+    if (built.warnings !== undefined) warnings.push(...built.warnings);
+    if (!built.success)
+      return { success: false, value: targets, errors: built.errors, warnings };
     const skin: IAutoMovieHumanKnuckleSection.IMeasure =
       humanKnuckleSectionMeasure(
-        mesh.positions,
-        mesh.indices,
+        built.value.context.mesh.positions,
+        built.value.context.mesh.indices,
         [joints.mcps[1]!, joints.mcps[2]!, joints.mcps[4]!],
         law.crease,
       );
     targets.breadth *= given.breadth / skin.breadth;
     targets.girth *= circumference / skin.girth;
   }
-  return targets;
+  return { success: true, value: targets, warnings };
 }
-
-/**
- * Rounds in which the solve's knuckle targets follow the meshed skin's
- * section: the skin's ratio to the chains' reading barely moves with the
- * scales, so two rounds leave a small fraction of the first miss.
- */
-const SKIN_ROUNDS: number = 2;
-
-type Vec3 = AutoMovieVector3Tuple;

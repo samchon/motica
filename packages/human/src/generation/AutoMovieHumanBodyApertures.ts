@@ -43,7 +43,7 @@ export namespace AutoMovieHumanBodyApertures {
     target: IAutoMovieLoftChain,
     heights: readonly number[],
     phases: readonly number[],
-  ): number[] {
+  ): ReturnType<typeof humanBodyAperturesDetail> {
     return humanBodyAperturesDetail(boxes, target, heights, phases);
   }
 
@@ -65,7 +65,7 @@ export namespace AutoMovieHumanBodyApertures {
     target: IAutoMovieLoftChain,
     heights: readonly number[],
     phases: readonly number[],
-  ): number[] {
+  ): ReturnType<typeof humanBodyAperturesRefine> {
     return humanBodyAperturesRefine(apertures, target, heights, phases);
   }
 }

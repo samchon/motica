@@ -24,6 +24,15 @@ export function humanJointCentresDerive(
   if (skeleton === undefined)
     throw new Error("The calibration carries no skeleton");
   const S: number = calibration.stature;
+  /**
+   * Finger bone names and their chains.
+   */
+  const FINGERS: readonly (readonly [string, string])[] = [
+    ["Index", "index"],
+    ["Middle", "middle"],
+    ["Ring", "ring"],
+    ["Little", "little"],
+  ];
   // A part's chain, or its host's where the realization left the part out
   // (a digit onto its hand or foot): the host's girth nearest the bone
   // stands for it, so the rig still binds and the missing part is the
@@ -69,8 +78,30 @@ export function humanJointCentresDerive(
   // A chain's girth at the section whose axis point stands nearest a bone's
   // segment middle: the view parts' stations run along their own axes, so
   // a bone is found by place, not by height.
+  function nearest(
+    c: IAutoMovieLoftChain,
+    p: readonly [number, number, number],
+  ): ReturnType<typeof humanSkeletonChainGirth> {
+    let best: number = c.layers[0]!.y;
+    let least: number = Infinity;
+    const findings: IAutoMovieGeometryError[] = [];
+    for (const layer of c.layers) {
+      const placed: ReturnType<typeof AutoMovieEngineLoftChain.placement> =
+        AutoMovieEngineLoftChain.placement(c, layer.y);
+      if (placed.warnings !== undefined) findings.push(...placed.warnings);
+      if (!placed.success) return { ...placed, warnings: findings };
+      const a: [number, number, number] = placed.value.axis;
+      const distance: number = Math.hypot(a[0] - p[0], a[1] - p[1], a[2] - p[2]);
+      if (distance < least) {
+        least = distance;
+        best = layer.y;
+      }
+    }
+    const girth: ReturnType<typeof humanSkeletonChainGirth> = humanSkeletonChainGirth(c, best);
+    return { ...girth, warnings: [...findings, ...(girth.warnings ?? [])] };
+  }
   function around(c: IAutoMovieLoftChain, bone: string): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
-    return humanSkeletonChainGirth(c, nearest(c, middleOf(bone)));
+    return nearest(c, middleOf(bone));
   }
   const trunk: IAutoMovieLoftChain = chain("trunk");
 
@@ -138,7 +169,7 @@ export function humanJointCentresDerive(
     if (bone === "neck" || bone === "atlas")
       return head !== undefined
         ? around(head, bone)
-        : humanSkeletonChainGirth(trunk, stop(trunk));
+        : humanSkeletonChainGirth(trunk, trunk.layers[trunk.layers.length - 1]!.y);
     if (bone === "head") return { success: true, value: headRadius };
     if (bone === "jaw") return { success: true, value: headRadius * 0.12 };
     if (bone.endsWith("Eye"))
@@ -152,7 +183,7 @@ export function humanJointCentresDerive(
     // them (the deltoid's breadth), so their reach covers the axilla.
     if (part === "Shoulder" || part === "Scapula" || part === "UpperArm") {
       const arm: IAutoMovieLoftChain = chain(`arm.${side}`);
-      return humanSkeletonChainGirth(arm, nearest(arm, byBone.get(`${side}UpperArm`)!.position));
+      return nearest(arm, byBone.get(`${side}UpperArm`)!.position);
     }
     if (part === "LowerArm" || part === "Hand")
       return around(chain(`arm.${side}`), bone);
@@ -179,51 +210,4 @@ export function humanJointCentresDerive(
     joints.push({ ...bone, radius: measured.value });
   }
   return { success: true, value: joints, warnings };
-}
-
-/**
- * Finger bone names and their chains.
- */
-const FINGERS: readonly (readonly [string, string])[] = [
-  ["Index", "index"],
-  ["Middle", "middle"],
-  ["Ring", "ring"],
-  ["Little", "little"],
-];
-
-/**
- * First station of a chain.
- */
-function start(chain: IAutoMovieLoftChain): number {
-  return chain.layers[0]!.y;
-}
-
-/**
- * Last station of a chain.
- */
-function stop(chain: IAutoMovieLoftChain): number {
-  return chain.layers[chain.layers.length - 1]!.y;
-}
-
-/**
- * The chain's layer station whose axis point stands nearest a point.
- */
-function nearest(
-  chain: IAutoMovieLoftChain,
-  p: readonly [number, number, number],
-): number {
-  let best: number = start(chain);
-  let least: number = Infinity;
-  for (const layer of chain.layers) {
-    const a: [number, number, number] = AutoMovieEngineLoftChain.axis(
-      chain,
-      layer.y,
-    );
-    const d: number = Math.hypot(a[0] - p[0], a[1] - p[1], a[2] - p[2]);
-    if (d < least) {
-      least = d;
-      best = layer.y;
-    }
-  }
-  return best;
 }

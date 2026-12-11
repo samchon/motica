@@ -1,4 +1,3 @@
-import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   IAutoMovieHumanSurfaceContext,
   IAutoMovieHumanSurfacePole,
@@ -41,16 +40,12 @@ export function humanBodySurfacePolesPole(
   end: "top" | "bottom",
   ring: number[],
   domes: AutoMovieHumanBodySurfacePoles.DomeNormals,
+  point: [number, number, number],
 ): void {
   const tip: number | null = humanBodySurfaceReadCapHeight(target, end);
   const y: number = tip ?? humanBodySurfaceReadEndHeight(target, end);
   const calibrated: IAutoMovieHumanSurfacePole | undefined =
     context.poles.get(target.name + ":" + end);
-  const point: [number, number, number] =
-    (target.pole?.end === end ? target.pole.point : undefined) ??
-    (target.opposite?.end === end ? target.opposite.point : undefined) ??
-    calibrated?.point ??
-    AutoMovieEngineLoftChain.axis(target, y);
 
   humanLoftMeshGroup(
     context.mesh,

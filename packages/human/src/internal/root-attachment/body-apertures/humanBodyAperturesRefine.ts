@@ -1,6 +1,7 @@
-import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanBodyApertures,
   IAutoMovieLoftChain,
 } from "@automovie/interface";
@@ -26,16 +27,20 @@ export function humanBodyAperturesRefine(
   target: IAutoMovieLoftChain,
   heights: readonly number[],
   phases: readonly number[],
-): number[] {
-  if (!apertures.length) return [...heights];
-  function near(s: number): boolean {
-    return humanCalibratedValue(AutoMovieEngineLoftChain.ring(target, s, phases)).some(
+): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
+  const REACH: number = 2;
+  if (!apertures.length) return { success: true, value: [...heights] };
+  function near(s: number): IAutoMovieResult<boolean, IAutoMovieGeometryError, null> {
+    const ring: ReturnType<typeof AutoMovieEngineLoftChain.ring> = AutoMovieEngineLoftChain.ring(target, s, phases);
+    if (!ring.success) return ring;
+    const value: boolean = ring.value.some(
       (p: [number, number, number]): boolean =>
         apertures.some(
           (a: IAutoMovieHumanBodyApertures.IPrepared): boolean =>
             humanLoftApertureSigned(a.outline, p, REACH) < REACH,
         ),
     );
+    return { ...ring, value };
   }
 
   // Rows near an opening at the spacing: the opening is a trim loop in its
@@ -44,8 +49,3 @@ export function humanBodyAperturesRefine(
   // the rows near it without bound.
   return humanBodyAperturesSplit(heights, near);
 }
-
-/**
- * Distance around an opening's outline that still counts as near, mm.
- */
-const REACH: number = 2;

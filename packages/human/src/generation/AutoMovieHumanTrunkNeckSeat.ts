@@ -85,7 +85,7 @@ export namespace AutoMovieHumanTrunkNeckSeat {
    * @evidence contracts/performance.md#reuse-equivalent-work Borrows the unchanged frame/source snapshots and keeps the owner's existing coefficient curvatures when supplied.
    * @evidence contracts/performance.md#bound-retention-and-release-resources Returns owned numeric arrays and explicit endpoint/binding snapshots, and borrows immutable frame records for the receiving definition's lifetime without retaining the original chain globally.
    */
-  export function layer(neck: IAutoMovieLoftChain): IAutoMovieLoftChain.ILayer {
+  export function layer(neck: IAutoMovieLoftChain): ReturnType<typeof humanTrunkNeckSeatLayer> {
     return humanTrunkNeckSeatLayer(neck);
   }
 }

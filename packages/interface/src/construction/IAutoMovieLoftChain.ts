@@ -1,3 +1,4 @@
+import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieLoftCapSource } from "./IAutoMovieLoftCapSource";
 import type { IAutoMovieLoftCoefficientSource } from "./IAutoMovieLoftCoefficientSource";
 import type { IAutoMovieLoftFrameSource } from "./IAutoMovieLoftFrameSource";
@@ -139,6 +140,15 @@ export interface IAutoMovieLoftChain {
  * chain.
  */
 export namespace IAutoMovieLoftChain {
+  /** The admitted station frame and section centre in world space. */
+  export interface IPlacement {
+    /** Oriented section coordinate system. */
+    frame: IAutoMovieLoftSectionFrame;
+
+    /** World centre in millimetres, including mean section lift. */
+    axis: AutoMovieVector3Tuple;
+  }
+
   /**
    * One principal section at a physical station, with coefficients, frame and
    * optional derivatives or retained source records. Coefficients and slopes

@@ -53,10 +53,13 @@ export function humanBodyRootsNormal(
   const p: AutoMovieVector3Tuple = sampled.value;
   const y0: number = chain.layers[0]!.y;
   const y1: number = chain.layers[chain.layers.length - 1]!.y;
-  const c: AutoMovieVector3Tuple = AutoMovieEngineLoftChain.axis(
+  const placed: ReturnType<typeof AutoMovieEngineLoftChain.placement> = AutoMovieEngineLoftChain.placement(
     chain,
     Math.min(y1, Math.max(y0, s)),
   );
+  if (placed.warnings !== undefined) warnings.push(...placed.warnings);
+  if (!placed.success) return { ...placed, warnings };
+  const c: AutoMovieVector3Tuple = placed.value.axis;
   const sign: number =
     (p[0] - c[0]) * n[0] + (p[1] - c[1]) * n[1] + (p[2] - c[2]) * n[2] < 0
       ? -1

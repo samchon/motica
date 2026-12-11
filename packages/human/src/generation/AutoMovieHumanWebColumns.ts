@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieHumanWebColumns,
   IAutoMovieHumanWebCrests,
   IAutoMovieHumanWebInput,
 } from "@automovie/interface";
@@ -22,7 +21,7 @@ export namespace AutoMovieHumanWebColumns {
   export function of(
     input: IAutoMovieHumanWebInput,
     crests: IAutoMovieHumanWebCrests,
-  ): IAutoMovieHumanWebColumns {
+  ): ReturnType<typeof humanWebColumnsOf> {
     return humanWebColumnsOf(input, crests);
   }
 }

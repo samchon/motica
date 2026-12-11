@@ -5,10 +5,11 @@ import {
   AutoMovieEngineLoftSectionSource,
 } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionFrame,
 } from "@automovie/interface";
-import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * The neck's bottom layer as the shoulders' top layer (rule J3): its
@@ -37,11 +38,14 @@ import { humanResultReason } from "../../result/humanResultReason";
  * @evidence contracts/performance.md#reuse-equivalent-work Borrows the unchanged frame/source snapshots and keeps the owner's existing coefficient curvatures when supplied.
  * @evidence contracts/performance.md#bound-retention-and-release-resources Returns owned numeric arrays and explicit endpoint/binding snapshots, and borrows immutable frame records for the receiving definition's lifetime without retaining the original chain globally.
  */
-export function humanTrunkNeckSeatLayer(neck: IAutoMovieLoftChain): IAutoMovieLoftChain.ILayer {
+export function humanTrunkNeckSeatLayer(neck: IAutoMovieLoftChain): IAutoMovieResult<IAutoMovieLoftChain.ILayer, IAutoMovieGeometryError, null> {
   const a: IAutoMovieLoftChain.ILayer = neck.layers[0]!;
   const b: IAutoMovieLoftChain.ILayer = neck.layers[1]!;
   const H: number = b.y - a.y;
-  AutoMovieEngineLoftFrameSource.validate(a);
+  const admitted: ReturnType<typeof AutoMovieEngineLoftFrameSource.validate> =
+    AutoMovieEngineLoftFrameSource.validate(a);
+  if (!admitted.success) return admitted;
+  const warnings: IAutoMovieGeometryError[] = [...(admitted.warnings ?? [])];
   if (
     a.frame !== undefined &&
     (a.frame.origin[1] !== a.y ||
@@ -118,10 +122,11 @@ export function humanTrunkNeckSeatLayer(neck: IAutoMovieLoftChain): IAutoMovieLo
       : { liftCurvatures: [...a.liftCurvatures] }),
   };
   if (AutoMovieEngineLoftSection.present(neck)) {
-    const fieldResult = AutoMovieEngineLoftSectionConnect.capture(neck, a.y);
-    if (!fieldResult.success) throw new Error(humanResultReason(fieldResult));
-    const field = fieldResult.value;
-    boundary.sectionSource = AutoMovieEngineLoftSectionSource.bind(boundary, field);
+    const field: ReturnType<typeof AutoMovieEngineLoftSectionConnect.capture> =
+      AutoMovieEngineLoftSectionConnect.capture(neck, a.y);
+    if (field.warnings !== undefined) warnings.push(...field.warnings);
+    if (!field.success) return { ...field, warnings };
+    boundary.sectionSource = AutoMovieEngineLoftSectionSource.bind(boundary, field.value);
   }
-  return boundary;
+  return { success: true, value: boundary, warnings };
 }

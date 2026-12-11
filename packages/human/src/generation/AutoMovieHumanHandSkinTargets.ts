@@ -27,9 +27,11 @@ export namespace AutoMovieHumanHandSkinTargets {
    * solved, its palm and fingers are meshed by the body's own surface, the
    * skin's section is measured ({@link AutoMovieHumanKnuckleSection}), and the
    * solve's targets move by the skin's ratio to the inputs, in
-   * {@link SKIN_ROUNDS} rounds; the ratio of skin to chain changes little with
+   * two rounds; the ratio of skin to chain changes little with
    * the scales, so each round shrinks the miss severalfold. Measured in the
    * left frame for either side, since the right is its reflection.
+   *
+   * @returns The last measured targets if a round cannot form its mesh.
    */
   export function skinTargets(
     calibration: IAutoMovieHumanBodyCalibration,
@@ -38,7 +40,7 @@ export namespace AutoMovieHumanHandSkinTargets {
     circumference: number,
     wristTape: number,
     makeArm: IAutoMovieHumanHandSkinTargets.SkinTargetsMakeArm,
-  ): IAutoMovieHumanHandSkinTargets.ISkinTargetsResult {
+  ): ReturnType<typeof humanHandSkinTargets> {
     return humanHandSkinTargets(
       calibration,
       hand,

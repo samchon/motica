@@ -34,6 +34,8 @@ export function humanHandConstructionBuild<A extends IAutoMovieHumanHandWrist>(
   input: Omit<IAutoMovieHumanHandConstruction.IInput<A>, "key">,
   hand: IAutoMovieHumanHandForm = humanHandForm(),
 ): IAutoMovieHumanHandConstruction.IBuilt<A> {
+  // Points of a digit's centre line per point handed to the skeleton.
+  const LINE_EVERY: number = 8;
   const prior: IAutoMovieHumanArmPrior.IHandPrior =
     HUMAN_ARM_PRIOR_PRIOR.hand;
   const sign: 1 | -1 = input.side === "left" ? 1 : -1;
@@ -41,7 +43,7 @@ export function humanHandConstructionBuild<A extends IAutoMovieHumanHandWrist>(
   // The knuckle section the solve meets is read on the meshed skin, not on
   // the chains, because the webs' columns carry the hand's border out to the
   // index and little fingers' roots (see the skin targets).
-  const targets: IBuildTargets = humanHandSkinTargets(
+  const targets: ReturnType<typeof humanHandSkinTargets> = humanHandSkinTargets(
     input.calibration,
     hand,
     input.given,
@@ -49,13 +51,27 @@ export function humanHandConstructionBuild<A extends IAutoMovieHumanHandWrist>(
     input.wristTape,
     input.makeArm,
   );
-  const { measures, law, joints } = humanHandSolve(
+  // Level 1 fits the hand landmarks. Retain any measured correction when
+  // a later mesh is incomplete, and record the rejected construction.
+  if (input.calibration.diagnostics !== undefined)
+    for (const finding of [
+      ...(targets.warnings ?? []),
+      ...(targets.success ? [] : targets.errors),
+    ])
+      input.calibration.diagnostics.push({
+        producer: "hand",
+        level: 1,
+        contract: "the skin spans the knuckles and border fingers",
+        detail: finding.reason,
+        findings: [finding],
+      });
+  const { measures, law, joints }: ReturnType<typeof humanHandSolve> = humanHandSolve(
     hand,
     input.given,
     input.circumference,
     input.wristTape,
     input.makeArm,
-    targets,
+    targets.value,
     input.calibration.diagnostics,
   );
 
@@ -89,7 +105,7 @@ export function humanHandConstructionBuild<A extends IAutoMovieHumanHandWrist>(
       };
     },
   );
-  const thumb: IBuildThumb = {
+  const thumb: IAutoMovieHumanHandConstruction.IBuiltThumb = {
     cmc: humanHandSideSided(joints.cmc, sign),
     mcp: humanHandSideSided(joints.mcps[0]!, sign),
   };
@@ -153,19 +169,4 @@ export function humanHandConstructionBuild<A extends IAutoMovieHumanHandWrist>(
       },
     ),
   };
-}
-
-/**
- * Points of a digit's centre line per point handed to the skeleton.
- */
-const LINE_EVERY: number = 8;
-
-interface IBuildTargets {
-  breadth: number;
-  girth: number;
-}
-
-interface IBuildThumb {
-  cmc: AutoMovieVector3Tuple;
-  mcp: AutoMovieVector3Tuple;
 }

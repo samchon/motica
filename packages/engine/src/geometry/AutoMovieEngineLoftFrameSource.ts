@@ -8,8 +8,8 @@ import type {
   IAutoMovieViewAxisJet,
 } from "@automovie/interface";
 
+import { readLoftChainFrame } from "../internal/loft/loftChainSampling/readLoftChainFrame";
 import * as implementation from "../internal/surface-frame/engineLoftFrameSource";
-import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 
 /**
  * Explicit actual-axis ownership of a loft's frame, with the original Hermite
@@ -28,9 +28,10 @@ export namespace AutoMovieEngineLoftFrameSource {
   }
 
   /** Validate a present retained source without changing its meaning. */
-  export function validate(layer: IAutoMovieLoftChain.ILayer): void {
-    const admitted = implementation.validate(layer);
-    if (!admitted.success) throw new Error(readGeometryFailureReason(admitted));
+  export function validate(
+    layer: IAutoMovieLoftChain.ILayer,
+  ): ReturnType<typeof implementation.validate> {
+    return implementation.validate(layer);
   }
 
   /**
@@ -48,14 +49,16 @@ export namespace AutoMovieEngineLoftFrameSource {
 
   /**
    * Source frame or the original component/rotation Hermite between bracketed
-   * layers.
+   * layers. Omit the two layer indices to admit the station and resolve a
+   * retained cap or its principal interval.
    */
   export function frame(
     chain: IAutoMovieLoftChain,
     s: number,
-    lo: number,
-    hi: number,
+    ...bracket: [] | [lo: number, hi: number]
   ): IAutoMovieResult<IAutoMovieLoftSectionFrame, IAutoMovieGeometryError, null> {
-    return implementation.frame(chain, s, lo, hi);
+    return bracket.length === 0
+      ? readLoftChainFrame(chain, s)
+      : implementation.frame(chain, s, bracket[0], bracket[1]);
   }
 }

@@ -1,7 +1,8 @@
-import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanLoftMesh,
+  IAutoMovieResult,
   IAutoMovieLoftChain,
 } from "@automovie/interface";
 
@@ -17,21 +18,28 @@ export function humanLoftMeshSampled(
   chain: IAutoMovieLoftChain,
   stations: readonly number[],
   phases: number,
-): IAutoMovieHumanLoftMesh.IContext {
+): IAutoMovieResult<IAutoMovieHumanLoftMesh.IContext, IAutoMovieGeometryError> {
+  const warnings: IAutoMovieGeometryError[] = [];
   const mesh: IAutoMovieHumanLoftMesh.IContext = humanLoftMeshCreate();
   const around: number[] = Array.from(
     { length: phases },
     (_: unknown, k: number): number => (2 * Math.PI * k) / phases,
   );
-  for (const station of stations)
-    for (const p of humanCalibratedValue(AutoMovieEngineLoftChain.ring(chain, station, around)))
-      mesh.positions.push(p[0]!, p[1]!, p[2]!);
-  for (let i: number = 0; i + 1 < stations.length; ++i)
+  for (let row: number = 0; row < stations.length; row++) {
+    const ring: ReturnType<typeof AutoMovieEngineLoftChain.ring> =
+      AutoMovieEngineLoftChain.ring(chain, stations[row]!, around);
+    if (ring.warnings !== undefined) warnings.push(...ring.warnings);
+    if (!ring.success)
+      return { success: false, value: mesh, errors: ring.errors, warnings };
+    for (const p of ring.value) mesh.positions.push(...p);
+    if (row === 0) continue;
+    const i: number = row - 1;
     for (let k: number = 0; k < phases; ++k) {
       const a: number = i * phases + k;
       const c: number = i * phases + ((k + 1) % phases);
       mesh.indices.push(a, a + phases, c + phases, a, c + phases, c);
     }
+  }
   humanLoftMeshFans(
     [chain.pole, chain.opposite],
     stations.length,
@@ -39,5 +47,5 @@ export function humanLoftMeshSampled(
     mesh.positions,
     mesh.indices,
   );
-  return mesh;
+  return { success: true, value: mesh, warnings };
 }

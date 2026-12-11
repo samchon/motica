@@ -164,7 +164,7 @@ export namespace AutoMovieHumanBodyRoots {
     chain: IAutoMovieLoftChain,
     outline: IAutoMovieHumanLoftApertureConstruction.IOutline,
     heights: IAutoMovieHumanBodyRoots.TrimHeights,
-  ): IAutoMovieHumanBodyRoots.TrimResult {
+  ): ReturnType<typeof humanBodyRootsTrim> {
     return humanBodyRootsTrim(chain, outline, heights);
   }
 

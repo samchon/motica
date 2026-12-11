@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanBranchEvent,
   IAutoMovieHumanBranchSplit,
   IAutoMovieHumanSurfaceContext,
@@ -15,7 +17,7 @@ import { humanBodySurfacePhasesWebPhases } from "./humanBodySurfacePhasesWebPhas
 export function humanBodySurfacePhasesOwnPhases(
   context: IAutoMovieHumanSurfaceContext,
   target: IAutoMovieLoftChain,
-): number[] {
+): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
   const uniform: number[] = Array.from(
     { length: target.samples },
     (_: unknown, i: number): number => (2 * Math.PI * i) / target.samples,
@@ -35,23 +37,25 @@ export function humanBodySurfacePhasesOwnPhases(
   // Merge, dropping uniform phases that nearly coincide with a pinch or with
   // a web's own phases about one.
   const spacing: number = (2 * Math.PI) / target.samples;
-  const refined: number[] = humanBodySurfacePhasesWebPhases(
+  const refined: ReturnType<typeof humanBodySurfacePhasesWebPhases> = humanBodySurfacePhasesWebPhases(
     context,
     target,
     spacing,
   );
+  if (!refined.success) return refined;
   const kept: number[] = uniform.filter(
     (t: number): boolean =>
       pinches.every(
         (p: number): boolean =>
           humanBodySurfaceReadCircular(t, p) > 0.25 * spacing,
       ) &&
-      refined.every(
+      refined.value.every(
         (p: number): boolean =>
           humanBodySurfaceReadCircular(t, p) > 0.5 * spacing,
       ),
   );
-  return [...new Set([...kept, ...pinches, ...refined])].sort(
+  const value: number[] = [...new Set([...kept, ...pinches, ...refined.value])].sort(
     (a: number, b: number): number => a - b,
   );
+  return { ...refined, value };
 }

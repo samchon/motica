@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieHumanWebColumnPlain } from "./IAutoMovieHumanWebColumnPlain";
 
@@ -48,7 +50,7 @@ export namespace IAutoMovieHumanWebChild {
     side: number;
 
     /** The plain column at a chart distance from the pinch, margin radii. */
-    law: (y: number) => Plain;
+    law: (y: number) => IAutoMovieResult<Plain, IAutoMovieGeometryError, null>;
 
     /**
      * The greatest chart distance the law serves before the next web's columns,

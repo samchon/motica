@@ -44,12 +44,13 @@ export namespace AutoMovieHumanLoftMesh {
    * Sample a chain on its declared station grid and common phase clock.
    * Fixed F1 ports retain the exact diagonal used by the original measured
    * contour capture, including the original pole fan orientation.
+   * A refused ring leaves only completed rows and their connecting bands.
    */
   export function sampled(
     chain: IAutoMovieLoftChain,
     stations: readonly number[],
     phases: number,
-  ): IAutoMovieHumanLoftMesh.IContext {
+  ): ReturnType<typeof humanLoftMeshSampled> {
     return humanLoftMeshSampled(chain, stations, phases);
   }
 

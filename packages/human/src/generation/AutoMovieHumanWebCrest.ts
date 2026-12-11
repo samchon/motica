@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieHumanWebCrests,
   IAutoMovieHumanWebInput,
 } from "@automovie/interface";
 
@@ -17,7 +16,7 @@ export namespace AutoMovieHumanWebCrest {
   /** Find the webs of a parent's ring and read the parent's surface at its end ring.
    *
    * @param input What the web needs from the surface being built. */
-  export function of(input: IAutoMovieHumanWebInput): IAutoMovieHumanWebCrests {
+  export function of(input: IAutoMovieHumanWebInput): ReturnType<typeof humanWebCrestOf> {
     return humanWebCrestOf(input);
   }
 }

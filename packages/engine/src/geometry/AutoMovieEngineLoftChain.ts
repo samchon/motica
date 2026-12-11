@@ -107,9 +107,17 @@ export namespace AutoMovieEngineLoftChain {
     chain: IAutoMovieLoftChain,
     s: number,
   ): IAutoMovieLoftSectionFrame {
-    const frame = implementation.frame(chain, s);
+    const frame: ReturnType<typeof implementation.frame> = implementation.frame(chain, s);
     if (!frame.success) throw new Error(readGeometryFailureReason(frame));
     return frame.value;
+  }
+
+  /** Read the frame and lifted axis at a station with their source findings. */
+  export function placement(
+    chain: IAutoMovieLoftChain,
+    station: number,
+  ): IAutoMovieResult<IAutoMovieLoftChain.IPlacement, IAutoMovieGeometryError, null> {
+    return implementation.placement(chain, station);
   }
 
   /** Central-axis point `[x, y, z]` in mm at station s: the section centroid. */
@@ -117,7 +125,7 @@ export namespace AutoMovieEngineLoftChain {
     chain: IAutoMovieLoftChain,
     s: number,
   ): [number, number, number] {
-    const axis = implementation.axis(chain, s);
+    const axis: ReturnType<typeof implementation.axis> = implementation.axis(chain, s);
     if (!axis.success) throw new Error(readGeometryFailureReason(axis));
     return axis.value;
   }

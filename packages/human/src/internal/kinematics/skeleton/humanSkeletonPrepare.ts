@@ -39,7 +39,8 @@ export function humanSkeletonPrepare(
   params: IAutoMovieHumanParameters,
   options: IAutoMovieHumanSkeleton.IPrepareOptions = {},
 ): IAutoMovieResult<IAutoMovieHumanPoseEvaluator, IAutoMovieGeometryError, null> {
-  const height: number = humanBodyAnatomyResolve(params).stature;
+  const anatomy: ReturnType<typeof humanBodyAnatomyResolve> = humanBodyAnatomyResolve(params);
+  const height: number = anatomy.stature;
   if (height <= 0)
     return humanResultFailure(
       "Human stickman requires a positive stature.",
@@ -53,26 +54,32 @@ export function humanSkeletonPrepare(
   const warnings: IAutoMovieGeometryError[] = [];
   let calibration: IAutoMovieHumanBodyCalibration;
   if (options.calibration === undefined) {
-    const authored = humanBodyLawCalibrate(params);
+    const authored: ReturnType<typeof humanBodyLawCalibrate> = humanBodyLawCalibrate(params);
     if (!authored.success) return authored;
     if (authored.warnings !== undefined) warnings.push(...authored.warnings);
     calibration = authored.value.body;
   } else calibration = options.calibration;
   const mmScale: number = height / calibration.stature;
   const scale: number = mmScale / 1000;
-  const footSurface: IAutoMovieHumanFootSurface.IOutput | undefined =
-    options.footSurface
-      ? humanFootSurfaceDerive(calibration, scale)
-      : undefined;
-  const neckSurface: IAutoMovieHumanNeckSurface.IOutput | undefined =
-    options.neckSurface
-      ? humanNeckSurfaceDerive(
-          calibration,
-          scale,
-          humanBodyAnatomyResolve(params).neckCircumference,
-          humanBodyLawHeadInputs(params).neckLength,
-        )
-      : undefined;
+  let footSurface: IAutoMovieHumanFootSurface.IOutput | undefined;
+  if (options.footSurface) {
+    const foot: ReturnType<typeof humanFootSurfaceDerive> = humanFootSurfaceDerive(calibration, scale);
+    if (foot.warnings !== undefined) warnings.push(...foot.warnings);
+    if (!foot.success) return { ...foot, warnings };
+    footSurface = foot.value;
+  }
+  let neckSurface: IAutoMovieHumanNeckSurface.IOutput | undefined;
+  if (options.neckSurface) {
+    const neck: ReturnType<typeof humanNeckSurfaceDerive> = humanNeckSurfaceDerive(
+      calibration,
+      scale,
+      anatomy.neckCircumference,
+      humanBodyLawHeadInputs(params).neckLength,
+    );
+    if (neck.warnings !== undefined) warnings.push(...neck.warnings);
+    if (!neck.success) return { ...neck, warnings };
+    neckSurface = neck.value;
+  }
 
   const centres: ReturnType<typeof humanJointCentresDerive> = humanJointCentresDerive(calibration);
   if (centres.warnings !== undefined) warnings.push(...centres.warnings);
