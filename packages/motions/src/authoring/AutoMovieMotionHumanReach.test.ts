@@ -908,16 +908,21 @@ describe("reach leg fold", () => {
       parts: [part],
     });
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
-    const bones = demand.map(
-      display(read(phases.time("contact"), [], undefined, context.entry.posture)),
-    );
+    const raised: IAutoMovieMotionHumanPosture =
+      read(phases.time("contact"), [], undefined, context.entry.posture);
+    const bones: IAutoMovieResolvedBones = demand.map(display(raised));
     const shown: IAutoMovieVector3 =
       bones[AutoMovieEngineBoneIndex.rightLowerLeg]!.worldPosition;
     const ankle: IAutoMovieVector3 =
       bones[AutoMovieEngineBoneIndex.rightFoot]!.worldPosition;
     const limit: number = AutoMovieEngineFilmTolerance.SITE;
     const gap: number = AutoMovieEngineVector3.distance(shown, knee);
-    assert.ok(gap <= limit, `the knee stands on its goal (gap ${gap} m, limit ${limit} m)`);
+    assert.ok(
+      gap <= limit,
+      `the knee stands on its goal (gap ${gap} m, limit ${limit} m): ${JSON.stringify({
+        hip, knee, shown, ankle, shank: body.measure.shank, goal: raised.limbs.rightLeg,
+      })}`,
+    );
     const hung: number = AutoMovieEngineVector3.distance(ankle, {
       ...knee,
       y: knee.y - body.measure.shank,
