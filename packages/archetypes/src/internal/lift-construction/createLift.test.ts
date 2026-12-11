@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { assertArchetypeRefusalReason } from "../test/archetypes/assertArchetypeRefusalReason";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
-import type { IAutoMovieEnvironmentModule } from "@automovie/interface";
+import type { IAutoMovieEnvironmentContribution, IAutoMovieEnvironmentModule } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
 import { createLift } from "./createLift";
@@ -75,7 +75,10 @@ test("keys the cab at each stop's height over the schedule's seconds", (): void 
       throw new Error(`no anchor ${id}`);
     },
   };
-  const [clip] = requireArchetypeFixture(requireArchetypeFixture(createLift(PROPS))(context)).objectMotions ?? [];
+  const lift: AutoMovieArchetypeEnvironment.ILiftDefinition = requireArchetypeFixture(createLift(PROPS));
+  const assembly: IAutoMovieEnvironmentContribution = requireArchetypeFixture(lift(context));
+  const [clip]: NonNullable<IAutoMovieEnvironmentContribution["objectMotions"]> =
+    assembly.objectMotions ?? [];
   assert.ok(clip);
   assert.equal(clip.duration, 12);
   const cab = clip.tracks.find((track) => track.channel.kind === "node" && track.channel.path === "translation");
