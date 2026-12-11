@@ -40,6 +40,7 @@ import { prepareHipJoints } from "../rider-placement/equestrian/prepareHipJoints
 import type { IOneFootRoll } from "./IOneFootRoll";
 import type { IOneFootRootCourse } from "./IOneFootRootCourse";
 import type { IOneFootSupport } from "./IOneFootSupport";
+import { JUMP_PUSH_SPEED_LIMIT } from "./JUMP_PUSH_SPEED_LIMIT";
 import { ONE_FOOT_UP_LIMIT } from "./ONE_FOOT_UP_LIMIT";
 import { oneFootReachRefusal } from "./oneFootReachRefusal";
 import { prepareHumanFlightPushArms } from "./prepareHumanFlightPushArms";
@@ -175,12 +176,16 @@ export function prepareHumanFlightOneFootSupport(
   const rocker: ((weight: number) => IOneFootRoll) | undefined = props.type === "landing"
     ? undefined
     : prepareOneFootRocker(body, side, flat, fixedBall!, angles, props.heel);
+  const hip: IAutoMovieVector3 | undefined = props.type === "rebound" ||
+    (props.type === "landing" && props.depth === undefined)
+    ? undefined
+    : prepareHipJoints(body)(posture.root, humanPostureHeading(posture), posture.joints.hips)[side];
   const depth: number = props.type === "rebound"
     ? props.depth
     : props.depth === undefined
       ? 0.12 * body.measure.hipHeight
       : prepareHumanPostureShort(body)(props.depth)(
-          prepareHipJoints(body)(posture.root, humanPostureHeading(posture), posture.joints.hips)[side],
+          hip!,
           flat.ankle,
         );
   if (props.type !== "rebound") {
@@ -190,15 +195,33 @@ export function prepareHumanFlightOneFootSupport(
     if (!compression.success) return compression;
   }
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk = AutoMovieEngineMotionSampling.prepareMinimumJerk();
-  const prepared = props.type === "landing"
+  const lifted: IAutoMovieVector3 | undefined = rocker?.(1).placement.ankle;
+  let rise: number = lifted === undefined ? 0 : lifted.y - flat.ankle.y;
+  let advance: IAutoMovieVector3 | undefined;
+  if (props.type === "takeoff" && v0.x === 0 && v0.z === 0) {
+    // The stationary quintic in prepareHumanFlightTakeoff (23f45cfe81)
+    // starts horizontal travel at the bottom. Its minimum course leaves
+    // the planted leg enough span to pivot on the ball at the chosen rate.
+    const seconds: number = (end - props.pivot) / JUMP_PUSH_SPEED_LIMIT;
+    advance = { x: props.velocity.x * seconds, y: 0, z: props.velocity.z * seconds };
+    const span: number = AutoMovieEngineVector3.distance(hip!, flat.ankle);
+    const x: number = hip!.x + advance.x - lifted!.x;
+    const z: number = hip!.z + advance.z - lifted!.z;
+    const vertical: number = span * span - x * x - z * z;
+    if (vertical <= 0)
+      return oneFootReachRefusal("velocity", props.velocity, "the planted leg cannot span the push", context.offset + end, hip!);
+    rise = Math.min(rise, lifted!.y + Math.sqrt(vertical) - hip!.y);
+  }
+  const prepared: ReturnType<typeof prepareOneFootPushCourse> = props.type === "landing"
     ? prepareOneFootLandingCourse(posture.root, v0, start, end, depth, share)
     : prepareOneFootPushCourse(
         posture.root,
         v0,
         props,
         depth,
-        rocker!(1).placement.ankle.y - flat.ankle.y,
+        rise,
         share,
+        advance,
       );
   if (!prepared.success) return prepared;
   const course: IOneFootRootCourse = prepared.value;

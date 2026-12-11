@@ -15,6 +15,7 @@ export function prepareOneFootPushCourse(
   depth: number,
   rise: number,
   share: (ratio: number) => number,
+  advance?: IAutoMovieVector3,
 ): IAutoMovieResult<IOneFootRootCourse, IAutoMovieMotionError, null> {
   const bearing: number = pivot - start;
   const pushing: number = end - pivot;
@@ -30,17 +31,19 @@ export function prepareOneFootPushCourse(
       kind: "range", minimum: 0, maximum: 2.5 * (depth + rise) / pushing, unit: "m/s", open: "minimum",
     });
   if (!launch.success) return launch;
-  const mid: IAutoMovieVector3 = {
+  const mid: IAutoMovieVector3 = advance === undefined ? {
     x: (v0.x + velocity.x) / 2,
     y: 0,
     z: (v0.z + velocity.z) / 2,
-  };
+  } : { x: 0, y: 0, z: 0 };
   const lowest: IAutoMovieVector3 = {
     ...AutoMovieEngineVector3.addScaled(root, AutoMovieEngineVector3.add(v0, mid), bearing / 2),
     y: root.y - depth,
   };
   const release: IAutoMovieVector3 = {
-    ...AutoMovieEngineVector3.addScaled(lowest, AutoMovieEngineVector3.add(mid, velocity), pushing / 2),
+    ...(advance === undefined
+      ? AutoMovieEngineVector3.addScaled(lowest, AutoMovieEngineVector3.add(mid, velocity), pushing / 2)
+      : AutoMovieEngineVector3.add(lowest, advance)),
     y: root.y + rise,
   };
   const compress: (t: number) => IAutoMovieVector3 = prepareJumpPath(

@@ -368,7 +368,7 @@ export namespace AutoMovieMotionHumanFlight {
    * one-foot push lowers for half its time and carries the entry's linear
    * velocity from the step into its compression, its root course blending
    * that rate into the requested one. Each rate can reach 2.5 times the mean
-   * rate of its own travel from the crouch to the release. A two-foot push
+   * rate of its own travel from the crouch to the release. A stationary push
    * with a level velocity, a standing broad jump's, leans the legs only as
    * far as that bound needs: the hips leave ahead of the still feet by the
    * level speed's least course, the legs at their standing span from the
