@@ -36,8 +36,8 @@ describe("prepareHumanMaterialContact", () => {
   };
 
   /**
-   * @evidence contracts/development/testing.md#behavioral-verification Use a live checked seat reader for two openings at different film seconds.
-   * @evidence contracts/development/testing.md#independent-expectations Both readings use the same prepared seat and surface. Only the later opening has a rejected joint position.
+   * The seat approaches its limit at one second and is refused at two.
+   * Both openings share the prepared perimeter and retain the displayed frame.
    */
   test("retain opening findings and the realized face without rebinding a material site", (): void => {
     const error: IAutoMovieMotionError = toHumanMotionError({
