@@ -11,7 +11,8 @@ import type {
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanMountRider,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanSurface,
   IAutoMovieQuaternion,
@@ -44,18 +45,25 @@ export function prepareSurfaceBoardRide(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSurface.IBoardRideParams>,
   support: IAutoMovieMotionHumanPropReader,
   sides: readonly AutoMovieHumanSide[],
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const { body, entry, params }: typeof context = context;
   const end: number = params.duration;
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   const grips: IRideGrip[] = sides.flatMap(
     (side: AutoMovieHumanSide): IRideGrip[] => {
       const id: string | undefined = params.hands?.[side];
       if (id === undefined) return [];
-      const placed: IAutoMovieMotionHumanProp.IPlacedPoint = context.prepareAim({
+      const placed: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim({
         kind: "prop",
         subject: params.on,
         point: id,
       })(context.offset);
+      warnings.push(...(placed.warnings ?? []));
+      if (!placed.success) {
+        errors.push(...placed.errors);
+        return [];
+      }
       const affordance: IAutoMovieAffordance | undefined =
         support.prop.affordances?.find(
           (item: IAutoMovieAffordance): boolean => item.id === id,
@@ -71,8 +79,8 @@ export function prepareSurfaceBoardRide(
         {
           side,
           grip: {
-            point: placed.point,
-            normal: placed.normal,
+            point: placed.value.point,
+            normal: placed.value.normal,
             radius: (affordance?.aperture ?? 0) / 2,
             ...(rotation === undefined
               ? {}
@@ -88,6 +96,7 @@ export function prepareSurfaceBoardRide(
     },
   );
 
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
   const placed: IAutoMovieMotionHumanPosture = entry.posture;
   const knee: IAutoMovieMotionHumanPosture["limbs"] = prepareStandingLegs(body)(
     placed.yaw,
@@ -191,14 +200,14 @@ export function prepareSurfaceBoardRide(
     params.on,
   );
   const [first, ...others]: IRideGrip[] = grips;
-  if (first === undefined) return carried;
+  if (first === undefined) return { success: true, value: carried };
   const span: IAutoMovieMotionHumanArmPlanned.ISpan = {
     start: 0,
     ready: reach,
     relax: end,
     end,
   };
-  return trajectoryArmGoal({
+  const value: IAutoMovieMotionHumanActionPlan = trajectoryArmGoal({
     context,
     plan: carried,
     side: first.side,
@@ -211,4 +220,5 @@ export function prepareSurfaceBoardRide(
       }),
     ),
   });
+  return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 }

@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -41,7 +42,12 @@ export function carryingTurn(
     kind: "range", minimum: 0, maximum: null, unit: "s",
   });
   if (!resting.success) return resting;
-  const phases: IAutoMovieMotionHumanPhases<Instant> = AutoMovieMotionHumanPhases.sequence(
+  const pose: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> =
+    AutoMovieMotionHumanFrame.prepareRelative(context, {
+      target: { type: "root", entity: prop }, in: { type: "root" },
+    })(0);
+  if (!pose.success) return pose;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Instant>> = AutoMovieMotionHumanPhases.sequenceResult<Instant>(
     context,
     {
       phases: [
@@ -54,11 +60,13 @@ export function carryingTurn(
       ],
     },
   );
+  if (!clock.success) return withContactWarnings(clock, pose);
+  const phases: IAutoMovieMotionHumanPhases<Instant> = clock.value;
   const support: ReturnType<typeof AutoMovieMotionHumanStep.locomote<Instant>> = AutoMovieMotionHumanStep.locomote<Instant>(
     context,
     { phases, start: "travel", end: "arrive", mode: "walk", facing, turn: "step" },
   );
-  return prepareHumanSupportedAction(context, phases, support, (
+  return prepareHumanSupportedAction(context, phases, withContactWarnings(support, pose, clock), (
     base: IAutoMovieMotionHumanPreparedPart,
   ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
     const carried: ReturnType<typeof AutoMovieMotionHumanCustody.share<Instant>> =
@@ -75,10 +83,7 @@ export function carryingTurn(
           path: [
             {
               time: "start",
-              pose: AutoMovieMotionHumanFrame.prepareRelative(context, {
-                target: { type: "root", entity: prop },
-                in: { type: "root" },
-              })(0),
+              pose: pose.value,
             },
           ],
           recourse: [],

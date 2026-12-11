@@ -1,5 +1,9 @@
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedCuts,
@@ -14,7 +18,7 @@ import { BAR_POSES } from "../internal/exercise-bar/BAR_POSES";
 import type { IBarRepetition } from "../internal/exercise-bar/IBarRepetition";
 import type { IBarStance } from "../internal/exercise-bar/IBarStance";
 import { barStances } from "../internal/exercise-bar/barStances";
-import { HumanMotionBound } from "../internal/human-refusal-diagnostics/HumanMotionBound";
+import { admitHumanNumericRange } from "../internal/human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * Bar exercises over the hang planner ({@link AutoMovieMotionHumanBase.hang}):
@@ -95,10 +99,11 @@ export namespace AutoMovieMotionHumanBar {
     context: IAutoMovieMotionHumanActionContext<IPullUp>,
   ): ReturnType<typeof planned> {
     const { bar, grip, stay }: IPullUp = context.params;
-    const count: number = HumanMotionBound.integer(
-      "count",
-      context.params.count,
-    );
+    const repetitions: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("count", context.params.count, {
+      kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
+    });
+    if (!repetitions.success) return repetitions;
+    const count: number = repetitions.value;
     const under: boolean = grip === "underhand";
     return overhead(
       context,
@@ -136,10 +141,11 @@ export namespace AutoMovieMotionHumanBar {
     context: IAutoMovieMotionHumanActionContext<IOverhead>,
   ): ReturnType<typeof planned> {
     const { bar, stay }: IOverhead = context.params;
-    const count: number = HumanMotionBound.integer(
-      "count",
-      context.params.count,
-    );
+    const repetitions: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("count", context.params.count, {
+      kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
+    });
+    if (!repetitions.success) return repetitions;
+    const count: number = repetitions.value;
     return overhead(
       context,
       barStances.grips(bar, 0.6),
@@ -173,10 +179,11 @@ export namespace AutoMovieMotionHumanBar {
     context: IAutoMovieMotionHumanActionContext<IParallel>,
   ): ReturnType<typeof planned> {
     const { left, right, stay }: IParallel = context.params;
-    const count: number = HumanMotionBound.integer(
-      "count",
-      context.params.count,
-    );
+    const repetitions: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("count", context.params.count, {
+      kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
+    });
+    if (!repetitions.success) return repetitions;
+    const count: number = repetitions.value;
     return parallel(
       context,
       barStances.presses(left, right),
@@ -213,10 +220,11 @@ export namespace AutoMovieMotionHumanBar {
     context: IAutoMovieMotionHumanActionContext<IParallel>,
   ): ReturnType<typeof planned> {
     const { left, right, stay }: IParallel = context.params;
-    const count: number = HumanMotionBound.integer(
-      "count",
-      context.params.count,
-    );
+    const repetitions: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("count", context.params.count, {
+      kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
+    });
+    if (!repetitions.success) return repetitions;
+    const count: number = repetitions.value;
     return parallel(
       context,
       barStances.presses(left, right),
@@ -249,16 +257,16 @@ export namespace AutoMovieMotionHumanBar {
     rep: IBarRepetition,
     count: number,
   ): ReturnType<typeof planned> {
-    const soles: IAutoMovieMotionHumanBase.IHold[] = barStances.feet(
-      sole(context),
-    );
-    return planned(context, [
+    const feet: ReturnType<typeof sole> = sole(context);
+    if (!feet.success) return feet;
+    const soles: IAutoMovieMotionHumanBase.IHold[] = barStances.feet(feet.value);
+    return withContactWarnings(planned(context, [
       ...(barStances.held(context.entry)
         ? []
         : barStances.mount(hands, soles, BAR_POSES.reach, BAR_POSES.hang, "hang")),
       ...barStances.repeat(hands, count, rep),
       ...(stay === true ? [] : barStances.dismount(hands, soles, BAR_POSES.reach)),
-    ], stay);
+    ], stay), feet);
   }
 
   /** A set supported on two parallel bars. */
@@ -269,27 +277,33 @@ export namespace AutoMovieMotionHumanBar {
     rep: IBarRepetition,
     count: number,
   ): ReturnType<typeof planned> {
-    const soles: IAutoMovieMotionHumanBase.IHold[] = barStances.feet(
-      sole(context),
-    );
-    return planned(context, [
+    const feet: ReturnType<typeof sole> = sole(context);
+    if (!feet.success) return feet;
+    const soles: IAutoMovieMotionHumanBase.IHold[] = barStances.feet(feet.value);
+    return withContactWarnings(planned(context, [
       ...(barStances.held(context.entry)
         ? []
         : barStances.mount(hands, soles, BAR_POSES.press, BAR_POSES.support, "support")),
       ...barStances.repeat(hands, count, rep),
       ...(stay === true ? [] : barStances.dismount(hands, soles, BAR_POSES.press)),
-    ], stay);
+    ], stay), feet);
   }
 
   /** Both soles where the entry stands them, world metres. */
   function sole(
     context: IAutoMovieMotionHumanActionContext,
-  ): [IAutoMovieVector3, IAutoMovieVector3] {
-    const at = (site: string): IAutoMovieVector3 =>
-      AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(
-        0,
-      ).position;
-    return [at("soleLeft"), at("soleRight")];
+  ): IAutoMovieResult<[IAutoMovieVector3, IAutoMovieVector3], IAutoMovieMotionError, null> {
+    function at(site: string): ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> {
+      return AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(0);
+    }
+    const left: ReturnType<typeof at> = at("soleLeft");
+    const right: ReturnType<typeof at> = at("soleRight");
+    if (!left.success || !right.success) return withContactWarnings({
+      success: false, value: null,
+      errors: [...(left.success ? [] : left.errors), ...(right.success ? [] : right.errors)],
+    }, left, right);
+    const value: [IAutoMovieVector3, IAutoMovieVector3] = [left.value.position, right.value.position];
+    return withContactWarnings({ success: true, value }, left, right);
   }
 
   /** Clock the stances, one fixed phase each, and hang the body through them. */
@@ -299,16 +313,18 @@ export namespace AutoMovieMotionHumanBar {
     stay: boolean | undefined,
   ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
     const last: string = stances.at(-1)!.event;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> = AutoMovieMotionHumanPhases.sequenceResult<string>(context, {
       phases: [
         { name: "approach", length: stances[0]!.seconds, event: false, fixed: true },
-        ...stances.map(({ event }, i: number) => ({
+        ...stances.map(({ event }: IBarStance, i: number): IAutoMovieMotionHumanPhases.IPhase => ({
           name: event,
           length: stances[i + 1]?.seconds ?? 0,
           fixed: true,
         })),
       ],
     });
+    if (!clock.success) return clock;
+    const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
     const cuts: IAutoMovieMotionHumanPreparedCuts = {
       any: [
         {
@@ -319,7 +335,7 @@ export namespace AutoMovieMotionHumanBar {
         },
       ],
     };
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.hang(context, {
         phases,
@@ -330,6 +346,6 @@ export namespace AutoMovieMotionHumanBar {
       }),
       parts: [],
       interrupts: cuts,
-    });
+    }), clock);
   }
 }

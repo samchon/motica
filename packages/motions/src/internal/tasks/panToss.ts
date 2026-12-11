@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -18,7 +19,8 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
+import { createHumanRangeRefusal } from "../human-refusal-diagnostics/createHumanRangeRefusal";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * Tossing food in a held sauté pan, standing at the stove (America's Test
@@ -38,7 +40,7 @@ import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound"
 export function panToss(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPanToss.IParams>,
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, planPanToss(context));
+  return planPanToss(context);
 }
 
 /**
@@ -119,13 +121,17 @@ const CATCH_TIME: IAutoMovieMotionHumanVariation.IRange = tossed(
 
 function planPanToss(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPanToss.IParams>,
-): Parameters<typeof AutoMovieMotionHumanAuthoring.prepareResult>[1] {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const params: IAutoMovieMotionHumanPanToss.IParams = context.params;
   const side: AutoMovieHumanSide = params.hand ?? "right";
-  const tosses: number = HumanMotionBound.whole(
-    "tosses",
-    params.tosses ?? 2,
-  );
+  const requested: number = params.tosses ?? 2;
+  const tosses: number = Math.round(requested);
+  if (tosses < 1) return {
+    success: false, value: null,
+    errors: [createHumanRangeRefusal("tosses", requested, {
+      kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
+    }, toHumanMotionError)],
+  };
   const names: readonly ITossNames[] = Array.from(
     { length: tosses },
     (_: unknown, i: number): ITossNames => ({
@@ -137,13 +143,15 @@ function planPanToss(
   // The performer's own frame: +X its left, +Y up, +Z ahead.
   const frame: IAutoMovieMotionFrameTarget = { type: "root" };
   // Where the pan is held as the action enters, in that frame.
-  const rest: IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareRelative(context, {
+  const restFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> = AutoMovieMotionHumanFrame.prepareRelative(context, {
       target: { type: "root", entity: params.prop },
       in: frame,
     })(0);
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  if (!restFrame.success) return restFrame;
+  const rest: IAutoMovieRigidTransform =
+    restFrame.value;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
+    AutoMovieMotionHumanPhases.sequenceResult<string>(context, {
       phases: [
         { name: "shake", length: { type: "range", range: SHAKE_TIME } },
         {
@@ -160,6 +168,8 @@ function planPanToss(
         ),
       ],
     });
+  if (!clock.success) return withContactWarnings(clock, restFrame);
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
   // Each toss's distances and lip angle, read for that toss (`repeat`).
   const read = (
     range: IAutoMovieMotionHumanVariation.IRange,
@@ -217,7 +227,7 @@ function planPanToss(
       },
     ),
   ];
-  return {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -248,7 +258,7 @@ function planPanToss(
       }),
     ],
     decisive: "flick1",
-  };
+  }), restFrame, clock);
 }
 
 /**

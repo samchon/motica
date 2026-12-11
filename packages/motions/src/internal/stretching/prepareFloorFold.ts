@@ -1,6 +1,8 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanBase,
@@ -59,13 +61,18 @@ export function prepareFloorFold(
     chest: [bend[2], 0, 0],
   };
   const fold: IAutoMovieMotionHumanExerciseKey.IKey = { ...seated, pitch: bend[0], joints: foldedJoints };
+  const seat: ReturnType<typeof floor> = floor("seat");
+  if (!seat.success) return withContactWarnings(seat, clock);
   const contacts: IAutoMovieMotionHumanBase.ISupportContact<string>[] = [
-    { effector: { type: "region", region: "seat" }, target: floor("seat") },
-    ...sides.map((side: AutoMovieHumanSide): IAutoMovieMotionHumanBase.ISupportContact<string> => ({
-      effector: { type: "foot", side, point: "heel" },
-      target: floor(side === "left" ? "heelLeft" : "heelRight"),
-    })),
+    { effector: { type: "region", region: "seat" }, target: seat.value },
   ];
+  const warnings: IAutoMovieMotionError[] = [...(clock.warnings ?? []), ...(seat.warnings ?? [])];
+  for (const side of sides) {
+    const heel: ReturnType<typeof floor> = floor(side === "left" ? "heelLeft" : "heelRight");
+    if (!heel.success) return withContactWarnings(heel, { warnings });
+    warnings.push(...(heel.warnings ?? []));
+    contacts.push({ effector: { type: "foot", side, point: "heel" }, target: heel.value });
+  }
   let bendLeg: IAutoMovieMotionHumanBase.ISelfSupportContact<string> | undefined;
   if ("side" in context.params) {
     const straight: AutoMovieHumanSide = context.params.side;
@@ -103,12 +110,12 @@ export function prepareFloorFold(
       parts: [],
       decisive: "reached",
     }),
-  ), clock);
+  ), { warnings });
 
-  function floor(site: string): IAutoMovieMotionFrameTarget {
-    return {
-      type: "surface",
-      under: AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(0).position,
-    };
+  function floor(site: string): IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> {
+    const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "site", site } })(0);
+    if (!frame.success) return frame;
+    return { ...frame, value: { type: "surface", under: frame.value.position } };
   }
 }
