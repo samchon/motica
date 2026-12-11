@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanForceResponse,
 } from "@automovie/interface";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 
 /**
@@ -11,21 +13,22 @@ import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMot
  */
 export function fulcrum(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanForceResponse.IParams>,
-): IAutoMovieMotionHumanForce.IFulcrum {
+): IAutoMovieResult<IAutoMovieMotionHumanForce.IFulcrum, IAutoMovieMotionError, null> {
   const by: string | undefined = context.params.partner;
-  const region = context.params.fulcrum;
+  const region: IAutoMovieMotionHumanForceResponse.IParams["fulcrum"] = context.params.fulcrum;
   if (by === undefined || region === undefined)
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "fulcrum",
       value: region ?? null,
       reason:
         "a throw turns the body over the thrower's fulcrum, and no thrower and fulcrum region are named",
       fix: "name the thrower (partner) and the region of theirs the body turns over (fulcrum)",
-    });
-  return {
+    }, context.offset);
+  const value: IAutoMovieMotionHumanForce.IFulcrum = {
     by,
     fulcrum: region,
     ...(context.params.on === undefined ? {} : { on: context.params.on }),
   };
+  return { success: true, value };
 }

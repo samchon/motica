@@ -9,7 +9,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../authoring/AutoMovieMotionHumanBase";
-import { defineHumanCuts } from "../internal/action-cuts/defineHumanCuts";
+import { AutoMovieMotionHumanCut } from "../authoring/AutoMovieMotionHumanCut";
 import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
 import { prepareHumanSupportedAction } from "../internal/base/prepareHumanSupportedAction";
 import { prepareHandstand } from "../internal/gymnastics/prepareHandstand";
@@ -128,6 +128,14 @@ export namespace AutoMovieMotionHumanGymnastics {
       warnings: [...pendulum.warnings, ...(clock.warnings ?? [])],
     };
     const phases: IAutoMovieMotionHumanPhases<SwingInstant> = clock.value;
+    const cuts: ReturnType<typeof AutoMovieMotionHumanCut.table> =
+      AutoMovieMotionHumanCut.table({
+        rows: [{ target: "barSwing", window: "fromRelax", blend: "smooth" }],
+      });
+    if (!cuts.success) return {
+      ...cuts, value: null,
+      warnings: [...(pendulum.warnings ?? []), ...(clock.warnings ?? []), ...(cuts.warnings ?? [])],
+    };
     const prepared: ReturnType<typeof prepareHumanSupportedAction> = prepareHumanSupportedAction(
       context,
       phases,
@@ -139,14 +147,13 @@ export namespace AutoMovieMotionHumanGymnastics {
           base,
           parts: [],
           decisive: "bottom1",
-          interrupts: defineHumanCuts({
-            rows: [{ target: "barSwing", window: "fromRelax", blend: "smooth" }],
-          }),
+          interrupts: cuts.value,
         }),
     );
     const warnings: IAutoMovieMotionError[] = [
       ...(pendulum.warnings ?? []),
       ...(clock.warnings ?? []),
+      ...(cuts.warnings ?? []),
       ...(prepared.warnings ?? []),
     ];
     return warnings.length === 0 ? prepared : { ...prepared, warnings };

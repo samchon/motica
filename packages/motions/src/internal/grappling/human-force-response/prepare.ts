@@ -44,8 +44,7 @@ import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMo
  * @param chosen The author's outcome.
  * @param outcome The engine's balance outcome of the impulses at the start,
  *   which `perturb` computed.
- * @returns The plan.
- * @throws A `parameter` refusal on `outcome` when an impulse at the start
+ * @returns The planned response or a `parameter` refusal on `outcome` when an impulse at the start
  *   already fells the body that is asked to resist, and the force owner's
  *   refusals; a `participant` refusal on `fulcrum` for a throw with no
  *   thrower or fulcrum.
@@ -72,8 +71,10 @@ export function prepare(
         "an impulse at the start fells the body, which cannot then resist the pull",
       fix: "give a smaller impulse, or let the body fall",
     }, context.offset);
-  const pivot: IAutoMovieMotionHumanForce.IFulcrum | undefined =
+  const support: ReturnType<typeof humanForceResponseFulcrum> | undefined =
     chosen === "thrown" ? humanForceResponseFulcrum(context) : undefined;
+  if (support?.success === false) return support;
+  const pivot: IAutoMovieMotionHumanForce.IFulcrum | undefined = support?.value;
   const response: ReturnType<typeof AutoMovieMotionHumanForce.response> =
     AutoMovieMotionHumanForce.response(context, {
       start: 0,
@@ -102,7 +103,16 @@ export function prepare(
             ]),
       ],
     });
-  if (!timed.success) return timed;
+  if (!timed.success) {
+    const warnings: IAutoMovieMotionError[] = [
+      ...(response.warnings ?? []), ...(timed.warnings ?? []),
+    ];
+    return {
+      ...timed,
+      errors: response.success ? timed.errors : [...response.errors, ...timed.errors],
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+  }
   const phases: IAutoMovieMotionHumanPhases<ResponseInstant> = timed.value;
   const parts: IAutoMovieMotionHumanAuthoring.IPrepareResult["parts"][number][] = [
     AutoMovieMotionHumanForce.respond(context, {
