@@ -1377,6 +1377,43 @@ describe("flight mat arrival", () => {
       Math.abs(material.point.x) < 1.1 && Math.abs(material.point.z) < 1.1 &&
       nclose(contact.start * phases.end, time, 1e-10)
     ), "the finite foot witness is attached at first bearing");
+    // A support can leave the scene after the crossing. The displayed
+    // interval only needs the incoming side and the first bearing.
+    type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
+    const limit: number = (time + phases.time("bearing")) / 2;
+    const observed: number[] = [];
+    const support: IAutoMovieMotionHumanPropReader = {
+      prop: { ...mat, subject: "lift" },
+      frame: (): IAutoMovieRigidTransform => mat.frame,
+      prepareSite: (): SiteReader => (film: number): ReturnType<SiteReader> => {
+        observed.push(film);
+        return film <= limit
+          ? { success: true, value: mat.frame }
+          : {
+              success: false,
+              value: null,
+              errors: [toHumanMotionError({
+                kind: "affordance", axis: "lift", value: film,
+                reason: "the lift departed", fix: "release before departure",
+              }, film)],
+            };
+      },
+    };
+    const carried: IAutoMovieMotionHumanActionContext = AutoMovieMotionHumanAuthoring.over({
+      ...context,
+      prop: (id: string): IAutoMovieMotionHumanPropReader =>
+        id === "lift" ? support : context.prop(id),
+    }, [{
+      ...fall,
+      inputs: [...fall.inputs, {
+        name: "lift", target: { type: "site", entity: "lift", site: "top" },
+      }],
+    }]);
+    const released: IAutoMovieMotionHumanPreparedPart = requireMotionValue(
+      AutoMovieMotionHumanFlight.landOnMat(carried, props),
+    );
+    assert.ok(observed.length > 0 && Math.max(...observed) <= limit);
+    assert.deepEqual(released.events, landing.events);
     const onlyAir = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
       AutoMovieMotionHumanAuthoring.prepare(context, {
