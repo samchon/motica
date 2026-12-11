@@ -32,7 +32,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanBase } from "../../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanVariation } from "../../../authoring/AutoMovieMotionHumanVariation";
 import { STEP as HUMAN_SEGMENT_CLOCK_STEP } from "../../action-placement/human-segment-clock/STEP";
@@ -91,14 +90,13 @@ export function planCatchObject(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCatchObject.IParams>,
   source: IAutoMovieMotionHumanPlacedAction,
   preparedBall: IPreparedBall,
+  neutral: IAutoMovieMotionHumanPosture,
   interception?: ICatchObjectInterception,
 ): IAutoMovieResult<IAutoMovieMotionHumanCatchObject.IPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const m: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const arm: number = m.upperArm + m.forearm;
   const radius: number = preparedBall.geometry.radius;
-  const neutral: IAutoMovieMotionHumanPosture =
-    AutoMovieMotionHumanBase.standEntry(context);
   const frame: IAutoMovieMotionHumanFrame = {
     origin: { ...neutral.root, y: 0 },
     yaw: neutral.yaw,
@@ -191,13 +189,13 @@ export function planCatchObject(
     AutoMovieEngineVector3.subtract(meet, shoulders),
   );
   if (distance > arm + m.hand + m.shoulderHalfWidth)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "partner",
       value: context.params.partner,
       reason: `the object passes ${distance.toFixed(2)} m from the shoulders, beyond the arms`,
       fix: "stand on the throw's path, or aim the throw at the catcher",
-    }, context.offset + contact, meet);
+    }, context.offset + contact, meet), approached);
 
   const travel: number = prepareHumanTimingAimed(2 * radius)(distance);
   // The give's length and time, this catcher's at this catch.
@@ -212,12 +210,12 @@ export function planCatchObject(
     context.params.partner,
     giveTime.value,
   );
-  if (!timed.success) return {
+  if (!timed.success) return withContactWarnings({
     ...timed,
-    errors: timed.errors.map((error) => ({
+    errors: timed.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => ({
       ...error, location: { ...error.location, filmTime: context.offset + contact, point: meet },
     })),
-  };
+  }, approached);
   const clock: IAutoMovieMotionClock = timed.value;
   const reach: number = clock.time("reach");
   const secured: number = clock.time("secured");
@@ -258,12 +256,12 @@ export function planCatchObject(
     (context.params.hands ?? "two") === "two"
       ? ["left", "right"]
       : [AutoMovieMotionHumanDominance.hand(context, context.params.hand)];
-  const pocketRead =
+  const pocketRead: ReturnType<typeof prepareCatchGlovePocket> | undefined =
     context.params.glove === undefined
       ? undefined
       : prepareCatchGlovePocket(context, context.params.glove, sides);
-  if (pocketRead?.success === false) return pocketRead;
-  const pocket = pocketRead?.value;
+  if (pocketRead?.success === false) return withContactWarnings(pocketRead, approached, timed);
+  const pocket: IAutoMovieVector3 | undefined = pocketRead?.value;
   const resolveBefore = prepareResolveHumanPosture(body);
   const reachingFrom: IAutoMovieMotionHumanPosture | undefined =
     (spherical || prepared !== undefined) && reach > 0 ? moving?.posture(reach) : undefined;

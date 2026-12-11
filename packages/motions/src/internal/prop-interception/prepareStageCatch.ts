@@ -15,6 +15,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import type { IPlaced as IHumanBallPlaced } from "../ballStrike/human-ball/IPlaced";
 import { prepareHumanBall } from "../ballStrike/prepareHumanBall";
@@ -134,7 +135,7 @@ export function prepareStageCatch(
         value: specified,
         reason: "the ball has already come to rest at interception",
         fix: "intercept the ball in motion, or pick it up after it settles",
-      }, at), anchor);
+      }, at), anchor, shape);
     const contact: number = staged?.time ?? at - context.offset;
     interception = {
       contact,
@@ -153,10 +154,21 @@ export function prepareStageCatch(
     if (!shape.success) return withContactWarnings(shape, anchor);
   }
   const preparedBall: typeof shape.value = shape.value;
+  // A staged two-palm fit takes its frame from the carrier at contact.
+  const entered: ReturnType<typeof AutoMovieMotionHumanBase.standEntry> = sphereHands
+    ? { success: true, value: context.entry.posture }
+    : AutoMovieMotionHumanBase.standEntry(context);
+  if (!entered.success) return withContactWarnings(entered, anchor, shape);
   const fitted: ReturnType<typeof readHumanValidation<ReturnType<typeof planCatchObject>>> =
-    readHumanValidation(context, () => planCatchObject(context, source, preparedBall, interception), interception?.contact ?? 0);
-  if (!fitted.success) return withContactWarnings(fitted, anchor);
-  const planned: ReturnType<typeof planCatchObject> = fitted.value;
+    readHumanValidation(
+      context,
+      (): ReturnType<typeof planCatchObject> =>
+        planCatchObject(context, source, preparedBall, entered.value, interception),
+      interception?.contact ?? 0,
+    );
+  if (!fitted.success) return withContactWarnings(fitted, anchor, shape, entered);
+  const planned: ReturnType<typeof planCatchObject> =
+    withContactWarnings(fitted.value, shape, entered);
   if (!planned.success) return withContactWarnings(planned, anchor);
   const plan: IAutoMovieMotionHumanCatchObject.IPlan = planned.value;
   const contact: number | undefined = humanContactSeconds(plan);
