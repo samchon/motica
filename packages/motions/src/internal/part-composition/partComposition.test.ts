@@ -14,7 +14,8 @@ import { prepareAdmitHumanInputs } from "./prepareAdmitHumanInputs";
 import { admitHumanParts } from "./admitHumanParts";
 import { joinHumanParts } from "./joinHumanParts";
 import { orderHumanTracks } from "./orderHumanTracks";
-import { prepareHumanAuthoring } from "./prepareHumanAuthoring";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { prepareHumanAuthoring, prepareHumanAuthoringResult } from "./prepareHumanAuthoring";
 
 test("orders the three track ranks and binds first authored references", () => {
   const trunk = {
@@ -78,7 +79,7 @@ test("keeps the first record when separately authored parts share one of 32 inpu
   const added = prepareHumanPart({
     inputs: [repeated, repeated, ...first.slice(28)],
   });
-  assert.doesNotThrow(() => prepareAdmitHumanInputs([base])("parts[0]", added));
+  assert.equal(prepareAdmitHumanInputs([base])("parts[0]", added), undefined);
 
   const joined = joinHumanParts([base, added]);
   assert.deepEqual(joined.inputs, first);
@@ -98,10 +99,10 @@ test("indexes each of 32 input names once per consuming stage", () => {
     }),
   );
   const parts = inputs.map((each) => prepareHumanPart({ inputs: [each] }));
-  admitHumanParts(
+  assert.ok(admitHumanParts(
     { subject: "actor" },
     { base: parts[0]!, parts: parts.slice(1), phases: { end: 1 } },
-  );
+  ).success);
   const admit: number = reads;
   reads = 0;
   const joined = joinHumanParts(parts);
@@ -274,70 +275,60 @@ test("retains input, weapon, force and decisive-event refusal order", () => {
       },
     ],
   });
-  assert.throws(
-    () =>
-      prepareHumanAuthoring(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(prepareHumanAuthoringResult(
         { subject: "actor" },
         { phases, base, parts: [valid, invalid], decisive: "missing" },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "parts[1].inputs[1].name",
       value: "prop",
     },
   );
-  assert.throws(
-    () =>
-      admitHumanParts(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(admitHumanParts(
         { subject: "actor" },
         { phases, base, parts: [{ ...valid, weapons: [weapon] }, invalid] },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "parts[0].weapons[0].id",
       value: "arm",
     },
   );
-  assert.throws(
-    () =>
-      admitHumanParts(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(admitHumanParts(
         { subject: "actor" },
         {
           phases,
           base,
           parts: [{ ...invalid, inputs: [equivalent], weapons: [] }],
         },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "parts[0].forces[0]",
       value: { from: 0, to: 3 },
     },
   );
-  assert.throws(
-    () =>
-      prepareAdmitHumanInputs([])(
+  assert.partialDeepStrictEqual(
+    prepareAdmitHumanInputs([])(
         "base",
         prepareHumanPart({ inputs: [equivalent, input("partner", "other")] }),
       ),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "base.inputs[1].name",
       value: "partner",
     },
   );
-  assert.throws(
-    () =>
-      prepareHumanAuthoring(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(prepareHumanAuthoringResult(
         { subject: "actor" },
         { phases, base, parts: [valid], decisive: "missing" },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "decisive",
       value: "missing",

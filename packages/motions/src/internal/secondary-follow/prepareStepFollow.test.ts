@@ -6,9 +6,9 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { prepareStepFollow } from "./prepareStepFollow";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
-describe("prepareStepFollow", async () => {
+describe("prepareStepFollow", async (): Promise<void> => {
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(
     await humanFixtureBody("m-average"),
     {},
@@ -21,39 +21,35 @@ describe("prepareStepFollow", async () => {
       ],
     });
 
-  test("refuses following oneself via the phase window before querying placed actions", () => {
-    assert.throws(
-      () =>
-        prepareStepFollow(context, {
-          partner: "a",
-          anchor: "stride",
-          phases,
-          start: "walk",
-          end: "settle",
-        }),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) &&
-        error.kind === "participant" &&
-        error.axis === "partner" &&
-        error.value === "a",
-    );
+  test("refuses following oneself via the phase window before querying placed actions", (): void => {
+    const result: ReturnType<typeof prepareStepFollow> = prepareStepFollow(context, {
+      partner: "a",
+      anchor: "stride",
+      phases,
+      start: "walk",
+      end: "settle",
+    });
+    assert.equal(result.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(result), {
+      kind: "participant",
+      axis: "partner",
+      value: "a",
+    });
   });
 
-  test("resolves the partner anchor refusal using the caller's phase instants", () => {
-    assert.throws(
-      () =>
-        prepareStepFollow(context, {
-          partner: "b",
-          anchor: "missing-walk",
-          phases,
-          start: "walk",
-          end: "end",
-        }),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) &&
-        error.kind === "participant" &&
-        error.axis === "anchor" &&
-        error.value === "missing-walk",
-    );
+  test("resolves the partner anchor refusal using the caller's phase instants", (): void => {
+    const result: ReturnType<typeof prepareStepFollow> = prepareStepFollow(context, {
+      partner: "b",
+      anchor: "missing-walk",
+      phases,
+      start: "walk",
+      end: "end",
+    });
+    assert.equal(result.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(result), {
+      kind: "participant",
+      axis: "anchor",
+      value: "missing-walk",
+    });
   });
 });
