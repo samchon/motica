@@ -58,16 +58,25 @@ export function hostageHeld(
   const readRight: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", entity: partner, link: "rightFoot" },
   });
-  const ankleMid = (t: number): IAutoMovieVector3 =>
-    AutoMovieEngineVector3.scale(
-      AutoMovieEngineVector3.add(readLeft(t).position, readRight(t).position),
-      0.5,
-    );
+  const held: number = phases.time("held");
+  const loosed: number = phases.time("loosed");
+  const left: ReturnType<typeof readLeft> = readLeft(held);
+  const right: ReturnType<typeof readRight> = readRight(held);
+  const lastLeft: ReturnType<typeof readLeft> = readLeft(loosed);
+  const lastRight: ReturnType<typeof readRight> = readRight(loosed);
+  if (!left.success || !right.success || !lastLeft.success || !lastRight.success)
+    return withContactWarnings({
+      success: false, value: null,
+      errors: [
+        ...(left.success ? [] : left.errors), ...(right.success ? [] : right.errors),
+        ...(lastLeft.success ? [] : lastLeft.errors), ...(lastRight.success ? [] : lastRight.errors),
+      ],
+    }, clock, left, right, lastLeft, lastRight);
   const displacement: IAutoMovieVector3 = AutoMovieEngineVector3.horizontal(
-    AutoMovieEngineVector3.subtract(
-      ankleMid(phases.time("loosed")),
-      ankleMid(phases.time("held")),
-    ),
+    AutoMovieEngineVector3.scale(AutoMovieEngineVector3.subtract(
+      AutoMovieEngineVector3.add(lastLeft.value.position, lastRight.value.position),
+      AutoMovieEngineVector3.add(left.value.position, right.value.position),
+    ), 0.5),
   );
   const travel: number = AutoMovieEngineVector3.length(displacement);
   const support: Parameters<typeof prepareHumanSupportedAction>[2] =
@@ -91,7 +100,7 @@ export function hostageHeld(
             start: "held",
             end: "loosed",
           });
-  return prepareHumanSupportedAction(context, phases, withContactWarnings(support, clock), (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return prepareHumanSupportedAction(context, phases, withContactWarnings(support, clock, left, right, lastLeft, lastRight), (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {},
     phases,
     base,

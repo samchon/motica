@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineAir,
   AutoMovieEngineFilmTolerance,
@@ -49,30 +50,29 @@ export function prepare(
     });
     if (!bound.success) return bound;
   }
-  const target: IAutoMovieVector3 | undefined =
-    land === undefined
-      ? undefined
-      : AutoMovieMotionHumanFrame.prepareAt(context, { target: land })(start)
-          .position;
+  const landing: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined =
+    land === undefined ? undefined : AutoMovieMotionHumanFrame.prepareAt(context, { target: land })(start);
+  if (landing?.success === false) return landing;
+  const target: IAutoMovieVector3 | undefined = landing?.value.position;
   const ground: number = target?.y ?? 0;
   const drop: number = origin.y - ground;
   if (drop <= 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "land",
       value: ground,
       reason: `the landing height ${ground} m is at or above the exit at ${origin.y} m`,
       fix: "place the exit above the landing",
-    }, context.offset + start, target ?? origin);
+    }, context.offset + start, target ?? origin), landing);
   if (canopy !== undefined && canopy.height >= drop)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "canopy.height",
       value: canopy.height,
       feasible: { kind: "range", minimum: 0, maximum: drop, open: "both", unit: "m" },
       reason: `the canopy opens at ${canopy.height} m above the landing, but the exit is only ${drop} m above it`,
       fix: "open the canopy below the exit",
-    }, context.offset + start, origin);
+    }, context.offset + start, origin), landing);
 
   const factor: number =
     AutoMovieEngineAir.DENSITY / (2 * context.body.massModel.mass);
@@ -87,7 +87,7 @@ export function prepare(
     k,
     drop - (canopy?.height ?? 0),
   );
-  const warnings: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(landing?.warnings ?? [])];
   const descent: IDescent = descended.value;
   relayWarnings(descended, 0, descent.at);
   if (!descended.success) return stopped(descended, descent.end, descent.at, 0);

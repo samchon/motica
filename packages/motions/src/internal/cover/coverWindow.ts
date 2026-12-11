@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
@@ -40,8 +41,8 @@ export function coverWindow(
       (item: IAutoMovieAffordance): boolean => item.id === "sill",
     );
   if (sill === undefined)
-    return refuseCoverWall("window", p.window, "the window has no sill", context.offset);
-  const sillHeight: number = AutoMovieMotionHumanFrame.prepareAt(context, {
+    return withContactWarnings(refuseCoverWall("window", p.window, "the window has no sill", context.offset), wall);
+  const sillHeightFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: {
       type: "offset",
       of: { type: "root", entity: p.window },
@@ -50,7 +51,9 @@ export function coverWindow(
         rotation: sill.frame.rotation,
       },
     },
-  })(0).position.y;
+  })(0);
+  if (!sillHeightFrame.success) return withContactWarnings(sillHeightFrame, wall);
+  const sillHeight: number = sillHeightFrame.value.position.y;
   const margin: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "cover.sillMargin" });
   const crouch: IAutoMovieMotionHumanDefault.INumbered =
@@ -61,7 +64,7 @@ export function coverWindow(
     body.measure.headHeight - (sillHeight - margin.value),
   );
   if (drop > deepest)
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "reach",
       axis: "window",
       value: p.window,
@@ -73,7 +76,7 @@ export function coverWindow(
       },
       reason: "the sill is lower than the crouched head can pass under",
       fix: "pass a higher window or crawl under it",
-    }]);
+    }]), wall, sillHeightFrame);
 
   // The lane runs along the room's side of the window wall, a step off it.
   const gap: number = body.measure.chestDepth + body.measure.footLength;
@@ -85,7 +88,7 @@ export function coverWindow(
     AutoMovieMotionHumanDefaults.number(context, { key: "cover.pitch" });
   const creep: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "cover.creep" });
-  return coverTravel(
+  return withContactWarnings(coverTravel(
     context,
     {
       target: coverLane(face, gap, p.along),
@@ -99,5 +102,5 @@ export function coverWindow(
       },
     },
     [margin.use, crouch.use, pitch.use, creep.use],
-  );
+  ), wall, sillHeightFrame);
 }

@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -111,14 +112,19 @@ export function wallRunHumanWallRun(
   const located: IAutoMovieMotionError[] = [...(faced.warnings ?? [])];
   const lead: AutoMovieHumanSide = p.foot ?? "right";
   const trail: AutoMovieHumanSide = lead === "left" ? "right" : "left";
-  const leftToe: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+  const leftToeFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "link", link: "leftToes" } },
-  )(0).position;
-  const rightToe: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+  )(0);
+  if (!leftToeFrame.success) return withContactWarnings(leftToeFrame, faced);
+  const leftToe: IAutoMovieVector3 = leftToeFrame.value.position;
+  const rightToeFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "link", link: "rightToes" } },
-  )(0).position;
+  )(0);
+  if (!rightToeFrame.success) return withContactWarnings(rightToeFrame, faced, leftToeFrame);
+  const rightToe: IAutoMovieVector3 = rightToeFrame.value.position;
+  located.push(...(leftToeFrame.warnings ?? []), ...(rightToeFrame.warnings ?? []));
   function toe(side: AutoMovieHumanSide): IAutoMovieVector3 {
     return side === "left" ? leftToe : rightToe;
   }

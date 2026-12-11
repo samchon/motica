@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTargetSite,
@@ -140,14 +141,18 @@ function sunk(
   partner: string,
   under: IAutoMovieMotionHumanClinch.IParamsUnder,
 ): ReturnType<typeof AutoMovieMotionHumanBase.footwork> {
-  const fulcrum: number = AutoMovieMotionHumanFrame.prepareAt(context, {
+  const fulcrumFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", site: under.fulcrum },
-  })(0).position.y;
-  const on: number = AutoMovieMotionHumanFrame.prepareAt(context, {
+  })(0);
+  if (!fulcrumFrame.success) return fulcrumFrame;
+  const fulcrum: number = fulcrumFrame.value.position.y;
+  const onFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", entity: partner, site: under.on },
-  })(phases.time("ready")).position.y;
+  })(phases.time("ready"));
+  if (!onFrame.success) return withContactWarnings(onFrame, fulcrumFrame);
+  const on: number = onFrame.value.position.y;
   const depth: number = fulcrum - on;
-  return depth <= 0
+  return withContactWarnings(depth <= 0
     ? { success: true, value: AutoMovieMotionHumanBase.entered(context, { phases }) }
     : AutoMovieMotionHumanBase.footwork(context, {
         phases,
@@ -158,5 +163,5 @@ function sunk(
           { time: "ready", depth },
           { time: "relax", depth },
         ],
-      });
+      }), fulcrumFrame, onFrame);
 }

@@ -100,12 +100,15 @@ export function flinch(
     rise: phases.time("stroke"),
     fall: phases.time("end") - phases.time("relax"),
   } as const;
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> | undefined = p.target === undefined
+    ? undefined : AutoMovieMotionHumanFrame.of(context, { target: p.target });
+  if (target?.success === false) return withContactWarnings(target, strength, timed);
   const toward: IAutoMovieMotionHumanTrunk.IToward =
-    p.target === undefined
+    target === undefined
       ? { type: "heading", azimuth: 180 }
       : {
           type: "target",
-          target: AutoMovieMotionHumanFrame.of(context, { target: p.target }),
+          target: target.value,
           away: true,
         };
   const neck: number =
@@ -194,5 +197,5 @@ export function flinch(
       ...free.map(cover),
       ...free.map(closed),
     ],
-  }), strength, timed);
+  }), strength, timed, target);
 }

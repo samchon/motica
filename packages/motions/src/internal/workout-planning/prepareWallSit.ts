@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -43,7 +44,7 @@ type WallSitInstant = "start" | "enter" | "seated" | "release" | "end" | "relax"
  *
  * @param context The standing entry and the wall sit.
  * @returns The prepared wall sit.
- * @throws {Error} `base` on a nonstanding or unplanted
+ * Refuses `base` on a nonstanding or unplanted
  *   entry; `parameter` on a negative hold; `affordance` on `on` for a wall
  *   face that is not upright or does not face the sitter's back; and the
  *   support fit's refusals where the back cannot reach the wall from the
@@ -55,30 +56,36 @@ export function prepareWallSit(
   const entered: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
   if (!entered.success) return entered;
   const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
-  if (!planted.success) return planted;
+  if (!planted.success) return withContactWarnings(planted, entered);
   const { on, manner } = context.params;
   const hold: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", context.params.hold ?? HOLD, {
     kind: "range", minimum: 0, maximum: null, unit: "s",
   });
-  if (!hold.success) return hold;
-  const wall: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.of(context, { target: on });
-  const face: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(context, { target: wall })(0);
+  if (!hold.success) return withContactWarnings(hold, entered, planted);
+  const targetFrame: ReturnType<typeof AutoMovieMotionHumanFrame.of> = AutoMovieMotionHumanFrame.of(context, { target: on });
+  if (!targetFrame.success) return withContactWarnings(targetFrame, entered, planted, hold);
+  const wall: IAutoMovieMotionFrameTarget = targetFrame.value;
+  const faceFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, { target: wall })(0);
+  if (!faceFrame.success) return withContactWarnings(faceFrame, entered, planted, hold, targetFrame);
+  const face: IAutoMovieRigidTransform = faceFrame.value;
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(face.rotation, UP);
   const yaw: number = (context.entry.posture.yaw * Math.PI) / 180;
   const forward: IAutoMovieVector3 = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
   if (Math.abs(normal.y) > UPRIGHT || AutoMovieEngineVector3.dot(normal, forward) < FACING)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "affordance",
       axis: "on",
       value: on,
       reason: "a wall sit needs an upright wall face behind the sitter, facing the way the sitter faces",
       fix: "name an upright face of a wall standing behind the sitter",
-    });
+    }), entered, planted, hold, targetFrame, faceFrame);
   // Where the lower back stands at entry, lowered by the hips' drop to a
   // level thigh; the wall's point nearest it is where the back lands.
-  const back: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, {
+  const backFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", site: "lowerBack" },
-  })(0).position;
+  })(0);
+  if (!backFrame.success) return withContactWarnings(backFrame, entered, planted, hold, targetFrame, faceFrame);
+  const back: IAutoMovieVector3 = backFrame.value.position;
   const seat: IAutoMovieVector3 = { ...back, y: back.y - context.body.measure.thigh };
   const patch: ReturnType<typeof AutoMovieMotionHumanFrame.surfacePatch> = AutoMovieMotionHumanFrame.surfacePatch(context, {
     of: wall,
@@ -91,9 +98,9 @@ export function prepareWallSit(
     },
     axis: "on",
   });
-  if (!patch.success) return patch;
+  if (!patch.success) return withContactWarnings(patch, entered, planted, hold, targetFrame, faceFrame, backFrame);
   const target: IAutoMovieMotionFrameTarget = patch.value;
-  const phases: IAutoMovieMotionHumanPhases<WallSitInstant> = AutoMovieMotionHumanPhases.sequence<
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"enter" | "seated" | "release", "relax">> = AutoMovieMotionHumanPhases.sequenceResult<
     "enter" | "seated" | "release",
     "relax"
   >(context, {
@@ -105,12 +112,14 @@ export function prepareWallSit(
       { name: "release", length: MOVE },
     ],
   });
+  if (!clock.success) return withContactWarnings(clock, entered, planted, hold, targetFrame, faceFrame, backFrame, patch);
+  const phases: IAutoMovieMotionHumanPhases<WallSitInstant> = clock.value;
   const seated: IAutoMovieMotionHumanExerciseKey.IKey = standingWorkoutUpright({
     ...ARMS,
     ...legs("left"),
     ...legs("right"),
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.support<WallSitInstant>(context, {
       phases,
@@ -134,7 +143,7 @@ export function prepareWallSit(
     }),
     parts: [],
     interrupts: STANDING_WORKOUT_CUTS,
-  });
+  }), entered, planted, hold, targetFrame, faceFrame, backFrame, patch, clock);
 }
 
 /** Seconds held seated when no hold is given. */

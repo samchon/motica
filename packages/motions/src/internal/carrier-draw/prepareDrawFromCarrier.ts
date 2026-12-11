@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
@@ -32,20 +33,24 @@ export function prepareDrawFromCarrier(
     entity: from.prop,
     site: from.point,
   };
-  const seated: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  const seatedFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: seat },
   )(0);
-  const opening: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  if (!seatedFrame.success) return seatedFrame;
+  const seated: IAutoMovieRigidTransform = seatedFrame.value;
+  const openingFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "site", entity: from.prop, site: from.aperture } },
   )(0);
+  if (!openingFrame.success) return withContactWarnings(openingFrame, seatedFrame);
+  const opening: IAutoMovieRigidTransform = openingFrame.value;
   const drawn: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareRelative(seated)(opening);
   // The draw is one aimed movement over the line's length, as a pickup times
   // the carry of what it lifts (Fitts; `AutoMovieMotionHumanVariation.accuracy`).
-  const phases: IAutoMovieMotionHumanPhases<"start" | "draw" | "end" | "drawn"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"draw", "drawn">> =
+    AutoMovieMotionHumanPhases.sequenceResult<"draw", "drawn">(context, {
       phases: [
         {
           name: "draw",
@@ -59,7 +64,9 @@ export function prepareDrawFromCarrier(
       ],
       names: { end: "drawn" },
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!clock.success) return withContactWarnings(clock, seatedFrame, openingFrame);
+  const phases: IAutoMovieMotionHumanPhases<"start" | "draw" | "end" | "drawn"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -74,5 +81,5 @@ export function prepareDrawFromCarrier(
       }),
     ],
     decisive: "drawn",
-  });
+  }), seatedFrame, openingFrame, clock);
 }

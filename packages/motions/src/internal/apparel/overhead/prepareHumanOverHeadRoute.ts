@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineQuaternion,
@@ -59,17 +60,21 @@ function prepareRoute(
   const other: AutoMovieHumanSide = side === "left" ? "right" : "left";
   const entry: IAutoMovieRigidTransform = reader.frame(context.entry.time);
   const world = AutoMovieEngineRigidTransform.preparePoint(entry);
-  const hand: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, {
+  const handFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", link: `${side}Hand` },
-  })(0).position;
+  })(0);
+  if (!handFrame.success) return handFrame;
+  const hand: IAutoMovieVector3 = handFrame.value.position;
   const heldBrace: boolean =
     AutoMovieEngineVector3.distance(hand, world(brace.frame.translation)) <
     AutoMovieEngineVector3.distance(hand, world(hold.frame.translation));
   const own: boolean = props.partner === undefined || props.partner === context.subject;
   const partner = own ? undefined : context.performer(props.partner!);
-  const crown: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(context, {
+  const crownFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", site: "crown", ...(own ? {} : { entity: props.partner! }) },
   })(0);
+  if (!crownFrame.success) return withContactWarnings(crownFrame, handFrame);
+  const crown: IAutoMovieRigidTransform = crownFrame.value;
   const placed: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareParent(wardrobeAffordanceFrame(wear))({
       position: crown.position,
@@ -111,7 +116,7 @@ function prepareRoute(
     [...actor, ...receiving],
   );
   const failure = certify("lift", entry, lifted) ?? certify("descent", lifted, placed);
-  if (failure !== undefined) return failure;
+  if (failure !== undefined) return withContactWarnings(failure, handFrame, crownFrame);
 
   function certify(
     phase: string,
@@ -142,7 +147,7 @@ function prepareRoute(
     brace: heldBrace ? hold : brace,
     bothHeld: context.entry.holds[other] === props.prop,
   };
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, handFrame, crownFrame);
 }
 
 export { prepareRoute as prepareHumanOverHeadRoute };
