@@ -7,6 +7,7 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
+import type { IHumanLimbBeneathGoal } from "../reach-placement/IHumanLimbBeneathGoal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparedCurve } from "../test/motions/preparedCurve";
@@ -46,7 +47,7 @@ describe("prepareHeldAt", () => {
     const held: IHeld = requireMotionValue(readRight(0.5));
     assert.equal(held.side, "right");
     assert.equal(held.beneath.limb, "rightArm");
-    const sampled = held.beneath.goal(0.5);
+    const sampled: IHumanLimbBeneathGoal = requireMotionValue(held.beneath.goal(0.5));
     assert.ok(vclose(sampled.point, { x: 0.2, y: 1.15, z: 0.35 }, 1e-12));
     assert.ok(vclose(sampled.world, { x: 0.2, y: 1.15, z: 0.35 }, 1e-12));
     assert.ok(qclose(sampled.rotation, { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
