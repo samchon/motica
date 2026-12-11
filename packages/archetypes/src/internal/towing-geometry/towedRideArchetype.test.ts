@@ -131,6 +131,37 @@ describe("towedRideArchetype", (): void => {
     assert.equal(ride.at(1).lines?.[0]!.id, "trace");
   });
 
+  test("holds the last trailer pose if the hitch is absent between integration keys", (): void => {
+    const trolley: typeof cart = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "trolley" }));
+    const gap: number = 0.123456789;
+    const lead: typeof straight = requireArchetypeFixture(AutoMovieArchetypeRide.along(
+      cart,
+      straight.plan,
+      (state: AutoMovieArchetypeTrajectory.IState, t: number): AutoMovieArchetypeRide.IPose<
+        AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension
+      > => ({ archetype: t === gap ? trolley : cart, placement: state.placement }),
+    ));
+    const ride: AutoMovieArchetypeRide.ITowedWithLeader<
+      AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension,
+      AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension
+    > = requireArchetypeFixture(towedRideArchetype(lead, "coupling", cart, "coupling", {
+      lines: [{ id: "trace", radius: 0.01, points: [
+        { type: "leader", leader: { type: "affordance", affordance: "coupling" } },
+        { type: "trailer", trailer: { type: "affordance", affordance: "coupling" } },
+      ] }],
+    }));
+    const { leader, trailer }: ReturnType<typeof ride.readTow> = ride.readTow(gap);
+    assert.equal(leader.archetype, trolley);
+    assert.deepEqual(trailer.trajectory, leader.trajectory);
+    assert.ok(trailer.articulation?.success === false);
+    assert.equal(trailer.articulation.value, cart);
+    assert.equal(trailer.articulation.errors[0]!.value, "coupling");
+    assert.equal(trailer.articulation.errors[0]!.location?.filmTime, gap);
+    assert.equal(trailer.lines, undefined);
+    assert.equal(ride.geometry(gap).tail("trace"), undefined);
+    assert.equal(ride.at(gap + 0.01).lines?.[0]?.id, "trace");
+  });
+
   test("reads no tail for a line it was not given", (): void => {
     const ride = requireArchetypeFixture(towedRideArchetype(straight, "coupling", cart, "coupling"));
     assert.equal(ride.geometry(0).tail("trace"), undefined);
