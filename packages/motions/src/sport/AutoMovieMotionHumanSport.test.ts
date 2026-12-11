@@ -739,6 +739,31 @@ describe("relay pass", async () => {
     return event.time;
   }
 
+  test("returns the missing palm site at the authored relay second", (): void => {
+    const runner: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRelayPass.IParams> =
+      motionActionContext<IAutoMovieMotionHumanRelayPass.IParams>(
+        body,
+        { role: "incoming", partner: "marker", time: TIME },
+        {
+          offset: OFFSET,
+          props: [{
+            subject: "marker",
+            points: {},
+            frame: {
+              position: { x: 0, y: 1, z: 0.3 },
+              rotation: { x: 0, y: 0, z: 0, w: 1 },
+            },
+          }],
+        },
+      );
+    const declined: ReturnType<typeof AutoMovieMotionHumanSport.relayPass> =
+      AutoMovieMotionHumanSport.relayPass(runner);
+    const missing: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
+    assert.equal(declined.value, null);
+    assert.deepEqual([missing.kind, missing.axis, missing.value], ["affordance", "target.site", "palmRight"]);
+    assert.ok(missing.location?.filmTime !== undefined && nclose(missing.location.filmTime, TIME));
+  });
+
   test("plans each role's reach, pass, hold and return around the shared second", () => {
     const pass: number = TIME - OFFSET;
     const hold: number = AutoMovieMotionHumanDefaults.number(context({}), {

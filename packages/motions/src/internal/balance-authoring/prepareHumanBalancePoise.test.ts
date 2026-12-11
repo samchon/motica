@@ -113,6 +113,9 @@ describe("prepareHumanBalancePoise", async () => {
     const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(refused);
     assert.equal(refused.value, null);
     assert.deepEqual([finding.kind, finding.axis], ["base", "posture"]);
+    assert.equal(finding.source?.domain, "constraint");
+    assert.equal(finding.source?.kind, "range");
+    assert.equal(finding.source?.path, "$input");
   });
 
   test("refuses a centre that jumps over the point without settling", () => {

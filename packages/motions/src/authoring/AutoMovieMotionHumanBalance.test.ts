@@ -14,6 +14,7 @@ import type {
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -30,6 +31,36 @@ import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+
+/** A zero closing ramp holds a static correction up to the support boundary. */
+test("keeps the same planted balance correction through the final interval", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const standing: IAutoMovieMotionHumanPosture = motionActionContext(body, {}).entry.posture;
+  const posture: IAutoMovieMotionHumanPosture = {
+    ...standing,
+    root: { ...standing.root, y: standing.root.y - 0.1, z: standing.root.z + 0.28 },
+  };
+  const owner: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { posture });
+  const phases: ReturnType<typeof AutoMovieMotionHumanPhases.sequence<"hold">> =
+    AutoMovieMotionHumanPhases.sequence(owner, {
+      phases: [{ name: "hold", length: 1, fixed: true, event: false }],
+    });
+  const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
+    AutoMovieMotionHumanAuthoring.prepareResult(owner, {
+      phases,
+      base: AutoMovieMotionHumanBase.entered(owner, { phases }),
+      parts: [AutoMovieMotionHumanBalance.keep(owner, {
+        window: { start: 0, end: 1, weight: 1, by: "hips", ramp: { in: 0, out: 0 } },
+      })],
+    }),
+  );
+  const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+    AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
+  const middle: number = read(0.5, [], undefined, posture).root.z;
+  const late: number = read(0.99, [], undefined, posture).root.z;
+  assert.ok(middle < posture.root.z - 0.01, "the planted stance requires a rearward correction");
+  assert.ok(nclose(late, middle, 1e-9), `the correction changed from ${middle} to ${late}`);
+});
 
 /**
  * `AutoMovieMotionHumanBalance` reads a posture's support, centre and margin,
