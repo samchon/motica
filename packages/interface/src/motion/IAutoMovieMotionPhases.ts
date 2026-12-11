@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieMotionClock } from "./IAutoMovieMotionClock";
 import type { IAutoMovieMotionEvent } from "./IAutoMovieMotionEvent";
 import type { IAutoMovieMotionInfluence } from "./IAutoMovieMotionInfluence";
@@ -85,11 +87,11 @@ export interface IAutoMovieMotionPhases<Instant extends string = string> {
    * from the first value to the second there.
    *
    * @param props The keys, in time order.
-   * @returns The scalar at a second since the action's start.
-   * @throws When there is no key, or a key falls before the one listed
-   *   before it.
+   * @returns A scalar reader, or findings for missing keys and reversed instants.
    */
-  shape(props: IAutoMovieMotionPhases.IShape<Instant>): (t: number) => number;
+  shape(
+    props: IAutoMovieMotionPhases.IShape<Instant>,
+  ): IAutoMovieResult<(t: number) => number, IAutoMovieMotionError, null>;
 }
 
 /** The phases' lengths and specifications. */

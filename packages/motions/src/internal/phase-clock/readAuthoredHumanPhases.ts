@@ -65,6 +65,6 @@ export function readAuthoredHumanPhases<Instant extends string>(
     ): IAutoMovieMotionInfluence => prepareHumanTimedInfluence(at, spec),
     shape: (
       spec: IAutoMovieMotionPhases.IShape<Instant>,
-    ): ((t: number) => number) => prepareHumanInfluenceShape(at, spec),
+    ): ReturnType<typeof prepareHumanInfluenceShape<Instant>> => prepareHumanInfluenceShape(at, spec),
   };
 }

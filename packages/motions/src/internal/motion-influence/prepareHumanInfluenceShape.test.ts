@@ -1,23 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { prepareHumanInfluenceShape } from "./prepareHumanInfluenceShape";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /** Instants `a` at 0 s, `b` at 1 s, `c` at 2 s and `d` at 3 s. */
 const AT = (instant: "a" | "b" | "c" | "d"): number => ({ a: 0, b: 1, c: 2, d: 3 })[instant];
 
-function refuses(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    isHumanMotionAbort(error) && error.kind === "parameter" && error.axis === axis;
-}
-
-test("holds the first value before the first key and the last after the last", () => {
-  const shape = prepareHumanInfluenceShape(AT, {
+test("holds the first value before the first key and the last after the last", (): void => {
+  const shape: (t: number) => number = requireMotionValue(prepareHumanInfluenceShape(AT, {
     keys: [
       { time: "b", value: 0.2 },
       { time: "c", value: 0.6 },
     ],
-  });
+  }));
   assert.equal(shape(-1), 0.2);
   assert.equal(shape(1), 0.2);
   assert.equal(shape(2), 0.6);
@@ -26,15 +23,15 @@ test("holds the first value before the first key and the last after the last", (
   assert.ok(Math.abs(shape(1.5) - 0.4) < 1e-12);
 });
 
-test("passes through an inner key and keeps every span within its two keys", () => {
+test("passes through an inner key and keeps every span within its two keys", (): void => {
   // Monotone keys 0, 1, 2 at 0, 1 and 3 s.
-  const rising = prepareHumanInfluenceShape(AT, {
+  const rising: (t: number) => number = requireMotionValue(prepareHumanInfluenceShape(AT, {
     keys: [
       { time: "a", value: 0 },
       { time: "b", value: 1 },
       { time: "d", value: 2 },
     ],
-  });
+  }));
   assert.equal(rising(1), 1);
   let last: number = rising(0);
   for (let t: number = 0.01; t <= 3; t += 0.01) {
@@ -43,39 +40,44 @@ test("passes through an inner key and keeps every span within its two keys", () 
     last = value;
   }
   // A turning point rests: its value is the span's greatest.
-  const peaked = prepareHumanInfluenceShape(AT, {
+  const peaked: (t: number) => number = requireMotionValue(prepareHumanInfluenceShape(AT, {
     keys: [
       { time: "a", value: 0 },
       { time: "b", value: 1 },
       { time: "c", value: 0 },
     ],
-  });
+  }));
   for (let t: number = 0; t <= 2; t += 0.01) assert.ok(peaked(t) <= 1);
   assert.ok(Math.abs(peaked(1 + 1e-6) - peaked(1 - 1e-6)) < 1e-9);
 });
 
-test("rests at a key the author stops at, even inside a monotone run", () => {
-  const stopped = prepareHumanInfluenceShape(AT, {
+test("rests at a key the author stops at, even inside a monotone run", (): void => {
+  const stopped: (t: number) => number = requireMotionValue(prepareHumanInfluenceShape(AT, {
     keys: [
       { time: "a", value: 0 },
       { time: "b", value: 1, through: false },
       { time: "c", value: 2 },
     ],
-  });
+  }));
   assert.ok(Math.abs(stopped(1 + 1e-6) - stopped(1)) < 1e-9);
   assert.ok(Math.abs(stopped(1) - stopped(1 - 1e-6)) < 1e-9);
 });
 
-test("refuses a shape with no key and a key listed before an earlier instant", () => {
-  assert.throws((): unknown => prepareHumanInfluenceShape(AT, { keys: [] }), refuses("keys"));
-  assert.throws(
-    (): unknown =>
-      prepareHumanInfluenceShape(AT, {
-        keys: [
-          { time: "c", value: 0 },
-          { time: "b", value: 1 },
-        ],
-      }),
-    refuses("keys[1].time"),
-  );
+test("refuses a shape with no key and a key listed before an earlier instant", (): void => {
+  const empty: ReturnType<typeof prepareHumanInfluenceShape> = prepareHumanInfluenceShape(AT, { keys: [] });
+  assert.equal(empty.value, null);
+  assert.partialDeepStrictEqual(readMotionFinding(empty), { kind: "parameter", axis: "keys" });
+  const reversed: ReturnType<typeof prepareHumanInfluenceShape> = prepareHumanInfluenceShape(AT, {
+    keys: [
+      { time: "c", value: 0 },
+      { time: "b", value: 1 },
+      { time: "a", value: 2 },
+    ],
+  });
+  assert.ok(!reversed.success);
+  assert.equal(reversed.value, null);
+  assert.partialDeepStrictEqual(readMotionFinding(reversed), { kind: "parameter", axis: "keys[1].time" });
+  assert.deepEqual(reversed.errors.map((error: IAutoMovieMotionError): string => error.axis), [
+    "keys[1].time", "keys[2].time",
+  ]);
 });

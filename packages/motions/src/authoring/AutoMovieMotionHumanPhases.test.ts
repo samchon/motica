@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -926,13 +928,13 @@ describe("phases shape", () => {
         ],
       });
     // The keys fall where each phase closes: `arch` opens at 0.4 s.
-    const arch = phases.shape({
+    const arch: (t: number) => number = requireMotionValue(phases.shape({
       keys: [
         { time: "arch", value: 0 },
         { time: "snap", value: 40 },
         { time: "end", value: 0 },
       ],
-    });
+    }));
     assert.ok(arch(0) === 0 &&
         arch(0.4) === 0 &&
         arch(1.0) === 40 &&
@@ -951,7 +953,7 @@ describe("phases shape", () => {
     // A rising key passes through at a rate matched on both sides, unless the
     // author stops there; a hold between two equal keys never overshoots them.
     const rising = (through?: boolean): ((seconds: number) => number) =>
-      phases.shape({
+      requireMotionValue(phases.shape({
         keys: [
           { time: "arch", value: 0 },
           {
@@ -961,18 +963,18 @@ describe("phases shape", () => {
           },
           { time: "end", value: 40 },
         ],
-      });
+      }));
     const flowing = rising();
     const left: number = (flowing(1.0) - flowing(1.0 - h)) / h;
     const right: number = (flowing(1.0 + h) - flowing(1.0)) / h;
     const stopped = rising(false);
-    const held = phases.shape({
+    const held: (t: number) => number = requireMotionValue(phases.shape({
       keys: [
         { time: "arch", value: 0 },
         { time: "snap", value: 40 },
         { time: "end", value: 40 },
       ],
-    });
+    }));
     assert.ok(flowing(1.0) === 20 &&
         left > 1 &&
         Math.abs(left - right) <= 1e-3 * left &&
@@ -1000,39 +1002,26 @@ describe("phases shape", () => {
         progress(10) === 1 && progress(100) === 0 &&
         nclose(progress(60), 0.5) && linear(75) === 0.25 && progress(75) < 0.25, "scalar progress clamps outside a descending interval and distinguishes linear from eased progress");
 
-    const single = phases.shape({ keys: [{ time: "arch", value: 7 }] });
-    const step = phases.shape({
+    const single: (t: number) => number = requireMotionValue(phases.shape({ keys: [{ time: "arch", value: 7 }] }));
+    const step: (t: number) => number = requireMotionValue(phases.shape({
       keys: [
         { time: "arch", value: 1 },
         { time: "arch", value: 2 },
       ],
-    });
+    }));
     assert.ok(single(0) === 7 &&
         single(2) === 7 &&
         step(0.39) === 1 &&
         step(0.4) === 2 &&
         step(1) === 2, "a single key holds; two keys at one instant step");
 
-    const refusal = (
-      run: () => unknown,
-    ): HumanMotionAbort | null => {
-      try {
-        run();
-      } catch (error: unknown) {
-        if (isHumanMotionAbort(error)) return error;
-        throw error;
-      }
-      return null;
-    };
-    const none = refusal(() => phases.shape({ keys: [] }));
-    const reversed = refusal(() =>
-      phases.shape({
-        keys: [
-          { time: "snap", value: 0 },
-          { time: "arch", value: 1 },
-        ],
-      }),
-    );
+    const none: IAutoMovieMotionError = readMotionFinding(phases.shape({ keys: [] }));
+    const reversed: IAutoMovieMotionError = readMotionFinding(phases.shape({
+      keys: [
+        { time: "snap", value: 0 },
+        { time: "arch", value: 1 },
+      ],
+    }));
     assert.ok(none?.kind === "parameter" &&
         none.axis === "keys" &&
         reversed?.kind === "parameter" &&
