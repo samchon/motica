@@ -30,6 +30,7 @@ import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack"
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanWindow } from "../action-admission/IHumanWindow";
 
 /**
@@ -62,16 +63,24 @@ export function baseSettle(
       reason: `the window closes at ${end.toFixed(3)} s, not after it opens at ${start.toFixed(3)} s`,
       fix: "name a closing instant later than the opening one",
     }], start, context.entry.posture.root);
-  return readHumanValidation(context, () => prepare(start, end), start);
+  const prepared: IAutoMovieResult<ReturnType<typeof prepare>, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): ReturnType<typeof prepare> => prepare(start, end), start);
+  return prepared.success ? prepared.value : prepared;
 
-  function prepare(start: number, end: number): IAutoMovieMotionHumanPreparedPart {
+  function prepare(start: number, end: number): ReturnType<typeof baseSettle> {
     const last: number = props.phases.end;
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
     const frame: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(context, props.frame);
-    const opening: IAutoMovieMotionFrameSample | undefined =
+    const sampled: ReturnType<typeof frame.sample> | undefined =
       start === 0 ? frame.sample(start) : undefined;
-    const reference: IAutoMovieRigidTransform =
-      opening?.transform ?? frame.at(start);
+    if (sampled?.success === false) return sampled;
+    const opening: IAutoMovieMotionFrameSample | undefined = sampled?.value;
+    const anchor: ReturnType<typeof frame.at> = opening === undefined
+      ? frame.at(start)
+      : { success: true, value: opening.transform };
+    if (!anchor.success) return anchor;
+    const warnings: IAutoMovieMotionError[] = [...(sampled?.warnings ?? []), ...(anchor.warnings ?? [])];
+    const reference: IAutoMovieRigidTransform = anchor.value;
     const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
       reference.rotation,
     );
@@ -100,24 +109,22 @@ export function baseSettle(
             ),
           );
     const via: readonly IAutoMovieMotionFrameTarget[] = props.via ?? [];
-    const passes: AutoMovieEngineMotionKeyCurve.IVectorKey[] = via.map(
-      (
-        point: IAutoMovieMotionFrameTarget,
-        i: number,
-      ): AutoMovieEngineMotionKeyCurve.IVectorKey => {
-        const time: number =
-          start + ((i + 1) * (end - start)) / (via.length + 1);
-        return {
-          type: "pass",
-          time,
-          value: AutoMovieEngineRigidTransform.prepareRelative(frame.at(time))(
-            AutoMovieMotionHumanFrame.prepareAt(context, { target: point })(
-              time,
-            ),
-          ).position,
-        };
-      },
-    );
+    const passes: AutoMovieEngineMotionKeyCurve.IVectorKey[] = [];
+    for (const [i, point] of via.entries()) {
+      const time: number = start + ((i + 1) * (end - start)) / (via.length + 1);
+      const parent: ReturnType<typeof frame.at> = frame.at(time);
+      if (!parent.success) return withContactWarnings(parent, { warnings });
+      warnings.push(...(parent.warnings ?? []));
+      const target: ReturnType<typeof frame.at> =
+        AutoMovieMotionHumanFrame.prepareAt(context, { target: point })(time);
+      if (!target.success) return withContactWarnings(target, { warnings });
+      warnings.push(...(target.warnings ?? []));
+      passes.push({
+        type: "pass",
+        time,
+        value: AutoMovieEngineRigidTransform.prepareRelative(parent.value)(target.value).position,
+      });
+    }
     const weight: AutoMovieEngineMotionKeyCurve.IKey[] = [
       { type: "stop", time: start, value: 0 },
       { type: "stop", time: end, value: 1 },
@@ -147,7 +154,7 @@ export function baseSettle(
           blend: "replace",
         }),
     );
-    return prepareHumanPart({
+    const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
       tracks: [
         ...AutoMovieMotionHumanBase.entered(context, props).tracks,
         carryHumanRootEntryVelocity(
@@ -175,5 +182,6 @@ export function baseSettle(
       ],
       inputs: [{ name: "settle", target: props.frame }],
     });
+    return withContactWarnings({ success: true, value }, { warnings });
   }
 }

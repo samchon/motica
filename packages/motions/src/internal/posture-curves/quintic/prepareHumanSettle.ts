@@ -1,6 +1,7 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 import type {
-  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieRigidTransform,
@@ -9,6 +10,7 @@ import type {
 
 import type { IHumanSettle } from "../../posture-settle/IHumanSettle";
 import { prepareHumanFrame } from "../../reference-frames/prepareHumanFrame";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareMixHumanPosture } from "../../rider-placement/equestrian/prepareMixHumanPosture";
 import type { IHumanMinimumJerkSplineDerivatives } from "../IHumanMinimumJerkSplineDerivatives";
 import { humanMinimumJerkSplineDerivatives } from "../humanMinimumJerkSplineDerivatives";
@@ -34,29 +36,30 @@ import { prepareHumanSettleExpressed as prepareExpressed } from "./prepareHumanS
 export function prepareHumanSettle(
   context: IAutoMovieMotionHumanActionContext,
   props: IHumanSettle,
-): (t: number) => IAutoMovieMotionHumanPosture {
+): IAutoMovieResult<(t: number) => IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> {
   const { before, ratio, start, end }: IHumanSettle = props;
   const left: IAutoMovieVector3 = before(start).root;
-  const frame: (t: number) => IAutoMovieRigidTransform = prepareHumanFrame(
+  const frame: ReturnType<ReturnType<typeof prepareHumanFrame>> = prepareHumanFrame(
     context,
     props.frame,
-  )().at;
+  )();
   const expressed: (
     frame: IAutoMovieRigidTransform,
   ) => IAutoMovieMotionHumanPosture = prepareExpressed(props.posture);
-  const landed: IAutoMovieVector3 = expressed(frame(end)).root;
-  const stops: readonly IStop[] = [
-    { time: start, at: coordinates(left) },
-    ...props.via.map((point: IAutoMovieMotionFrameTarget, i: number): IStop => {
-      const time: number =
-        start + ((i + 1) * (end - start)) / (props.via.length + 1);
-      return {
-        time,
-        at: coordinates(prepareHumanFrame(context, point)().at(time).position),
-      };
-    }),
-    { time: end, at: coordinates(landed) },
-  ];
+  const landing: ReturnType<typeof frame.at> = frame.at(end);
+  if (!landing.success) return landing;
+  const warnings: IAutoMovieMotionError[] = [...(landing.warnings ?? [])];
+  const terminal: IAutoMovieMotionHumanPosture = expressed(landing.value);
+  const landed: IAutoMovieVector3 = terminal.root;
+  const stops: IStop[] = [{ time: start, at: coordinates(left) }];
+  for (const [i, point] of props.via.entries()) {
+    const time: number = start + ((i + 1) * (end - start)) / (props.via.length + 1);
+    const reading: ReturnType<typeof frame.at> = prepareHumanFrame(context, point)().at(time);
+    if (!reading.success) return withContactWarnings(reading, { warnings });
+    warnings.push(...(reading.warnings ?? []));
+    stops.push({ time, at: coordinates(reading.value.position) });
+  }
+  stops.push({ time: end, at: coordinates(landed) });
   const slopes: readonly IHumanMinimumJerkSplineDerivatives[] =
     humanMinimumJerkSplineDerivatives(
       stops.map(({ time }: IStop): number => time),
@@ -90,9 +93,10 @@ export function prepareHumanSettle(
       pieces.length,
       (k: number): number => pieces[k]!.time,
     );
-  return (t: number): IAutoMovieMotionHumanPosture => {
+  function posture(t: number): IAutoMovieMotionHumanPosture {
     if (t <= start) return before(t);
-    const now: IAutoMovieMotionHumanPosture = expressed(frame(t));
+    if (t === end) return terminal;
+    const now: IAutoMovieMotionHumanPosture = expressed(frame.pose(t));
     if (t >= end) return now;
     const weight: number = ratio(t);
     const piece: IPiece = pieces[after(t) - 1]!;
@@ -116,5 +120,6 @@ export function prepareHumanSettle(
           weight * (now.root.z - landed.z),
       },
     };
-  };
+  }
+  return withContactWarnings({ success: true, value: posture }, { warnings });
 }

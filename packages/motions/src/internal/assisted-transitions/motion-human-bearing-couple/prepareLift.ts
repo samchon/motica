@@ -5,6 +5,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionCoupling,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBearing,
@@ -47,7 +49,7 @@ export function prepareLift(
   at: IWindow,
   bearer: IAutoMovieMotionHumanPerformerReader,
   ridden: Posture,
-): ILift {
+): IAutoMovieResult<ILift, IAutoMovieMotionError, null> {
   const { phases }: typeof props = props;
   const reach: string = props.reach ?? props.start;
   const landing: IAutoMovieMotionHumanPosture = ridden(at.start);
@@ -87,9 +89,7 @@ export function prepareLift(
     entity: props.partners.bearer,
     link: coupling.anchor,
   };
-  return {
-    use: rise.use,
-    posture: prepareHumanSettle(context, {
+  const lift: ReturnType<typeof prepareHumanSettle> = prepareHumanSettle(context, {
       posture: target,
       frame: resting,
       via: [
@@ -111,6 +111,7 @@ export function prepareLift(
       start: at.reach,
       end: at.start,
       ratio: phases.ratio(reach, props.start),
-    }),
-  };
+    });
+  if (!lift.success) return lift;
+  return { ...lift, value: { use: rise.use, posture: lift.value } };
 }

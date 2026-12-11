@@ -14,7 +14,8 @@ import { prepareHumanFlightIncoming } from "../airborne-motion/prepareHumanFligh
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { floor as humanSupportFrameFloor } from "../carrier-support/human-support-frame/floor";
 import { prepareHumanMaterialContactFloor } from "../material-contact/posture/prepareHumanMaterialContactFloor";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -36,6 +37,7 @@ export function prepareSlideGroundArrival(
   const floor = prepareHumanMaterialContactFloor(body, [...body.colliders.bones]);
   const prepared = prepareHumanFlightIncoming(context, through);
   if (!prepared.success) return prepared;
+  const warnings: IAutoMovieMotionError[] = [...(prepared.warnings ?? [])];
   const incoming = prepared.value;
   const material = floor(incoming.posture, height);
   if (material === undefined || Math.abs(material.clearance) > AutoMovieEngineFilmTolerance.SITE)
@@ -44,14 +46,17 @@ export function prepareSlideGroundArrival(
   if (bearing === undefined) return refuse(
     "part", part, `the first exterior contact of the prepared landing is ${material.bone}`, through,
   );
-  const postureAt = prepareHumanBeneath(context);
+  const postureAt: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
   const resolution = Math.ceil((through - from) * 120);
   if (!Number.isSafeInteger(resolution)) return refuse(
     "approach", through, "the approach window has no representable sample count", through,
   );
   for (let i = 1; i < resolution; i++) {
     const time = from + ((through - from) * i) / resolution;
-    const posture = postureAt(time);
+    const reading: ReturnType<typeof postureAt> = postureAt(time);
+    if (!reading.success) return withContactWarnings(reading, { warnings });
+    warnings.push(...(reading.warnings ?? []));
+    const posture: IAutoMovieMotionHumanPosture = reading.value;
     const clearance = floor(posture, height)?.clearance;
     if (clearance !== undefined && clearance < -AutoMovieEngineFilmTolerance.SITE)
       return refuse("approach", time, "an exterior body part crosses the plane before the named landing", time, posture.root);
@@ -67,7 +72,7 @@ export function prepareSlideGroundArrival(
     posture: incoming.posture,
     velocity: { ...velocity, y: 0 },
   };
-  return { ...prepared, value };
+  return withContactWarnings({ success: true, value }, { warnings });
 
   function bearingAt(bone: AutoMovieHumanoidBone): Pick<Bearing, "part" | "region"> | undefined {
     const torso = bone === "spine" || bone === "chest" || bone === "upperChest";
@@ -94,11 +99,11 @@ export function prepareSlideGroundArrival(
     return undefined;
   }
 
-  function refuse(axis: string, value: unknown, reason: string, time: number, point = incoming.posture.root): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
-    return refuseHumanMotion({
+  function refuse(axis: string, value: unknown, reason: string, time: number, point: IAutoMovieVector3 = incoming.posture.root): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach", axis, value, reason,
       fix: "match the incoming posture to the named support at the slide start",
-    }, context.offset + time, point);
+    }, context.offset + time, point), { warnings });
   }
 }
 

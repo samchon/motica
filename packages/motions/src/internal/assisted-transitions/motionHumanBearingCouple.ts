@@ -148,7 +148,7 @@ export function motionHumanBearingCouple<Instant extends string>(
   const end: number = props.phases.end;
   const made: ReturnType<typeof bearer> =
     role === "borne"
-      ? { success: true, value: borne(context, props, coupling, at, end, members) }
+      ? borne(context, props, coupling, at, end, members)
       : bearer(
           context,
           props,
@@ -159,7 +159,7 @@ export function motionHumanBearingCouple<Instant extends string>(
           members,
         );
   const warnings: readonly IAutoMovieMotionError[] = [...(meeting.warnings ?? []), ...(made.warnings ?? [])];
-  const notes: { warnings?: readonly IAutoMovieMotionError[] } = warnings.length === 0 ? {} : { warnings };
+  const notes: Pick<typeof made, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!made.success && (made.value === null || made.value.plan.end <= at.reach))
     return { ...made, value: null, ...notes };
   const { plan, channels }: ICoupled = made.value!;

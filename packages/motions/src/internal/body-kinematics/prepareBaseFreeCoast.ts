@@ -16,7 +16,8 @@ import type {
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanPostureHeading } from "./humanPostureHeading";
 import { preparePoseBones } from "./preparePoseBones";
 import { prepareRailCatch } from "./prepareRailCatch";
@@ -57,9 +58,12 @@ export function prepareBaseFreeCoast<Instant extends string>(
       reason: "a preceding track would supply an independent drift trajectory",
       fix: "use free drift as the base",
     }], 0, entry.posture.root);
-  const pose: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+  const reading: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(0);
+  if (!reading.success) return reading;
+  const pose: IAutoMovieMotionHumanPosture = reading.value;
   if (props.catch !== undefined)
-    return prepareRailCatch(context, props.phases, props.catch, pose, props.spin);
+    return withContactWarnings(prepareRailCatch(context, props.phases, props.catch, pose, props.spin), reading);
   const attitude: IAutoMovieQuaternion =
     entry.pose.root?.rotation ?? humanPostureHeading(pose);
   const angular: IAutoMovieVector3 =
@@ -119,5 +123,5 @@ export function prepareBaseFreeCoast<Instant extends string>(
       };
     },
   });
-  return { success: true, value };
+  return { ...reading, value };
 }

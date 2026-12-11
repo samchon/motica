@@ -39,7 +39,7 @@ import { prepareBaseEntryGrip } from "../grasp/prepareBaseEntryGrip";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import { prepareHangHands } from "../locomotion/prepareHangHands";
 import { UP } from "../reference-frames/UP";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import type { IHumanPlan } from "./IHumanPlan";
 import { planHumanAction } from "./planHumanAction";
@@ -81,7 +81,11 @@ export function prepareBaseHandsCourse(
   }
   if (errors.length > 0) return { success: false, value: null, errors, warnings };
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
-  const pose: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+  const enteredPose: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(0);
+  if (!enteredPose.success) return withContactWarnings(enteredPose, { warnings });
+  warnings.push(...(enteredPose.warnings ?? []));
+  const pose: IAutoMovieMotionHumanPosture = enteredPose.value;
   const bones: IAutoMovieResolvedBones = preparePoseBones(body)(entry.pose);
   const handhold: IHandhold = holds[0]!;
   const supporting: ReturnType<typeof firstHand> = firstHand(context, handhold);

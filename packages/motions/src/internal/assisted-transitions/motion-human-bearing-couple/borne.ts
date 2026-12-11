@@ -1,6 +1,8 @@
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionCoupling,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBearing,
   IAutoMovieMotionHumanBody,
@@ -17,6 +19,7 @@ import {
   prepareHumanCarriedCouplingPosePosture,
 } from "../placement/prepareHumanCarriedCouplingPosePosture";
 import { ALL } from "./ALL";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { CastRole } from "./CastRole";
 import { GROUND } from "./GROUND";
 import type { ICoupled } from "./ICoupled";
@@ -42,7 +45,7 @@ export function borne(
   at: IWindow,
   end: number,
   members: IMembers,
-): ICoupled {
+): IAutoMovieResult<ICoupled, IAutoMovieMotionError, ICoupled | null> {
   const carried: ReturnType<
     typeof prepareHumanCarriedCouplingPosePosture
   > = prepareHumanCarriedCouplingPosePosture(
@@ -93,6 +96,19 @@ export function borne(
     const film: number = began + t;
     return carried(bearer(film), second?.(film));
   }
+  const lifting: ReturnType<typeof prepareLift> | undefined = at.reach < at.start
+    ? prepareLift(context, props, coupling, at, first, ridden)
+    : undefined;
+  if (lifting?.success === false) return lifting;
+  const lift: ILift | undefined = lifting?.value;
+  const lowering: ReturnType<typeof prepareDown> | undefined = at.back > at.end
+    ? prepareDown(context, props, at, first, ridden)
+    : undefined;
+  const down: Posture | undefined = lowering?.value ?? undefined;
+  // A missing dismount leaves the body on the bearer through the last held key.
+  const duration: number = lowering?.success === false ? at.end : end;
+  if (lowering?.success === false && duration <= at.reach)
+    return withContactWarnings(lowering, lifting);
   const contacts: IAutoMovieMotionHumanContactWindow[] = coupling.contacts.map(
     (
       contact: IAutoMovieMotionCoupling.IContact,
@@ -100,8 +116,8 @@ export function borne(
       part: contact.part,
       kind: contact.kind,
       region: contact.region,
-      start: at.start / end,
-      end: at.end / end,
+      start: at.start / duration,
+      end: at.end / duration,
       load: contact.load,
       support:
         contact.on.role === GROUND
@@ -116,20 +132,12 @@ export function borne(
             },
     }),
   );
-  const down: Posture | undefined =
-    at.back > at.end
-      ? prepareDown(context, props, at, first, ridden)
-      : undefined;
-  const lift: ILift | undefined =
-    at.reach < at.start
-      ? prepareLift(context, props, coupling, at, first, ridden)
-      : undefined;
-  const held: (t: number) => boolean = prepareHeld(at, end);
+  const held: (t: number) => boolean = prepareHeld(at, duration);
   const stance: Posture = prepareReadHumanStance(context);
-  return {
+  const value: ICoupled = {
     channels: ALL,
     plan: {
-      end,
+      end: duration,
       events: [],
       contacts,
       posture: (t: number): IAutoMovieMotionHumanPosture =>
@@ -143,9 +151,11 @@ export function borne(
       ...(lift === undefined ? {} : { defaults: [lift.use] }),
       // A body laid on the floor ends the act lying, so the next action
       // enters from the floor.
-      ...(at.back > at.end && props.down?.type === "lie"
+      ...(down !== undefined && props.down?.type === "lie"
         ? { base: { kind: "lying" } }
         : {}),
     },
   };
+  if (lowering?.success === false) return withContactWarnings({ ...lowering, value }, lifting);
+  return withContactWarnings({ success: true, value }, lifting, lowering);
 }

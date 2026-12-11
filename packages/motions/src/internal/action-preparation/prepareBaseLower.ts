@@ -11,6 +11,7 @@ import type {
 import { planBendStrategy } from "../bend-lowering/planBendStrategy";
 import { prepareBasePhaseSupport } from "../phase-clock/prepareBasePhaseSupport";
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanPlan } from "./IHumanPlan";
 import { planHumanAction } from "./planHumanAction";
 import { prepareBasePhasePlan } from "./prepareBasePhasePlan";
@@ -45,8 +46,10 @@ export function prepareBaseLower<Instant extends string>(
   const supported: ReturnType<typeof prepareBasePhaseSupport> = prepareBasePhaseSupport(context, phases.end);
   if (!supported.success) return supported;
   const { left, right }: typeof supported.value = supported.value;
-  const target: IAutoMovieVector3 = prepareExternalHumanFrame(context, goal)
-    .at(deepest).position;
+  const frame: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> =
+    prepareExternalHumanFrame(context, goal).at(deepest);
+  if (!frame.success) return withContactWarnings(frame, supported);
+  const target: IAutoMovieVector3 = frame.value.position;
   const floor: boolean =
     left.kind === "ground" &&
     right.kind === "ground" &&
@@ -69,7 +72,9 @@ export function prepareBaseLower<Instant extends string>(
         false,
         { brace: brace !== undefined },
   );
-  const warnings: readonly IAutoMovieMotionError[] = [...(supported.warnings ?? []), ...(planned.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(supported.warnings ?? []), ...(frame.warnings ?? []), ...(planned.warnings ?? []),
+  ];
   const notices: Pick<IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>, "warnings"> =
     warnings.length === 0 ? {} : { warnings };
   if (!planned.success)

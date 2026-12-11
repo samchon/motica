@@ -19,7 +19,7 @@ import { humanValidationFailure } from "../human-refusal-diagnostics/humanValida
 import { DOWN } from "../reference-frames/DOWN";
 import { FORWARD } from "../reference-frames/FORWARD";
 import { UP } from "../reference-frames/UP";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IBaseHangingSwingPlan } from "../suspension-exercise/IBaseHangingSwingPlan";
 import { prepareBaseHangingSwingPlan as prepareSwing } from "../suspension-exercise/prepareBaseHangingSwingPlan";
 import { prepareHumanPlan } from "./prepareHumanPlan";
@@ -65,7 +65,7 @@ export function placeBaseHangingSwing<Instant extends string>(
   if (!prepared.success) return prepared;
   const { profile, pivot, axis, opening, supports, admitEnd }: IBaseHangingSwingPlan = prepared.value;
   const admitted: ReturnType<typeof admitEnd> = admitEnd(end);
-  const warnings: readonly IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(admitted.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(admitted.warnings ?? [])];
   if (!admitted.success) return withWarnings(admitted);
   const amplitude: number = profile.at(0).value;
   if (props.draw === undefined && Math.abs(Math.abs(opening) - amplitude) > AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE)
@@ -74,7 +74,11 @@ export function placeBaseHangingSwing<Instant extends string>(
       reason: "the displayed body must begin at the requested turning angle",
       fix: "enter hanging at that turning point",
     }], start));
-  const pose: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+  const reading: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(0);
+  warnings.push(...(reading.warnings ?? []));
+  if (!reading.success) return withWarnings(reading);
+  const pose: IAutoMovieMotionHumanPosture = reading.value;
   const rotation = AutoMovieEngineQuaternion.prepareAxisAngle(axis);
   const direction: ReturnType<typeof drawSign> = props.draw === undefined
     ? { success: true, value: Math.sign(opening) }

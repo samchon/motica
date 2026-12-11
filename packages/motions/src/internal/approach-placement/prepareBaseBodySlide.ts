@@ -16,7 +16,8 @@ import { HUMAN_CHANNEL_ORDER } from "../action-channels/HUMAN_CHANNEL_ORDER";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { floor as humanSupportFrameFloor } from "../carrier-support/human-support-frame/floor";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { humanBeneathPosed } from "../reference-frames/humanBeneathPosed";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareSlideGroundArrival } from "./prepareSlideGroundArrival";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -70,7 +71,7 @@ export function prepareBaseBodySlide<Instant extends string>(
     }, context.offset + start, entry.posture.root);
   const bearing: Pick<IAutoMovieMotionHumanContactWindow, "part" | "support" | "region" | "material"> =
     (arrival?.contact ?? entered)!;
-  const pose: IAutoMovieMotionHumanPosture = arrival?.posture ?? prepareHumanBeneath(context)(0);
+  const pose: IAutoMovieMotionHumanPosture = arrival?.posture ?? humanBeneathPosed(entry.pose, entry.posture);
   const velocity: IAutoMovieVector3 = arrival?.velocity ?? props.velocity ?? entry.velocity.linear;
   const rotation: IAutoMovieQuaternion = arrival === undefined && entry.pose.root !== null
     ? entry.pose.root.rotation
@@ -97,14 +98,14 @@ export function prepareBaseBodySlide<Instant extends string>(
     });
   if (!prepared.success) {
     const finding = prepared.errors[0]!;
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: finding.axis,
       value: finding.value,
       feasible: finding.feasible,
       reason: finding.reason,
       fix: finding.fix,
-    }, context.offset + start, pose.root);
+    }, context.offset + start, pose.root), readArrival);
   }
   const slide: AutoMovieEnginePhysicalProp.ISlidePlan = prepared.value;
   const stopped: boolean = end >= slide.rest;
@@ -143,12 +144,12 @@ export function prepareBaseBodySlide<Instant extends string>(
     start,
     end: until,
   });
-  if (stopped) return { success: true, value };
+  if (stopped) return withContactWarnings({ success: true, value }, readArrival);
   const refused = refuseHumanMotion({
     kind: "parameter", axis: "end", value: end,
     feasible: { kind: "range", minimum: slide.rest, maximum: null, unit: "s" },
     reason: "the authored window ends before friction stops the slide",
     fix: "end the window at or after the stop",
   }, context.offset + end, terminal.root);
-  return { ...refused, value };
+  return withContactWarnings({ ...refused, value }, readArrival);
 }
