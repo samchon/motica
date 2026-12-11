@@ -4,6 +4,9 @@ import { test, vi } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBase,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanGymnastics,
   IAutoMovieMotionHumanPrepared,
@@ -54,9 +57,9 @@ test("lays out the four tumbling courses with the correct palm and airborne wind
   ] as const satisfies readonly (readonly [IAutoMovieMotionHumanGymnastics.Tumble, readonly string[], string])[];
 
   const support = vi.spyOn(AutoMovieMotionHumanBase, "support").mockImplementation(
-    (_, props) => ({
+    (_: IAutoMovieMotionHumanActionContext, props: IAutoMovieMotionHumanBase.ISupport<string>): ReturnType<typeof AutoMovieMotionHumanBase.support> => ({
       success: true,
-      value: prepareHumanPart({ events: props.keys?.map(({ time }) => ({
+      value: prepareHumanPart({ events: props.keys?.map(({ time }: IAutoMovieMotionHumanBase.ISupportKey<string>): IAutoMovieMotionEvent => ({
         name: time,
         time: props.phases.time(time),
       })) ?? [] }),

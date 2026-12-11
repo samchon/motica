@@ -121,7 +121,7 @@ export function prepareFitClearArmPose(
         ),
       );
     }
-    return readHumanValidation(undefined, () => {
+    return readHumanValidation(undefined, (): IAutoMovieMotionHumanPosture => {
       const traced: IAutoMovieMotionHumanActionPlan = trajectoryArmGoal({
         context: { body, entry: { pose: seed } },
         plan,

@@ -171,7 +171,7 @@ export function preparePlanNamedVault(
       },
       level: onTop,
     };
-    const support = planSupport(
+    const support: ReturnType<typeof planSupport> = planSupport(
       {
         ...context,
         params: stepVaultSupport({

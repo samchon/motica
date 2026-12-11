@@ -16,11 +16,12 @@ export function flightPrepareDive(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IDive,
 ): IAutoMovieResult<IAutoMovieMotionHumanFlight.IPreparedDive, IAutoMovieMotionError, null> {
-  const prepared = prepareHumanFlightDiveLineupPrepare(context, props, (entry) =>
+  const prepared: ReturnType<typeof prepareHumanFlightDiveLineupPrepare> =
+    prepareHumanFlightDiveLineupPrepare(context, props, (entry: IAutoMovieMotionHumanFlight.IWaterEntry): ReturnType<typeof flightPrepareWaterEntry> =>
       flightPrepareWaterEntry(context, entry),
     );
   if (!prepared.success) return prepared;
-  const { entry, prepareLineup } = prepared.value;
+  const { entry, prepareLineup }: typeof prepared.value = prepared.value;
   return { ...prepared, value: {
     entry,
     prepareLineup<Instant extends string>(
@@ -30,7 +31,9 @@ export function flightPrepareDive(
       const timed: IAutoMovieResult<Parameters<typeof prepareLineup>, IAutoMovieMotionError, null> =
         readHumanValidation(context, (): Parameters<typeof prepareLineup> => [
           phases.time(end),
-          keys?.map(({ time, posture }) => ({ time: phases.time(time), posture })),
+          keys?.map(({ time, posture }: NonNullable<typeof keys>[number]): NonNullable<Parameters<typeof prepareLineup>[1]>[number] => ({
+            time: phases.time(time), posture,
+          })),
         ]);
       return timed.success ? prepareLineup(...timed.value) : timed;
     },

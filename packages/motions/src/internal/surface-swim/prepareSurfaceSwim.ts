@@ -43,7 +43,7 @@ export function prepareSurfaceSwim(
   }
   const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { ...clock.value, events: () => [] },
+      phases: { ...clock.value, events: (): never[] => [] },
       base: { ...prepared, value: prepareHumanPlan({ ...stroke, base: { kind: "immersed" } }) },
       parts: [],
       family: "swim",

@@ -5,6 +5,7 @@ import type {
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
@@ -24,7 +25,7 @@ export function prepareBaseSwim<Instant extends string>(
   props: IAutoMovieMotionHumanBase.ISwim<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const prepared: IAutoMovieResult<ReturnType<typeof prepareBaseSwim<Instant>>, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => place(context, props));
+    readHumanValidation(context, (): ReturnType<typeof place<Instant>> => place(context, props));
   return prepared.success ? prepared.value : prepared;
 }
 
@@ -101,7 +102,7 @@ function place<Instant extends string>(
       : { preparePosture: (channels) => inWindow(preparePosture(channels)) }),
   });
   if (planned.success) return { ...planned, value };
-  const retained: IAutoMovieMotionHumanPreparedPart & { end: number } = { ...value, end: duration };
+  const retained: IAutoMovieMotionHumanPreparedPart & Pick<IAutoMovieMotionHumanPrepared, "end"> = { ...value, end: duration };
   return { ...planned, value: retained };
 
   function inWindow(

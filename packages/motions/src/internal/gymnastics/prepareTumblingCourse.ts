@@ -121,13 +121,13 @@ export function prepareTumblingCourse(
       phases,
       contacts,
       flights,
-      keys: beats.map(([time, { posture }]) => ({ time, posture })),
+      keys: beats.map(([time, { posture }]: typeof beats[number]): IAutoMovieMotionHumanBase.ISupportKey<Cue> => ({ time, posture })),
       balance: "free",
       ends: "standing",
     }),
     (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof prepareHumanSupportedAction> => {
       return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-        phases: { ...phases, events: () => [] },
+        phases: { ...phases, events: (): never[] => [] },
         base,
         parts: [],
         family: p.kind,

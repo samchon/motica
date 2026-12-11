@@ -66,7 +66,7 @@ export namespace AutoMovieMotionHumanFoot {
   export function bounceDuration({
     count,
     rate,
-  }: { count: number; rate: number }): ReturnType<typeof footBounceDuration> {
+  }: Pick<IAutoMovieMotionHumanFoot.IBounceByCount, "count"> & Pick<IAutoMovieMotionHumanFoot.IBounce, "rate">): ReturnType<typeof footBounceDuration> {
     return footBounceDuration(count, rate);
   }
 

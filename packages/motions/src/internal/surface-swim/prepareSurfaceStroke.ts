@@ -10,6 +10,7 @@ import type {
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { planHumanAction } from "../action-preparation/planHumanAction";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 import { createHumanRangeRefusal } from "../human-refusal-diagnostics/createHumanRangeRefusal";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -38,7 +39,7 @@ export function prepareSurfaceStroke(
   if (!Number.isInteger(cycles) || cycles < 1)
     return createHumanRangeRefusal("count", requested, {
       kind: "range", minimum: 1, maximum: null, whole: true, unit: "",
-    }, (finding): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> =>
+    }, (finding: IHumanMotionAbortProps): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> =>
       refuseHumanMotion({ ...finding, performer: context.subject }, context.offset, context.entry.posture.root),
     );
   if (!stationary && kind === "falter") {

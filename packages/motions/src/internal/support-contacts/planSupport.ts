@@ -101,7 +101,7 @@ export function planSupport(
   for (let i: number = first; i < stances.length; ++i) {
     const { duration }: ISupportContactStance = stances[i]!;
     if (duration !== undefined) {
-      const admitted = admitHumanNumericRange("seconds", duration, {
+      const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("seconds", duration, {
         kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
       });
       if (!admitted.success) return admitted;
@@ -210,10 +210,10 @@ export function planSupport(
     }], time, entry.root);
   }
 
-  const assistance = prepareSupportAssist(context);
+  const assistance: ReturnType<typeof prepareSupportAssist> = prepareSupportAssist(context);
   if (!assistance.success && (assistance.value === null || assistance.value.phases <= first))
     return { ...assistance, value: null };
-  const { read: paired, phases: available } = assistance.value!;
+  const { read: paired, phases: available }: NonNullable<typeof assistance.value> = assistance.value!;
   const expectedOpening: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined =
     missingSurface(opening?.contacts ?? stances[0]!.contacts, 0);
   if (expectedOpening !== undefined) return expectedOpening;
@@ -249,7 +249,7 @@ export function planSupport(
     prepareSupportTrajectoryLevels(body, trajectory);
 
   // Every key and swing on this body shares the same anatomical datums.
-  const demandedToes = new Set<"leftToes" | "rightToes">();
+  const demandedToes: Set<"leftToes" | "rightToes"> = new Set();
   for (const stance of stances.slice(0, available))
     for (const contact of stance.contacts)
       if (contact.socket !== "heel" && contact.part.endsWith("Foot"))
@@ -495,7 +495,7 @@ export function planSupport(
     const priorFloor: SupportFloorLaid = laid;
     const priorTime: number = time;
     const read: IAutoMovieResult<ReturnType<typeof fitStance>, IAutoMovieMotionError, null> =
-      readHumanValidation(context, () => fitStance(i), priorTime);
+      readHumanValidation(context, (): ReturnType<typeof fitStance> => fitStance(i), priorTime);
     const fitted: ReturnType<typeof fitStance> = read.success ? read.value : read;
     if (fitted.success) continue;
     failure = fitted;

@@ -376,7 +376,8 @@ describe("foot", () => {
     // 7: pivot refusals and the boundary.
     const twist =
       AutoMovieMotionHumanLimits.of(context).joints.leftUpperLeg!.twist;
-    const pivotBy = (yaw: number): ReturnType<typeof AutoMovieMotionHumanFoot.pivot> =>
+    const pivotBy: (yaw: number) => ReturnType<typeof AutoMovieMotionHumanFoot.pivot> =
+      (yaw: number): ReturnType<typeof AutoMovieMotionHumanFoot.pivot> =>
       AutoMovieMotionHumanFoot.pivot(context, {
         phases,
         side: "left",

@@ -13,6 +13,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionProfile,
@@ -28,16 +29,17 @@ import {
 } from "../../authoring/AutoMovieMotionHumanFrame";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { humanHandOf } from "./humanHandOf";
 import { preparePoseBones } from "./preparePoseBones";
 
 type IRailResult = IAutoMovieResult<
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionError,
-  (IAutoMovieMotionHumanPreparedPart & { end: number }) | null
+  (IAutoMovieMotionHumanPreparedPart & Pick<IAutoMovieMotionHumanPrepared, "end">) | null
 >;
 
 /**
@@ -97,7 +99,7 @@ export function prepareRailCatch<Instant extends string>(
   )
     return refuseHold();
   const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareAt(context, { target })(start), start);
+    AutoMovieMotionHumanFrame.prepareAtResult(context, { target })(start);
   if (!placed.success) return withDrift(placed);
   const rail: IAutoMovieRigidTransform = placed.value;
   const axis: IAutoMovieVector3 =
@@ -122,21 +124,21 @@ export function prepareRailCatch<Instant extends string>(
     AutoMovieEngineVector3.subtract(pivot, rail.position),
   );
   if (miss > AutoMovieEngineFilmTolerance.SITE)
-    return withDrift(humanValidationFailure(context, [{
+    return withContactWarnings(withDrift(humanValidationFailure(context, [{
       kind: "reach", axis: "catch.holds", value: miss,
       feasible: {
         kind: "range", minimum: 0, maximum: AutoMovieEngineFilmTolerance.SITE, unit: "m",
       },
       reason: "the displayed palm does not reach the rail on the incoming drift",
       fix: "align the hand and name its contact instant",
-    }], start, pivot));
+    }], start, pivot)), placed);
 
   const tangent: IAutoMovieVector3 = AutoMovieEngineVector3.cross(
     axis,
     AutoMovieEngineVector3.subtract(root, pivot),
   );
   const radius: number = AutoMovieEngineVector3.length(tangent);
-  if (radius <= AutoMovieEngineFilmTolerance.REFINEMENT) return refuseHold();
+  if (radius <= AutoMovieEngineFilmTolerance.REFINEMENT) return withContactWarnings(refuseHold(), placed);
   const radiansPerSecond: number =
     AutoMovieEngineVector3.dot(velocity, tangent) / (radius * radius);
   const duration: number = stop - start;
@@ -147,11 +149,11 @@ export function prepareRailCatch<Instant extends string>(
     ),
   );
   if (radiansPerSecond === 0 || residual * duration > AutoMovieEngineFilmTolerance.REFINEMENT)
-    return withDrift(humanValidationFailure(context, [{
+    return withContactWarnings(withDrift(humanValidationFailure(context, [{
       kind: "parameter", axis: "catch.velocity", value: velocity,
       reason: "the incoming root motion must be tangent to the rail hinge",
       fix: "approach along the tangent to the arc around the rail",
-    }], start, root));
+    }], start, root)), placed);
 
   const rate: number = radiansPerSecond / AutoMovieEngineQuaternion.DEG2RAD;
   const travel: number = rate * duration / 2;

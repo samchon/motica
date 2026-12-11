@@ -21,7 +21,7 @@ test("admits an ankle within the resting leg's length of the entry hip", () => {
 });
 
 test("refuses an ankle beyond it as reach on the target, with the leg's length as the range", () => {
-  const refusal = readMotionFinding(reachable({ ...hip, y: hip.y - leg * 1.01 }));
+  const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(reachable({ ...hip, y: hip.y - leg * 1.01 }));
   assert.equal(refusal.axis, "target");
   assert.deepEqual(refusal.feasible, { kind: "range", minimum: 0, maximum: leg, unit: "metres" });
 });

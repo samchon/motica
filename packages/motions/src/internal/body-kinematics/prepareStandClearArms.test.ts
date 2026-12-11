@@ -21,7 +21,7 @@ describe("prepareStandClearArms", async () => {
   test("never abducts an arm less than the quiet stance does", () => {
     const quiet = prepareStandStance(body)({ x: 0, y: 0, z: 0 }, 0, {});
     const wide = { ...quiet, joints: { ...quiet.joints, leftUpperLeg: [0, 25, 0] as [number, number, number], rightUpperLeg: [0, 25, 0] as [number, number, number] } };
-    const hung = requireMotionValue(arms([quiet, wide]));
+    const hung: NonNullable<ReturnType<typeof arms>["value"]> = requireMotionValue(arms([quiet, wide]));
     assert.ok(hung.leftUpperArm![1] >= body.relaxed.leftUpperArm![1]);
     assert.ok(hung.rightUpperArm![1] >= body.relaxed.rightUpperArm![1]);
   });

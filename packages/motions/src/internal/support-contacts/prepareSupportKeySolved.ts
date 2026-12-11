@@ -102,7 +102,7 @@ export function prepareSupportKeySolved(
       second === undefined || occurrence === undefined ? undefined : occurrence.offset + second;
     for (const [k, form] of forms.entries()) {
       const bearing: RegExp | undefined = form.bearing;
-      if (bearing !== undefined && !body.colliders.segments.some(({ bone, shapes }): boolean =>
+      if (bearing !== undefined && !body.colliders.segments.some(({ bone, shapes }: typeof body.colliders.segments[number]): boolean =>
         bearing.test(bone) && shapes.length > 0))
         return missing(contacts[k]!, points[k]!);
       floors.push(bearing === undefined ? undefined : floorIndex++);
