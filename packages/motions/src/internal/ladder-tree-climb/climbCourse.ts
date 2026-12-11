@@ -22,14 +22,13 @@ export function climbCourse(
     });
   if (!clock.success) return clock;
   const phases: typeof clock.value = clock.value;
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.climb<"climb">> =
+    AutoMovieMotionHumanBase.climb(context, { phases, route, start: "start", end: "end" });
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases,
-    base: AutoMovieMotionHumanBase.climb(context, {
-      phases,
-      route,
-      start: "start",
-      end: "end",
-    }),
+    phases: !base.success && base.value !== null
+      ? { end: base.value.end, events: (): [] => [] }
+      : phases,
+    base,
     parts: [],
   }), clock);
 }

@@ -23,12 +23,10 @@ export function prepareTimedCrabWalk(
   props: IAutoMovieMotionHumanCrabWalk.IParams,
   timing: IAutoMovieMotionHumanBase.ICrabWalkTiming,
 ): IAutoMovieResult<IAutoMovieMotionHumanBase.IPreparedCrabWalk, IAutoMovieMotionError, null> {
-  const measured: ReturnType<typeof measureCrabWalkRoute> = measureCrabWalkRoute(
+  const route: ICrabWalkRoute = measureCrabWalkRoute(
     props.to,
     context.body.measure.stature,
   );
-  if (!measured.success) return measured;
-  const route: ICrabWalkRoute = measured.value;
   const { value: cycle } = AutoMovieMotionHumanVariation.quantity(context, {
     range: timing.cycle,
   });

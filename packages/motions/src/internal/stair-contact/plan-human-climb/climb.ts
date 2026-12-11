@@ -28,6 +28,8 @@ import type { IStandFootprints } from "../../foot-support/IStandFootprints";
 import { standFootprints } from "../../foot-support/standFootprints";
 import { WALK_LEAN } from "../../locomotion/WALK_LEAN";
 import { prepareStandRoot } from "../../locomotion/prepareStandRoot";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { composeMotionHumanAction } from "../../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../../phase-clock/motionClock";
 import { prepareHipJoints } from "../../rider-placement/equestrian/prepareHipJoints";
@@ -88,7 +90,7 @@ export function climb<Instant extends string>(
   const yaw: number = standing.yaw;
   const flight: ReturnType<ReturnType<typeof prepareClimbStairsFlightFlight>> =
     prepareClimbStairsFlightFlight(body)(standing, p, values.start, values.count);
-  if (!flight.success) return flight;
+  if (!flight.success) return withContactWarnings(humanValidationFailure(context, flight.errors), opening);
   const stairs: IAutoMovieMotionHumanClimbStairsFlight.IFlight = flight.value;
   const framed: IHumanFramePrepared = prepareHumanFrame(stairs.frame);
   const sign: number = stairs.direction === "up" ? 1 : -1;
@@ -325,7 +327,7 @@ export function climb<Instant extends string>(
     clock: p.phases.clock,
     primitives: [legs],
   });
-  if (!composed.success) return composed;
+  if (!composed.success) return withContactWarnings(composed, opening);
   const planned: IAutoMovieMotionHumanActionPlan = {
     ...composed.value,
     events: [...p.phases.events(), ...clock.events()],
@@ -338,7 +340,7 @@ export function climb<Instant extends string>(
     const held: ReturnType<typeof prepareClimbStairsRail> =
       prepareClimbStairsRail(context, planned, p.rail, p.on, prop);
     if (!held.success)
-      return { ...held, warnings: [...(composed.warnings ?? []), ...(held.warnings ?? [])] };
+      return withContactWarnings(held, opening, composed);
     railed = held.value;
   }
 
@@ -364,5 +366,5 @@ export function climb<Instant extends string>(
       (side: AutoMovieHumanSide): boolean => p.rail?.hand !== side,
     ),
   );
-  return { ...composed, value: arms };
+  return withContactWarnings({ ...composed, value: arms }, opening);
 }

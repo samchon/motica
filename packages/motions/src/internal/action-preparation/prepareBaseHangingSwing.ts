@@ -43,12 +43,12 @@ export function placeBaseHangingSwing<Instant extends string>(
   const { phases } = props;
   const start: number = phases.time(props.start);
   const end: number = phases.time(props.end);
-  if (!(0 <= start && start < end && end === phases.end && end < Infinity))
+  if (!(0 <= start && start < end && end === phases.end))
     return humanValidationFailure(context, [{
       kind: "parameter", axis: "end", value: end,
-      reason: "the pendulum's crossings need a finite action ending at the swing boundary",
+      reason: "the pendulum's crossings need an action ending at the swing boundary",
       fix: "end the action at the last swing second",
-    }], Number.isFinite(start) ? start : 0);
+    }], start);
   if ((props.keys?.length ?? 0) !== 0)
     return humanValidationFailure(context, [{
       kind: "affordance", axis: "keys", value: props.keys,

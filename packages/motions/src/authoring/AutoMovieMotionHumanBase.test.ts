@@ -983,6 +983,10 @@ describe("base climb descent", () => {
       });
       assert.ok(!partial.success && partial.value !== null);
       assert.equal(partial.value.ends, undefined);
+      assert.ok(nclose(partial.value.end, beyond.value.duration, 1e-9));
+      assert.ok(partial.value.contacts.some(
+        (contact: IAutoMovieMotionHumanPreparedPart["contacts"][number]): boolean => contact.end === 1,
+      ));
       assert.ok(partial.value.events.every(
         ({ name }: IAutoMovieMotionEvent): boolean => name !== "handsOff" && name !== "ground" && !/Contact2$|Release2$/.test(name),
       ));
@@ -1471,6 +1475,22 @@ describe("base climb hands", () => {
     });
     assert.ok(!raised.success);
     assert.equal(raised.errors[0]!.axis, "route.holds[1]");
+    const absent: ReturnType<typeof AutoMovieMotionHumanBase.measureClimb> =
+      AutoMovieMotionHumanBase.measureClimb(context, {
+        route: {
+          ...route,
+          holds: [
+            { type: "site", entity: context.subject, site: "first" },
+            { type: "site", entity: context.subject, site: "second" },
+          ],
+        },
+      });
+    assert.equal(absent.success, false);
+    assert.equal(absent.value, null);
+    assert.deepEqual(
+      absent.errors.map((error: IAutoMovieMotionError): string => error.axis),
+      ["route.holds[0]", "route.holds[1]"],
+    );
   });
 });
 

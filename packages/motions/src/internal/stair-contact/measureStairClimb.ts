@@ -8,6 +8,7 @@ import type {
 import {
   AutoMovieMotionHumanDefaults,
 } from "../../authoring/AutoMovieMotionHumanDefaults";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { climbStairsStepTiming } from "./climbStairsStepTiming";
 
 /** Measure the flight and its final settle in seconds. */
@@ -19,7 +20,7 @@ export function measureStairClimb(
     context.body,
     props,
   );
-  if (!timed.success) return timed;
+  if (!timed.success) return humanValidationFailure(context, timed.errors);
   const settle: number = AutoMovieMotionHumanDefaults.number(context, {
     key: "stairs.settle",
   }).value;

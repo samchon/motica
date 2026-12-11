@@ -23,6 +23,7 @@ import type {
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareHumanFootSole } from "../foot-support/prepareHumanFootSole";
 import { planWalkResult } from "../gait-admission/planWalkResult";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { UP as HUMAN_SUPPORT_STEP_DATA_UP } from "../reference-frames/UP";
 import { prepareHipJoints } from "../rider-placement/equestrian/prepareHipJoints";
@@ -221,7 +222,7 @@ export function HumanSupportStep(
   // swing clearing the edge and landing at the surface's height, which a
   // one-tread climb plans (`climbStairs`).
   const rise: ReturnType<typeof humanSupportStepAdmitRise> = humanSupportStepAdmitRise(to.y - level, onto);
-  if (!rise.success) return rise;
+  if (!rise.success) return humanValidationFailure(context, rise.errors);
   const lower: IAutoMovieMotionHumanSupportCarry.ICarry = translate(-level);
   const raise: IAutoMovieMotionHumanSupportCarry.ICarry = translate(level);
   const entry: IAutoMovieMotionHumanEntryState = context.entry;

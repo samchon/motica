@@ -15,6 +15,7 @@ import {
   AutoMovieMotionHumanVariation,
 } from "../../authoring/AutoMovieMotionHumanVariation";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { climbStairsStepTiming } from "./climbStairsStepTiming";
 import { planHumanClimb } from "./planHumanClimb";
@@ -26,7 +27,7 @@ export function prepareStairClimb<Instant extends string>(
   props: IAutoMovieMotionHumanStep.IClimb<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const measured: ReturnType<typeof climbStairsStepTiming> = climbStairsStepTiming(context.body, props);
-  if (!measured.success) return measured;
+  if (!measured.success) return humanValidationFailure(context, measured.errors);
   function read(key: IAutoMovieMotionHumanDefault.Key): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }

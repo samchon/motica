@@ -16,6 +16,7 @@ import type {
 import { posture as humanSupportCarryPosture } from "../carrier-support/human-support-carry/posture";
 import { transformPosture } from "../carrier-support/human-support-carry/transformPosture";
 import type { IBaseClimbCourse as IClimbPlan } from "../climbing/IBaseClimbCourse";
+import type { IHumanClimbPrefix } from "../climbing/IHumanClimbPrefix";
 import { readBaseClimbArrivals as arrivals } from "../climbing/readBaseClimbArrivals";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -28,7 +29,7 @@ import { prepareHumanPlan } from "./prepareHumanPlan";
 export function prepareBaseClimb<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IClimb<Instant>,
-): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IHumanClimbPrefix | null> {
   const clock = readHumanValidation(context, () => ({ start: props.phases.time(props.start), end: props.phases.time(props.end) }));
   if (!clock.success) return clock;
   const { start, end } = clock.value;
@@ -69,7 +70,7 @@ export function prepareBaseClimb<Instant extends string>(
       { time: start, source: 0 },
       { time: filmEnd, source: sourceEnd },
     ],
-    props.phases.end,
+    complete ? props.phases.end : filmEnd,
     events,
   );
   const part: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(
@@ -79,9 +80,7 @@ export function prepareBaseClimb<Instant extends string>(
   );
   if (!complete) return {
     success: false,
-    value: { ...part, contacts: part.contacts.map((contact) => ({
-      ...contact, end: Math.min(contact.end, filmEnd / props.phases.end),
-    })) },
+    value: { ...part, end: filmEnd },
     errors: [...(prepared.success ? [] : prepared.errors), ...(short?.errors ?? [])],
     ...(prepared.warnings === undefined ? {} : { warnings: prepared.warnings }),
   };

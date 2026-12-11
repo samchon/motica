@@ -62,12 +62,8 @@ export function planHumanCrabWalk<Instant extends string>(
       reason: "the settle and travel need two successive nonempty windows",
       fix: "name distinct opening, settled and arrival instants in order",
     }], start);
-  const measured: ReturnType<typeof measureCrabWalkRoute> = measuredRoute === undefined
-    ? measureCrabWalkRoute(params.to, body.measure.stature)
-    : { success: true, value: measuredRoute };
-  if (!measured.success) return measured;
-  const route: ICrabWalkRoute = measured.value;
   const stature: number = body.measure.stature;
+  const route: ICrabWalkRoute = measuredRoute ?? measureCrabWalkRoute(params.to, stature);
   const raised: ReturnType<ReturnType<typeof prepareCrabWalkBoundsHeight>> = prepareCrabWalkBoundsHeight(body.measure)(
     params.height ?? 0.22,
   );
