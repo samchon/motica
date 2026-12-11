@@ -85,7 +85,10 @@ export function collapse(
     });
   if (!clock.success) return clock;
   const phases: IAutoMovieMotionHumanPhases<CollapseInstant> = clock.value;
-  const side: AutoMovieHumanSide = p.side ?? away(context);
+  const directed: ReturnType<typeof away> = p.side === undefined
+    ? away(context) : { success: true, value: p.side };
+  if (!directed.success) return withContactWarnings(directed, clock);
+  const side: AutoMovieHumanSide = directed.value;
   const size: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range: SIZE });
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
@@ -128,5 +131,5 @@ export function collapse(
         ? [braced(context, phases, direction, side, size.value)]
         : []),
     ],
-  }), clock);
+  }), clock, directed);
 }

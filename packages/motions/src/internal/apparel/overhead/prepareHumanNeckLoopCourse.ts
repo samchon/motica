@@ -121,8 +121,10 @@ function course(
   const brace: IAutoMovieAffordance = leftKept ? right : left;
   const entry: IAutoMovieRigidTransform = reader.frame(context.entry.time);
   const bothHeld: boolean = otherHeld === props.prop;
-  const relative = AutoMovieEngineRigidTransform.prepareRelative(entry);
-  const carrying: IAutoMovieRigidTransform = relative(wrist(context, side));
+  const relative: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> = AutoMovieEngineRigidTransform.prepareRelative(entry);
+  const carried: ReturnType<typeof wrist> = wrist(context, side);
+  if (!carried.success) return { ...carried, warnings: [...(retained.warnings ?? []), ...(carried.warnings ?? [])] };
+  const carrying: IAutoMovieRigidTransform = relative(carried.value);
   const assisted: ReturnType<typeof AutoMovieMotionHumanGrip.prepareAt> | undefined = bothHeld
     ? undefined
     : AutoMovieMotionHumanGrip.prepareAt({
@@ -132,18 +134,22 @@ function course(
         side: other,
         target: { type: "site", entity: props.prop, site: brace.id },
       });
-  if (assisted?.success === false) return assisted;
+  if (assisted?.success === false) return { ...assisted, warnings: [...(retained.warnings ?? []), ...(carried.warnings ?? []), ...(assisted.warnings ?? [])] };
   const sampled: IAutoMovieResult<IAutoMovieMotionHumanGrip.IHeld, IAutoMovieMotionError, null> | undefined =
     assisted === undefined ? undefined : assisted.value(0);
+  const bracing: ReturnType<typeof wrist> | undefined = bothHeld ? wrist(context, other) : undefined;
   const warnings: readonly IAutoMovieMotionError[] = [
     ...(retained.warnings ?? []),
+    ...(carried.warnings ?? []),
+    ...(bracing?.warnings ?? []),
     ...(assisted?.warnings ?? []),
     ...(sampled?.warnings ?? []),
   ];
+  if (bracing?.success === false) return { ...bracing, warnings };
   if (sampled?.success === false) return { ...sampled, warnings };
   const assisting: IAutoMovieMotionHumanGrip.IHeld | undefined = sampled?.value;
   const support: IAutoMovieRigidTransform = assisting === undefined
-    ? relative(wrist(context, other))
+    ? relative(bracing!.value)
     : { position: assisting.goal.point, rotation: assisting.goal.rotation! };
   const pose: IAutoMovieResolvedBones = preparePoseBones(context.body)(
     context.entry.pose,

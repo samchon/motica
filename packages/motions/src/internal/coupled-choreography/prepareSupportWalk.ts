@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -42,14 +43,14 @@ export function prepareSupportWalk(
   partners: readonly IAutoMovieMotionHumanActionContext.IPartner[],
   need: number,
 ): IAutoMovieResult<IPreparedSupportWalk, IAutoMovieMotionError, IPreparedSupportWalk | null> {
-  const duration = admitHumanNumericRange(
+  const duration: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
     "duration",
     context.params.duration ?? SUPPORT_WALK_DURATION,
     { kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s" },
   );
   if (!duration.success) return duration;
   // Straight ahead of the entry root, on the floor the left sole stands on.
-  const ahead: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+  const aheadFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     {
       target: {
@@ -61,19 +62,23 @@ export function prepareSupportWalk(
         },
       },
     },
-  )(0).position;
-  const floor: number = AutoMovieMotionHumanFrame.prepareAt(context, {
+  )(0);
+  if (!aheadFrame.success) return withContactWarnings(aheadFrame, duration);
+  const ahead: IAutoMovieVector3 = aheadFrame.value.position;
+  const floorFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", site: "soleLeft" },
-  })(0).position.y;
+  })(0);
+  if (!floorFrame.success) return withContactWarnings(floorFrame, duration, aheadFrame);
+  const floor: number = floorFrame.value.position.y;
   const route: IAutoMovieMotionHumanStep.IMeasureLocomote = {
     mode: "walk",
     path: [{ x: ahead.x, y: floor, z: ahead.z }],
     speed: SUPPORT_WALK_SPEED,
     armSwing: 0,
   };
-  const locomotion = AutoMovieMotionHumanStep.prepareLocomote(context, route);
-  if (!locomotion.success && locomotion.value === null) return { ...locomotion, value: null };
-  const planned = locomotion.value!;
+  const locomotion: ReturnType<typeof AutoMovieMotionHumanStep.prepareLocomote> = AutoMovieMotionHumanStep.prepareLocomote(context, route);
+  if (!locomotion.success && locomotion.value === null) return withContactWarnings({ ...locomotion, value: null }, duration, aheadFrame, floorFrame);
+  const planned: IAutoMovieMotionHumanStep.IPreparedLocomotion = locomotion.value!;
   const agreed: IAutoMovieMotionJointTiming | undefined = locomotion.success ? context.timing?.(
     "supportWalk",
     role,
@@ -82,20 +87,24 @@ export function prepareSupportWalk(
   ) : undefined;
   const drape: number =
     agreed === undefined ? need : agreed.phases[0]!.end - context.offset;
-  const phases: IAutoMovieMotionHumanPhases<SupportWalkInstant> =
-    AutoMovieMotionHumanPhases.sequence<SupportWalkInstant>(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<SupportWalkInstant>> =
+    AutoMovieMotionHumanPhases.sequenceResult<SupportWalkInstant>(context, {
       phases: [
         { name: "drape", length: drape, fixed: true },
         { name: "walk", length: planned.end, fixed: true },
       ],
     });
-  const walk = planned.place<SupportWalkInstant>({
+  if (!clock.success) return withContactWarnings({
+    ...clock, errors: [...(locomotion.success ? [] : locomotion.errors), ...clock.errors],
+  }, duration, aheadFrame, floorFrame, locomotion);
+  const phases: IAutoMovieMotionHumanPhases<SupportWalkInstant> = clock.value;
+  const walk: ReturnType<typeof planned.place<SupportWalkInstant>> = planned.place<SupportWalkInstant>({
     phases,
     start: "walk",
     end: "end",
   });
-  const warnings = [...(locomotion.warnings ?? []), ...(walk.warnings ?? [])];
-  const notes = warnings.length === 0 ? {} : { warnings };
+  const warnings: readonly IAutoMovieMotionError[] = [...(duration.warnings ?? []), ...(aheadFrame.warnings ?? []), ...(floorFrame.warnings ?? []), ...(locomotion.warnings ?? []), ...(clock.warnings ?? []), ...(walk.warnings ?? [])];
+  const notes: Pick<ReturnType<typeof prepareSupportWalk>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (locomotion.success && walk.success)
     return { success: true, value: { phases, walk: walk.value }, ...notes };
   return {

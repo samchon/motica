@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieRigidTransform,
@@ -14,17 +16,19 @@ import type { LeanOnInstant } from "./LeanOnInstant";
 export function leanOnSole(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-): IAutoMovieMotionHumanBase.ISupportContact<LeanOnInstant> {
-  const sole: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+): IAutoMovieResult<IAutoMovieMotionHumanBase.ISupportContact<LeanOnInstant>, IAutoMovieMotionError, null> {
+  const soleFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     {
       target: { type: "site", site: side === "left" ? "soleLeft" : "soleRight" },
     },
   )(0);
+  if (!soleFrame.success) return soleFrame;
+  const sole: IAutoMovieRigidTransform = soleFrame.value;
   const heading: number = AutoMovieMotionHumanFoot.attitude(
     context.entry.feet[side].rotation,
   ).heading;
-  return {
+  const value: IAutoMovieMotionHumanBase.ISupportContact<LeanOnInstant> = {
     effector: { type: "foot", side, point: "sole" },
     target: {
       type: "world",
@@ -40,4 +44,5 @@ export function leanOnSole(
     start: "start",
     end: "end",
   };
+  return { ...soleFrame, value };
 }

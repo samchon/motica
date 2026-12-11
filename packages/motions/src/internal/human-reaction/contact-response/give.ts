@@ -59,7 +59,7 @@ export function give(
         { name: "relax", length: { type: "range", range: RETURN } },
       ],
     });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, strength);
   const phases: IAutoMovieMotionHumanPhases<ContactResponseInstant> = clock.value;
   const window: Parameters<typeof head>[2] = {
     start: "start",
@@ -69,13 +69,15 @@ export function give(
   };
   const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> | undefined =
     p.target === undefined ? undefined : AutoMovieMotionHumanFrame.of(context, { target: p.target });
-  if (target?.success === false) return withContactWarnings(target, clock);
+  if (target?.success === false) return withContactWarnings(target, strength, clock);
   const contact: IAutoMovieMotionFrameTarget | undefined = target?.value;
   const pull: boolean = p.way === "toward";
-  const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] =
+  const response: ReturnType<typeof head> | undefined =
     (p.part ?? "head") === "head"
       ? head(context, phases, window, contact, pull, intensity)
-      : trunk(context, phases, window, contact, pull, intensity);
+      : undefined;
+  if (response?.success === false) return withContactWarnings(response, strength, clock, target);
+  const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = response?.value ?? trunk(context, phases, window, contact, pull, intensity);
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: defineHumanCuts({
       rows: [
@@ -91,5 +93,5 @@ export function give(
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     decisive: "strokeStart",
     parts,
-  }), clock, target);
+  }), strength, clock, target, response);
 }

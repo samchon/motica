@@ -65,6 +65,13 @@ export function everydayLeanOn(
   });
   if (!clock.success) return clock;
   const phases: IAutoMovieMotionHumanPhases<LeanOnInstant> = clock.value;
+  const left: ReturnType<typeof leanOnSole> = leanOnSole(context, "left");
+  const right: ReturnType<typeof leanOnSole> = leanOnSole(context, "right");
+  if (!left.success || !right.success) return withContactWarnings({
+    success: false,
+    value: null,
+    errors: [...(left.success ? [] : left.errors), ...(right.success ? [] : right.errors)],
+  }, clock, left, right);
   const stood: IAutoMovieMotionHumanExerciseKey.IKey =
     AutoMovieMotionHumanTrunk.pitchKey(context);
   const leaned: IAutoMovieMotionHumanExerciseKey.IKey =
@@ -78,8 +85,8 @@ export function everydayLeanOn(
     AutoMovieMotionHumanBase.support(context, {
         phases,
         contacts: [
-          leanOnSole(context, "left"),
-          leanOnSole(context, "right"),
+          left.value,
+          right.value,
           { effector, target, start: "contact", end: "release" },
         ],
         keys: [
@@ -109,5 +116,5 @@ export function everydayLeanOn(
         }),
       });
     },
-  ), clock);
+  ), clock, left, right);
 }
