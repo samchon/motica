@@ -40,6 +40,50 @@ import { requireHumanValidation } from "../internal/human-refusal-diagnostics/re
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("AutoMovieMotionHumanScene recipes", () => {
+  test("rejects conflicting prop cues before appending either action", (): void => {
+    const actor: AutoMovieMotionHumanChain = AutoMovieMotionHumanChain.subject("presenter");
+    const display: IAutoMovieMotionHumanScene.IPropCueResponse["display"] = {
+      prop: "card",
+      hand: "right",
+      pose: { position: { x: 0, y: 1, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+      approach: 0.5,
+      hold: 1,
+      recover: 0.5,
+    };
+    const same: ReturnType<typeof AutoMovieMotionHumanScene.propCueResponse> =
+      AutoMovieMotionHumanScene.propCueResponse(actor, actor, {
+        display, anchor: "show", response: { type: "fall" },
+      });
+    assert.ok(!same.success);
+    assert.equal(same.value, null);
+    assert.equal(same.errors[0]!.kind, "participant");
+    assert.equal(same.errors[0]!.axis, "responding");
+    assert.equal(same.errors[0]!.value, "presenter");
+    const ride: IAutoMovieMotionHumanScene.IMountedPropDisplay["ride"] = {
+      on: "cart", duration: 2, hands: { right: "rail" },
+    };
+    const mounted: ReturnType<typeof AutoMovieMotionHumanScene.mountedPropDisplay<AutoMovieMotionHumanChain>> =
+      AutoMovieMotionHumanScene.mountedPropDisplay(actor, { display, ride });
+    assert.ok(!mounted.success);
+    assert.equal(mounted.value, null);
+    assert.equal(mounted.errors[0]!.kind, "affordance");
+    assert.equal(mounted.errors[0]!.axis, "ride.hands.right");
+    assert.equal(mounted.errors[0]!.value, "rail");
+    const joined: ReturnType<typeof AutoMovieMotionHumanScene.propCueResponse> =
+      AutoMovieMotionHumanScene.propCueResponse(actor, AutoMovieMotionHumanChain.subject("partner"), {
+        display, anchor: "show", response: { type: "fall" },
+      });
+    assert.ok(joined.success);
+    assert.equal(joined.value.type, "parallel");
+    assert.equal(joined.value.parts.length, 2);
+    const seated: AutoMovieMotionHumanChain = requireMotionValue(
+      AutoMovieMotionHumanScene.mountedPropDisplay(actor, {
+        display, ride: { ...ride, hands: { left: "rail" } },
+      }),
+    );
+    assert.equal(seated.subject, actor.subject);
+  });
+
   const CLOCK_ERROR: number = 1e-9;
 
   const GRIP_ERROR: number = 1e-6;

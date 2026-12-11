@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieComposition,
   IAutoMovieMotionHumanScene,
 } from "@automovie/interface";
 
@@ -21,14 +20,13 @@ export namespace AutoMovieMotionHumanScene {
    * @param chain The actor's chain, with the prop in the display hand.
    * @param props The mount, ride, display and optional film cue.
    * @param anchor The display's anchor for later reactions.
-   * @returns The actor's chain ending at the ride.
-   * @throws {Error} When both acts claim the display hand.
+   * @returns The chain ending at the ride or a finding when both acts claim the display hand.
    */
   export function mountedPropDisplay<Chain extends AutoMovieMotionHumanChainCore>(
     chain: Chain,
     props: IAutoMovieMotionHumanScene.IMountedPropDisplay,
     anchor?: string,
-  ): Chain {
+  ): ReturnType<typeof sceneMountedPropDisplay<Chain>> {
     return sceneMountedPropDisplay(chain, props, anchor);
   }
 
@@ -39,14 +37,13 @@ export namespace AutoMovieMotionHumanScene {
    * @param displaying The actor with the held prop.
    * @param responding The second actor's chain.
    * @param props The prop cue, anchor and the second actor's authored response.
-   * @returns The two chains joined on the display's named event.
-   * @throws {Error} When one actor takes both roles.
+   * @returns The two chains joined at the display event or a finding when one actor takes both roles.
    */
   export function propCueResponse(
     displaying: AutoMovieMotionHumanChainCore,
     responding: AutoMovieMotionHumanChainCore,
     props: IAutoMovieMotionHumanScene.IPropCueResponse,
-  ): IAutoMovieComposition {
+  ): ReturnType<typeof scenePropCueResponse> {
     return scenePropCueResponse(displaying, responding, props);
   }
 

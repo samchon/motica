@@ -2,51 +2,41 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IBalletStepAdmitted } from "./IBalletStepAdmitted";
 import { admitBalletStep } from "./admitBalletStep";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
-describe("admitBalletStep", () => {
-  test("admits default 35-degree turnout, rounds the five foot positions, and accepts single or double turns", () => {
-    const defaults: IBalletStepAdmitted = admitBalletStep({}, 45);
+describe("admitBalletStep", (): void => {
+  test("admits default 35-degree turnout, rounds the five foot positions, and accepts single or double turns", (): void => {
+    const defaults: IBalletStepAdmitted = requireMotionValue(admitBalletStep({}, 45));
     assert.deepEqual(defaults, { turnout: 35, position: 1, turns: 1 });
 
-    const boundary: IBalletStepAdmitted = admitBalletStep(
+    const boundary: IBalletStepAdmitted = requireMotionValue(admitBalletStep(
       { turnout: 45, position: 3.6, turns: 2 },
       45,
-    );
+    ));
     assert.deepEqual(boundary, { turnout: 45, position: 4, turns: 2 });
-    assert.equal(admitBalletStep({ turnout: 0 }, 45).turnout, 0);
+    assert.equal(requireMotionValue(admitBalletStep({ turnout: 0 }, 45)).turnout, 0);
   });
 
-  test("refuses turnout beyond the hip range, positions outside 1..5, and turn counts other than 1 or 2", () => {
+  test("refuses turnout beyond the hip range, positions outside 1..5, and turn counts other than 1 or 2", (): void => {
     for (const turnout of [-1, 46]) {
-      assert.throws(
-        () => admitBalletStep({ turnout }, 45),
-        (error: unknown): boolean =>
-          isHumanMotionAbort(error) &&
-          error.kind === "parameter" &&
-          error.axis === "turnout" &&
-          error.value === turnout,
-      );
+      const error: IAutoMovieMotionError = readMotionFinding(admitBalletStep({ turnout }, 45));
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.axis, "turnout");
+      assert.equal(error.value, turnout);
     }
     for (const position of [0, 6]) {
-      assert.throws(
-        () => admitBalletStep({ position }, 45),
-        (error: unknown): boolean =>
-          isHumanMotionAbort(error) &&
-          error.kind === "parameter" &&
-          error.axis === "position" &&
-          error.value === position,
-      );
+      const error: IAutoMovieMotionError = readMotionFinding(admitBalletStep({ position }, 45));
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.axis, "position");
+      assert.equal(error.value, position);
     }
     for (const turns of [0, 3]) {
-      assert.throws(
-        () => admitBalletStep({ turns }, 45),
-        (error: unknown): boolean =>
-          isHumanMotionAbort(error) &&
-          error.kind === "parameter" &&
-          error.axis === "turns" &&
-          error.value === turns,
-      );
+      const error: IAutoMovieMotionError = readMotionFinding(admitBalletStep({ turns }, 45));
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.axis, "turns");
+      assert.equal(error.value, turns);
     }
   });
 });

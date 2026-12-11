@@ -485,16 +485,14 @@ export namespace AutoMovieMotionHumanReaction {
    *
    * @param context The occurrence, with the step's optional length, turn and
    *   guard.
-   * @returns The prepared dodge.
-   * @throws {Error} Each refusal of
-   *   `AutoMovieMotionHumanStrike.step`.
+   * @returns The step result, including any retained stance and findings.
    * @mechanics delegated
    */
   export function dodge(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconStageFightParams["dodge"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof AutoMovieMotionHumanStrike.step> {
     return AutoMovieMotionHumanStrike.step({
       ...context,
       params: { ...context.params, direction: "right", steps: 1 },

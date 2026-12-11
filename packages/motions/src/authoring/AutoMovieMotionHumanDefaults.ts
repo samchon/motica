@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanDefaultProvisional,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { defaultsNumber } from "../internal/defaults/defaultsNumber";
@@ -999,7 +998,7 @@ export namespace AutoMovieMotionHumanDefaults {
    * Use it when a law's motion is measured to differ from the shared default
    * (a sport's own catch timing, a heavy object's slower lift); a value the
    * scene decides belongs in the law's parameters instead. Call it first in
-   * the law's `plan` and pass the returned part beneath the commands that read
+   * the law's `plan` and pass the admitted part beneath the commands that read
    * the keys it overrides (`AutoMovieMotionHumanAuthoring.over`): every
    * `value` reading of an overridden key on that context returns the
    * override, and other contexts keep the entries. Add the returned part to
@@ -1009,20 +1008,13 @@ export namespace AutoMovieMotionHumanDefaults {
    * @param props `overrides`, each a `key`, the `value` in that key's unit
    *   (its entry's `unit`), and a `citation` (author, year and table or
    *   figure) that must not be empty; each key at most once.
-   * @returns A part with no track, event, contact or claim; its `defaults`
-   *   hold one use per override, cited by its citation and marked
-   *   overridden.
-   * @throws {Error} `parameter` on
-   *   `overrides[i].citation` when a citation is empty or blank (fix: cite the
-   *   study or measurement the overriding value comes from), and on
-   *   `overrides[i].key` when a key appears twice (fix: override each default
-   *   once).
+   * @returns The part with its cited uses, or all missing citations and repeated keys in input order.
    */
   export function override(
-    _context: IAutoMovieMotionHumanActionContext,
+    context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanDefault.IOverrides,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return defaultsOverride(_context, props);
+  ): ReturnType<typeof defaultsOverride> {
+    return defaultsOverride(context, props);
   }
 }
 

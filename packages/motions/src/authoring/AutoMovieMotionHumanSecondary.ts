@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanAffect,
   IAutoMovieMotionHumanBreath,
   IAutoMovieMotionHumanLayer,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSecondary,
 } from "@automovie/interface";
 
@@ -71,13 +70,12 @@ export namespace AutoMovieMotionHumanSecondary {
    * @param context The occurrence's context.
    * @param props The phases, the chain, the driver, the frequency, the damping
    *   and the window.
-   * @returns The part.
-   * @throws {Error} `parameter`, as above.
+   * @returns The prepared part or the findings that prevented the swing.
    */
   export function follow<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanSecondary.IFollow<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanSecondaryFollow<Instant>> {
     return prepareHumanSecondaryFollow<Instant>(context, props);
   }
 

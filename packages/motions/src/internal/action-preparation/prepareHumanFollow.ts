@@ -4,6 +4,9 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieConstraintError,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieJointPose,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedTrack,
@@ -13,6 +16,7 @@ import type {
   IAutoMovieSkeletonPoseResolution,
 } from "@automovie/interface";
 
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import type { IHumanFollowKey } from "../prepared-tracks/IHumanFollowKey";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import { HUMAN_KEY_FINEST } from "./HUMAN_KEY_FINEST";
@@ -36,7 +40,7 @@ import { prepareSwingHumanChain } from "./prepareSwingHumanChain";
 export function prepareHumanFollow(
   context: IAutoMovieMotionHumanActionContext,
   props: IHumanFollow,
-): IAutoMovieMotionHumanPreparedTrack[] {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedTrack[], IAutoMovieMotionError, null> {
   const { start, end }: IHumanFollow["window"] = props.window;
   const place: (t: number) => IAutoMovieSkeletonPoseResolution.IReading =
     preparePlaceHumanBeneath(context);
@@ -62,7 +66,7 @@ export function prepareHumanFollow(
     (link: IAutoMovieRigidTransform): IAutoMovieQuaternion =>
       AutoMovieEngineQuaternion.multiply(carried, link.rotation),
   );
-  const chain: IAutoMovieSecondaryChain.IPrepared = prepareHumanFollowChain(
+  const chain: IAutoMovieSecondaryChain.IResult = prepareHumanFollowChain(
     context.body,
     props,
     driver,
@@ -70,6 +74,21 @@ export function prepareHumanFollow(
     opened,
     links,
   );
+  function locate(source: IAutoMovieConstraintError): IAutoMovieMotionError {
+    return toHumanMotionError({
+      performer: context.subject,
+      kind: "parameter",
+      axis: "chain",
+      value: props.chain,
+      reason: source.reason,
+      fix: source.fix,
+      source,
+      feasible: source.feasible ?? null,
+    }, context.offset + (source.location?.filmTime ?? start), source.location?.point, source.severity);
+  }
+  const warnings: readonly IAutoMovieMotionError[] | undefined = chain.warnings?.map(locate);
+  if (!chain.success)
+    return { success: false, value: null, errors: chain.errors.map(locate), ...(warnings === undefined ? {} : { warnings }) };
   const swing: (
     driver: IAutoMovieQuaternion,
     pose: IAutoMovieSecondaryChain.IPose,
@@ -86,11 +105,11 @@ export function prepareHumanFollow(
       const time: number = start + (span * i) / count;
       return {
         time,
-        joints: swing(driver(time).rotation, chain.sample(time)),
+        joints: swing(driver(time).rotation, chain.value.sample(time)),
       };
     },
   );
-  return props.chain.map(
+  const value: IAutoMovieMotionHumanPreparedTrack[] = props.chain.map(
     (
       bone: AutoMovieHumanoidBone,
       b: number,
@@ -118,4 +137,5 @@ export function prepareHumanFollow(
         ),
       }),
   );
+  return { success: true, value, ...(warnings === undefined ? {} : { warnings }) };
 }

@@ -141,14 +141,12 @@ export namespace AutoMovieMotionHumanEntry {
    *
    * @param context The occurrence's context.
    * @param props The partner and the template's input that named it.
-   * @returns The partner's subject.
-   * @throws {Error} `participant` on `axis` when none is
-   *   named or the performer names itself (fix: name another performer).
+   * @returns The other performer's subject or a participant finding for an absent or identical subject.
    */
   export function partner(
     context: IAutoMovieMotionHumanActionContext,
     props: AutoMovieMotionHumanEntry.IPartner,
-  ): string {
+  ): ReturnType<typeof requireHumanEntryPartner> {
     return requireHumanEntryPartner(context, props);
   }
 

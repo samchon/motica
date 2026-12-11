@@ -10,6 +10,8 @@ import {
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanReach,
 } from "../../authoring";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 
 /**
@@ -24,22 +26,20 @@ export function prepareHumanCprReach(
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { leftPalm, rightPalm, reachSeconds, holdSeconds }: AutoMovieMotionHumanTasks.ICprReach =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "approach" | "handsPlaced" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "handsPlaced", never>> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: reachSeconds, fixed: true, event: false },
       { name: "handsPlaced", length: holdSeconds, fixed: true },
     ],
   });
-  const kneeling: ReturnType<typeof AutoMovieMotionHumanBase.kneel> =
-    AutoMovieMotionHumanBase.kneel(context, { phases });
-  if (!kneeling.success)
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base: kneeling, parts: [] });
-  const base: IAutoMovieMotionHumanPreparedPart = kneeling.value;
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "handsPlaced" | "end"> = clock.value;
+  const kneeling: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "kneeling");
+  if (!kneeling.success) return withContactWarnings(kneeling, clock);
+  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: { ...kneeling, value: base },
+    base,
     parts: [
       AutoMovieMotionHumanReach.both(context, {
         left: {
@@ -83,5 +83,5 @@ export function prepareHumanCprReach(
       }),
     ],
     decisive: "handsPlaced",
-  });
+  }), clock);
 }

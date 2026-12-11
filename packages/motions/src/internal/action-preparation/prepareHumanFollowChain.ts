@@ -15,7 +15,6 @@ import type {
 import { HUMAN_KEY_FINEST } from "./HUMAN_KEY_FINEST";
 import type { IHumanFollow } from "./IHumanFollow";
 import { prepareReadHumanChainTip } from "./prepareReadHumanChainTip";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * A driven chain, its joints in the driver's frame as the window opens, its
@@ -28,47 +27,37 @@ export function prepareHumanFollowChain(
   opening: IAutoMovieSkeletonPoseResolution.IReading,
   opened: IAutoMovieRigidTransform,
   links: readonly IAutoMovieRigidTransform[],
-): IAutoMovieSecondaryChain.IPrepared {
+): IAutoMovieSecondaryChain.IResult {
   const local: (point: IAutoMovieVector3) => IAutoMovieVector3 =
     AutoMovieEngineRigidTransform.prepareLocalPoint(opened);
-  const result: IAutoMovieSecondaryChain.IResult =
-    AutoMovieEngineMotionSecondary.prepare({
-      root: local(links[0]!.position),
-      joints: props.chain.map(
-        (
-          bone: AutoMovieHumanoidBone,
-          i: number,
-        ): IAutoMovieSecondaryChain.IJoint => ({
-          tip: local(
-            i + 1 < links.length
-              ? links[i + 1]!.position
-              : prepareReadHumanChainTip(body, bone)(opening),
-          ),
-          frequency: props.frequency,
-          damping: props.damping,
-          gravity: 0,
-          radius: 0,
-        }),
-      ),
-      anchor: (t: number): IAutoMovieTransform => {
-        const frame: IAutoMovieRigidTransform = driver(t);
-        return {
-          translation: frame.position,
-          rotation: frame.rotation,
-          scale: { x: 1, y: 1, z: 1 },
-        };
-      },
-      start: props.window.start,
-      end: props.window.end,
-      step: HUMAN_KEY_FINEST,
-    });
-  if (result.success === false)
-    throw createHumanMotionAbort({
-      kind: "parameter",
-      axis: "chain",
-      value: props.chain,
-      reason: `the chain cannot follow: ${result.errors.map(({ reason }) => reason).join(". ")}`,
-      fix: "name bones whose tips lie apart from their bases",
-    });
-  return result.value;
+  return AutoMovieEngineMotionSecondary.prepare({
+    root: local(links[0]!.position),
+    joints: props.chain.map(
+      (
+        bone: AutoMovieHumanoidBone,
+        i: number,
+      ): IAutoMovieSecondaryChain.IJoint => ({
+        tip: local(
+          i + 1 < links.length
+            ? links[i + 1]!.position
+            : prepareReadHumanChainTip(body, bone)(opening),
+        ),
+        frequency: props.frequency,
+        damping: props.damping,
+        gravity: 0,
+        radius: 0,
+      }),
+    ),
+    anchor: (t: number): IAutoMovieTransform => {
+      const frame: IAutoMovieRigidTransform = driver(t);
+      return {
+        translation: frame.position,
+        rotation: frame.rotation,
+        scale: { x: 1, y: 1, z: 1 },
+      };
+    },
+    start: props.window.start,
+    end: props.window.end,
+    step: HUMAN_KEY_FINEST,
+  });
 }

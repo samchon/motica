@@ -29,5 +29,5 @@ export interface IGlideSlope {
     local: IAutoMovieVector3,
     distance: number,
     curvature: number,
-  ): IAutoMovieResult<void, IAutoMovieMotionError, null>;
+  ): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 }

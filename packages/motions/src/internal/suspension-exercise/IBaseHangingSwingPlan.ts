@@ -30,5 +30,5 @@ export interface IBaseHangingSwingPlan {
   supports: readonly IAutoMovieMotionHumanEntryState.ISupport[];
 
   /** Admit the original stationary grips through the ending action second. */
-  admitEnd(end: number): IAutoMovieResult<void, IAutoMovieMotionError, null>;
+  admitEnd(end: number): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 }

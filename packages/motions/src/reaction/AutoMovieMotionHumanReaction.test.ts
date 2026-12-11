@@ -417,14 +417,14 @@ describe("AutoMovieMotionHumanReaction rows", () => {
       "wince",
     );
 
-    const step = await facing({ length: 0.3 });
+    const step: Parameters<typeof AutoMovieMotionHumanReaction.dodge>[0] = await facing({ length: 0.3 });
     assert.deepEqual(
-      shape(AutoMovieMotionHumanReaction.dodge(step)),
+      shape(requireMotionValue(AutoMovieMotionHumanReaction.dodge(step))),
       shape(
-        AutoMovieMotionHumanStrike.step({
+        requireMotionValue(AutoMovieMotionHumanStrike.step({
           ...step,
           params: { length: 0.3, direction: "right", steps: 1 },
-        }),
+        })),
       ),
       "dodge",
     );
@@ -492,7 +492,7 @@ describe("AutoMovieMotionHumanReaction.stagger", () => {
       `tipped ${tipped} s, then caught ${landed} s, inside ${caught.end} s`,
     );
     assert.ok(
-      caught.contacts.some((window) => window.kind === "plant" && window.start === 0 && window.end < 1),
+      caught.contacts.some((window: IAutoMovieMotionHumanPreparedContact): boolean => window.kind === "plant" && window.start === 0 && window.end < 1),
       "a foot planted from the start lifts for a recovery step",
     );
 
