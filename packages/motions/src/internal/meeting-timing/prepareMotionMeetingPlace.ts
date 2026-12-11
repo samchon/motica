@@ -1,13 +1,15 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieMotionHumanTarget,
   IAutoMovieMotionMeeting,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * The meeting of an action two or more performers do together: one frame with
@@ -28,29 +30,29 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
  *
  * @param meeting The meeting.
  * @param contact The contact's name.
- * @returns The place where the performer stands, solid when the meeting is.
- * @throws {Error} A `parameter` refusal on `contact` that lists the
- * meeting's contacts, on a contact the meeting lacks.
+ * @returns The directed contact reader or the list of available contacts
+ *   when the meeting lacks the requested one.
  */
 export function prepareMotionMeetingPlace(
   meeting: IAutoMovieMotionMeeting,
   contact: string,
-): (
-  posture: Pick<IAutoMovieMotionHumanPosture, "root" | "yaw">,
-) => IAutoMovieMotionHumanTarget.IPlace {
+): IAutoMovieResult<
+  (posture: Pick<IAutoMovieMotionHumanPosture, "root" | "yaw">) => IAutoMovieMotionHumanTarget.IPlace,
+  IAutoMovieMotionError,
+  null
+> {
   const local: IAutoMovieVector3 | undefined = meeting.contacts[contact];
-  if (local === undefined)
-    return (): never => {
+  if (local === undefined) {
     const names: string[] = Object.keys(meeting.contacts);
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "contact",
       value: contact,
       feasible: { kind: "alternatives", values: names },
       reason: `the ${meeting.kind} has no contact "${contact}"; its contacts are ${names.join(", ")}`,
       fix: "name one of the meeting's contacts",
-    });
-  };
+    }, meeting.instants.stroke);
+  }
   const { solid }: IAutoMovieMotionMeeting = meeting;
   const point: IAutoMovieVector3 = prepareHumanFramePoint(meeting.frame)(local);
   const surface: IAutoMovieVector3 | undefined = meeting.normals?.[contact];
@@ -59,11 +61,13 @@ export function prepareMotionMeetingPlace(
       origin: { x: 0, y: 0, z: 0 },
       yaw: meeting.frame.yaw,
     })(surface);
-    return (): IAutoMovieMotionHumanTarget.IPlace => ({ point, solid, normal });
+    return { success: true, value: (): IAutoMovieMotionHumanTarget.IPlace => ({ point, solid, normal }) };
   }
-  return (
+  return { success: true, value: facing };
+
+  function facing(
     posture: Pick<IAutoMovieMotionHumanPosture, "root" | "yaw">,
-  ): IAutoMovieMotionHumanTarget.IPlace => {
+  ): IAutoMovieMotionHumanTarget.IPlace {
     const back: IAutoMovieVector3 = {
       x: posture.root.x - point.x,
       y: 0,
@@ -80,5 +84,5 @@ export function prepareMotionMeetingPlace(
           : AutoMovieEngineVector3.normalize(back),
       solid,
     };
-  };
+  }
 }
