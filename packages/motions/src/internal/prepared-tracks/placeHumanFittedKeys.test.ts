@@ -102,3 +102,26 @@ test("retains only verified intervals before a failed path observation", (): voi
   assert.deepEqual(placed.value.times, [0, 1]);
   assert.deepEqual(placed.value.keys, [0, 1]);
 });
+
+test("retains a later fit refusal and a failed check of the shortened curve in order", (): void => {
+  const end: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
+    kind: "reach", axis: "foot", value: 3,
+    reason: "the ankle cannot meet the mark", fix: "move the mark closer",
+  }, 3);
+  const interior: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
+    kind: "participant", axis: "target", value: "partner",
+    reason: "the partner left before this interval", fix: "end the reach earlier",
+  }, 1.5);
+  const placed: ReturnType<typeof placeHumanFittedKeys<number>> = placeHumanFittedKeys<number>({
+    type: "checked",
+    times: [0, 1, 2, 3],
+    fitResult(time: number): ReturnType<IHumanFittedKeyChecked<number>["fitResult"]> {
+      return time === 3 ? end : { success: true, value: time };
+    },
+    error: (): ReturnType<IHumanFittedKeyPath<number>["error"]> =>
+      (time: number): number | typeof interior => time === 1.5 ? interior : 0,
+  });
+  assert.equal(placed.success, false);
+  assert.deepEqual(placed.value, { times: [0, 1], keys: [0, 1] });
+  assert.deepEqual(placed.errors, [...end.errors, ...interior.errors]);
+});
