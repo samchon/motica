@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanTiming } from "@automovie/interface";
+import type { IAutoMovieMotionHumanTimingSavedExplicitSeconds } from "@automovie/interface";
 
 /*
  * The measured bounds and the model's own constants of a stagger's recovery
@@ -12,7 +12,7 @@ import type { IAutoMovieMotionHumanTiming } from "@automovie/interface";
  * balance recovery (Cyr, Moglo and Smeesters 2005, ISB XXth Congress 401: 82
  * ms, younger adults released from a forward lean).
  */
-export const STAGGER_REACTION: IAutoMovieMotionHumanTiming.Span = {
+export const STAGGER_REACTION: IAutoMovieMotionHumanTimingSavedExplicitSeconds = {
   seconds: 0.082,
   source: "Cyr, Moglo and Smeesters 2005, ISB XXth Congress 401",
 };

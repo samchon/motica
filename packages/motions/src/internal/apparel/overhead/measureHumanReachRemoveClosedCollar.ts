@@ -7,7 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHandFrame } from "../../../authoring/AutoMovieMotionHumanHandFrame";
-import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
+import { HUMAN_TIMING_PAUSES } from "../../authored-motion-timing/HUMAN_TIMING_PAUSES";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import {
   prepareHumanClosedCollarRemovalCourse as course,
@@ -32,5 +32,5 @@ export function measureHumanReachRemoveClosedCollar(
   const clear: number = opening + humanTimingTransport(
     AutoMovieEngineVector3.distance(route.seated.position, route.raised.position),
   );
-  return { ...fitted, value: { opening, clear, end: clear + humanTimingSeconds("brief") } };
+  return { ...fitted, value: { opening, clear, end: clear + HUMAN_TIMING_PAUSES.brief } };
 }

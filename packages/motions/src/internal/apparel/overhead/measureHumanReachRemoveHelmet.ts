@@ -10,7 +10,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHandFrame } from "../../../authoring/AutoMovieMotionHumanHandFrame";
-import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
+import { HUMAN_TIMING_PAUSES } from "../../authored-motion-timing/HUMAN_TIMING_PAUSES";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import type { IHumanOverHeadMeasure } from "./IHumanOverHeadMeasure";
 import type { RigidOverHeadInput } from "./RigidOverHeadInput";
@@ -43,5 +43,5 @@ export function measureHumanReachRemoveHelmet(
   const lifted: number = placed + humanTimingTransport(
     AutoMovieEngineVector3.distance(seated.position, raised.position),
   );
-  return { ...prepared, value: { placed, lifted, release: lifted + humanTimingSeconds("brief") } };
+  return { ...prepared, value: { placed, lifted, release: lifted + HUMAN_TIMING_PAUSES.brief } };
 }

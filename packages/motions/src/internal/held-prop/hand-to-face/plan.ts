@@ -435,12 +435,14 @@ export function plan(
   const drinking: boolean = task.type === "named" && task.name === "drink";
   const approach: number = drinking ? Math.max(1.15, transport) : transport;
   const retract: number = drinking ? Math.max(1.77, transport) : transport;
-  const strokeSeconds: number =
-    authoredStroke ??
-    count *
-      prepareHumanTouchFormPeriod(body, row.kind)(
-        humanTimingSeconds(HUMAN_TOUCH_FORM_FORMS[row.kind].period),
-      );
+  let strokeSeconds: number;
+  if (authoredStroke !== undefined) strokeSeconds = authoredStroke;
+  else {
+    const period: ReturnType<typeof humanTimingSeconds> =
+      humanTimingSeconds(HUMAN_TOUCH_FORM_FORMS[row.kind].period);
+    if (!period.success) return period;
+    strokeSeconds = count * prepareHumanTouchFormPeriod(body, row.kind)(period.value);
+  }
   const support: boolean =
     kept !== null && p.prop !== undefined && p.other !== undefined;
   // Present the held tool before the support starts. The extra hold

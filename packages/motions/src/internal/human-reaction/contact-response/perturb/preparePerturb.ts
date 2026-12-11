@@ -59,7 +59,6 @@ import {
 import {
   prepareHumanFrameLocal,
 } from "../../../reference-frames/prepareHumanFrameLocal";
-import { humanTimingSeconds } from "../../balance/humanTimingSeconds";
 import type {
   IAdmittedStagger,
 } from "../../balance/stagger-recovery/IAdmittedStagger";
@@ -187,7 +186,7 @@ export function preparePerturb(
   // the step's landing; past the absorb, the landing is the one `stagger`
   // lays for this push, and a push it cannot catch is a fall.
   const projected = decide(
-    humanTimingSeconds(STAGGER_FIRST_LANDING),
+    STAGGER_FIRST_LANDING.seconds,
   );
   const warnings: IAutoMovieMotionError[] = (projected.warnings ?? [])
     .map((finding) => balanceFinding(finding, 0));

@@ -1,7 +1,7 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
 
-import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
+import { HUMAN_TIMING_PAUSES } from "../../authored-motion-timing/HUMAN_TIMING_PAUSES";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import { prepareHumanClosedCollarCourse as course } from "../hands/prepareHumanClosedCollarCourse";
 import type { HumanThreadInput } from "./HumanThreadInput";
@@ -24,6 +24,6 @@ export function measureHumanReachClosedCollar(
   return { ...fitted, value: {
     opening: first,
     clear: last,
-    end: last + humanTimingSeconds("brief"),
+    end: last + HUMAN_TIMING_PAUSES.brief,
   } };
 }

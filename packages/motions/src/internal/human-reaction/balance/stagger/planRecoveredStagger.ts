@@ -39,7 +39,6 @@ import type {
 import { prepareHumanAdaptiveKnots } from "../../../posture-curves/prepareHumanAdaptiveKnots";
 import { humanBaseStill } from "../../../stance-preparation/humanBaseStill";
 import type { StaggerFeet } from "../StaggerFeet";
-import { humanTimingSeconds } from "../humanTimingSeconds";
 import { prepareStaggerArms } from "../prepareStaggerArms";
 import { prepareStaggerResolved } from "../prepareStaggerResolved";
 import { prepareStaggerRocking } from "../prepareStaggerRocking";
@@ -82,7 +81,7 @@ export function planRecoveredStagger(
   const unshifted: StaggerFeet = prepareFeet();
   const settledEntry: number = unshifted.settle(0, unshifted.standing(0)).root
     .y;
-  const reaction: number = humanTimingSeconds(STAGGER_REACTION);
+  const reaction: number = STAGGER_REACTION.seconds;
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const base: IAutoMovieMotionHumanActionPlan = humanBaseStill(duration, {

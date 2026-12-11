@@ -5,7 +5,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
+import { HUMAN_TIMING_PAUSES } from "../../authored-motion-timing/HUMAN_TIMING_PAUSES";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import type { IHumanOverHeadMeasure } from "./IHumanOverHeadMeasure";
 import { prepareHumanNeckLoopCourse as course } from "./prepareHumanNeckLoopCourse";
@@ -20,5 +20,5 @@ export function measureHumanReachNeckLoop(
   const { path, lowering } = measured.value;
   const lifted: number = humanTimingTransport(path.lengths[0]!);
   const placed: number = lifted + humanTimingTransport(lowering);
-  return { ...measured, value: { lifted, placed, release: placed + humanTimingSeconds("brief") } };
+  return { ...measured, value: { lifted, placed, release: placed + HUMAN_TIMING_PAUSES.brief } };
 }

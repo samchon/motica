@@ -6,7 +6,6 @@ import type {
 } from "@automovie/interface";
 
 import type { StaggerPendulum } from "../StaggerPendulum";
-import { humanTimingSeconds } from "../humanTimingSeconds";
 import { prepareStaggerAdmission } from "../prepareStaggerAdmission";
 import { prepareStaggerCapture } from "../prepareStaggerCapture";
 import { prepareStaggerClose } from "../prepareStaggerClose";
@@ -153,7 +152,7 @@ export function prepareStaggerRecovery(
     pendulum,
     righting,
   );
-  const reaction: number = humanTimingSeconds(REACTION);
+  const reaction: number = REACTION.seconds;
   return (speed: number): IStaggerRecovery | null => {
     if (pruned !== undefined && pruned(speed) === null) return null;
     const start: IStaggerRecoveryState = pendulum.start(speed);

@@ -1,7 +1,7 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
 
-import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
+import { HUMAN_TIMING_PAUSES } from "../../authored-motion-timing/HUMAN_TIMING_PAUSES";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import type { HumanOverHeadInput } from "./HumanOverHeadInput";
 import type { IHumanOverHeadMeasure } from "./IHumanOverHeadMeasure";
@@ -28,6 +28,6 @@ export function measureHumanReachOverHead(
   return { success: true, value: {
     lifted: raised,
     placed: landed,
-    release: landed + humanTimingSeconds("brief"),
+    release: landed + HUMAN_TIMING_PAUSES.brief,
   } };
 }

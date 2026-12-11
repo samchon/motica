@@ -401,7 +401,9 @@ export function prepareStroke(
     prepareHumanVariationDuration(source, "prepare")(timed),
     arcs(0, "begin"),
   );
-  const stroke: number = mods.tempo * cycles * humanTimingSeconds(rhythm.period);
+  const period: ReturnType<typeof humanTimingSeconds> = humanTimingSeconds(rhythm.period);
+  if (!period.success) return period;
+  const stroke: number = mods.tempo * cycles * period.value;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<IAutoMovieMotionHumanGesture.Instant>> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
@@ -413,7 +415,7 @@ export function prepareStroke(
     });
   const warnings: readonly IAutoMovieMotionError[] = [
     ...(admitted.warnings ?? []), ...(variation.warnings ?? []),
-    ...(probe?.warnings ?? []), ...(starting?.warnings ?? []), ...(clock.warnings ?? []),
+    ...(probe?.warnings ?? []), ...(starting?.warnings ?? []), ...(period.warnings ?? []), ...(clock.warnings ?? []),
   ];
   const notices: Pick<ReturnType<typeof prepareStroke>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!clock.success) return { ...clock, ...notices };

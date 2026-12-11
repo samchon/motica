@@ -45,9 +45,9 @@ export function staggerRecovery(
   const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, p.manner);
   if (!manner.success) return manner;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const righting: number =
-    manner.value.tempo *
-    humanTimingSeconds(STAGGER_RIGHTING);
+  const duration: ReturnType<typeof humanTimingSeconds> = humanTimingSeconds(STAGGER_RIGHTING);
+  if (!duration.success) return withContactWarnings(duration, manner);
+  const righting: number = manner.value.tempo * duration.value;
 
   // The push, read where its source is as the plan begins, the causal read
   // a reaction makes (`ReactionSource`), and the recovery it asks for.

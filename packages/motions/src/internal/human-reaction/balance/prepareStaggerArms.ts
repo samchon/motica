@@ -12,7 +12,6 @@ import {
   prepareHumanArmAnglesAngles,
 } from "../../arm-placement/prepareHumanArmAnglesAngles";
 import { prepareHumanArmJointCarry } from "../../arm-trajectory/prepareHumanArmJointCarry";
-import { humanTimingSeconds } from "./humanTimingSeconds";
 import { STAGGER_ARM_ABDUCTION } from "./stagger-bounds/STAGGER_ARM_ABDUCTION";
 import { STAGGER_ARM_ONSET } from "./stagger-bounds/STAGGER_ARM_ONSET";
 import type { IStaggerRecovery } from "./stagger-recover/IStaggerRecovery";
@@ -50,7 +49,7 @@ export function prepareStaggerArms(
     left: prepareHumanArmAnglesAngles("left")(entry.pose),
     right: prepareHumanArmAnglesAngles("right")(entry.pose),
   };
-  const onset: number = humanTimingSeconds(STAGGER_ARM_ONSET);
+  const onset: number = STAGGER_ARM_ONSET.seconds;
   const end: number = recovery.steps.at(-1)!.land;
   const rising: number = swing - onset;
   const lowering: number = duration - end;
