@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -63,13 +64,15 @@ export function prepareHumanFootStrike(
   const kicking: AutoMovieHumanSide = p.leg === "lead"
     ? stance.lead
     : stance.rear;
-  const target: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.of(
+  const resolved: ReturnType<typeof AutoMovieMotionHumanFrame.of> = AutoMovieMotionHumanFrame.of(
     context,
     {
       target: p.at,
       facing: "entry",
     },
   );
+  if (!resolved.success) return resolved;
+  const target: IAutoMovieMotionFrameTarget = resolved.value;
   const kick: number = AutoMovieMotionHumanVariation.quantity(context, {
     range: STRIKING_RANGES.kickDelivery,
   }).value;
@@ -88,15 +91,14 @@ export function prepareHumanFootStrike(
           apex: { type: "leg-length", share: 0.25 },
         })
       : undefined;
-  if (solved?.success === false) return solved;
+  if (solved?.success === false) return withContactWarnings(solved, resolved);
   const flight: IAutoMovieMotionHumanFlight.ISolved | undefined = solved?.value;
   const [half] = AutoMovieMotionHumanPhases.partition(
     flight?.duration ?? 0,
     [0.5],
   );
-  const phases: IAutoMovieMotionHumanPhases<
-    "spin" | "chamber" | "hop" | "impact" | "land" | "start" | "end" | "launch" | "recovered"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"spin" | "chamber" | "hop" | "impact" | "land" | "start" | "end" | "launch" | "recovered", "launch" | "recovered">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
     ...(p.manner === undefined ? {} : { manner: p.manner }),
     phases: [
       { name: "spin", length: p.spin === true ? kick : 0, event: false },
@@ -115,6 +117,8 @@ export function prepareHumanFootStrike(
     ],
     names: { start: "launch", end: "recovered" },
   });
+  if (!clock.success) return withContactWarnings(clock, resolved, solved);
+  const phases: IAutoMovieMotionHumanPhases<"spin" | "chamber" | "hop" | "impact" | "land" | "start" | "end" | "launch" | "recovered"> = clock.value;
   const turn: number = AutoMovieMotionHumanGuard.yaw(
     FOOT_TURN[p.technique],
     kicking,
@@ -125,8 +129,8 @@ export function prepareHumanFootStrike(
     phases, start: "hop", end: "land", velocity: flight.velocity,
   });
   if (travelled?.success === false)
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [travelled] });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [travelled] }), resolved, solved, clock);
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: defineHumanCuts({
       rows: [
         { target: "footStrike", window: { start: "impact", end: 1 }, blend: 0.12 },
@@ -202,5 +206,5 @@ export function prepareHumanFootStrike(
       ...(travelled === undefined ? [] : [travelled]),
     ],
     decisive: "impact",
-  });
+  }), resolved, solved, clock);
 }

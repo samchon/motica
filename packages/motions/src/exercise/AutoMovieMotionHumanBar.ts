@@ -339,7 +339,7 @@ export namespace AutoMovieMotionHumanBar {
       phases,
       base: AutoMovieMotionHumanBase.hang(context, {
         phases,
-        stances: stances.map(({ event, stance }: IBarStance) => ({
+        stances: stances.map(({ event, stance }: IBarStance): IAutoMovieMotionHumanBase.IHangStance<string> => ({
           ...stance,
           time: event,
         })),

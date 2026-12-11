@@ -1,3 +1,4 @@
+import { readHumanPersonFrameTarget } from "../reference-frames/readHumanPersonFrameTarget";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
@@ -68,13 +69,15 @@ export function prepareHumanStrikeKnee(
     context,
   );
   const side: AutoMovieHumanSide = p.leg === "lead" ? stance.lead : stance.rear;
-  const target: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.of(
+  const resolved: ReturnType<typeof AutoMovieMotionHumanFrame.of> = AutoMovieMotionHumanFrame.of(
     context,
     {
       target: p.at,
       facing: "entry",
     },
   );
+  if (!resolved.success) return resolved;
+  const target: IAutoMovieMotionFrameTarget = resolved.value;
   const kick: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, {
       range: STRIKING_RANGES.kickDelivery,
@@ -99,7 +102,7 @@ export function prepareHumanStrikeKnee(
     ],
     names: { start: "launch", end: "recovered" },
   });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, resolved);
   const phases: IAutoMovieMotionHumanPhases<"lift" | "drive" | "impact" | "start" | "end" | "launch" | "recovered"> = clock.value;
   // The knee lies a thigh's length from its hip: from beyond that the stance
   // steps in by what the thigh lacks before the knee drives, as a stepping
@@ -111,7 +114,7 @@ export function prepareHumanStrikeKnee(
     effector: { type: "knee", side },
     target,
   });
-  if (advance?.success === false) return withContactWarnings(advance, clock);
+  if (advance?.success === false) return withContactWarnings(advance, resolved, clock);
   const travel: IAutoMovieVector3 = advance?.value ?? { x: 0, y: 0, z: 0 };
   const steps: boolean = travel.x !== 0 || travel.z !== 0;
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(
@@ -124,7 +127,7 @@ export function prepareHumanStrikeKnee(
       })
     : undefined;
   if (step?.success === false)
-    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [step] }), clock, advance);
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [step] }), resolved, clock, advance);
   const body: readonly IAutoMovieMotionHumanPreparedPart[] = step === undefined ? [] : [step.value];
   // The step closes at most a stance length; the hips drive in over the lead
   // foot by what the knee still lacks at the contact on the stepped body,
@@ -135,7 +138,7 @@ export function prepareHumanStrikeKnee(
   )(phases.time("impact"));
   if (!measured.success) return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases, base, parts: [...(step === undefined ? [] : [step]), measured],
-  }), clock, advance);
+  }), resolved, clock, advance);
   const lacking: number = -measured.value.slack;
   const thrust: number =
     lacking > 0
@@ -159,7 +162,7 @@ export function prepareHumanStrikeKnee(
       fall: AutoMovieMotionHumanPhases.span(phases, "impact", "end"),
     },
   );
-  if (!lean.success) return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [...(step === undefined ? [] : [step]), lean] }), clock, advance, measured);
+  if (!lean.success) return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [...(step === undefined ? [] : [step]), lean] }), resolved, clock, advance, measured);
   const over: IAutoMovieMotionHumanActionContext =
     AutoMovieMotionHumanAuthoring.over(context, [base, ...body, lean.value]);
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
@@ -197,9 +200,7 @@ export function prepareHumanStrikeKnee(
                   type: "goal",
                   goal: {
                     effector: { type: "hand", side: "left", surface: "palm" },
-                    target: AutoMovieMotionHumanFrame.of(context, {
-                      target: { kind: "person", subject: p.at.subject, region: "neckRight" },
-                    }),
+                    target: readHumanPersonFrameTarget({ kind: "person", subject: p.at.subject, region: "neckRight" }),
                     align: "contact",
                     track: "live",
                   },
@@ -218,9 +219,7 @@ export function prepareHumanStrikeKnee(
                   type: "goal",
                   goal: {
                     effector: { type: "hand", side: "right", surface: "palm" },
-                    target: AutoMovieMotionHumanFrame.of(context, {
-                      target: { kind: "person", subject: p.at.subject, region: "neckLeft" },
-                    }),
+                    target: readHumanPersonFrameTarget({ kind: "person", subject: p.at.subject, region: "neckLeft" }),
                     align: "contact",
                     track: "live",
                   },
@@ -242,5 +241,5 @@ export function prepareHumanStrikeKnee(
           ]),
     ],
     decisive: "impact",
-  }), clock, advance, measured);
+  }), resolved, clock, advance, measured);
 }

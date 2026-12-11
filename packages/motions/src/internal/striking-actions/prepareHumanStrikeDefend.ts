@@ -24,7 +24,6 @@ import {
 } from "../../authoring/AutoMovieMotionHumanBase";
 import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
-  AutoMovieMotionHumanFrame,
 } from "../../authoring/AutoMovieMotionHumanFrame";
 import {
   AutoMovieMotionHumanPhases,
@@ -219,9 +218,7 @@ export function prepareHumanStrikeDefend(
   const base: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanBase.entered(context, { phases });
   function own(target: AutoMovieHumanoidRegion): IAutoMovieMotionFrameTarget {
-    return AutoMovieMotionHumanFrame.of(context, {
-      target: { kind: "self", region: target },
-    });
+    return { type: "site", site: target };
   }
   // The limbs the defence moves into the strike's line, each offered to the
   // contact resolution from the read until the release so it holds where it

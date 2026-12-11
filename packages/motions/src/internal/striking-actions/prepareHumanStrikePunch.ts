@@ -130,9 +130,9 @@ export function prepareHumanStrikePunch(
             up: (p.at.tangent?.up ?? 0) + spread.up,
             out: (p.at.tangent?.out ?? 0) + spread.out,
           };
-  const target: IAutoMovieMotionFrameTarget =
+  const resolved: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
     p.at.kind === "none"
-      ? AutoMovieMotionHumanGuard.opponent(context, { at: p.at, limb: "arm" })
+      ? { success: true, value: AutoMovieMotionHumanGuard.opponent(context, { at: p.at, limb: "arm" }) }
       : AutoMovieMotionHumanFrame.of(context, {
           target:
             p.at.kind === "person" && aimed !== undefined
@@ -140,6 +140,8 @@ export function prepareHumanStrikePunch(
               : p.at,
           facing: "entry",
         });
+  if (!resolved.success) return withContactWarnings(resolved, scattered);
+  const target: IAutoMovieMotionFrameTarget = resolved.value;
   // The interrupted strike as it was prepared: a row reads its own hand.
   const before: Partial<IAutoMovieMotionHumanPunch.IParams> | undefined =
     context.entry.from === undefined
@@ -160,7 +162,7 @@ export function prepareHumanStrikePunch(
     },
     least: 0.12,
   });
-  if (!duration.success) return withContactWarnings(duration, scattered);
+  if (!duration.success) return withContactWarnings(duration, scattered, resolved);
   const delivery: number = duration.value;
   const recovery: number = AutoMovieMotionHumanVariation.quantity(context, {
     range: STRIKING_RANGES.punchRecovery,
@@ -177,7 +179,7 @@ export function prepareHumanStrikePunch(
     ],
     names: { start: "launch", end: "recovered" },
   });
-  if (!clock.success) return withContactWarnings(clock, scattered, duration);
+  if (!clock.success) return withContactWarnings(clock, scattered, resolved, duration);
   const phases: IAutoMovieMotionHumanPhases<"deliver" | "drive" | "impact" | "return" | "start" | "end" | "launch" | "recovered"> = clock.value;
   const advance: ReturnType<typeof AutoMovieMotionHumanGuard.advance> | undefined =
     p.feint === undefined
@@ -188,7 +190,7 @@ export function prepareHumanStrikePunch(
           ...(p.technique === "hook" ? { flexion: PUNCH_HOOK_FLEXION } : {}),
         })
       : undefined;
-  if (advance?.success === false) return withContactWarnings(advance, scattered, duration, clock);
+  if (advance?.success === false) return withContactWarnings(advance, scattered, resolved, duration, clock);
   const travel: IAutoMovieVector3 = advance?.value ?? { x: 0, y: 0, z: 0 };
   const steps: boolean = travel.x !== 0 || travel.z !== 0;
   const airborne: boolean =
@@ -265,7 +267,7 @@ export function prepareHumanStrikePunch(
   for (const part of body) {
     if (!("success" in part)) preparedBody.push(part);
     else if (part.success) preparedBody.push(part.value);
-    else return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: body }), scattered, duration, clock, advance);
+    else return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: body }), scattered, resolved, duration, clock, advance);
   }
   const over: IAutoMovieMotionHumanActionContext = AutoMovieMotionHumanAuthoring.over(
     context,
@@ -281,7 +283,7 @@ export function prepareHumanStrikePunch(
   const prepared: ReturnType<typeof finish> = publish === undefined || p.at.kind !== "person"
     ? finish(() => false)
     : publish(over, phases.end, finish);
-  return withContactWarnings(prepared, scattered, duration, clock, advance);
+  return withContactWarnings(prepared, scattered, resolved, duration, clock, advance);
 
   function finish(borrowed: () => boolean): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
     try {

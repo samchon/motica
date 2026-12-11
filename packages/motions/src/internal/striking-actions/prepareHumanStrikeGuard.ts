@@ -60,25 +60,27 @@ export function prepareHumanStrikeGuard(
     });
   if (!clock.success) return clock;
   const phases: typeof clock.value = clock.value;
+  const facing: ReturnType<typeof AutoMovieMotionHumanFrame.of> | undefined =
+    p.facing === undefined ? undefined : AutoMovieMotionHumanFrame.of(context, { target: p.facing });
+  if (facing?.success === false) return withContactWarnings(facing, clock);
   const prepared: ReturnType<typeof AutoMovieMotionHumanGuard.take<"form" | "set" | "start" | "end">> = AutoMovieMotionHumanGuard.take(context, {
       phases,
       start: "start",
       end: "set",
       ...(lead === undefined ? {} : { lead }),
-      ...(p.facing === undefined
-        ? {}
-        : { facing: AutoMovieMotionHumanFrame.of(context, { target: p.facing }) }),
+      ...(facing === undefined ? {} : { facing: facing.value }),
     });
   if (!prepared.success) {
-    if (prepared.value === null) return withContactWarnings({ ...prepared, value: null }, clock);
-    const available: IAutoMovieMotionHumanPhases<"form" | "start" | "end"> = AutoMovieMotionHumanPhases.sequence(context, {
+    if (prepared.value === null) return withContactWarnings({ ...prepared, value: null }, clock, facing);
+    const available: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"form">> = AutoMovieMotionHumanPhases.sequenceResult<"form">(context, {
       phases: [{ name: "form", length: prepared.value.end, fixed: true, event: false }],
     });
-    const prefix: typeof available = { ...available, events: (): [] => [] };
+    if (!available.success) return withContactWarnings({ ...available, errors: [...prepared.errors, ...available.errors] }, clock, facing, prepared);
+    const prefix: IAutoMovieMotionHumanPhases<"form" | "start" | "end"> = { ...available.value, events: (): [] => [] };
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: prefix,
       base: AutoMovieMotionHumanBase.entered(context, { phases: prefix }),
-      parts: [withContactWarnings(prepared, clock)],
+      parts: [withContactWarnings(prepared, clock, facing, available)],
     });
   }
   const stance: typeof prepared.value = prepared.value;
@@ -99,7 +101,7 @@ export function prepareHumanStrikeGuard(
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
-      withContactWarnings(prepared, clock),
+      withContactWarnings(prepared, clock, facing),
       AutoMovieMotionHumanGuard.hold(
         AutoMovieMotionHumanAuthoring.over(context, [stance]),
         {
