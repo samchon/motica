@@ -2101,7 +2101,11 @@ describe("perform external sphere contact", () => {
     });
   }
 
-  test("a reception without its published flight leaves the ball unclaimed", async (): Promise<void> => {
+  interface IReception extends ILaunch {
+    readonly published: boolean;
+  }
+
+  test("an absent or missed flight leaves the ball unclaimed", async (): Promise<void> => {
     const actor: IAutoMovieMotionHumanPerformer = {
       subject: "receiver",
       body: await humanFixtureBody("m-average"),
@@ -2123,7 +2127,7 @@ describe("perform external sphere contact", () => {
       point: ball.frame.position,
       velocity: { x: 0, y: 2, z: -8 },
     };
-    function receive(context: IAutoMovieMotionHumanActionContext<ILaunch>): IAutoMovieMotionHumanPrepared {
+    function receive(context: IAutoMovieMotionHumanActionContext<IReception>): IAutoMovieMotionHumanPrepared {
       const phases: IAutoMovieMotionHumanPhases<"wait" | "start" | "end"> =
         AutoMovieMotionHumanPhases.sequence(context, {
           phases: [{ name: "wait", length: 1, fixed: true, event: false }],
@@ -2133,11 +2137,17 @@ describe("perform external sphere contact", () => {
         phases,
         base: {
           ...entered,
+          launches: context.params.published ? [context.params.launch] : [],
           holds: [{
             prop: ball.subject,
             side: "right",
             start: 0.5,
-            caught: { launch: context.params.launch, at: 0.5, matches: (): boolean => true },
+            caught: {
+              launch: context.params.launch,
+              at: 0.5,
+              matches: (shown: IAutoMovieRigidTransform): boolean =>
+                Math.abs(shown.position.z) <= 1e-9,
+            },
           }],
         },
         parts: [],
@@ -2149,7 +2159,7 @@ describe("perform external sphere contact", () => {
         performers: [actor],
         props: [ball],
         composition: AutoMovieMotionHumanChain.subject(actor.subject)
-          .play<ILaunch>({ name: "receive", template: receive, params: { launch } }).node,
+          .play<IReception>({ name: "receive", template: receive, params: { launch, published: false } }).node,
       });
     assert.ok(!result.success);
     assert.ok(result.errors.some((error: IAutoMovieMotionError): boolean =>
@@ -2158,6 +2168,33 @@ describe("perform external sphere contact", () => {
     assert.deepEqual(result.value.flights(ball.subject), []);
     assert.deepEqual(result.value.play(ball.subject).events, []);
     assert.deepEqual(result.value.prop(ball.subject)(0.75), ball.frame);
+
+    const missed: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> =
+      AutoMovieMotionHumanPerformance.prepare({
+        seed: "missed-incoming-ball",
+        performers: [actor],
+        props: [ball],
+        composition: AutoMovieMotionHumanChain.subject(actor.subject)
+          .play<IReception>({
+            name: "receive",
+            template: receive,
+            params: { launch: { ...launch, velocity: { x: 2, y: 2, z: 0 } }, published: true },
+          }).node,
+      });
+    assert.ok(!missed.success);
+    assert.ok(missed.errors.some((error: IAutoMovieMotionError): boolean =>
+      error.kind === "reach" && error.axis === "ball" && error.location?.filmTime === 0.5,
+    ));
+    const flights: readonly IAutoMovieMotionHumanPropFlight.IFlight[] =
+      missed.value.flights(ball.subject);
+    assert.equal(flights.length, 1);
+    assert.equal(flights[0]!.capturedAt, undefined);
+    assert.equal(flights[0]!.supersededAt, undefined);
+    const events: ReturnType<typeof missed.value.play>["events"] =
+      missed.value.play(ball.subject).events;
+    assert.equal(events.length, 1);
+    assert.equal(events[0]!.kind, "launch");
+    assert.ok(nclose(missed.value.prop(ball.subject)(0.25).position.x, 0.5, 1e-9));
   });
 
   test("A staged sphere's first contact with a stationary ordinary prop", async () => {
