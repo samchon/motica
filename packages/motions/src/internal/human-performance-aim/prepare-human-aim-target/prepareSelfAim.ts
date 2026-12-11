@@ -11,7 +11,7 @@ import type {
 
 import type { HumanAimReader } from "../HumanAimReader";
 import { readHumanRegionTangent } from "./readHumanRegionTangent";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The aim at the performer's own region.
@@ -22,11 +22,18 @@ export function prepareSelfAim(
   tangent?: IAutoMovieHumanoidSurfaces.ITangent,
 ): HumanAimReader {
   // The region's frame, or the surface point a tangent offset lays beside it.
-  const region: IAutoMovieHumanoidSurfaces.IFrame | undefined =
+  const selected: ReturnType<typeof readHumanRegionTangent> =
     readHumanRegionTangent(own.body, name, tangent);
+  if (!selected.success)
+    return (t: number): ReturnType<HumanAimReader> => ({
+      ...selected,
+      errors: selected.errors.map((finding: (typeof selected.errors)[number]): (typeof selected.errors)[number] => ({
+        ...finding, location: { ...finding.location, filmTime: t },
+      })),
+    });
+  const region: IAutoMovieHumanoidSurfaces.IFrame | undefined = selected.value;
   if (region === undefined)
-    return (): never => {
-    throw createHumanMotionAbort({
+    return (t: number): ReturnType<HumanAimReader> => refuseHumanMotion({
       kind: "parameter",
       axis: "target.region",
       value: name,
@@ -36,8 +43,7 @@ export function prepareSelfAim(
       },
       reason: `the performer's body has no region named ${name}`,
       fix: "aim at one of the regions the body declares",
-    });
-  };
+    }, t);
   const place: ReturnType<
     typeof AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePlace
   > =
@@ -51,10 +57,10 @@ export function prepareSelfAim(
   return (
     _: number,
     posture: IAutoMovieMotionHumanPosture,
-  ): IAutoMovieMotionHumanPerformanceAim.IResult => {
+  ): ReturnType<HumanAimReader> => {
     const placed: IAutoMovieHumanoidSurfaces.IPlaceResult = place(
       bones(posture)[index]!,
     );
-    return { point: placed.point, normal: placed.normal };
+    return { ...selected, value: { point: placed.point, normal: placed.normal } };
   };
 }

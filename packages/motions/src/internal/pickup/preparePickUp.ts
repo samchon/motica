@@ -124,19 +124,22 @@ export function preparePickUp(
     entity: params.prop,
     site: params.handle,
   };
-  const { measured, frame: taken }: IAutoMovieMotionHumanReach.IMeasuredFrame =
+  const opening: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasureFrame>> =
     AutoMovieMotionHumanReach.prepareMeasureFrame(context, {
       limb: side === "left" ? "leftArm" : "rightArm",
       side,
       target: grip,
     })(0);
+  const prefix: readonly IAutoMovieMotionError[] = [...warnings, ...(opening.warnings ?? [])];
+  if (!opening.success) return prefix.length === 0 ? opening : { ...opening, warnings: prefix };
+  const { measured, frame: taken }: IAutoMovieMotionHumanReach.IMeasuredFrame = opening.value;
   const reach: number = measured.travel;
   const width: ReturnType<typeof widthOf> = widthOf(context, {
     target: grip,
     side,
   });
-  const findings: readonly IAutoMovieMotionError[] = [...warnings, ...(width.warnings ?? [])];
-  if (!width.success) return findings.length === 0 ? width : { ...width, warnings: findings };
+  const beforeCarry: readonly IAutoMovieMotionError[] = [...prefix, ...(width.warnings ?? [])];
+  if (!width.success) return beforeCarry.length === 0 ? width : { ...width, warnings: beforeCarry };
   // Where the grip lies as the action enters, the lifted place straight above
   // it, and how far the carrying place lies from there.
   const raised: IAutoMovieVector3 = AutoMovieEngineVector3.add(taken.position, {
@@ -149,10 +152,13 @@ export function preparePickUp(
     name: "carry",
     side,
   };
-  const carrying: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  const placement: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: carry },
   )(0);
+  const findings: readonly IAutoMovieMotionError[] = [...beforeCarry, ...(placement.warnings ?? [])];
+  if (!placement.success) return findings.length === 0 ? placement : { ...placement, warnings: findings };
+  const carrying: IAutoMovieRigidTransform = placement.value;
   const carried: number = AutoMovieEngineVector3.length(
     AutoMovieEngineVector3.subtract(carrying.position, raised),
   );

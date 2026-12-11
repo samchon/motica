@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { withTurningProp } from "../internal/custody/withTurningProp";
 import { describe, test } from "vitest";
 import {
   AutoMovieArchetypeBar,
@@ -276,6 +277,41 @@ describe("custody carry", () => {
     const hold = turned.holds[0]!;
     assert.ok(hold.side === "right" && hold.prop === "tray" && hold.start === 0, "right hand holds the tray from the start");
     assert.deepEqual(turned.modifiers?.length ?? 0, 0, "no ride modifier");
+
+    // The tray's centre follows the wrist, including a retained site on refusal.
+    const reader: IAutoMovieMotionHumanPropReader = context.prop("tray");
+    const blocked: IAutoMovieMotionError = {
+      domain: "motion", kind: "affordance", severity: "error", axis: "tray", path: "tray",
+      performer: context.subject, act: "carry", instance: 1, value: "centre",
+      expected: "a free tray", feasible: null, reason: "the tray is blocked",
+      fix: "move the obstacle away from the tray",
+    };
+    const carriedTray: IAutoMovieMotionHumanPropReader = withTurningProp({
+      ...context,
+      prop: (): IAutoMovieMotionHumanPropReader => ({
+        ...reader,
+        prepareSite: (): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+          (film: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> =>
+            ({ success: false, value: reader.frame(film), errors: [blocked] }),
+      }),
+    }, preparedMotion.part({
+      tracks: [{
+        type: "root", start: 0, end: 1,
+        position: { times: [0, 1], width: 3, degree: 1, coefficients: [0, 0.2, 0, 0, 0, 0] },
+        rotation: {
+          times: [0, 1], width: 3, degree: 0, coefficients: [0, 0, 0], origins: [0, 0, 0, 1],
+        },
+      }],
+    }), "tray", props.phases.end).prop("tray");
+    const sample: number = context.offset + 0.5;
+    const centre: ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> =
+      carriedTray.prepareSite!("centre")(sample);
+    assert.ok(!centre.success && centre.value !== null);
+    assert.equal(centre.errors[0], blocked);
+    const displayed: IAutoMovieRigidTransform = carriedTray.frame(sample);
+    assert.ok(AutoMovieEngineVector3.distance(displayed.position, reader.frame(sample).position) > 0.05);
+    assert.ok(vclose(centre.value.position, displayed.position, 1e-12));
+    assert.ok(qclose(centre.value.rotation, displayed.rotation, 1e-12));
 
     const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanCustody.prepareCarry(context, { ...props, sides: ["left"] }),
@@ -647,8 +683,8 @@ describe("custody fixed held regrip", () => {
     }
     const opening: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
       AutoMovieEngineRigidTransform.prepareRelative(wristAt(0));
-    const near: IAutoMovieRigidTransform = opening(nearAt(0));
-    const far: IAutoMovieRigidTransform = opening(farAt(0));
+    const near: IAutoMovieRigidTransform = opening(requireMotionValue(nearAt(0)));
+    const far: IAutoMovieRigidTransform = opening(requireMotionValue(farAt(0)));
     const axis: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
       far.position,
       near.position,
@@ -669,8 +705,8 @@ describe("custody fixed held regrip", () => {
       const relative: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
         AutoMovieEngineRigidTransform.prepareRelative(wristAt(t));
       for (const [name, before, shown] of [
-        ["near", near, nearAt(t)],
-        ["far", far, farAt(t)],
+        ["near", near, requireMotionValue(nearAt(t))],
+        ["far", far, requireMotionValue(farAt(t))],
       ] as const) {
         const actual: IAutoMovieRigidTransform = relative(shown);
         const expected: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
@@ -690,7 +726,7 @@ describe("custody fixed held regrip", () => {
     }
     assert.deepEqual(misses, [], "every material site keeps its shift in the wrist");
     assert.ok(
-      AutoMovieEngineVector3.distance(farAt(1.5).position, farAt(1).position) > 0.05,
+      AutoMovieEngineVector3.distance(requireMotionValue(farAt(1.5)).position, requireMotionValue(farAt(1)).position) > 0.05,
     );
   }
 
@@ -1060,7 +1096,7 @@ describe("custody give receive", () => {
     );
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
-    const inputs = plan.inputs.map(({ target, delay }) =>
+    const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = plan.inputs.map(({ target, delay }: IAutoMovieMotionHumanPrepared["inputs"][number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
       AutoMovieMotionHumanFrame.prepareSample(giver, {
         target,
         ...(delay === undefined ? {} : { delay }),
@@ -1075,7 +1111,7 @@ describe("custody give receive", () => {
         display(
           read(
             t,
-            inputs.map((input) => input(t)),
+            inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
             undefined,
             giver.entry.posture,
           ),
@@ -2028,7 +2064,7 @@ describe("custody place hold", () => {
         target: {
           type: "wear",
           on: chest,
-          offset: AutoMovieMotionHumanFrame.prepareRelative(context, {
+          offset: requireMotionValue(AutoMovieMotionHumanFrame.prepareRelative(context, {
             target: {
               type: "world",
               transform: {
@@ -2037,7 +2073,7 @@ describe("custody place hold", () => {
               },
             },
             in: chest,
-          })(0),
+          })(0)),
         },
         start: "start",
         time: "contact",
@@ -2563,7 +2599,7 @@ describe("custody push", () => {
    * The carrier's handle stops at its joint limit. The negative load remains
    * independently invalid even when the handle cannot be placed.
    */
-  test("Retain the handle joint findings alongside an independent load error", async () => {
+  test("Retain the handle joint findings alongside an independent load error", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const prop: IAutoMovieMotionHumanProp = drivenCarrierFixture(body);
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { props: [prop] });
@@ -2581,7 +2617,7 @@ describe("custody push", () => {
     };
     const checked: IAutoMovieMotionHumanPropReader = {
       ...carrier,
-      prepareSiteResult: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>> =>
+      prepareSite: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
         (film: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> => {
           assert.equal(id, "right");
           assert.equal(film, context.offset);
@@ -2921,9 +2957,9 @@ describe("custody share", () => {
             { side: "left", site: "left", start: "start" },
             { side: "right", site: "right", start: "start" },
           ]);
-          const root: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+          const root: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
             context, { target: { type: "root" } },
-          )(0);
+          )(0));
           const convert: (world: IAutoMovieRigidTransform) => IAutoMovieRigidTransform =
             AutoMovieEngineRigidTransform.prepareRelative(root);
           const end: number = authored.phases.end;
@@ -3591,10 +3627,10 @@ describe("custody share composed grip", () => {
   test("Keep a stationary, two-handed shared grip seated through composition", async () => {
     const body = await humanFixtureBody("m-average");
     const wearer = await humanFixtureBody("f-small");
-    const crown = AutoMovieMotionHumanFrame.prepareAt(
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       motionActionContext(wearer, {}, { at: { x: 0, y: -0.1, z: 0.4 } }),
       { target: { type: "site", site: "crown" } },
-    )(0);
+    )(0));
     const prop = wardrobeTemplatePlanFixtures.stagedWardrobeNeckLoop(crown);
     const subject: string = "dresser";
     const opening = motionActionContext(body, {}, { subject, props: [prop] });
@@ -3646,9 +3682,9 @@ describe("custody share composed grip", () => {
       if (entry)
         for (const grip of grips)
           check(
-            AutoMovieMotionHumanFrame.prepareAt(context, {
+            requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, {
               target: { type: "link", link: `${grip.side}Hand` },
-            })(0),
+            })(0)),
             grip,
             "entry",
           );
@@ -3856,9 +3892,9 @@ describe("custody strike", () => {
     assert.ok(instantaneous?.kind === "parameter" && instantaneous.axis === "aim.seconds", "zero flight is refused");
     assert.ok(tooFlat?.kind === "reach" && tooFlat.axis === "aim.elevation", "flat launch is refused");
 
-    const toe: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(context, {
+    const toe: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "site", site: "toeRight" },
-    })(0.5);
+    })(0.5));
     const vector: (local: IAutoMovieVector3) => IAutoMovieVector3 =
       (local: IAutoMovieVector3): IAutoMovieVector3 =>
         AutoMovieEngineQuaternion.rotateVector(toe.rotation, local);
@@ -4704,9 +4740,9 @@ describe("sport defender possession playback chained", () => {
             AutoMovieMotionHumanBase.entered(context, { phases });
           const under: IAutoMovieMotionHumanActionContext =
             AutoMovieMotionHumanAuthoring.over(context, [base]);
-          const wrist: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+          const wrist: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
             context, { target: { type: "link", link: "rightHand" } },
-          )(0);
+          )(0));
           const moving: IAutoMovieMotionHumanPreparedPart =
             requireMotionValue(AutoMovieMotionHumanReach.arm(under, {
               phases,

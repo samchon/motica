@@ -174,11 +174,11 @@ export function prepareHumanContext(
     },
     prepareAim: (
       target: IAutoMovieMotionTarget,
-    ): ((t: number) => IAutoMovieMotionHumanPerformanceAim.IResult) => {
+    ): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> => {
       if (dependency !== undefined) dependency.readOpaque = true;
       const read: ReturnType<typeof prepareHumanAimTarget> =
         prepareHumanAimTarget(self, target, aiming, meetings);
-      return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult =>
+      return (t: number): ReturnType<typeof read> =>
         read(t, entry.posture);
     },
     forces: prepareForces(origin),

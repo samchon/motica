@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanInterruptRow,
 } from "@automovie/interface";
 
@@ -12,13 +14,14 @@ import { matches } from "./matches";
 
 /**
  * The cut entering an action at a second makes of the previous action, or
- * undefined when it makes none (a gap or a natural end).
+ * null when it makes none (a gap or a natural end). Both ends of a
+ * declared window must refer to instants on the preceding motion.
  */
 export function find(
   previous: IHumanSegmentCutPrevious,
   before: IHumanSegmentCutBefore,
   props: IHumanSegmentCutEntered,
-): ICut | undefined {
+): IAutoMovieResult<ICut | null, IAutoMovieMotionError, null> {
   const { name, start, accepts, family }: IHumanSegmentCutEntered = props;
   // An action aligned to an instant may start while the previous one still
   // runs; that ends the previous one there, which is a cut like any other.
@@ -27,7 +30,7 @@ export function find(
     !into &&
     (before.cut === undefined || Math.abs(before.end - start) > 1e-9)
   )
-    return undefined;
+    return { success: true, value: null };
   const time: number = (into ? start : previous.end) - previous.offset;
   const share: number = time / previous.motion.end;
   // The source's row for this action, then what the entered action accepts
@@ -44,23 +47,35 @@ export function find(
   const events: readonly IAutoMovieMotionEvent[] =
     previous.attempted === true ? [] : previous.motion.events;
   const second: ReturnType<typeof prepareReadHumanTime> =
-    prepareReadHumanTime({ ...previous.motion, events });
+    prepareReadHumanTime({ ...previous.motion, events }, start);
   const tolerance: number = 1e-9 * previous.motion.end;
-  const row: IAutoMovieMotionHumanInterruptRow | undefined = rows.find(
-    (r: IAutoMovieMotionHumanInterruptRow): boolean => {
-      const a: number = second(r.window.start);
-      const b: number = second(r.window.end);
-      if (time < a - tolerance || time > b + tolerance) return false;
-      const marker: string | undefined =
-        r.kind === "phase" ? r.marker : undefined;
-      return (
-        marker === undefined ||
-        events.some(
-          (event: IAutoMovieMotionEvent): boolean =>
-            Math.abs(event.time - time) <= tolerance && matches(event.name, marker),
-        )
-      );
-    },
-  );
-  return { share, rows, row };
+  const warnings: IAutoMovieMotionError[] = [];
+  let row: IAutoMovieMotionHumanInterruptRow | undefined;
+  for (const candidate of rows) {
+    const a: ReturnType<typeof second> = second(candidate.window.start);
+    const b: ReturnType<typeof second> = candidate.window.end === candidate.window.start
+      ? a
+      : second(candidate.window.end);
+    warnings.push(...(a.warnings ?? []));
+    if (b !== a) warnings.push(...(b.warnings ?? []));
+    if (!a.success || !b.success) return {
+      success: false,
+      value: null,
+      errors: [...(a.success ? [] : a.errors), ...(b.success || b === a ? [] : b.errors)],
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+    if (time < a.value - tolerance || time > b.value + tolerance) continue;
+    const marker: string | undefined =
+      candidate.kind === "phase" ? candidate.marker : undefined;
+    if (marker !== undefined && !events.some(
+      (event: IAutoMovieMotionEvent): boolean =>
+        Math.abs(event.time - time) <= tolerance && matches(event.name, marker),
+    )) continue;
+    row = candidate;
+    break;
+  }
+  return {
+    success: true, value: { share, rows, row },
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
 }

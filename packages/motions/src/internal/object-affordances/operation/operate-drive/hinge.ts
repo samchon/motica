@@ -4,7 +4,6 @@ import type {
   IAutoMovieMotionHumanOperateDrive,
   IAutoMovieResult,
 } from "@automovie/interface";
-import { readHumanValidation } from "../../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
 
 
@@ -25,8 +24,10 @@ export function hinge(
   part: IAutoMovieMotionHumanOperateDrive.IPart | undefined,
 ): IAutoMovieResult<IAutoMovieMotionHumanOperateDrive.IHinge, IAutoMovieMotionError, null> {
   const target: IAutoMovieMotionHumanOperateDrive.IHingeMechanism["hinge"] = mechanism.hinge;
-  if (target !== undefined)
-    return readHumanValidation(context, () => ({ point: context.prepareAim(target)(context.offset).point }));
+  if (target !== undefined) {
+    const aimed: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim(target)(context.offset);
+    return aimed.success ? { ...aimed, value: { point: aimed.value.point } } : aimed;
+  }
   if (part?.line !== undefined) return { success: true, value: part.line };
   return refuseHumanMotion({
     kind: "affordance",

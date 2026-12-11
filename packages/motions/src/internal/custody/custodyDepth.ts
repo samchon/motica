@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionError,
@@ -18,7 +19,9 @@ export function custodyDepth(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanCustody.IDepth,
 ): IAutoMovieResult<number, IAutoMovieMotionError, null> {
-  const model: IAutoMovieMotionHumanProp = context.prop(props.prop).prop;
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
+  if (!binding.success) return binding;
+  const model: IAutoMovieMotionHumanProp = binding.value.prop;
   const affordances: readonly IAutoMovieAffordance[] =
     model.affordances ?? [];
   const site: IAutoMovieTransform | undefined = affordances.find(

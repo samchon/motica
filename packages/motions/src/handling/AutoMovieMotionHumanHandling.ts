@@ -1,5 +1,6 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionGoal,
   IAutoMovieMotionHumanActionContext,
@@ -35,7 +36,7 @@ import { requireHumanValidation } from "../internal/human-refusal-diagnostics/re
 import { preparePutDownAction } from "../internal/put-down/preparePutDownAction";
 import { preparePutDownApertureAction } from "../internal/put-down/preparePutDownApertureAction";
 import { admitHumanNumericRange } from "../internal/human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../internal/human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../internal/human-refusal-diagnostics/refuseHumanMotion";
 
 /** Handling action templates for grasps, placements, fasteners and instruments. */
@@ -80,10 +81,8 @@ export namespace AutoMovieMotionHumanHandling {
    * to stand or walk after `lifted`.
    *
    * @param context The occurrence, with its prop, grip, hand and lift.
-   * @returns The prepared pickup and the hold it leaves in the hand.
-   * @throws {Error} `parameter` on `lift` for a negative
-   *   height or a nonzero lift by a steadying hand. The grasp may also refuse
-   *   a missing affordance or a grip or lift beyond reach.
+   * @returns The prepared pickup and its hold, or findings for a negative
+   *   lift, a lift by a steadying hand, an absent site or an unreachable grip.
    * @mechanics delegated
    */
   export function pickUp(
@@ -104,8 +103,8 @@ export namespace AutoMovieMotionHumanHandling {
    * hand is already carrying the prop, this hand may only steady it.
    *
    * @param context The displayed object, pickup hand and lift.
-   * @returns The pickup plan with the earlier grip-retaining cut.
-   * @throws {Error} As {@link pickUp}.
+   * @returns The pickup plan with the earlier grip-retaining cut, or the
+   *   findings of {@link pickUp}.
    * @mechanics delegated
    */
   export function takeFromCarrier(
@@ -132,10 +131,8 @@ export namespace AutoMovieMotionHumanHandling {
    *
    * @param context The performer, the gripped object, the hand and the
    *   carrier's seat, opening, slider and slide.
-   * @returns The prepared draw.
-   * @throws {Error} As `AutoMovieMotionHumanCustody.move`:
-   *   `affordance` (axis `prop`) when the hand does not hold the object, and
-   *   the reach's refusals for an opening beyond the arm and its recourse.
+   * @returns The prepared draw or findings when the hand does not hold
+   *   the prop or cannot reach the opening.
    * @mechanics delegated
    */
   export function drawFromCarrier(
@@ -354,32 +351,39 @@ export namespace AutoMovieMotionHumanHandling {
       prop: context.params.hands[side]!.prop,
       site: context.params.hands[side]!.site,
     });
-    const travel: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => Math.max(
-      ...sides.map(
-        (side: AutoMovieHumanSide): number =>
-          AutoMovieMotionHumanReach.prepareMeasure(context, {
-            limb: `${side}Arm`,
-            side,
-            target: context.params.hands[side]!.target,
-            effector: effector(side),
-          })(0).travel,
-      ),
-    ));
-    if (!travel.success) return travel;
-    const phases = AutoMovieMotionHumanPhases.sequence<"bring" | "brought">(
+    const warnings: IAutoMovieMotionError[] = [];
+    const errors: IAutoMovieMotionError[] = [];
+    let distance: number = 0;
+    for (const side of sides) {
+      const measure: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
+        AutoMovieMotionHumanReach.prepareMeasure(context, {
+          limb: side === "left" ? "leftArm" : "rightArm",
+          side,
+          target: context.params.hands[side]!.target,
+          effector: effector(side),
+        })(0);
+      warnings.push(...(measure.warnings ?? []));
+      if (!measure.success) errors.push(...measure.errors);
+      else distance = Math.max(distance, measure.value.travel);
+    }
+    if (errors.length !== 0)
+      return { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
+    const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"bring" | "brought">> = AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
           {
             name: "bring",
-            length: { type: "aimed", reach: travel.value, target: width.value },
+            length: { type: "aimed", reach: distance, target: width.value },
             event: false,
           },
           { name: "brought", length: hold.value, fixed: true },
         ],
       },
     );
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    if (!timed.success) return withContactWarnings(timed, { warnings });
+    const phases: typeof timed.value = timed.value;
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: sides.flatMap((side: AutoMovieHumanSide) => {
@@ -410,7 +414,7 @@ export namespace AutoMovieMotionHumanHandling {
         ];
       }),
       decisive: "brought",
-    });
+    }), { warnings }, timed);
   }
 
   /** Held sites brought to frames, by hand. */

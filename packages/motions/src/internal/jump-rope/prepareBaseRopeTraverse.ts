@@ -13,7 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { readRopeEntryPair } from "../rope/readRopeEntryPair";
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
@@ -35,6 +35,7 @@ import { planHumanHang } from "../suspension-exercise/planHumanHang";
 import { ROPE_TRAVERSE_MONKEY } from "./ROPE_TRAVERSE_MONKEY";
 import { ROPE_TRAVERSE_TUCK } from "./ROPE_TRAVERSE_TUCK";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { ropeCourseRefusal } from "./ropeCourseRefusal";
@@ -73,7 +74,7 @@ export function prepareBaseRopeTraverse(
   p: IAutoMovieMotionHumanRopeTraverseRope | IAutoMovieMotionHumanBase.IHookedTraverseContinuation,
 ): IAutoMovieResult<IAutoMovieMotionHumanBase.IPreparedRopeTraverse, IAutoMovieMotionError, IAutoMovieMotionHumanBase.IPreparedRopeTraverse | null> {
   const prepared: IAutoMovieResult<ReturnType<typeof prepareBaseRopeTraverse>, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => plan(context, p));
+    readHumanValidation(context, (): ReturnType<typeof plan> => plan(context, p));
   return prepared.success ? prepared.value : prepared;
 }
 
@@ -116,7 +117,7 @@ function plan(
   if (reader === undefined)
     return refuseCrossing("rope", p.rope, "the performance has no such rope");
   const measured: ReturnType<typeof read> = read(
-    { ...context, prop: () => reader },
+    { ...context, prop: (): IAutoMovieMotionHumanPropReader => reader },
     p.rope,
     p.line,
     monkey ? "fixedRigid" : undefined,
@@ -150,7 +151,7 @@ function plan(
   // A hand hanging below a level rope lies over it, its palm pressing on the
   // rope's top (an overhand hang); a hooked foot presses on it from above.
   const preparedHold: ReturnType<typeof ropeHoldsOn> = ropeHoldsOn(context, p.rope, p.line);
-  if (!preparedHold.success) return preparedHold;
+  if (!preparedHold.success) return withContactWarnings(preparedHold, entry);
   const holds: IOn = preparedHold.value;
   function onRope(s: number): IAutoMovieVector3 {
     return AutoMovieEngineVector3.add(
@@ -184,9 +185,7 @@ function plan(
       effector: { type: "foot", side },
       target: {
         type: "surface",
-        under: AutoMovieMotionHumanFrame.prepareAt(context, {
-          target: { type: "link", link: `${side}Toes` },
-        })(0).position,
+        under: toes!.value![side],
       },
     };
   }
@@ -207,14 +206,15 @@ function plan(
       });
   const end: number = here + p.along;
   if (end < 0 || end > line.length)
-    return refuseCrossing("along", p.along, "the traverse runs past the rope's end");
+    return withContactWarnings(refuseCrossing("along", p.along, "the traverse runs past the rope's end"), entry, preparedHold);
+  const arms: ReturnType<typeof readRopeEntryPair> | undefined =
+    entered === undefined ? readRopeEntryPair(context, "UpperArm") : undefined;
+  if (arms?.success === false) return withContactWarnings(arms, entry, preparedHold);
+  const toes: ReturnType<typeof readRopeEntryPair> | undefined =
+    entered === undefined ? readRopeEntryPair(context, "Toes") : undefined;
+  if (toes?.success === false) return withContactWarnings(toes, entry, preparedHold, arms);
   function shoulder(side: AutoMovieHumanSide): number {
-    return AutoMovieEngineVector3.dot(
-      AutoMovieMotionHumanFrame.prepareAt(context, {
-        target: { type: "link", link: `${side}UpperArm` },
-      })(0).position,
-      line.axis,
-    );
+    return AutoMovieEngineVector3.dot(arms!.value![side], line.axis);
   }
   const leads: AutoMovieHumanSide =
     entered === undefined && sign * (shoulder("left") - shoulder("right")) > 0
@@ -236,9 +236,9 @@ function plan(
       : Math.min(place.left, place.right);
   }
   if (monkey && entered === undefined && (Math.min(start.left, start.right) < 0 || Math.max(start.left, start.right) > line.length))
-    return refuseCrossing("line", p.line, "the opening hand span falls outside the rope");
+    return withContactWarnings(refuseCrossing("line", p.line, "the opening hand span falls outside the rope"), entry, preparedHold, arms, toes);
   if (monkey && sign * (end - front(start)) <= 1e-6)
-    return refuseCrossing("along", p.along, "the destination must pass the opening leading hand");
+    return withContactWarnings(refuseCrossing("along", p.along, "the destination must pass the opening leading hand"), entry, preparedHold, arms, toes);
   function hands(
     place: Record<AutoMovieHumanSide, number>,
   ): IAutoMovieMotionHumanBase.IHold[] {
@@ -339,7 +339,7 @@ function plan(
     ),
     p.manner,
   );
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, entry, preparedHold, arms, toes);
   const clock: IClock = timed.value;
   if (monkey) {
     const rest: boolean = reader.restsThrough?.(
@@ -353,21 +353,11 @@ function plan(
       (reader.prop.articulate === undefined || reader.prop.hasArticulations === false)
     );
     if (!rest)
-      return {
-        ...refuseCrossing("line", p.line, "the crawl needs a stationary rope"),
-        ...(timed.warnings === undefined ? {} : { warnings: timed.warnings }),
-      };
+      return withContactWarnings(refuseCrossing("line", p.line, "the crawl needs a stationary rope"), entry, preparedHold, arms, toes, timed);
   }
   const planned: ReturnType<typeof planHumanHang> =
     planHumanHang(context, clock, undefined, monkey ? (opening ?? true) : false);
-  const warnings: IAutoMovieMotionError[] = [
-    ...(timed.warnings ?? []),
-    ...(planned.warnings ?? []),
-  ];
-  const prepared: ReturnType<typeof planHumanHang> = {
-    ...planned,
-    ...(warnings.length === 0 ? {} : { warnings }),
-  };
+  const prepared: ReturnType<typeof planHumanHang> = withContactWarnings(planned, entry, preparedHold, arms, toes, timed);
   const motion: IHumanPlan | null = prepared.value;
   if (motion === null) return noHumanMotionValue(prepared);
   const base: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(motion);

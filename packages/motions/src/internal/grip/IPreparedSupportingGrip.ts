@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
@@ -11,7 +13,7 @@ export interface IPreparedSupportingGrip {
   target: IAutoMovieMotionFrameTarget;
 
   /** The closure on the fitted body, used by the grasp search. */
-  fit(time: number): IFittedSupportingGrip;
+  fit(time: number): IAutoMovieResult<IFittedSupportingGrip, IAutoMovieMotionError, null>;
 }
 
 /** The fitted posture and posed grip and prop readers. */

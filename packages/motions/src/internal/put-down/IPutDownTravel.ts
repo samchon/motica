@@ -19,6 +19,9 @@ export interface IPutDownTravel {
    */
   aperture?: number;
 
+  /** Action seconds at the approach, aperture and insertion stops of a routed carry. */
+  stops?: readonly number[];
+
   /**
    * The free transports of an aperture's passage when one is specified:
    * the carry's from the entry wrist to the passage's first fixed stop (its

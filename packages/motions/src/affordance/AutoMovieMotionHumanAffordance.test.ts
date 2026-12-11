@@ -83,7 +83,7 @@ describe("affordance operate lean", () => {
     try {
       motion = requireMotionValue(AutoMovieMotionHumanAffordance.operate({
         ...context,
-        prepareAim: () => () => ({ point, normal: OUTWARD }),
+        prepareAim: (): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> => (): ReturnType<ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>> => ({ success: true, value: ({ point, normal: OUTWARD }) }),
       }));
     } finally {
       resolution.prepareBones = prepareBones;
@@ -195,7 +195,7 @@ describe("affordance operate lean", () => {
             travel,
           },
         },
-        prepareAim: () => () => ({ point: position, normal: OUTWARD }),
+        prepareAim: (): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> => (): ReturnType<ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>> => ({ success: true, value: ({ point: position, normal: OUTWARD }) }),
         prop: () => ({ prop, frame: frameAt }),
       };
     const queried: number[] = [];
@@ -388,7 +388,7 @@ describe("affordance operate washer stop", () => {
     const start: number = requireMotionValue(film.time({ of: "close", event: "strokeStart" }));
     const end: number = requireMotionValue(film.time({ of: "close", event: "strokeEnd" }));
     const travel = film.state("washer");
-    const handle = film.site("washer", "doorHandle");
+    const handle: ReturnType<AutoMovieMotionHumanPerformance["site"]> = film.site("washer", "doorHandle");
     const midway = travel((start + end) / 2).door!;
     assert.ok(nclose(midway, 47, 1e-9), `midstroke door angle was ${midway}°`);
     const rest = washer.affordance("doorHandle").frame.translation;
@@ -404,7 +404,7 @@ describe("affordance operate washer stop", () => {
         `closing door at ${second} s was ${degrees}°`,
       );
       assert.ok(
-        vclose(handle(second).position, closed, 1e-8),
+        vclose(requireMotionValue(handle(second)).position, closed, 1e-8),
         `door handle at ${second} s missed its rest site`,
       );
     }

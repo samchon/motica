@@ -32,7 +32,6 @@ import { joinHumanParts } from "../part-composition/joinHumanParts";
 import type { IPreparedLimbGoal } from "../prepared-track-sampling/IPreparedLimbGoal";
 import { prepareReadPosedLimb } from "../prepared-track-sampling/prepareReadPosedLimb";
 import { measureCustodyPush } from "../prop-custody/measureCustodyPush";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
 import type { IContactKey } from "./prepare-custody-push/IContactKey";
 import type { IPushCourse } from "./prepare-custody-push/IPushCourse";
@@ -106,7 +105,7 @@ export function prepareCustodyPush<Instant extends string>(
       fix: "name a set instant at or before the start",
     }, context.offset + set));
 
-  const beneath: ReturnType<typeof prepareHumanBeneath> =
+  const beneath: ReturnType<typeof preparePushUnderlay> =
     preparePushUnderlay(context, motionEnd);
   const courseResult: ReturnType<typeof prepareCourse> = prepareCourse(context, props, {
     start,
@@ -134,7 +133,7 @@ export function prepareCustodyPush<Instant extends string>(
   if (leaned?.success === false) return decline(leaned);
   warnings.push(...(leaned?.warnings ?? []));
   const trunk: IAutoMovieMotionHumanPreparedPart = leaned?.value ?? prepareHumanPart({});
-  const under: ReturnType<typeof prepareHumanBeneath> =
+  const under: ReturnType<typeof preparePushUnderlay> =
     lean === 0
       ? beneath
       : preparePushUnderlay(
@@ -143,16 +142,32 @@ export function prepareCustodyPush<Instant extends string>(
         );
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(context.body);
-  function key(time: number, frame: IAutoMovieRigidTransform): IContactKey {
-    const posture: IAutoMovieMotionHumanPosture = under(time);
-    return { time, frame, posture, pose: assemble(posture).pose };
+  function key(time: number, frame: IAutoMovieRigidTransform): IAutoMovieResult<IContactKey, IAutoMovieMotionError, null> {
+    const posed: ReturnType<typeof under> = under(time);
+    if (!posed.success) return posed;
+    const posture: IAutoMovieMotionHumanPosture = posed.value;
+    return { ...posed, value: { time, frame, posture, pose: assemble(posture).pose } };
   }
-  const keys: IContactKey[] = course.times.map((time: number): IContactKey =>
-    key(time, course.at(time)),
-  );
-  if (release > end) keys.push(key(release, keys[keys.length - 1]!.frame));
-  const setKey: IContactKey | undefined =
-    set < start ? key(set, measured.entry) : undefined;
+  const keys: IContactKey[] = [];
+  for (const time of course.times) {
+    const frame: ReturnType<typeof course.at> = course.at(time);
+    if (!frame.success) return decline(frame);
+    warnings.push(...(frame.warnings ?? []));
+    const contact: ReturnType<typeof key> = key(time, frame.value);
+    if (!contact.success) return decline(contact);
+    warnings.push(...(contact.warnings ?? []));
+    keys.push(contact.value);
+  }
+  if (release > end) {
+    const final: ReturnType<typeof key> = key(release, keys[keys.length - 1]!.frame);
+    if (!final.success) return decline(final);
+    warnings.push(...(final.warnings ?? []));
+    keys.push(final.value);
+  }
+  const setting: ReturnType<typeof key> | undefined = set < start ? key(set, measured.entry) : undefined;
+  if (setting?.success === false) return decline(setting);
+  warnings.push(...(setting?.warnings ?? []));
+  const setKey: IContactKey | undefined = setting?.value;
   const setFrame: readonly [
     IContactKey,
     IAutoMovieSkeletonPoseResolution.IReading,

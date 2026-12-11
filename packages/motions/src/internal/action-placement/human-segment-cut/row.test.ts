@@ -45,6 +45,29 @@ const WALK: IHumanSegmentCutPrevious = {
 /** The walk's schedule entry, ending at its natural end. */
 const ENDED: IHumanSegmentCutBefore = { end: 2 };
 
+test("A missing pair of interrupt window events reports both names at the attempted cut", (): void => {
+  const result: ReturnType<typeof humanSegmentCutRow> = humanSegmentCutRow({
+    subject: "ana",
+    previous: WALK,
+    before: ENDED,
+    name: "kneel",
+    family: "kneel",
+    start: 0.8,
+    accepts: { walk: [{ ...PHASE, window: { start: "lift", end: "plant" } }] },
+  });
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 2);
+  for (const [index, name] of ["lift", "plant"].entries()) {
+    const finding: (typeof result.errors)[number] = result.errors[index]!;
+    assert.equal(finding.kind, "cut");
+    assert.equal(finding.axis, "event");
+    assert.equal(finding.value, name);
+    assert.equal(finding.location?.filmTime, 0.8);
+    assert.deepEqual(finding.feasible, { kind: "alternatives", values: ["contact"] });
+  }
+});
+
 /**
  * `HumanSegmentCut.row` is the legality of cutting one action into the next: an
  * action entered before the previous one ends, or at the end the schedule cut

@@ -5,5 +5,5 @@ export interface IHumanPerformancePropMaterial {
   fixed: boolean;
   snapshot: (t: number) => IHumanPerformancePropSnapshot;
   /** Reuse the articulation sampled for the opening perimeter. */
-  prepareSiteResult: (id: string) => ReturnType<typeof prepareHumanPropSite>;
+  prepareSite: (id: string) => ReturnType<typeof prepareHumanPropSite>;
 }

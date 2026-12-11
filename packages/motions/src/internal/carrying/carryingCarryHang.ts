@@ -1,5 +1,6 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanAuthoring,
@@ -15,7 +16,7 @@ import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanR
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
 import type { AutoMovieMotionHumanCarrying } from "../../carrying/AutoMovieMotionHumanCarrying";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -48,30 +49,35 @@ export function carryingCarryHang(
   };
   // The hands let their loads down together, over the free transport of the
   // farther hand's travel (`AutoMovieMotionHumanVariation.transport`).
-  const measured: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => Math.max(
-      ...sides.map(
-        (side: AutoMovieHumanSide): number =>
-          AutoMovieMotionHumanReach.prepareMeasure(context, {
-            limb: side === "left" ? "leftArm" : "rightArm",
-            side,
-            target: goals[side].target,
-            effector: goals[side].effector,
-          })(0).travel,
-      ),
-  ));
-  if (!measured.success) return measured;
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  let distance: number = 0;
+  for (const side of sides) {
+    const measure: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
+      AutoMovieMotionHumanReach.prepareMeasure(context, {
+        limb: side === "left" ? "leftArm" : "rightArm",
+        side,
+        target: goals[side].target,
+        effector: goals[side].effector,
+      })(0);
+    warnings.push(...(measure.warnings ?? []));
+    if (!measure.success) errors.push(...measure.errors);
+    else distance = Math.max(distance, measure.value.travel);
+  }
+  if (errors.length !== 0)
+    return { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
   const travel: ReturnType<typeof AutoMovieMotionHumanVariation.transport> = AutoMovieMotionHumanVariation.transport(context, {
-    distance: measured.value,
+    distance,
     target: 0,
   });
-  if (!travel.success) return travel;
+  if (!travel.success) return withContactWarnings(travel, { warnings });
   const settle: number = travel.value.duration;
   const duration: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
     "duration",
     params.duration,
     { kind: "range", minimum: settle, maximum: null, open: "minimum", unit: "s" },
   );
-  if (!duration.success) return duration;
+  if (!duration.success) return withContactWarnings(duration, { warnings }, travel);
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"settle" | "settled">> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
@@ -79,9 +85,9 @@ export function carryingCarryHang(
         { name: "settled", length: duration.value - settle, fixed: true },
       ],
     });
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, { warnings }, travel, duration);
   const phases: IAutoMovieMotionHumanPhases<HangInstant> = timed.value;
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: sides.flatMap(
@@ -111,7 +117,7 @@ export function carryingCarryHang(
     interrupts: INTERRUPTS,
     overlay: true,
     decisive: "settled",
-  });
+  }), { warnings }, travel, duration, timed);
 }
 
 /**

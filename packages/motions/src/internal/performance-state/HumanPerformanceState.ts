@@ -34,7 +34,7 @@ import {
   type IHumanPerformanceIndex,
 } from "../action-placement";
 import { prepareFindSettledHumanSegment } from "../action-placement/prepareFindSettledHumanSegment";
-import { prepareHumanSharedCarryAdmission } from "../assisted-transitions/admitHumanSharedCarry";
+import { admitHumanSharedCarry } from "../assisted-transitions/admitHumanSharedCarry";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepare as humanForcePrepare } from "../force-exchange/human-force/prepare";
 import { composeHumanPerson } from "../frame-composition/composeHumanPerson";
@@ -514,8 +514,8 @@ export class HumanPerformanceState implements IHumanPerformanceState {
       if (!settlement.success)
         for (const finding of settlement.errors) recordHumanMotionFinding(this, finding);
       settlement.value();
-      const sharedCarry: ReturnType<typeof prepareHumanSharedCarryAdmission> =
-        prepareHumanSharedCarryAdmission(this);
+      const sharedCarry: ReturnType<typeof admitHumanSharedCarry> =
+        admitHumanSharedCarry(this);
       for (const warning of sharedCarry.warnings ?? []) recordHumanMotionFinding(this, warning);
       if (!sharedCarry.success)
         for (const error of sharedCarry.errors) recordHumanMotionFinding(this, error);

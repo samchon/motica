@@ -32,6 +32,7 @@ import type {
   IAutoMovieMotionHumanPlay,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanPreparedCuts,
@@ -182,7 +183,7 @@ describe("handling harp plan", () => {
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
       AutoMovieMotionHumanPosture.prepareDisplay(body);
     const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = motion.inputs.map(
-      ({ target }) => AutoMovieMotionHumanFrame.prepareSample(context, { target }),
+      ({ target }: IAutoMovieMotionHumanPrepared["inputs"][number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> => AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     );
     const right: ReturnType<typeof AutoMovieMotionHumanHandFrame.prepareOfPose> =
       AutoMovieMotionHumanHandFrame.prepareOfPose(body, "right", "indexTip");
@@ -203,7 +204,7 @@ describe("handling harp plan", () => {
       const pose: IAutoMoviePose = display(
         read(
           t,
-          inputs.map((input) => input(t)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
         ),
       );
       assert.ok(AutoMovieEngineVector3.distance((side === "left" ? left : right)(pose).point, point) <=
@@ -1565,7 +1566,7 @@ describe("handling selective set down", () => {
     const centre: IAutoMovieVector3 = AutoMovieEngineRigidTransform
       .prepareCompose(landed)(selectedShape.transform).position;
     const mark: IAutoMovieVector3 = AutoMovieEngineRigidTransform
-      .prepareCompose(performance.site(tabletop.subject, "top")(settled))({
+      .prepareCompose(requireMotionValue(performance.site(tabletop.subject, "top")(settled)))({
         position: params.table.mark,
         rotation: AutoMovieEngineQuaternion.identity(),
       }).position;
@@ -1838,7 +1839,7 @@ describe("handling side handle rails", () => {
           }).node,
       });
       const closed: number = requireHumanValidation(film.time({ of: "grasp", event: "gripClosed" }));
-      const centre: IAutoMovieVector3 = film.site("carton", site)(closed).position;
+      const centre: IAutoMovieVector3 = requireMotionValue(film.site("carton", site)(closed)).position;
       const gapOf = (point: IAutoMovieVector3): number =>
         Math.hypot(
           point.x - centre.x,

@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
@@ -95,7 +96,9 @@ export function custodyReceive<Instant extends string>(
       reason: `the receiving hand already holds ${occupied}`,
       fix: "free the receiving hand before the exchange",
     }], at, frame.position);
-  const offered: IAutoMovieMotionHumanProp = context.prop(props.prop).prop;
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, at);
+  if (!binding.success) return binding;
+  const offered: IAutoMovieMotionHumanProp = binding.value.prop;
   if (offered.fixed === true || offered.motion !== undefined)
     return humanValidationFailure(context, [{
       kind: "affordance",

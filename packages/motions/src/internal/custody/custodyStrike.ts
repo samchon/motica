@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -43,7 +44,9 @@ export function custodyStrike<Instant extends string>(
   }
   const time: number = props.phases.time(props.time);
   const filmTime: number = context.offset + time;
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, time);
+  if (!binding.success) return decline(binding);
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   const prop: IAutoMovieMotionHumanProp = reader.prop;
   const held: boolean = reader.holderAt === undefined
     ? prop.held !== undefined ||

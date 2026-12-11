@@ -1,11 +1,12 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
 } from "@automovie/interface";
 
-import { prepareHeld } from "../grip/prepareHeld";
 import type { IHumanLimbBeneath } from "../reach-placement/IHumanLimbBeneath";
 import type { IHumanLimbBeneathGoal } from "../reach-placement/IHumanLimbBeneathGoal";
 import { prepareHumanLimbBeneath } from "../reach-placement/prepareHumanLimbBeneath";
@@ -19,18 +20,21 @@ import { entryHand } from "./entryHand";
 export function prepareWristAt(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-): (t: number) => IAutoMovieMotionHumanHand.IWrist {
-  const entry: () => IAutoMovieMotionHumanHand.IWrist = prepareHeld(
-    (): IAutoMovieMotionHumanHand.IWrist => entryHand(context, side),
-  );
+): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanHand.IWrist, IAutoMovieMotionError, null> {
+  let entry: IAutoMovieMotionHumanHand.IWrist | undefined;
   const arm: "leftArm" | "rightArm" = side === "left" ? "leftArm" : "rightArm";
   const beneathAt: (t: number) => IHumanLimbBeneath | undefined =
     prepareHumanLimbBeneath(context, arm);
-  return (t: number): IAutoMovieMotionHumanHand.IWrist => {
+  return (t: number): IAutoMovieResult<IAutoMovieMotionHumanHand.IWrist, IAutoMovieMotionError, null> => {
     const beneath: IHumanLimbBeneath | undefined = beneathAt(t);
-    if (beneath === undefined) return entry();
-    const goal: IHumanLimbBeneathGoal = beneath.goal(t);
-    return {
+    if (beneath === undefined) {
+      entry ??= entryHand(context, side);
+      return { success: true, value: entry };
+    }
+    const placed: ReturnType<typeof beneath.goal> = beneath.goal(t);
+    if (!placed.success) return placed;
+    const goal: IHumanLimbBeneathGoal = placed.value;
+    return { ...placed, value: {
       point: goal.world,
       rotation:
         goal.frame === undefined
@@ -39,6 +43,6 @@ export function prepareWristAt(
               goal.frame.rotation,
               goal.rotation,
             ),
-    };
+    } };
   };
 }

@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineVector3,
@@ -57,14 +58,15 @@ export function custodyToss<Instant extends string>(
       fix: `place point at ${describeHumanRefusalFeasible(feasible)} from the body`,
     }, context.offset + release, point), value: arm, ...findings };
   }
-  const opened: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanHand.shape(
+  const opened: ReturnType<typeof AutoMovieMotionHumanHand.shape> = AutoMovieMotionHumanHand.shape(
     context,
     { phases: props.phases, side, shape: "flat", start: props.time },
   );
+  if (!opened.success) return withContactWarnings({ ...opened, value: arm }, findings);
   const part: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
     arm,
     flight.value,
-    opened,
+    opened.value,
   ]);
   const value: IAutoMovieMotionHumanPreparedPart = {
     ...part,
@@ -73,5 +75,5 @@ export function custodyToss<Instant extends string>(
       { name: "recover", time: end },
     ],
   };
-  return { success: true, value, ...findings };
+  return withContactWarnings({ ...opened, value }, findings);
 }

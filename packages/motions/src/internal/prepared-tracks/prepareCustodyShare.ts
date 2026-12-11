@@ -15,10 +15,10 @@ import { prepareHumanHelmetApproach } from "../apparel/overhead/prepareHumanHelm
 import {
   prepareAssembleHumanPosture,
 } from "../body-kinematics/prepareAssembleHumanPosture";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IShareApproach } from "./prepare-custody-share/IShareApproach";
 import type { IShareBinding } from "./prepare-custody-share/IShareBinding";
 import type { IShareCourse } from "./prepare-custody-share/IShareCourse";
@@ -30,6 +30,7 @@ import type { IShareWornCapture } from "./prepare-custody-share/IShareWornCaptur
 import { bindHand } from "./prepare-custody-share/bindHand";
 import { holderWindows } from "./prepare-custody-share/holderWindows";
 import { pathKeys } from "./prepare-custody-share/pathKeys";
+import { handTimes } from "./prepare-custody-share/handTimes";
 import { prepareCourse } from "./prepare-custody-share/prepareCourse";
 import { prepareHand } from "./prepare-custody-share/prepareHand";
 import { prepareShareRecourse } from "./prepare-custody-share/prepareShareRecourse";
@@ -53,7 +54,7 @@ export function prepareCustodyShareResult<Instant extends string>(
   }
   const read: IAutoMovieResult<IAutoMovieMotionHumanPropReader, IAutoMovieMotionError, null> =
     capture === undefined
-      ? readHumanValidation(context, () => context.prop(props.prop))
+      ? readHumanPropBinding(context, props.prop)
       : { success: true, value: capture.model };
   if (!read.success) return decline(read);
   warnings.push(...(read.warnings ?? []));
@@ -108,16 +109,9 @@ export function prepareCustodyShareResult<Instant extends string>(
       fix: "start both retained grips and the rigid course at capture",
     }, context.offset + capture.capture));
 
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context, props.phases.end);
-  const traced: IAutoMovieResult<IShareCourse, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => prepareCourse(
-    context,
-    props,
-    path,
-    holders,
-    beneath,
-  ), path[0]!.time);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context, props.phases.end);
+  const traced: ReturnType<typeof prepareCourse> = prepareCourse(context, props, path, holders);
   if (!traced.success) return decline(traced);
   warnings.push(...(traced.warnings ?? []));
   const course: IShareCourse = traced.value;
@@ -125,35 +119,40 @@ export function prepareCustodyShareResult<Instant extends string>(
     capture === undefined
       ? prepareAssembleHumanPosture(context.body)
       : undefined;
-  const still: IAutoMovieMotionHumanPosture | undefined =
-    capture === undefined ? undefined : beneath(0);
+  const still: ReturnType<typeof beneath> | undefined = capture === undefined ? undefined : beneath(0);
+  if (still?.success === false) return decline(still);
+  warnings.push(...(still?.warnings ?? []));
   const courseKeys: Map<number, IAutoMovieRigidTransform> = new Map();
-  function frame(time: number): IAutoMovieRigidTransform {
-    const known: IAutoMovieRigidTransform | undefined = courseKeys.get(time);
-    if (known !== undefined) return known;
-    const placed: IAutoMovieRigidTransform = course.at(time);
-    courseKeys.set(time, placed);
-    return placed;
-  }
   function prepareKeys(
-    postureAt: (t: number) => IAutoMovieMotionHumanPosture,
-  ): (time: number) => IShareFitKey {
+    postureAt: typeof beneath,
+  ): IAutoMovieResult<IShareHands["at"], IAutoMovieMotionError, null> {
     const keys: Map<number, IShareFitKey> = new Map();
-    return (time: number): IShareFitKey => {
-      const known: IShareFitKey | undefined = keys.get(time);
-      if (known !== undefined) return known;
-      const posture: IAutoMovieMotionHumanPosture = still ?? postureAt(time);
-      const key: IShareFitKey = {
-        time,
-        frame: frame(time),
-        pose: assemble?.(posture).pose ?? context.entry.pose,
-        posture,
-      };
-      keys.set(time, key);
-      return key;
-    };
+    const findings: IAutoMovieMotionError[] = [];
+    const errors: IAutoMovieMotionError[] = [];
+    for (const time of instants) {
+      const posed: ReturnType<typeof beneath> = still ?? postureAt(time);
+      if (still === undefined) findings.push(...(posed.warnings ?? []));
+      if (!posed.success) {
+        errors.push(...posed.errors);
+        continue;
+      }
+      const posture: IAutoMovieMotionHumanPosture = posed.value;
+      let frame: IAutoMovieRigidTransform | undefined = courseKeys.get(time);
+      if (frame === undefined) {
+        const placed: ReturnType<typeof course.at> = course.at(time, posture);
+        findings.push(...(placed.warnings ?? []));
+        if (!placed.success) {
+          errors.push(...placed.errors);
+          continue;
+        }
+        frame = placed.value;
+        courseKeys.set(time, frame);
+      }
+      keys.set(time, { time, frame, pose: assemble?.(posture).pose ?? context.entry.pose, posture });
+    }
+    if (errors.length !== 0) return { success: false, value: null, errors, warnings: findings };
+    return { success: true, value: (time: number): IShareFitKey => keys.get(time)!, warnings: findings };
   }
-
   const input: IAutoMovieMotionHumanPreparedInput = {
     name: `custody.share:${props.prop}`,
     target: { type: "root", entity: props.prop },
@@ -167,11 +166,18 @@ export function prepareCustodyShareResult<Instant extends string>(
         },
         ...prepareHumanHelmetApproach(context, capture.seated, capture.capture),
       };
+  const instants: Set<number> = new Set();
+  for (const holder of local)
+    for (const time of handTimes({ course: course.track, ...(approach === undefined ? {} : { approach }) }, holder))
+      instants.add(time);
+  const sampled: ReturnType<typeof prepareKeys> = prepareKeys(beneath);
+  if (!sampled.success) return decline(sampled);
+  warnings.push(...(sampled.warnings ?? []));
   const setup: IShareHands = {
     model,
     course: course.track,
     input,
-    at: prepareKeys(beneath),
+    at: sampled.value,
     local,
     ...(approach === undefined ? {} : { approach }),
   };

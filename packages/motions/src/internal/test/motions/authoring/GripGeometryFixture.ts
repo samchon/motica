@@ -1,8 +1,10 @@
+import { requireMotionValue } from "../requireMotionValue";
 import { AutoMovieArchetypeBar } from "@automovie/archetypes";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanProp,
   IAutoMovieResolvedBones,
@@ -59,7 +61,7 @@ export namespace GripGeometryFixture {
       context.body,
       prepared,
     );
-    const inputs = prepared.inputs.map(({ target, delay }) =>
+    const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = prepared.inputs.map(({ target, delay }: IAutoMovieMotionHumanPrepared["inputs"][number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
       AutoMovieMotionHumanFrame.prepareSample(context, {
         target,
         ...(delay === undefined ? {} : { delay }),
@@ -71,7 +73,7 @@ export namespace GripGeometryFixture {
         pose(
           sample(
             t,
-            inputs.map((input) => input(t)),
+            inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
             undefined,
             context.entry.posture,
           ),

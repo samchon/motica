@@ -12,7 +12,6 @@ import type {
 } from "@automovie/interface";
 
 import { isHumanMissing } from "../../human-performance-reading/refuseHumanMissing";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { uprightHumanPropFrame } from "../../partner-exchange/uprightHumanPropFrame";
 import { prepareReadPreparedRotation } from "../../prepared-track-sampling/prepareReadPreparedRotation";
 import { prepareReadPreparedVector } from "../../prepared-track-sampling/prepareReadPreparedVector";
@@ -60,17 +59,10 @@ export function prepareSpan(
       );
     }
   }
-  type ReadFrame = (t: number) => IAutoMovieRigidTransform;
-  const placed: ReturnType<typeof readHumanValidation<ReadFrame>> | undefined =
+  const live: ReturnType<ReturnType<typeof prepareHumanFrame>> | undefined =
     input !== undefined && roots !== undefined && (!own || base !== undefined)
-      ? readHumanValidation(
-          action.context,
-          (): ReadFrame => prepareHumanFrame(action.context, input.target)(base).at,
-          start - offset,
-        )
+      ? prepareHumanFrame(action.context, input.target)(base)
       : undefined;
-  if (placed?.success === false) return placed;
-  const live: ReadFrame | undefined = placed?.value;
   if (
     (input !== undefined || track.input !== undefined) &&
     fixed === undefined &&
@@ -82,14 +74,6 @@ export function prepareSpan(
       "the root path needs a frame independent of the prop and the limb tracks it drives",
       "use a fixed world frame or independent performer roots",
     );
-  const compose:
-    | ((local: IAutoMovieRigidTransform) => IAutoMovieRigidTransform)
-    | undefined =
-    fixed === undefined
-      ? undefined
-      : AutoMovieEngineRigidTransform.prepareCompose(
-          prepareExternalHumanFrame(action.context, fixed).at(0),
-        );
   const { transition }: Action = action;
   if (
     own &&
@@ -102,6 +86,12 @@ export function prepareSpan(
       "the path starts while the displayed root is blending from the previous action",
       "start the root-relative path after the entry blend",
     );
+  const placed: ReturnType<NonNullable<typeof live>["at"]> | undefined = fixed === undefined
+    ? live?.at(start - offset)
+    : prepareExternalHumanFrame(action.context, fixed).at(0);
+  if (placed?.success === false) return placed;
+  const compose: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> | undefined =
+    fixed === undefined ? undefined : AutoMovieEngineRigidTransform.prepareCompose(placed!.value);
   const position: (t: number) => IAutoMovieVector3 =
     prepareReadPreparedVector(track.position);
   const rotation: (t: number) => IAutoMovieQuaternion =
@@ -118,7 +108,7 @@ export function prepareSpan(
       // Godot Transform3D::operator*= (8bcb7986) maps a local origin and
       // basis through the parent at the same instant.
       const world: IAutoMovieRigidTransform = live !== undefined
-        ? AutoMovieEngineRigidTransform.prepareCompose(live(local))(at)
+        ? AutoMovieEngineRigidTransform.prepareCompose(live.pose(local))(at)
         : compose === undefined ? at : compose(at);
       return track.upright === true ? uprightHumanPropFrame(world) : world;
     },

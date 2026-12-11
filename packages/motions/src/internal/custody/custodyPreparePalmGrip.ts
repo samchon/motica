@@ -8,7 +8,8 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
   IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -22,7 +23,7 @@ export function custodyPreparePalmGrip(
   prop: string,
   site: string,
   side: AutoMovieHumanSide,
-): (palm: IAutoMovieQuaternion) => IAutoMovieQuaternion {
+): IAutoMovieResult<(palm: IAutoMovieQuaternion) => IAutoMovieQuaternion, IAutoMovieMotionError, null> {
   const hand: IAutoMovieMotionHumanHand.IFrame = AutoMovieMotionHumanHandFrame.prepareOfPose(
     context.body,
     side,
@@ -39,13 +40,17 @@ export function custodyPreparePalmGrip(
     axes.normal,
     axes.x,
   );
-  const grip: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(context, {
+  const grip: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", entity: prop, site },
   })(0);
+  if (!grip.success) return grip;
   const relative: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
     AutoMovieEngineQuaternion.inverse(palm),
-    grip.rotation,
+    grip.value.rotation,
   );
-  return (rotation: IAutoMovieQuaternion): IAutoMovieQuaternion =>
-    AutoMovieEngineQuaternion.multiply(rotation, relative);
+  return {
+    ...grip,
+    value: (rotation: IAutoMovieQuaternion): IAutoMovieQuaternion =>
+      AutoMovieEngineQuaternion.multiply(rotation, relative),
+  };
 }

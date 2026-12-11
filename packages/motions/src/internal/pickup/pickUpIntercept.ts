@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
@@ -54,9 +55,10 @@ export function pickUpIntercept(
       `the closure must be in (0, ${maximumTime}] s after the pickup starts`,
     );
 
-  const prop: IAutoMovieMotionHumanPropReader = context.prop(
-    context.params.prop,
-  );
+  const moving: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, context.params.prop, closeAt);
+  if (!moving.success) return moving;
+  const prop: IAutoMovieMotionHumanPropReader = moving.value;
   const mount: IAutoMovieMotionHumanProp.IMounted | undefined =
     prop.prop.mounted;
   if (
@@ -67,7 +69,10 @@ export function pickUpIntercept(
     return refuse(
       "interception requires a prop on its initial mount with neither hand already holding it",
     );
-  const support: IAutoMovieMotionHumanPropReader = context.prop(mount.prop);
+  const mounted: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, mount.prop, closeAt);
+  if (!mounted.success) return mounted;
+  const support: IAutoMovieMotionHumanPropReader = mounted.value;
   const socket: IAutoMovieAffordance | undefined =
     support.prop.affordances?.find(
       (affordance: IAutoMovieAffordance): boolean =>

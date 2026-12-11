@@ -1,7 +1,8 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGrip,
-  IAutoMovieMotionHumanReach,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -20,20 +21,23 @@ export function preparePlacements<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanGrip.IOn<Instant>,
   prop: string,
-): (t: number) => IAutoMovieRigidTransform[] {
-  const stages: readonly {
-    time: number;
-    carried: (t: number) => IAutoMovieRigidTransform | undefined;
-  }[] = (props.stages ?? []).map(
-    (stage: IAutoMovieMotionHumanReach.IStage<Instant>) => ({
-      time: props.phases.time(stage.start),
-      carried: prepareCarriedBy(context, stage, prop),
-    }),
-  );
-  return (t: number): IAutoMovieRigidTransform[] =>
-    stages.flatMap(({ time, carried }): IAutoMovieRigidTransform[] => {
-      if (time < t) return [];
-      const motion: IAutoMovieRigidTransform | undefined = carried(t);
-      return motion !== undefined && !rests(motion) ? [motion] : [];
-    });
+): (t: number) => IAutoMovieResult<IAutoMovieRigidTransform[], IAutoMovieMotionError, null> {
+  const stages: [number, ReturnType<typeof prepareCarriedBy>][] = [];
+  for (const stage of props.stages ?? [])
+    stages.push([props.phases.time(stage.start), prepareCarriedBy(context, stage, prop)]);
+  return (t: number): IAutoMovieResult<IAutoMovieRigidTransform[], IAutoMovieMotionError, null> => {
+    const value: IAutoMovieRigidTransform[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
+    const errors: IAutoMovieMotionError[] = [];
+    for (const [time, carried] of stages) {
+      if (time < t) continue;
+      const motion: ReturnType<typeof carried> = carried(t);
+      warnings.push(...(motion.warnings ?? []));
+      if (!motion.success) errors.push(...motion.errors);
+      else if (motion.value !== undefined && !rests(motion.value)) value.push(motion.value);
+    }
+    return errors.length === 0
+      ? { success: true, value, warnings }
+      : { success: false, value: null, errors, warnings };
+  };
 }

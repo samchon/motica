@@ -4,7 +4,6 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
-  AutoMovieHumanDigit,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
@@ -24,6 +23,7 @@ import { defaulted } from "../grip/defaulted";
 import { prepare as prepareInstrumentDigitFitsPrepare } from "../instrument-performance/prepare-instrument-digit-fits/prepare";
 import type { IChordAudit } from "./IChordAudit";
 import type { IDigitKey } from "./IDigitKey";
+import type { IPressedKey } from "./IPressedKey";
 import type { IPressStop } from "./IPressStop";
 import { digitTracks } from "./digitTracks";
 import { entryHand } from "./entryHand";
@@ -122,14 +122,9 @@ export function pressing<Instant extends string>(
     AutoMovieEngineRigidTransform.preparePoint(rest);
   const turnAt: (local: IAutoMovieVector3) => IAutoMovieVector3 =
     AutoMovieEngineRigidTransform.prepareDirection(rest);
-  const wristAt: (t: number) => IAutoMovieMotionHumanHand.IWrist =
+  const wristAt: ReturnType<typeof prepareWristAt> =
     prepareWristAt(context, props.side);
-  const pressed: readonly {
-    goal: AutoMovieHumanDigit;
-    surface: "tip" | "pad";
-    travel: number;
-    frame: (t: number) => IAutoMovieRigidTransform;
-  }[] = keys.map((key: IAutoMovieMotionHumanHand.IChordKey) => {
+  const pressed: readonly IPressedKey[] = keys.map((key: IAutoMovieMotionHumanHand.IChordKey): IPressedKey => {
     const { digit, surface } = surfaceOf(key.digit);
     return {
       goal: `${props.side}${digit}`,
@@ -146,17 +141,28 @@ export function pressing<Instant extends string>(
   const poses: IAutoMoviePose[] = [];
   const warnings: IAutoMovieMotionError[] = [];
   const errors: IAutoMovieMotionError[] = [];
-  const tracks: IAutoMovieMotionHumanPreparedJoint[] = digitTracks(
-      context,
-      stops.map((stop: IPressStop): IDigitKey => {
-        const wrist: IAutoMovieMotionHumanHand.IWrist = wristAt(stop.time);
+  const targets: IDigitKey[] = [];
+  for (const stop of stops) {
+        const observed: ReturnType<typeof wristAt> = wristAt(stop.time);
+        warnings.push(...(observed.warnings ?? []));
+        if (!observed.success) {
+          errors.push(...observed.errors);
+          continue;
+        }
+        const wrist: IAutoMovieMotionHumanHand.IWrist = observed.value;
         const held: IAutoMovieRigidTransform = {
           position: wrist.point,
           rotation: wrist.rotation,
         };
         const digits: NonNullable<IAutoMovieMotionHumanPosture["digits"]> = {};
         for (const key of pressed) {
-          const frame: IAutoMovieRigidTransform = key.frame(stop.time);
+          const placed: ReturnType<typeof key.frame> = key.frame(stop.time);
+          warnings.push(...(placed.warnings ?? []));
+          if (!placed.success) {
+            errors.push(...placed.errors);
+            continue;
+          }
+          const frame: IAutoMovieRigidTransform = placed.value;
           const normal: IAutoMovieVector3 =
             AutoMovieEngineQuaternion.rotateVector(frame.rotation, {
               x: 0,
@@ -182,8 +188,13 @@ export function pressing<Instant extends string>(
             contact: true,
           };
         }
-        return { time: stop.time, digits };
-      }),
+        targets.push({ time: stop.time, digits });
+  }
+  if (errors.length !== 0)
+    return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
+  const tracks: IAutoMovieMotionHumanPreparedJoint[] = digitTracks(
+      context,
+      targets,
       command,
       audit === undefined ? undefined : (key: IDigitKey, pose: IAutoMoviePose): void => {
         const verified: ReturnType<typeof audit.verify> = audit.verify(pose, key.time, key.digits, chord!.axis);

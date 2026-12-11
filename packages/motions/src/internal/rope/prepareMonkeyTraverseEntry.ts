@@ -24,7 +24,7 @@ import type { IEnteredStation } from "./prepare-monkey-traverse-entry/IEnteredSt
 import type { IMonkeyTraverseEntry } from "./prepare-monkey-traverse-entry/IMonkeyTraverseEntry";
 import type { ILine } from "./rope-line/ILine";
 import { refusal } from "./rope-line/refusal";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Read the four stationary contacts that are still borne at the prior action's end. */
@@ -62,15 +62,15 @@ export function prepareMonkeyTraverseEntry(
   const leftHand: ReturnType<typeof read> = read("hand", "left");
   if (!leftHand.success) return leftHand;
   const rightHand: ReturnType<typeof read> = read("hand", "right");
-  if (!rightHand.success) return rightHand;
+  if (!rightHand.success) return withContactWarnings(rightHand, leftHand);
   const leftFoot: ReturnType<typeof read> = read("foot", "left");
-  if (!leftFoot.success) return leftFoot;
+  if (!leftFoot.success) return withContactWarnings(leftFoot, leftHand, rightHand);
   const rightFoot: ReturnType<typeof read> = read("foot", "right");
-  if (!rightFoot.success) return rightFoot;
-  return { success: true, value: {
+  if (!rightFoot.success) return withContactWarnings(rightFoot, leftHand, rightHand, leftFoot);
+  return withContactWarnings({ success: true, value: {
     hands: { left: leftHand.value, right: rightHand.value },
     feet: { left: leftFoot.value, right: rightFoot.value },
-  } };
+  } }, leftHand, rightHand, leftFoot, rightFoot);
 
   function read(type: "hand" | "foot", side: AutoMovieHumanSide): IAutoMovieResult<IEnteredStation, IAutoMovieMotionError, null> {
     const hand: boolean = type === "hand";
@@ -96,11 +96,10 @@ export function prepareMonkeyTraverseEntry(
     if (target?.of.site !== route.line)
       return refusal("line", route.line, `the entered ${part} bears on a different site`, entry.time);
 
-    const readHold: ReturnType<typeof readHumanValidation<IAutoMovieVector3>> = readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareAt(context, { target })(
-      0,
-    ).position);
+    const readHold: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
     if (!readHold.success) return readHold;
-    const held: IAutoMovieVector3 = readHold.value;
+    const held: IAutoMovieVector3 = readHold.value.position;
     const shown: IAutoMovieVector3 = hand
       ? AutoMovieMotionHumanObject.prepareGrip(body, { side })(bones).position
       : bones[AutoMovieEngineBoneIndex[`${side}Toes`]]!.worldPosition;
@@ -115,7 +114,7 @@ export function prepareMonkeyTraverseEntry(
     );
     if (AutoMovieEngineVector3.distance(held, onLine) > AutoMovieEngineFilmTolerance.REFINEMENT ||
       AutoMovieEngineVector3.distance(shown, held) > AutoMovieEngineFilmTolerance.SITE / 2)
-      return refuse(part, `the displayed ${part} no longer meets its retained station`);
+      return withContactWarnings(refuse(part, `the displayed ${part} no longer meets its retained station`), readHold);
     return { ...readHold, value: { station, hold: { effector: { type, side }, target } } };
   }
 

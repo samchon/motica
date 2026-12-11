@@ -38,7 +38,6 @@ import {
   prepareHumanPerformanceProp,
 } from "../internal/human-performance-reading/prepareHumanPerformanceProp";
 import { prepareHumanPerformanceSite } from "../internal/human-performance-reading/prepareHumanPerformanceSite";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 import {
   readHumanPerformanceOverlays,
 } from "../internal/human-performance-reading/readHumanPerformanceOverlays";
@@ -398,25 +397,6 @@ export class AutoMovieMotionHumanPerformance
   }
 
   /**
-   * A prop's named point as a world frame at a film second
-   * (`HumanPerformanceSite`).
-   * A prepared support may also name a staged offset from a prop site.
-   *
-   * @param subject The prop.
-   * @param point The point's name.
-   * @returns The reader of the point's world frame, metres, from film seconds.
-   * @throws {Error} When the prop or its point is
-   *   unknown.
-   */
-  public site(
-    subject: string,
-    point: string,
-  ): (t: number) => IAutoMovieRigidTransform {
-    const read: ReturnType<typeof prepareHumanPerformanceSite> = this.siteResult(subject, point);
-    return (t: number): IAutoMovieRigidTransform => requireHumanValidation(read(t));
-  }
-
-  /**
    * Prepare a named prop point or staged offset for repeated film-time reads.
    *
    * @param subject The prop's name in this performance.
@@ -424,7 +404,7 @@ export class AutoMovieMotionHumanPerformance
    * @returns A reader in film seconds. A missing prop or point leaves no frame.
    *   An articulation failure retains the world frame when one was realized.
    */
-  public siteResult(
+  public site(
     subject: string,
     point: string,
   ): ReturnType<typeof prepareHumanPerformanceSite> {
@@ -620,7 +600,7 @@ export class AutoMovieMotionHumanPerformance
   ): (
     t: number,
     posture: IAutoMovieMotionHumanPosture,
-  ) => IAutoMovieMotionHumanPerformanceAim.IResult {
+  ) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null> {
     return prepareHumanAimTarget(this.resolved, target, own);
   }
 }

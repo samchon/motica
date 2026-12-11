@@ -428,10 +428,10 @@ describe("readPlayedHumanActionEvents seat contact", () => {
         verifyCopies(sit, end, placements);
       }
 
-      const chairPoint: IAutoMovieVector3 = take.site(
+      const chairPoint: IAutoMovieVector3 = requireMotionValue(take.site(
         "chair",
         "seat",
-      )(end).position;
+      )(end)).position;
       assert.ok(vclose(chairPoint, seat.at), scene.label + " fixed named chair surface");
       if (scene.cut === "early") {
         assert.ok(seatPoint(body, take, end - 0.000017).y > chairPoint.y + 0.045 &&

@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionError,
@@ -27,8 +28,10 @@ export function prepareHeldStrokeMount(
   ratio: number,
   time: number,
 ): IAutoMovieResult<IAutoMovieMotionPropMount, IAutoMovieMotionError, null> {
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, onto, time);
+  if (!binding.success) return binding;
   const sites: readonly IAutoMovieAffordance[] =
-    context.prop(onto).prop.affordances ?? [];
+    binding.value.prop.affordances ?? [];
   if (!sites.some((a: IAutoMovieAffordance): boolean => a.id === mount.point))
     return humanValidationFailure(context, [{
       kind: "affordance",

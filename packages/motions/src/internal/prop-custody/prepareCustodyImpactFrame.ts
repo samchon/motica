@@ -37,9 +37,9 @@ export function prepareCustodyImpactFrame(
       type: "offset",
       of: { type: "link", link: `${handOf.value}Hand` },
       transform: offset.value,
-    })(before).atResult(time), handOf, offset);
+    })(before).at(time), handOf, offset);
   }
-  return prepareHumanFrame(context, target(effector))(before).atResult(time);
+  return prepareHumanFrame(context, target(effector))(before).at(time);
 
   function target(effector: Exclude<IAutoMovieMotionHumanCustody.StrikeEffector, IAutoMovieMotionHumanEffectorHeld>): IAutoMovieMotionFrameTarget {
     switch (effector.type) {

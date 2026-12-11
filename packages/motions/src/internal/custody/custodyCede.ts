@@ -1,3 +1,5 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -24,7 +26,9 @@ export function custodyCede<Instant extends string>(
   props: IAutoMovieMotionHumanCustody.ICede<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const time: number = props.phases.time(props.time);
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, time);
+  if (!binding.success) return binding;
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   const film: number = context.offset + time;
   const placed: IAutoMovieMotionHumanPropReader.IHolder | undefined =
     reader.holderAt?.(film);
@@ -58,13 +62,16 @@ export function custodyCede<Instant extends string>(
     props.phases.events(), "released", time, film,
   );
   if (!events.success) return events;
-  const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
+  const shaped: ReturnType<typeof AutoMovieMotionHumanHand.shape> =
     AutoMovieMotionHumanHand.shape(context, {
       phases: props.phases,
       side,
       shape: "relaxed",
       start: props.time,
-    }),
+    });
+  if (!shaped.success) return withContactWarnings(shaped, events);
+  const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
+    shaped.value,
     prepareHumanPart({
       contacts: [
         humanCustodyGrip(side, props.prop, 0, time / props.phases.end, true),
@@ -72,5 +79,5 @@ export function custodyCede<Instant extends string>(
       events: events.value,
     }),
   ]);
-  return { ...events, value };
+  return withContactWarnings({ ...shaped, value }, events);
 }

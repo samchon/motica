@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
@@ -37,7 +38,10 @@ export function custodyLoose<Instant extends string>(
       reason: "a loosed prop leaves at a speed that is not negative",
       fix: "give the launcher's launch speed in metres per second",
     });
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const release: number = props.phases.time(props.time);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, release);
+  if (!binding.success) return binding;
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   function local(axis: "from" | "to", name: string): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
     const point: IAutoMovieMotionHumanProp["points"][string] | undefined =
       reader.prop.points[name];
@@ -65,12 +69,11 @@ export function custodyLoose<Instant extends string>(
       from.value,
     ),
   );
-  const release: number = props.phases.time(props.time);
   const frame: IAutoMovieRigidTransform = reader.frame(
     context.offset + release,
   );
   // The releasing hand's velocity on the body the parts beneath carry.
-  const hand: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareSample(
+  const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>> = AutoMovieMotionHumanFrame.prepareSample(
     context,
     {
       target: {
@@ -78,7 +81,8 @@ export function custodyLoose<Instant extends string>(
         link: props.side === "left" ? "leftHand" : "rightHand",
       },
     },
-  )(release).velocity;
+  )(release);
+  if (!hand.success) return hand;
   const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     launches: [
       {
@@ -87,7 +91,7 @@ export function custodyLoose<Instant extends string>(
         point: frame.position,
         rotation: frame.rotation,
         velocity: AutoMovieEngineVector3.add(
-          hand,
+          hand.value.velocity,
           AutoMovieEngineVector3.scale(
             AutoMovieEngineQuaternion.rotateVector(frame.rotation, along),
             props.speed,
@@ -96,5 +100,5 @@ export function custodyLoose<Instant extends string>(
       },
     ],
   });
-  return { success: true, value };
+  return { ...hand, value };
 }

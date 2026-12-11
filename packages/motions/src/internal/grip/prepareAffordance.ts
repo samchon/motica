@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineRigidTransform,
@@ -81,7 +82,7 @@ export function prepareAffordance<Instant extends string>(
   // a later use) admits (`motionHumanGripChoice`), so the hand's attitude on
   // the site is one the wrist can hold, at the closure and at every fixed
   // place a later stage lays the prop on.
-  const placements: (t: number) => IAutoMovieRigidTransform[] =
+  const placements: ReturnType<typeof preparePlacements> =
     preparePlacements(context, props, prop);
   // The preshape's safety margin at the performer's skill: a novice opens
   // wider. The closure and its refusal do not read it.
@@ -89,9 +90,9 @@ export function prepareAffordance<Instant extends string>(
     AutoMovieMotionHumanVariation.quantity(context, {
       range: apertureMargin(),
     });
-  const siteFrame: (t: number) => IAutoMovieRigidTransform =
+  const siteFrame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
     AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target });
-  const propFrame: (t: number) => IAutoMovieRigidTransform =
+  const propFrame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
     AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "root", entity: prop },
     });
@@ -102,7 +103,10 @@ export function prepareAffordance<Instant extends string>(
           context,
           props,
           declared,
-          supporting === undefined ? siteFrame : (t) => supporting.fit(t).site,
+          supporting === undefined ? siteFrame : (time: number): ReturnType<typeof siteFrame> => {
+            const read: ReturnType<typeof supporting.fit> = supporting.fit(time);
+            return read.success ? { ...read, value: read.value.site } : read;
+          },
           start,
           props.along,
         );
@@ -117,8 +121,9 @@ export function prepareAffordance<Instant extends string>(
     AutoMovieMotionHumanDefaults.number(context, { key: "place.setback" });
   const preshape: ReturnType<typeof prepareOpenHandPreshape> =
     prepareOpenHandPreshape(context.body, props.side);
-  const fitted: ReturnType<IPreparedSupportingGrip["fit"]> | undefined =
-    supporting?.fit(t);
+  const fitting: ReturnType<IPreparedSupportingGrip["fit"]> | undefined = supporting?.fit(t);
+  if (fitting?.success === false) return withContactWarnings(fitting, support, placedAlong);
+  const fitted: NonNullable<ReturnType<IPreparedSupportingGrip["fit"]>["value"]> | undefined = fitting?.value;
   const placed: IAutoMovieMotionHumanPropReader = fitted?.reader ?? reader;
   const view: IAutoMovieMotionHumanActionContext = fitted === undefined
     ? context
@@ -130,7 +135,9 @@ export function prepareAffordance<Instant extends string>(
   const choosing: IAutoMovieMotionHumanActionContext = shift === 0
     ? view
     : atGripPoint(view, placed, declared, shift);
-  const rides: IAutoMovieRigidTransform[] = placements(t);
+  const carried: ReturnType<typeof placements> = placements(t);
+  if (!carried.success) return withContactWarnings(carried, support, placedAlong, fitting);
+  const rides: IAutoMovieRigidTransform[] = carried.value;
   const options: IHumanGripChoiceProps = {
     prop,
     site: props.target.site,
@@ -145,7 +152,7 @@ export function prepareAffordance<Instant extends string>(
     choosing,
     options,
   );
-  const warnings: IAutoMovieMotionError[] = [...(support?.warnings ?? []), ...(placedAlong?.warnings ?? []), ...(choice.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(support?.warnings ?? []), ...(placedAlong?.warnings ?? []), ...(fitting?.warnings ?? []), ...(carried.warnings ?? []), ...(choice.warnings ?? [])];
   if (!choice.success) return { ...choice, warnings };
   let chosen: IHumanGripChoiceChosen = choice.value;
   const close: ReturnType<typeof prepareCloseHumanGrip> = prepareCloseHumanGrip(context.body, props.side, chosen.grip);
@@ -202,7 +209,13 @@ export function prepareAffordance<Instant extends string>(
       AutoMovieEngineQuaternion.multiply(rotation, rest.aligned),
     ),
   };
-  const site: IAutoMovieRigidTransform = fitted?.site ?? siteFrame(t);
+  const located: ReturnType<typeof siteFrame> = fitted === undefined ? siteFrame(t) : { success: true, value: fitted.site };
+  if (!located.success) return withContactWarnings(located, { warnings });
+  warnings.push(...(located.warnings ?? []));
+  const root: ReturnType<typeof propFrame> = fitted === undefined ? propFrame(t) : { success: true, value: fitted.frame };
+  if (!root.success) return withContactWarnings(root, { warnings });
+  warnings.push(...(root.warnings ?? []));
+  const site: IAutoMovieRigidTransform = located.value;
   const offset: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareRelative(site)(socket);
   const freedom: IAutoMovieMotionContactFreedom | undefined =
@@ -242,7 +255,7 @@ export function prepareAffordance<Instant extends string>(
     defaults: [setback.use],
     hand: rotation,
     socket: AutoMovieEngineRigidTransform.prepareCompose(site)(offset),
-    prop: fitted?.frame ?? propFrame(t),
+    prop: root.value,
     open: preshape(held.joints, held.aperture, margin.value).joints,
     fingers: held.joints,
     colliders: chosen.colliders,

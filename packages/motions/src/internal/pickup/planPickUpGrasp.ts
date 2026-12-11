@@ -302,12 +302,15 @@ export function planPickUpGrasp(
   // rises in one time.
   const liftOff: number = reach + loading;
   const end: number = liftOff + rise;
-  const carry =
+  const carryFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined =
     preparedDigits === undefined || lift === 0
       ? undefined
       : AutoMovieMotionHumanFrame.prepareAt(context, {
           target: { type: "place", name: "carry", side },
-        })(0).position;
+        })(0);
+  warnings.push(...(carryFrame?.warnings ?? []));
+  if (carryFrame?.success === false) return { ...carryFrame, warnings };
+  const carry: IAutoMovieVector3 | undefined = carryFrame?.value.position;
   const wristAtLift = { ...grasp.point, y: grasp.point.y + lift };
   const carryWrist =
     carry === undefined

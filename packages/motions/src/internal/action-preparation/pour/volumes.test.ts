@@ -3,7 +3,6 @@ import { test } from "vitest";
 import type { IAutoMovieMotionHumanPour } from "@automovie/interface";
 
 import { volumes } from "./volumes";
-import { isHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 /** A pour of 200 of 330 ml from a bottle into a glass holding 50 of 250 ml. */
 const POUR: IAutoMovieMotionHumanPour.IParams = {
@@ -25,28 +24,27 @@ function pour(
   return { ...POUR, ...fills };
 }
 
-test("admits a transfer the source holds into a recipient filled within its capacity", () => {
-  volumes(pour({}));
+test("admits a transfer the source holds into a recipient filled within its capacity", (): void => {
+  assert.ok(volumes(pour({})).success);
   // The whole source, and a recipient filled to the brim before the pour.
-  volumes(pour({ transferMl: 330 }));
-  volumes(pour({ targetMl: 250 }));
-  volumes(pour({ targetMl: 0 }));
+  assert.ok(volumes(pour({ transferMl: 330 })).success);
+  assert.ok(volumes(pour({ targetMl: 250 })).success);
+  assert.ok(volumes(pour({ targetMl: 0 })).success);
 });
 
-test("refuses on transferMl every volume the pour cannot hold", () => {
+test("refuses on transferMl every volume the pour cannot hold", (): void => {
   for (const params of [
     pour({ transferMl: 0 }),
     pour({ transferMl: 331 }),
     pour({ targetMl: -1 }),
     pour({ capacityMl: 0 }),
     pour({ targetMl: 251 }),
-  ])
-    assert.throws(
-      () => volumes(params),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) &&
-        error.kind === "parameter" &&
-        error.axis === "transferMl" &&
-        error.value === params.transferMl,
-    );
+  ]) {
+    const declined: ReturnType<typeof volumes> = volumes(params);
+    assert.ok(!declined.success);
+    assert.equal(declined.value, null);
+    assert.equal(declined.errors[0]?.kind, "parameter");
+    assert.equal(declined.errors[0]?.axis, "transferMl");
+    assert.equal(declined.errors[0]?.value, params.transferMl);
+  }
 });

@@ -196,7 +196,7 @@ export function motionActionContext<P extends object>(
    */
   function prepareAim(
     target: IAutoMovieMotionTarget,
-  ): (t: number) => IAutoMovieMotionHumanPerformanceAim.IResult {
+  ): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> {
     if (
       target.kind === "point" ||
       target.kind === "self" ||
@@ -206,9 +206,9 @@ export function motionActionContext<P extends object>(
         target.kind === "point"
           ? preparePointAim(target, aiming)
           : target.kind === "self"
-            ? prepareSelfAim(aiming, target.region)
+            ? prepareSelfAim(aiming, target.region, target.tangent)
             : prepareNoneAim(target, aiming);
-      return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult =>
+      return (t: number): ReturnType<HumanAimReader> =>
         read(t, posture);
     }
     if (target.kind === "person") {
@@ -217,11 +217,13 @@ export function motionActionContext<P extends object>(
       );
       // The region's point, or the point its tangent lays beside it, as the
       // performance's aim reads it.
-      const frame: IAutoMovieHumanoidSurfaces.IFrame = readHumanRegionTangent(
+      const selected: ReturnType<typeof readHumanRegionTangent> = readHumanRegionTangent(
         other.body,
         target.region,
         target.tangent,
-      )!;
+      );
+      if (!selected.success) return (): ReturnType<HumanAimReader> => selected;
+      const frame: IAutoMovieHumanoidSurfaces.IFrame = selected.value ?? refuse(target.region);
       const index: number = AutoMovieEngineBoneIndex[frame.bone];
       const readBones: (t: number) => IAutoMovieResolvedBones =
         other.prepareBones([frame.bone]);
@@ -231,8 +233,8 @@ export function motionActionContext<P extends object>(
         AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePointNormal(
           frame,
         );
-      return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult =>
-        place(readBones(t)[index]!);
+      return (t: number): ReturnType<HumanAimReader> =>
+        ({ ...selected, value: place(readBones(t)[index]!) });
     }
     const read: IAutoMovieMotionHumanPropReader = prop(target.subject);
     const local: IAutoMovieMotionHumanProp.IPointsEntry =
@@ -242,10 +244,10 @@ export function motionActionContext<P extends object>(
       const result: IAutoMovieMotionHumanPerformanceAim.IResult = place(
         read.prop.frame,
       );
-      return (): IAutoMovieMotionHumanPerformanceAim.IResult => result;
+      return (): ReturnType<HumanAimReader> => ({ success: true, value: result });
     }
-    return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult =>
-      place(read.frame(t));
+    return (t: number): ReturnType<HumanAimReader> =>
+      ({ success: true, value: place(read.frame(t)) });
   }
 
   return {

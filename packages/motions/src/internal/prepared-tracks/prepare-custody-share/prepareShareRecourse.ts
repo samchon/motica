@@ -1,9 +1,9 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanDefault,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
@@ -11,7 +11,7 @@ import type {
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanDefaults } from "../../../authoring/AutoMovieMotionHumanDefaults";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import type { IShareHolder } from "./IShareHolder";
 import type { IShareReachKey } from "./IShareReachKey";
 import type { IShareRecourse } from "./IShareRecourse";
@@ -70,13 +70,15 @@ export function prepareShareRecourse({
     }
     const body: IAutoMovieMotionHumanPreparedPart = prepared.value;
     if (body.tracks.length === 0) continue;
-    const adjusted: (t: number) => IAutoMovieMotionHumanPosture =
-      prepareHumanBeneath(
+    const adjusted: ReturnType<typeof prepareHumanBeneathObservation> =
+      prepareHumanBeneathObservation(
         AutoMovieMotionHumanAuthoring.over(context, [body]),
         props.phases.end,
       );
-    const alternative: ReturnType<typeof hands> = hands(prepareKeys(adjusted));
-    const warnings: readonly IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(alternative.warnings ?? [])];
+    const poses: ReturnType<typeof prepareKeys> = prepareKeys(adjusted);
+    if (!poses.success) return withContactWarnings(poses, prepared);
+    const alternative: ReturnType<typeof hands> = hands(poses.value);
+    const warnings: readonly IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(poses.warnings ?? []), ...(alternative.warnings ?? [])];
     const metadata: Pick<typeof alternative, "warnings"> = warnings.length === 0 ? {} : { warnings };
     if (!alternative.success) {
       if (alternative.errors.every(({ kind }) => kind === "reach")) continue;

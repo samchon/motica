@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanSegment,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
@@ -20,8 +19,8 @@ export function readBound(
   wearer: string,
   target: IAutoMovieMotionFrameTarget,
   t: number,
-): IAutoMovieRigidTransform {
-  if (target.type === "world") return target.transform;
+): ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> {
+  if (target.type === "world") return { success: true, value: target.transform };
   const segments: readonly IAutoMovieMotionHumanSegment[] =
     readHumanPerformancePerson(self, wearer).segments;
   let segment: IAutoMovieMotionHumanSegment | undefined = segments.find(

@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -25,7 +26,10 @@ export function custodyMount<Instant extends string>(
       reason: "a prop cannot carry itself",
       fix: "name a separate receiving prop",
     }]);
-  const moving: IAutoMovieMotionHumanProp = context.prop(prop).prop;
+  const cue: number = phases.time(time);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, prop, cue);
+  if (!binding.success) return binding;
+  const moving: IAutoMovieMotionHumanProp = binding.value.prop;
   if (
     moving.fixed === true ||
     moving.motion !== undefined ||
@@ -39,7 +43,6 @@ export function custodyMount<Instant extends string>(
       reason: `${prop} has its own placement or is held at entry`,
       fix: "mount a loose or mounted prop, or use a placement command to release a held prop",
     }]);
-  const cue: number = phases.time(time);
   const mount: ReturnType<typeof prepareHeldStrokeMount> = prepareHeldStrokeMount(
     context,
     { prop, point },

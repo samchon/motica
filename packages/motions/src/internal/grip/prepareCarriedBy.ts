@@ -1,5 +1,7 @@
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanReach,
@@ -20,8 +22,8 @@ export function prepareCarriedBy<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   stage: IAutoMovieMotionHumanReach.IStage<Instant>,
   prop: string,
-): (t: number) => IAutoMovieRigidTransform | undefined {
-  if (stage.type !== "goal") return (): undefined => undefined;
+): (t: number) => IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> {
+  if (stage.type !== "goal") return (): IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> => ({ success: true, value: undefined });
   const goal: IAutoMovieMotionHumanEffectorGoal = stage.goal;
   const effector: IAutoMovieMotionHumanEffectorGoal["effector"] = goal.effector;
   if (
@@ -30,8 +32,8 @@ export function prepareCarriedBy<Instant extends string>(
     effector.axis !== undefined ||
     goal.target.type !== "world"
   )
-    return (): undefined => undefined;
-  const point: (t: number) => IAutoMovieRigidTransform =
+    return (): IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> => ({ success: true, value: undefined });
+  const point: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
     AutoMovieMotionHumanFrame.prepareAt(context, {
       target:
         effector.site === undefined
@@ -49,6 +51,9 @@ export function prepareCarriedBy<Instant extends string>(
     local: IAutoMovieRigidTransform,
   ) => IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareCompose(laid);
-  return (t: number): IAutoMovieRigidTransform =>
-    compose(AutoMovieEngineRigidTransform.prepareRelative(point(t))(ORIGIN));
+  return (t: number): IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> => {
+    const site: ReturnType<typeof point> = point(t);
+    if (!site.success) return site;
+    return { ...site, value: compose(AutoMovieEngineRigidTransform.prepareRelative(site.value)(ORIGIN)) };
+  };
 }

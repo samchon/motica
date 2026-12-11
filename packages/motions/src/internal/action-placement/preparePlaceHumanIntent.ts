@@ -280,9 +280,11 @@ export function preparePlaceHumanIntent(
 
     // The entry is read to the blend of the cut as the action left names it,
     // and again where the entered motion's own table names another one.
-    const asked: number | undefined = over
+    const initial: ReturnType<typeof humanSegmentCutProvisional> | undefined = over
       ? undefined
-      : (humanSegmentCutProvisional(entering({}))?.blend ?? BLEND);
+      : humanSegmentCutProvisional(entering({}));
+    if (initial?.success === false) return incomplete(entryPoint(), initial.errors, initial.warnings);
+    const asked: number | undefined = over ? undefined : (initial?.value?.blend ?? BLEND);
     const session: IHumanPlacementSession | undefined = self.placement;
     const saved: IHumanRecordedPlacement | undefined =
       !trial && !over ? session?.reuse?.get(intent) : undefined;
@@ -295,9 +297,9 @@ export function preparePlaceHumanIntent(
       (previous === undefined ||
         session?.reusedEntries?.has(previous.entry) === true)
     ) {
-      const checkedReuse = humanSegmentCutRow(entering(saved.motion));
-      if (!checkedReuse.success) return incomplete(entryPoint(), checkedReuse.errors);
-      const reusedCut = checkedReuse.value ?? undefined;
+      const checkedReuse: ReturnType<typeof humanSegmentCutRow> = humanSegmentCutRow(entering(saved.motion));
+      if (!checkedReuse.success) return incomplete(entryPoint(), checkedReuse.errors, checkedReuse.warnings);
+      const reusedCut: IAutoMovieMotionHumanInterruptRow | undefined = checkedReuse.value ?? undefined;
       if (
         reusedCut?.kind === saved.cut?.kind &&
         reusedCut?.blend === saved.cut?.blend
@@ -434,11 +436,12 @@ export function preparePlaceHumanIntent(
         }, start)]);
       if (over) {
         cut = undefined;
-      } else if (trial) {
-        cut = humanSegmentCutProvisional(entering(proposed));
       } else {
-        const selected = humanSegmentCutRow(entering(proposed));
-        if (!selected.success) return incomplete(guess.context.entry.posture.root, selected.errors);
+        const selected: ReturnType<typeof humanSegmentCutRow> = trial
+          ? humanSegmentCutProvisional(entering(proposed))
+          : humanSegmentCutRow(entering(proposed));
+        if (!selected.success)
+          return incomplete(guess.context.entry.posture.root, selected.errors, selected.warnings);
         cut = selected.value ?? undefined;
       }
       blend = over ? undefined : (cut?.blend ?? BLEND);

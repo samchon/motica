@@ -27,6 +27,8 @@ import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanE
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPose";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareHumanColliderPlacement } from "../collider-placement/prepareHumanColliderPlacement";
@@ -80,11 +82,11 @@ export function prepareRopeFastSlide(
       AutoMovieEngineVector3.length(rate) * duration > REST_TURN))
     return entryRefusal("pose", "a slide starts from a stationary displayed lock", context.offset);
 
-  const staged: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> = readHumanValidation(context, () => context.prop(rope));
+  const staged: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, rope);
   if (!staged.success) return staged;
   const reader: IAutoMovieMotionHumanPropReader = staged.value;
   const line: ReturnType<typeof ropeLineRead> = ropeLineRead(
-    { ...context, prop: () => reader },
+    { ...context, prop: (): IAutoMovieMotionHumanPropReader => reader },
     rope,
     site,
   );
@@ -175,7 +177,7 @@ export function prepareRopeFastSlide(
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"slide">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "slide", length: duration, fixed: true, event: false }],
   });
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, entered, staged, line, stationary);
   const phases: typeof timed.value = timed.value;
   const held: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(
     context,
@@ -185,7 +187,7 @@ export function prepareRopeFastSlide(
     position: root.translation,
     rotation: root.rotation,
   };
-  const moving: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.root(
+  const moving: ReturnType<typeof AutoMovieMotionHumanPose.root> = AutoMovieMotionHumanPose.root(
     context,
     {
       phases,
@@ -206,18 +208,19 @@ export function prepareRopeFastSlide(
       ],
     },
   );
+  if (!moving.success) return withContactWarnings(moving, entered, staged, line, stationary, timed);
   const support: IAutoMovieMotionHumanContactWindowPropSupport = {
     kind: "prop",
     subject: rope,
     affordance: site,
     carries: false,
   };
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: {
       ...held,
       tracks: [
-        ...moving.tracks,
+        ...moving.value.tracks,
         ...held.tracks.filter(({ type }): boolean => type !== "root"),
       ],
       contacts: PARTS.map(
@@ -237,7 +240,7 @@ export function prepareRopeFastSlide(
       ends: { kind: "hanging" },
     },
     parts: [],
-  });
+  }), entered, staged, line, stationary, timed, moving);
 
   function onLine(line: IAutoMovieMotionHumanContactWindowPropSupport): boolean {
     return line.subject === rope && (line.affordance === site || line.point === site);

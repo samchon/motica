@@ -1,7 +1,7 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanBody, IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -24,10 +24,10 @@ describe("alongGrip", () => {
     const bar = testAffordance("bar", "handle", { x: 0, y: 1.2, z: 0.3 }, ID, {
       length: 0.8,
     });
-    const frame = (): IAutoMovieRigidTransform => ({
+    const frame: Parameters<typeof alongGrip>[3] = (): ReturnType<Parameters<typeof alongGrip>[3]> => ({ success: true, value: {
       position: { x: 0, y: 1.2, z: 0.3 },
       rotation: ID,
-    });
+    } });
     const props = {
       phases,
       side: "left" as const,
@@ -51,10 +51,10 @@ describe("alongGrip", () => {
     const phases = prepareAuthoredHumanPhaseSequence(context, {
       phases: [{ name: "grab", length: 1, fixed: true, event: false }],
     });
-    const frame = (): IAutoMovieRigidTransform => ({
+    const frame: Parameters<typeof alongGrip>[3] = (): ReturnType<Parameters<typeof alongGrip>[3]> => ({ success: true, value: {
       position: { x: 0, y: 1.2, z: 0.3 },
       rotation: ID,
-    });
+    } });
     const props = {
       phases,
       side: "right" as const,

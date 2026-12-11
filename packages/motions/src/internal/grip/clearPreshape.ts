@@ -8,6 +8,8 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieCurlChainUntilContact,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanGrip,
@@ -66,7 +68,7 @@ export function clearPreshape(
   prop: string | undefined,
   window: { start: number; end: number },
   reach: IAutoMovieMotionHumanPreparedPart,
-): IDigitKey[] {
+): IAutoMovieResult<IDigitKey[], IAutoMovieMotionError, null> {
   const { start, end } = window;
   const { share } = AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const body: IAutoMovieMotionHumanBody = context.body;
@@ -102,7 +104,7 @@ export function clearPreshape(
   const closing: IAutoMovieRigidTransform | undefined = reader?.frame(
     context.offset + end,
   );
-  const held: ((t: number) => IAutoMovieRigidTransform) | undefined =
+  const held: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> | undefined =
     input === undefined
       ? undefined
       : AutoMovieMotionHumanFrame.prepareAt(context, { target: input.target });
@@ -138,11 +140,18 @@ export function clearPreshape(
       | ReturnType<ReturnType<typeof prepareHumanGripClearance>>
       | undefined;
   }
-  function knot(t: number): IKnot {
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  function knot(t: number): IKnot | undefined {
     // The limb track's goal lives in its input's frame, read as the
     // evaluator reads it: lagged by the input's delay.
-    const base: IAutoMovieRigidTransform =
-      held === undefined ? ORIGIN : held(t - delay);
+    const observed: ReturnType<NonNullable<typeof held>> | undefined = held?.(t - delay);
+    warnings.push(...(observed?.warnings ?? []));
+    if (observed?.success === false) {
+      errors.push(...observed.errors);
+      return undefined;
+    }
+    const base: IAutoMovieRigidTransform = observed?.value ?? ORIGIN;
     const point: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(
       base,
     )(position(t));
@@ -221,7 +230,8 @@ export function clearPreshape(
     (_: unknown, i: number): number =>
       start + ((end - start) * i) / CLEAR_SPANS,
   );
-  const coarse: IKnot[] = times.map(knot);
+  const coarse: IKnot[] = times.map(knot).filter((at: IKnot | undefined): at is IKnot => at !== undefined);
+  if (errors.length > 0) return { success: false, value: null, errors, warnings };
 
   // Open the least toward flat that clears the part on every knot before the
   // closing instant: the more open the clearer, so the last ratio that does
@@ -263,7 +273,9 @@ export function clearPreshape(
   // interpolated there misses the exact one by more than `CLEAR_SHARE`.
   function refine(a: IBound, b: IBound, depth: number): IBound[] {
     if (depth >= CLEAR_DEPTH) return [b];
-    const middle: IBound = limit(knot((a.time + b.time) / 2));
+    const at: IKnot | undefined = knot((a.time + b.time) / 2);
+    if (at === undefined) return [];
+    const middle: IBound = limit(at);
     return Math.abs(middle.ratio - (a.ratio + b.ratio) / 2) > CLEAR_SHARE
       ? [...refine(a, middle, depth + 1), ...refine(middle, b, depth + 1)]
       : [b];
@@ -272,11 +284,12 @@ export function clearPreshape(
   const knots: IBound[] = limits.flatMap((b: IBound, i: number): IBound[] =>
     i === 0 ? [b] : refine(limits[i - 1]!, b, 0),
   );
+  if (errors.length > 0) return { success: false, value: null, errors, warnings };
   // The bound only rises, so no digit opens again on its way to the closure.
   const bound: number[] = knots.map((k: IBound): number => k.ratio);
   for (let i: number = bound.length - 2; i >= 0; --i)
     bound[i] = Math.min(bound[i]!, bound[i + 1]!);
-  return knots.map(
+  const value: IDigitKey[] = knots.map(
     (k: IBound, i: number): IDigitKey => ({
       time: k.time,
       joints: closure(
@@ -284,4 +297,5 @@ export function clearPreshape(
       ),
     }),
   );
+  return { success: true, value, warnings };
 }

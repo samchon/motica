@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
@@ -12,7 +13,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
@@ -21,7 +22,7 @@ export function alongGrip<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanGrip.IOn<Instant>,
   affordance: IAutoMovieAffordance,
-  frame: (time: number) => IAutoMovieRigidTransform,
+  frame: (time: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>,
   start: number,
   along: number | "nearest",
 ): IAutoMovieResult<number, IAutoMovieMotionError, null> {
@@ -50,11 +51,18 @@ export function alongGrip<Instant extends string>(
     props.beneath === undefined
       ? context
       : { ...context, beneath: [...(context.beneath ?? []), props.beneath] };
-  const shoulder: IAutoMovieVector3 = prepareHumanFrame(beneath, {
+  const posture: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(beneath)(start);
+  if (!posture.success) return posture;
+  const observed: ReturnType<typeof frame> = prepareHumanFrame(beneath, {
     type: "link",
     link: `${props.side}UpperArm`,
-  })(prepareHumanBeneath(beneath)).at(start).position;
-  const site: IAutoMovieRigidTransform = frame(start);
+  })((): typeof posture.value => posture.value).at(start);
+  if (!observed.success) return withContactWarnings(observed, posture);
+  const shoulder: IAutoMovieVector3 = observed.value.position;
+  const placed: ReturnType<typeof frame> = frame(start);
+  if (!placed.success) return withContactWarnings(placed, posture, observed);
+  const site: IAutoMovieRigidTransform = placed.value;
   const axis: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     site.rotation,
     { x: 1, y: 0, z: 0 },
@@ -71,5 +79,5 @@ export function alongGrip<Instant extends string>(
       ),
     ),
   );
-  return { success: true, value };
+  return withContactWarnings({ ...placed, value }, posture, observed);
 }

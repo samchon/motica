@@ -1,8 +1,9 @@
 import type {
   IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import type { prepareHumanPropSite } from "../prepareHumanPropSite";
 
 /** A site read either as a fixed local transform or through its own reader. */
 export type ISite =
@@ -18,7 +19,8 @@ export type ISite =
     }
   | {
       /** The site's own world frame reader. */
-      read: (t: number) => IAutoMovieRigidTransform;
+      id: string;
+      read: ReturnType<typeof prepareHumanPropSite>;
 
       translation?: undefined;
 

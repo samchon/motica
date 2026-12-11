@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineGravity,
   AutoMovieEngineQuaternion,
@@ -18,7 +19,6 @@ import type {
 import { AutoMovieMotionHumanMeasure } from "../../body/AutoMovieMotionHumanMeasure";
 import { WALK_FROUDE } from "../gait-admission/WALK_FROUDE";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { FORWARD } from "../reference-frames/FORWARD";
 import { UP } from "../reference-frames/UP";
 import type { IMeasuredPush } from "./measure-custody-push/IMeasuredPush";
@@ -50,7 +50,9 @@ export function measureCustodyPush(
       reason: "a push needs one handle per hand, with at least one hand",
       fix: "give one handle or one for each hand",
     });
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.carrier);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.carrier);
+  if (!binding.success) return binding;
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   const sites: readonly IAutoMovieAffordance[] = reader.prop.affordances ?? [];
   const entry: IAutoMovieRigidTransform = reader.frame(context.offset);
   const place: ReturnType<typeof AutoMovieEngineRigidTransform.preparePoint> =
@@ -81,9 +83,7 @@ export function measureCustodyPush(
       continue;
     }
     const sampled: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> | undefined =
-      reader.prepareSiteResult?.(site)(context.offset) ??
-      (reader.prepareSite === undefined ? undefined :
-        readHumanValidation(context, (): IAutoMovieRigidTransform => reader.prepareSite!(site)(context.offset)));
+      reader.prepareSite?.(site)(context.offset);
     warnings.push(...(sampled?.warnings ?? []));
     if (sampled?.success === false) {
       errors.push(...sampled.errors);

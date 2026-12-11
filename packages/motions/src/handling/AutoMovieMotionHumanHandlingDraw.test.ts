@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -120,8 +121,8 @@ describe("AutoMovieMotionHumanHandling.drawFromCarrier and putDownAperture", () 
       segment.offset + segment.motion.events.find((e) => e.name === "drawn")!.time;
     assert.ok(drawn > segment.offset, `drawn at ${drawn} s after the draw's start at ${segment.offset} s`);
     const at = (t: number): IAutoMovieVector3 => take.prop("knife")(t).position;
-    const seatAt: IAutoMovieVector3 = take.site("sheath", seat)(drawn).position;
-    const entryAt: IAutoMovieVector3 = take.site("sheath", entry)(drawn).position;
+    const seatAt: IAutoMovieVector3 = requireMotionValue(take.site("sheath", seat)(drawn)).position;
+    const entryAt: IAutoMovieVector3 = requireMotionValue(take.site("sheath", entry)(drawn)).position;
     const tolerance: number = AutoMovieEngineFilmTolerance.SITE;
     assert.ok(
       AutoMovieEngineVector3.distance(at(drawn), entryAt) < tolerance,
@@ -149,16 +150,16 @@ describe("AutoMovieMotionHumanHandling.drawFromCarrier and putDownAperture", () 
     assert.ok(passed < placed, `the opening at ${passed} s before the seat at ${placed} s`);
     const through: number = AutoMovieEngineVector3.distance(
       at(passed),
-      take.site("sheath", entry)(passed).position,
+      requireMotionValue(take.site("sheath", entry)(passed)).position,
     );
     assert.ok(through < tolerance, `the knife passes ${through} m off the opening`);
     const home: number = AutoMovieEngineVector3.distance(
       at(placed),
-      take.site("sheath", seat)(placed).position,
+      requireMotionValue(take.site("sheath", seat)(placed)).position,
     );
     assert.ok(home < tolerance, `the knife seats ${home} m off the seat`);
     assert.ok(
-      AutoMovieEngineVector3.distance(at(take.end), take.site("sheath", seat)(take.end).position) < tolerance,
+      AutoMovieEngineVector3.distance(at(take.end), requireMotionValue(take.site("sheath", seat)(take.end)).position) < tolerance,
       "the knife stays seated after the hand leaves",
     );
 

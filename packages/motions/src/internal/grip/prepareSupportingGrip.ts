@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -10,7 +11,7 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import { readHeldFrameTarget } from "../reference-frames/readHeldFrameTarget";
 import type { IPreparedSupportingGrip } from "./IPreparedSupportingGrip";
@@ -44,19 +45,26 @@ export function prepareSupportingGrip(
     position: site.frame.translation,
     rotation: site.frame.rotation,
   };
-  const before = prepareHumanBeneath(context);
+  const before: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
   const frameAt: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, held.value);
   const value: IPreparedSupportingGrip = {
     target: { type: "offset", of: held.value, transform: local },
-    fit: (time) => {
-      const posture: IAutoMovieMotionHumanPosture = before(time);
-      const frame: IAutoMovieRigidTransform = frameAt.at(() => posture, time);
-      return {
-        posture,
-        frame,
-        site: AutoMovieEngineRigidTransform.prepareCompose(frame)(local),
-        reader: { prop, frame: () => frame },
-      };
+    fit: (time: number): ReturnType<IPreparedSupportingGrip["fit"]> => {
+      const posed: ReturnType<typeof before> = before(time);
+      if (!posed.success) return posed;
+      const posture: IAutoMovieMotionHumanPosture = posed.value;
+      const observed: ReturnType<typeof frameAt.at> = frameAt.at((): IAutoMovieMotionHumanPosture => posture, time);
+      if (!observed.success) return withContactWarnings(observed, posed);
+      const frame: IAutoMovieRigidTransform = observed.value;
+      return withContactWarnings({
+        ...observed,
+        value: {
+          posture,
+          frame,
+          site: AutoMovieEngineRigidTransform.prepareCompose(frame)(local),
+          reader: { prop, frame: (): IAutoMovieRigidTransform => frame },
+        },
+      }, posed);
     },
   };
   return { ...held, value };

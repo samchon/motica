@@ -4,6 +4,7 @@ import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
 } from "@automovie/interface";
@@ -45,18 +46,18 @@ test("places a supporting grip on the lead hand's fitted rigid prop", async () =
   const phases = AutoMovieMotionHumanPhases.sequence(entry, {
     phases: [{ name: "travel", length: 1, fixed: true }],
   });
-  const translated = AutoMovieMotionHumanPose.root(entry, {
+  const translated: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(entry, {
     phases,
     keys: [
       { time: "start", root: { position: { x: 0, y: 0, z: 0 }, rotation } },
       { time: "end", root: { position: { x: 1, y: 0, z: 0 }, rotation } },
     ],
-  });
+  }));
   const moving = AutoMovieMotionHumanAuthoring.over(entry, [translated]);
   const reader: IAutoMovieMotionHumanPropReader = moving.prop("bar");
   const support = requireMotionValue(prepareSupportingGrip(moving, "left", reader, site));
   assert.ok(support);
-  const fitted = support.fit(0.5);
+  const fitted: NonNullable<ReturnType<typeof support.fit>["value"]> = requireMotionValue(support.fit(0.5));
   assert.ok(Math.abs(fitted.frame.position.x - 0.1) < 1e-10);
   assert.ok(Math.abs(fitted.site.position.x - 0.3) < 1e-10);
   assert.equal(fitted.reader.frame(0.5), fitted.frame);

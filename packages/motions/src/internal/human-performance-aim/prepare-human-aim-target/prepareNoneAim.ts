@@ -18,7 +18,7 @@ export function prepareNoneAim(
   target: IAutoMovieMotionTargetShadow,
   own: IAutoMovieMotionHumanPerformanceAim.IOwn,
 ): HumanAimReader {
-  const { line, range } = target;
+  const { line, range }: IAutoMovieMotionTargetShadow = target;
   const y: number =
     line === "low"
       ? own.heights.low
@@ -29,14 +29,14 @@ export function prepareNoneAim(
   return (
     _: number,
     posture: IAutoMovieMotionHumanPosture,
-  ): IAutoMovieMotionHumanPerformanceAim.IResult => {
+  ): ReturnType<HumanAimReader> => {
     const forward: IAutoMovieVector3 = heading(posture.yaw);
-    return {
+    return { success: true, value: {
       point: AutoMovieEngineVector3.add(
         { x: posture.root.x, y, z: posture.root.z },
         AutoMovieEngineVector3.scale(forward, distance),
       ),
       normal: AutoMovieEngineVector3.scale(forward, -1),
-    };
+    } };
   };
 }

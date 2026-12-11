@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -136,19 +137,19 @@ export function custodyGive<Instant extends string>(
       ...(kept || props.stages !== undefined ? { back: "end" as Instant } : {}),
   });
   if (!reached.success) return reached;
+  const opened: ReturnType<typeof AutoMovieMotionHumanHand.shape> | undefined = kept
+    ? undefined
+    : AutoMovieMotionHumanHand.shape(context, {
+        phases: props.phases,
+        side: props.side,
+        shape: "relaxed",
+        start: release,
+      });
+  if (opened?.success === false) return withContactWarnings(opened, located, timing, holding, reached);
   const value: ReturnType<typeof joinHumanParts> = joinHumanParts([
     ...reached.value.base,
     reached.value.part,
-    ...(kept
-      ? []
-      : [
-          AutoMovieMotionHumanHand.shape(context, {
-            phases: props.phases,
-            side: props.side,
-            shape: "relaxed",
-            start: release,
-          }),
-        ]),
+    ...(opened === undefined ? [] : [opened.value]),
     prepareHumanPart({
       tracks: upright === undefined ? [] : [upright.level],
       events:
@@ -160,5 +161,5 @@ export function custodyGive<Instant extends string>(
       holds: kept ? [humanHeldHold(context, held)] : [],
     }),
   ]);
-  return { ...reached, value };
+  return withContactWarnings({ success: true, value }, located, timing, holding, reached, opened);
 }

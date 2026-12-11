@@ -5,11 +5,12 @@ import type { IAutoMovieMotionHumanInterruptRow } from "@automovie/interface";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import type { IPrevious } from "./IPrevious";
 import { provisional } from "./provisional";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
-describe("provisional", () => {
-  test("returns undefined without a preceding segment and otherwise returns the legalising interrupt row", () => {
+describe("provisional", (): void => {
+  test("returns null without a preceding segment and otherwise returns the legalising interrupt row", (): void => {
     assert.equal(
-      provisional({
+      requireMotionValue(provisional({
         subject: "a",
         previous: undefined,
         before: undefined,
@@ -17,8 +18,8 @@ describe("provisional", () => {
         family: "stand",
         start: 0,
         accepts: {},
-      }),
-      undefined,
+      })),
+      null,
     );
 
     const row: IAutoMovieMotionHumanInterruptRow = {
@@ -34,7 +35,7 @@ describe("provisional", () => {
       motion: { ...prepareHumanPart({}), end: 2, interrupts: { stand: [row] } },
     };
     assert.equal(
-      provisional({
+      requireMotionValue(provisional({
         subject: "a",
         previous: prev,
         before: { end: 2 },
@@ -42,11 +43,11 @@ describe("provisional", () => {
         family: "stand",
         start: 1,
         accepts: {},
-      }),
+      })),
       row,
     );
     assert.equal(
-      provisional({
+      requireMotionValue(provisional({
         subject: "a",
         previous: prev,
         before: { end: 2 },
@@ -54,8 +55,8 @@ describe("provisional", () => {
         family: "stand",
         start: 0.1,
         accepts: {},
-      }),
-      undefined,
+      })),
+      null,
     );
   });
 });

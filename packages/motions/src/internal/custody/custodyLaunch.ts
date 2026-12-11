@@ -1,3 +1,5 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -17,8 +19,10 @@ import type {
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { humanCustodyGrip } from "../prop-custody/humanCustodyGrip";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { prepareObservedHumanFrameSample } from "../reference-frames/prepareObservedHumanFrameSample";
+import type { IHumanFrameReader } from "../reference-frames/IHumanFrameReader";
+import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import type { IPlannedAim } from "./IPlannedAim";
 import type { IScatter } from "./IScatter";
 import { admitTargetFlight } from "./admitTargetFlight";
@@ -67,16 +71,18 @@ export function custodyLaunch<Instant extends string>(
       reason: "the hands would release the prop before they take it",
       fix: "take the prop back at an instant before its release",
     }, context.offset + taken));
-  const prepareHeld = () => prepareHumanFrame(context, { type: "held", prop: props.prop })(
-    prepareHumanBeneath(context),
-  );
-  const prepared = props.aim.type === "inherit" ? prepareHeld() : undefined;
-  const inherited = prepared?.sample(release);
+  const before: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
+  const inherited: ReturnType<IHumanFrameReader["sample"]> | undefined = props.aim.type === "inherit"
+    ? prepareObservedHumanFrameSample(context, { type: "held", prop: props.prop })(before)(release)
+    : undefined;
+  if (inherited?.success === false) return decline(inherited);
+  warnings.push(...(inherited?.warnings ?? []));
   const aim: IAutoMovieMotionHumanCustody.IAim<Instant> = props.aim.type === "inherit"
-    ? { type: "velocity", velocity: inherited!.velocity }
+    ? { type: "velocity", velocity: inherited!.value.velocity }
     : props.aim;
   const timing: ReturnType<typeof admitTargetFlight> = admitTargetFlight(aim, context.offset + release);
   if (!timing.success) return decline(timing);
+  warnings.push(...(timing.warnings ?? []));
   const back: number | undefined =
     aim.type === "rebound" ? props.phases.time(aim.time) : undefined;
   if (back !== undefined && back <= release)
@@ -94,9 +100,10 @@ export function custodyLaunch<Instant extends string>(
       reason: "the hand would take the prop back before it is released",
       fix: "take the prop back at an instant after the release",
     }, context.offset + back));
-  const reboundProp: IAutoMovieMotionHumanProp | undefined =
-    aim.type === "rebound" ? context.prop(props.prop).prop : undefined;
-  const restitution: number | undefined = reboundProp?.body?.restitution;
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, release);
+  if (!binding.success) return decline(binding);
+  const prop: IAutoMovieMotionHumanProp = binding.value.prop;
+  const restitution: number | undefined = aim.type === "rebound" ? prop.body?.restitution : undefined;
   if (aim.type === "rebound" && restitution === undefined)
     return decline(refuseHumanMotion({
       kind: "affordance",
@@ -116,13 +123,22 @@ export function custodyLaunch<Instant extends string>(
   const scattered: IScatter = scatter.value;
   // A ball (one sphere collider on a portable prop) flies and bounces as a
   // ball, spinning off the surface's friction, not as a sliding point.
-  const prop: IAutoMovieMotionHumanProp =
-    reboundProp ?? context.prop(props.prop).prop;
   const sphere: IAutoMovieMotionPropLaunch.ISphere | undefined = sphered(prop);
   // The grip offset comes from entry. The parts beneath pose that grip at
   // the launch and, for a rebound, at the return to the same hand.
-  const heldAt = (prepared ?? prepareHeld()).at;
-  const frame: IAutoMovieRigidTransform = inherited?.transform ?? heldAt(release);
+  const placed: ReturnType<typeof prepareLiveHumanFrame> | undefined =
+    inherited === undefined ? prepareLiveHumanFrame(context, { type: "held", prop: props.prop }) : undefined;
+  function heldAt(t: number): ReturnType<IHumanFrameReader["at"]> {
+    const posed: ReturnType<typeof before> = before(t);
+    if (!posed.success) return posed;
+    return withContactWarnings(placed!.at((): typeof posed.value => posed.value, t), posed);
+  }
+  const released: ReturnType<typeof heldAt> = inherited === undefined
+    ? heldAt(release)
+    : { success: true, value: inherited.value.transform };
+  if (!released.success) return decline(released);
+  warnings.push(...(released.warnings ?? []));
+  const frame: IAutoMovieRigidTransform = released.value;
   const point: IAutoMovieVector3 = frame.position;
   // A world aim uses the sphere's centre while the record keeps its origin.
   const aimed: IAutoMovieVector3 = launchAimPoint(frame, sphere, aim.type);
@@ -150,7 +166,7 @@ export function custodyLaunch<Instant extends string>(
   if (!preparedFlight.success) return decline(preparedFlight);
   warnings.push(...(preparedFlight.warnings ?? []));
   const flight: IPlannedAim = preparedFlight.value;
-  const spin = inherited === undefined ? 0 : AutoMovieEngineVector3.length(inherited.angularVelocity);
+  const spin: number = inherited === undefined ? 0 : AutoMovieEngineVector3.length(inherited.value.angularVelocity);
   const launch: IAutoMovieMotionPropLaunch = {
     prop: props.prop,
     time: release,
@@ -164,7 +180,7 @@ export function custodyLaunch<Instant extends string>(
         kind: "spin",
         axis: AutoMovieEngineQuaternion.rotateVector(
           AutoMovieEngineQuaternion.inverse(frame.rotation),
-          AutoMovieEngineVector3.scale(inherited.angularVelocity, 1 / spin),
+          AutoMovieEngineVector3.scale(inherited.value.angularVelocity, 1 / spin),
         ),
         rate: (spin * 180) / Math.PI,
         rotation: frame.rotation,

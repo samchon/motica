@@ -646,7 +646,7 @@ describe("perform aim", () => {
     const placeAt = (time: number) => place(bones(time)[AutoMovieEngineBoneIndex[region.bone]]!);
 
     for (const [asked, earlier] of [[0.75, 0.5], [0.1, 0], [0.5, 0.25], [0.75, 0.5]] as const) {
-      const actual = read(asked, context.entry.posture);
+      const actual: Extract<ReturnType<typeof read>, { success: true }>["value"] = requireMotionValue(read(asked, context.entry.posture));
       const expected = placeAt(earlier);
       assert.ok(vclose(actual.point, expected.point, 1e-12) &&
           vclose(actual.normal, expected.normal, 1e-12) &&
@@ -735,7 +735,7 @@ describe("perform airborne launch grip", () => {
           base,
           parts: [
             launch,
-            AutoMovieMotionHumanPose.add(context, {
+            requireMotionValue(AutoMovieMotionHumanPose.add(context, {
               phases,
               start: "flight",
               end: "end",
@@ -743,7 +743,7 @@ describe("perform airborne launch grip", () => {
               fall: 0.01,
               peak: 1,
               angles: { rightIndexProximal: [-open, 0, 0] },
-            }),
+            })),
           ],
         });
       },
@@ -1149,14 +1149,14 @@ describe("perform composed cut entry", () => {
       end: "third" | "last" | "end",
       flexion: number,
     ): IAutoMovieMotionHumanPreparedPart {
-      return AutoMovieMotionHumanPose.add(context, {
+      return requireMotionValue(AutoMovieMotionHumanPose.add(context, {
         phases,
         start,
         end,
         rise: 0,
         fall: 0,
         angles: { head: [flexion, 0, 0] },
-      });
+      }));
     }
   }
 
@@ -2246,7 +2246,7 @@ describe("perform group contacts", () => {
     const turn: IAutoMovieMotionHumanPreparedCurve | undefined = typeof travel === "number"
       ? undefined
       : travel.rotation;
-    const root: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.root(
+    const root: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(
       context,
       {
         phases,
@@ -2269,7 +2269,7 @@ describe("perform group contacts", () => {
                 : position,
             })),
       },
-    );
+    ));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: {
@@ -4962,8 +4962,8 @@ describe("perform prepared carrier", () => {
     const driven: (t: number) => IAutoMovieRigidTransform = playback.prop(
       prop.subject,
     );
-    const handles: ((t: number) => IAutoMovieRigidTransform)[] = sides.map(
-      (side: AutoMovieHumanSide): ((t: number) => IAutoMovieRigidTransform) =>
+    const handles: ReturnType<AutoMovieMotionHumanPerformance["site"]>[] = sides.map(
+      (side: AutoMovieHumanSide): ReturnType<AutoMovieMotionHumanPerformance["site"]> =>
         playback.site(prop.subject, side),
     );
     const stand: IAutoMovieMotionHumanActionContext = motionActionContext(
@@ -5011,7 +5011,7 @@ describe("perform prepared carrier", () => {
         const contact: IAutoMovieVector3 = point(
           prop.affordances![i]!.frame.translation,
         );
-        assert.ok(vclose(handles[i]!(t).position, contact, 1e-9), `${sides[i]} material handle at ${t} s`);
+        assert.ok(vclose(requireMotionValue(handles[i]!(t)).position, contact, 1e-9), `${sides[i]} material handle at ${t} s`);
         const distance: number = AutoMovieEngineVector3.length(
           AutoMovieEngineVector3.subtract(grip, contact),
         );
@@ -5193,7 +5193,7 @@ describe("perform prepared carrier live root", () => {
     );
     const frame = performance.prop(prop.subject);
     const bones = performance.bones("actor");
-    const sites = side.map((hand: AutoMovieHumanSide) =>
+    const sites: ReturnType<AutoMovieMotionHumanPerformance["site"]>[] = side.map((hand: AutoMovieHumanSide): ReturnType<AutoMovieMotionHumanPerformance["site"]> =>
       performance.site(prop.subject, hand),
     );
     const before: IAutoMovieRigidTransform = frame(0.9);
@@ -5232,7 +5232,7 @@ describe("perform prepared carrier live root", () => {
         );
         assert.ok(vclose(
             contact,
-            sites[i]!(t).position,
+            requireMotionValue(sites[i]!(t)).position,
             AutoMovieEngineFilmTolerance.SITE,
           ), `${hand} grip remains on its handle at ${t} s`);
       }
@@ -5402,7 +5402,7 @@ describe("perform prepared carrier retained", () => {
     const propAt: (t: number) => IAutoMovieRigidTransform = held.prop(
       prop.subject,
     );
-    const handleAt: (t: number) => IAutoMovieRigidTransform = held.site(
+    const handleAt: ReturnType<AutoMovieMotionHumanPerformance["site"]> = held.site(
       prop.subject,
       "right",
     );
@@ -5429,7 +5429,7 @@ describe("perform prepared carrier retained", () => {
     expectFrame(
       "grip support follows its named handle",
       grip.supportFrame,
-      handleAt(1),
+      requireMotionValue(handleAt(1)),
     );
     expectFrame(
       "the independent path owns the instant before the stop",
@@ -5450,7 +5450,7 @@ describe("perform prepared carrier retained", () => {
       )(contact);
       const gap: number = AutoMovieEngineVector3.distance(
         palm,
-        handleAt(t).position,
+        requireMotionValue(handleAt(t)).position,
       );
       assert.ok(gap <= AutoMovieEngineFilmTolerance.SITE, `the hand stays on the material handle at ${t} s (gap ${gap} m, limit ${AutoMovieEngineFilmTolerance.SITE} m)`);
     }
@@ -6793,7 +6793,7 @@ describe("perform display availability", () => {
       props: [{ subject: "box", sites: ["marker"] }],
     });
     assert.ok(demand.success && demand.value !== null);
-    const readSingle = performance.site("box", "marker");
+    const readSingle: ReturnType<AutoMovieMotionHumanPerformance["site"]> = performance.site("box", "marker");
     const prior = materialReads.length;
     const early = demand.value(0.25).props[0]!.sites![0]!;
     const late = demand.value(0.75).props[0]!.sites![0]!;
@@ -6802,8 +6802,8 @@ describe("perform display availability", () => {
     assert.ok(vclose(early.position, { x: 5, y: 2, z: 0 }, 1e-12));
     assert.ok(vclose(late.position, { x: 3, y: 1, z: 0 }, 1e-12));
     assert.ok(vclose(replay.position, early.position, 1e-12));
-    assert.ok(vclose(readSingle(0.25).position, early.position, 1e-12));
-    assert.ok(vclose(readSingle(0.75).position, late.position, 1e-12));
+    assert.ok(vclose(requireMotionValue(readSingle(0.25)).position, early.position, 1e-12));
+    assert.ok(vclose(requireMotionValue(readSingle(0.75)).position, late.position, 1e-12));
   });
 });
 

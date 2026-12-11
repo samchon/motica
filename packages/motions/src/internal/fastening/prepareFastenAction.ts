@@ -11,7 +11,7 @@ import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBa
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Lay the timed pinch, slider stroke and return on the displayed fastener. */
 export function prepareFastenAction(
@@ -21,10 +21,10 @@ export function prepareFastenAction(
   const side: AutoMovieHumanSide = context.params.hand ?? "right";
   const pinched: IAutoMovieMotionFrameTargetSite =
     fastener.type === "zip" ? fastener.pull[0] : fastener.button;
-  const reach: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareDistance(context, {
+  const reach: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareDistance>> = AutoMovieMotionHumanFrame.prepareDistance(context, {
     from: { type: "link", link: `${side}Hand` },
     to: pinched,
-  })(0));
+  })(0);
   if (!reach.success) return reach;
   type Clock = IAutoMovieMotionHumanPhases<
     "start" | "approach" | "stroke" | "relax" | "end"
@@ -40,9 +40,9 @@ export function prepareFastenAction(
       { name: "relax", length: { type: "transport", reach: reach.value } },
     ],
   });
-  if (!timed.success) return timed;
+  if (!timed.success) return withContactWarnings(timed, reach);
   const phases: Clock = timed.value;
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "fasten",
     interrupts: {
       any: [
@@ -65,5 +65,5 @@ export function prepareFastenAction(
       }),
     ],
     decisive: "fastened",
-  });
+  }), reach, timed);
 }

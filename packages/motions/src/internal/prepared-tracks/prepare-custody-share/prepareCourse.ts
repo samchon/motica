@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanPosture,
@@ -20,7 +22,7 @@ import { prepareReadPreparedRotation } from "../../prepared-track-sampling/prepa
 import { prepareReadPreparedVector } from "../../prepared-track-sampling/prepareReadPreparedVector";
 import { prepareCustodyFixtureFrame } from "../../prop-custody/prepareCustodyFixtureFrame";
 import { isFixedWorldFrameTarget } from "../../reference-frames/isFixedWorldFrameTarget";
-import { prepareHumanFrame } from "../../reference-frames/prepareHumanFrame";
+import { prepareLiveHumanFrame } from "../../reference-frames/prepareLiveHumanFrame";
 import { prepareHumanPropTrack } from "../prepareHumanPropTrack";
 import type { IShareCourse } from "./IShareCourse";
 import type { IShareHolder } from "./IShareHolder";
@@ -32,8 +34,7 @@ export function prepareCourse<Instant extends string>(
   props: IAutoMovieMotionHumanCustody.IShare<Instant>,
   path: readonly IShareKey[],
   holders: readonly IShareHolder[],
-  beneath: (t: number) => IAutoMovieMotionHumanPosture,
-): IShareCourse {
+): IAutoMovieResult<IShareCourse, IAutoMovieMotionError, null> {
   const end: number = Math.max(
     ...holders.map((holder: IShareHolder): number => holder.end),
   );
@@ -48,12 +49,11 @@ export function prepareCourse<Instant extends string>(
       : undefined;
   // Godot 8bcb7986 (core/math/transform_3d.cpp) composes a local transform
   // by its parent before passing the composed origin and basis on.
+  const opened: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined =
+    frame === undefined ? undefined : AutoMovieMotionHumanFrame.prepareAt(context, { target: frame })(0);
+  if (opened?.success === false) return opened;
   const fixed: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> | undefined =
-    frame === undefined
-      ? undefined
-      : AutoMovieEngineRigidTransform.prepareCompose(
-          AutoMovieMotionHumanFrame.prepareAt(context, { target: frame })(0),
-        );
+    opened === undefined ? undefined : AutoMovieEngineRigidTransform.prepareCompose(opened.value);
   const keys: readonly IShareKey[] = fixed === undefined
     ? path
     : path.map(({ time, pose }: IShareKey): IShareKey => {
@@ -92,19 +92,20 @@ export function prepareCourse<Instant extends string>(
     prepareReadPreparedVector(track.position);
   const rotation: (t: number) => IAutoMovieQuaternion =
     prepareReadPreparedRotation(track.rotation);
-  const parent: ((t: number) => IAutoMovieRigidTransform) | undefined =
-    input === undefined
-      ? undefined
-      : prepareHumanFrame(context, input.target)(beneath).at;
-  return {
+  const parent: ReturnType<typeof prepareLiveHumanFrame> | undefined =
+    input === undefined ? undefined : prepareLiveHumanFrame(context, input.target);
+  const value: IShareCourse = {
     track,
     ...(input === undefined ? {} : { input }),
-    at(t: number): IAutoMovieRigidTransform {
+    at(t: number, posture: IAutoMovieMotionHumanPosture): ReturnType<IShareCourse["at"]> {
       const local: IAutoMovieRigidTransform = { position: position(t), rotation: rotation(t) };
-      if (parent === undefined) return local;
+      if (parent === undefined) return { success: true, value: local };
+      const placed: ReturnType<typeof parent.at> = parent.at((): IAutoMovieMotionHumanPosture => posture, t);
+      if (!placed.success) return placed;
       const world: IAutoMovieRigidTransform =
-        AutoMovieEngineRigidTransform.prepareCompose(parent(t))(local);
-      return track.upright === true ? uprightHumanPropFrame(world) : world;
+        AutoMovieEngineRigidTransform.prepareCompose(placed.value)(local);
+      return { ...placed, value: track.upright === true ? uprightHumanPropFrame(world) : world };
     },
   };
+  return { success: true, value, ...(opened?.warnings === undefined ? {} : { warnings: opened.warnings }) };
 }

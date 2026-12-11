@@ -9,7 +9,7 @@ import type {
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { ZERO } from "../reference-frames/ZERO";
 import type { IScatter } from "./IScatter";
 import { defaulted } from "./defaulted";
@@ -37,25 +37,27 @@ export function prepareScatter<Instant extends string>(
       : undefined;
   const tolerance: number = aim.tolerance ?? touch!.value;
   const lead: number = aim.type === "target" ? aim.duration : 0;
-  const measured: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => {
-    const target: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, { target: aim.target })(t + lead).position;
-    const from: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "held", prop } })(0).position;
-    return Math.hypot(target.x - from.x, target.y - from.y, target.z - from.z);
-  }, t);
-  if (!measured.success) return measured;
+  const aimed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: aim.target })(t + lead);
+  if (!aimed.success) return aimed;
+  const held: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "held", prop } })(0);
+  if (!held.success) return withContactWarnings(held, aimed);
+  const target: IAutoMovieVector3 = aimed.value.position;
+  const from: IAutoMovieVector3 = held.value.position;
   const released: IAutoMovieMotionHumanActionContext = { ...context, offset: context.offset + t };
   const accurate: ReturnType<typeof AutoMovieMotionHumanVariation.accuracy> = AutoMovieMotionHumanVariation.accuracy(released, {
-    distance: measured.value,
+    distance: Math.hypot(target.x - from.x, target.y - from.y, target.z - from.z),
     target: 2 * tolerance,
   });
-  if (!accurate.success) return accurate;
+  if (!accurate.success) return withContactWarnings(accurate, aimed, held);
   const drawn: ReturnType<typeof AutoMovieMotionHumanVariation.offset> = AutoMovieMotionHumanVariation.offset(released, {
     key: "custody.release",
     deviation: accurate.value.scatter,
     bound: tolerance,
     dimensions: 3,
   });
-  const warnings: readonly IAutoMovieMotionError[] = [...(accurate.warnings ?? []), ...(drawn.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(aimed.warnings ?? []), ...(held.warnings ?? []), ...(accurate.warnings ?? []), ...(drawn.warnings ?? [])];
   const metadata: Pick<typeof drawn, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!drawn.success) return { ...drawn, ...metadata };
   const [x, y, z]: readonly number[] = drawn.value.offset;

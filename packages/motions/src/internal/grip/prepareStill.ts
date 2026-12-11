@@ -1,7 +1,8 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanReach,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { prepareCarriedBy } from "./prepareCarriedBy";
@@ -15,11 +16,11 @@ export function prepareStill<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   stage: IAutoMovieMotionHumanReach.IStage<Instant>,
   prop: string,
-): (t: number) => boolean {
-  const carried: (t: number) => IAutoMovieRigidTransform | undefined =
-    prepareCarriedBy(context, stage, prop);
-  return (t: number): boolean => {
-    const motion: IAutoMovieRigidTransform | undefined = carried(t);
-    return motion !== undefined && rests(motion);
+): (t: number) => IAutoMovieResult<boolean, IAutoMovieMotionError, null> {
+  const carried: ReturnType<typeof prepareCarriedBy> = prepareCarriedBy(context, stage, prop);
+  return (t: number): IAutoMovieResult<boolean, IAutoMovieMotionError, null> => {
+    const motion: ReturnType<typeof carried> = carried(t);
+    if (!motion.success) return motion;
+    return { ...motion, value: motion.value !== undefined && rests(motion.value) };
   };
 }

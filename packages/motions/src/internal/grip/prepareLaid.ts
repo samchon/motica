@@ -1,12 +1,13 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieMotionContactFreedom,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanGrip,
   IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -28,7 +29,7 @@ export function prepareLaid(
   grasp: IGrasp,
   prop: string,
   place: IAutoMovieMotionHumanGrip.IPlace,
-): (t: number) => ILaid {
+): (t: number) => IAutoMovieResult<ILaid, IAutoMovieMotionError, null> {
   const setback: IAutoMovieMotionHumanDefault.INumbered = defaulted(
     context,
     "place.setback",
@@ -49,10 +50,10 @@ export function prepareLaid(
   };
   if (place.freedom !== undefined) {
     const freedom: IAutoMovieMotionContactFreedom = place.freedom;
-    return (): ILaid => ({ goal: { ...goal, freedom }, use: setback.use });
+    return (): IAutoMovieResult<ILaid, IAutoMovieMotionError, null> => ({ success: true, value: { goal: { ...goal, freedom }, use: setback.use } });
   }
-  if (!flat) return (): ILaid => ({ goal, use: setback.use });
-  const point: (t: number) => IAutoMovieRigidTransform =
+  if (!flat) return (): IAutoMovieResult<ILaid, IAutoMovieMotionError, null> => ({ success: true, value: { goal, use: setback.use } });
+  const point: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
     AutoMovieMotionHumanFrame.prepareAt(context, {
       target:
         place.via === undefined
@@ -62,7 +63,10 @@ export function prepareLaid(
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     grasp.hand!,
   );
-  return (t: number): ILaid => ({
+  return (t: number): IAutoMovieResult<ILaid, IAutoMovieMotionError, null> => {
+    const site: ReturnType<typeof point> = point(t);
+    if (!site.success) return site;
+    return { ...site, value: {
     goal: {
       ...goal,
       freedom: {
@@ -70,10 +74,11 @@ export function prepareLaid(
         // The laid site's +Y, into the surface, in the closed hand's frame.
         normal: AutoMovieEngineQuaternion.rotateVector(
           inverse,
-          AutoMovieEngineQuaternion.rotateVector(point(t).rotation, UP),
+          AutoMovieEngineQuaternion.rotateVector(site.value.rotation, UP),
         ),
       },
     },
     use: setback.use,
-  });
+    } };
+  };
 }

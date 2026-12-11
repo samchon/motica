@@ -1,8 +1,8 @@
-import type { IAutoMovieMotionHumanPour } from "@automovie/interface";
+import type { IAutoMovieMotionHumanPour, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import type { IFlow } from "./IFlow";
 import { volumes } from "./volumes";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Prepare the liquid balance of a pour instance's plan: the volume left in
@@ -22,8 +22,9 @@ export function preparePourLiquid(
   params: IAutoMovieMotionHumanPour.IParams,
   end: number,
   flowing: IFlow | undefined,
-): (t: number) => IAutoMovieMotionHumanPour.ILiquid {
-  volumes(params);
+): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPour.ILiquid, IAutoMovieMotionError, null> {
+  const filled: ReturnType<typeof volumes> = volumes(params);
+  if (!filled.success) return (): typeof filled => filled;
   const flow: IFlow | undefined =
     end <= 0 ||
     flowing === undefined ||
@@ -33,23 +34,23 @@ export function preparePourLiquid(
       ? undefined
       : flowing;
   const room: number = params.capacityMl - params.targetMl;
-  return (t: number): IAutoMovieMotionHumanPour.ILiquid => {
+  return (t: number): IAutoMovieResult<IAutoMovieMotionHumanPour.ILiquid, IAutoMovieMotionError, null> => {
     if (flow === undefined)
-      throw createHumanMotionAbort({
+      return refuseHumanMotion({
         kind: "parameter",
         axis: "time",
         value: t,
         reason: "liquid sampling needs ordered flow events from a pour plan",
         fix: "give action-relative seconds and the corresponding pour plan",
-      });
+      }, t);
     const amount: number =
       params.transferMl *
       Math.max(0, Math.min(1, (t - flow.start) / (flow.end - flow.start)));
     const caught: number = Math.min(amount, room);
-    return {
+    return { success: true, value: {
       sourceMl: params.sourceMl - amount,
       targetMl: params.targetMl + caught,
       spillMl: amount - caught,
-    };
+    } };
   };
 }

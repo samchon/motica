@@ -1,6 +1,7 @@
 import { AutoMovieEngineBoneIndex, AutoMovieEngineMath, AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMovieAffordance, IAutoMovieMotionFrameTargetSite, IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanFasten, IAutoMovieMotionHumanHand, IAutoMovieMotionHumanPhases, IAutoMovieMotionHumanPosture, IAutoMovieMotionHumanPrepared, IAutoMovieMotionHumanProp, IAutoMoviePhysicalShape, IAutoMoviePose, IAutoMovieQuaternion, IAutoMovieVector3 } from "@automovie/interface";
 
+import { requireMotionValue } from "../requireMotionValue";
 import { AutoMovieMotionHumanAuthoring, AutoMovieMotionHumanBase, AutoMovieMotionHumanHandFrame, AutoMovieMotionHumanPhases, AutoMovieMotionHumanPose } from "../../../../index";
 import { ZERO } from "../../../reference-frames/ZERO";
 import { testAffordance } from "../testAffordance";
@@ -43,7 +44,7 @@ export namespace wardrobeFastenFixture {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
-        AutoMovieMotionHumanPose.keys(context, {
+        requireMotionValue(AutoMovieMotionHumanPose.keys(context, {
           phases,
           channels: ["rightArm", "rightHand"],
           keys: [
@@ -65,7 +66,7 @@ export namespace wardrobeFastenFixture {
               },
             },
           ],
-        }),
+        })),
       ],
     });
   }

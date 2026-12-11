@@ -13,7 +13,6 @@ import type {
   IAutoMovieMotionHumanPutDown,
   IAutoMoviePhysicalShapeSphere,
   IAutoMoviePose,
-  IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -90,7 +89,7 @@ export namespace AutoMovieMotionHumanCustody {
     prop: string,
     site: string,
     side: AutoMovieHumanSide,
-  ): (palm: IAutoMovieQuaternion) => IAutoMovieQuaternion {
+  ): ReturnType<typeof custodyPreparePalmGrip> {
     return custodyPreparePalmGrip(context, prop, site, side);
   }
 
@@ -147,7 +146,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function wristRelease(
     context: IAutoMovieMotionHumanActionContext,
     { prop, side, landmark, point, time }: IAutoMovieMotionHumanCustody.IWristRelease,
-  ): IAutoMovieMotionHumanCustody.IWristReleaseFrame {
+  ): ReturnType<typeof custodyWristRelease> {
     return custodyWristRelease(context, prop, side, landmark, point, time);
   }
 
@@ -239,9 +238,8 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The phases, instant, prop, crook and sway.
-   * @returns The part.
-   * @throws {Error} `affordance` (axis `prop`) for a prop
-   *   without a crook site: give it one.
+   * @returns The part or an affordance finding on `prop` when the prop
+   *   needs a crook site.
    */
   export function cradle<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -328,11 +326,8 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The phases, prop, partner, hand, grip and instant.
-   * @returns The part.
-   * @throws {Error} `participant` (axis `from`) for a
-   *   partner that does not hold the prop at `at`: seize it while held;
-   *   `affordance` (axis `hand`) for a hand already holding: free it. The
-   *   receiving grip needs a reachable prop affordance.
+   * @returns The part or findings when the partner does not hold the prop,
+   *   the taking hand is occupied or the receiving grip cannot reach the site.
    */
   export function seize<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -758,9 +753,9 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The prop, the hand, the destination and the instants.
-   * @returns The reach, hand opening and custody transfer as one part.
-   * @throws {Error} When the held prop, timing, bond or
-   *   target cannot be admitted, including a rest outside its contact bounds.
+   * @returns The reach, hand opening and custody transfer as one part, or
+   *   findings for the held prop, timing, bond or target, including a rest
+   *   outside its contact bounds.
    */
   export function place<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,

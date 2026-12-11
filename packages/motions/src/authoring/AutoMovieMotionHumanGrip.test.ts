@@ -6,6 +6,7 @@ import {
   test,
 } from "vitest";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedInput,
@@ -538,7 +539,7 @@ describe("grip drive hinge stop", () => {
     const start: number = requireMotionValue(film.time({ of: "close", event: "drive" }));
     const end: number = requireMotionValue(film.time({ of: "close", event: "driven" }));
     const state = film.state("rail");
-    const site = film.site("rail", "bar");
+    const site: ReturnType<AutoMovieMotionHumanPerformance["site"]> = film.site("rail", "bar");
     const rest: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       rail.frame.position,
       rail.affordances![0]!.frame.translation,
@@ -552,7 +553,7 @@ describe("grip drive hinge stop", () => {
         travel >= 0 && nclose(travel, 0, tolerance),
         `hinge at ${second} s is ${travel}°`,
       );
-      assert(vclose(site(second).position, rest, 1e-8));
+      assert(vclose(requireMotionValue(site(second)).position, rest, 1e-8));
     }
   });
 });
@@ -611,6 +612,28 @@ describe("grip fixed hinge drive profile", () => {
       end: "end",
       profile,
     } as const;
+    // The handle still has a pose at the stop, but its joint refuses the stroke.
+    const jam: IAutoMovieArchetypeError = {
+      domain: "archetype", archetype: "cupboard", kind: "articulation", severity: "error",
+      axis: "hinge", path: "cupboard.hinge", value: 8, feasible: null,
+      expected: "a free hinge", reason: "the hinge jams at eight degrees",
+      fix: "stop the stroke before the hinge jams",
+    };
+    const jammed: IAutoMovieMotionHumanProp = {
+      ...prop,
+      articulate: (state: Readonly<Record<string, number>>): IAutoMovieMotionHumanProp.ArticulationResult => {
+        const pose: IAutoMovieMotionHumanProp.ArticulationResult = readHumanObjectArticulation(prop, state);
+        return state.hinge === 8 ? { success: false, value: pose.value, errors: [jam] } : pose;
+      },
+    };
+    const stopped: ReturnType<typeof AutoMovieMotionHumanGrip.drive> = AutoMovieMotionHumanGrip.drive(
+      GripDriveFixture.withReader(entered, jammed, (): number => base),
+      options,
+    );
+    assert.ok(!stopped.success);
+    assert.equal(stopped.value, null);
+    assert.equal(stopped.errors[0]?.source, jam);
+    assert.equal(stopped.errors[0]?.location?.filmTime, context.offset + profile.end);
     const hinge: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       prop.frame.position,
       prop.affordances![0]!.frame.translation,
@@ -1106,7 +1129,7 @@ describe("grip on", () => {
       }));
       const frames: IAutoMovieMotionFrameSample[] = motion.inputs.map(
         ({ target, delay }: IAutoMovieMotionHumanPreparedInput): IAutoMovieMotionFrameSample =>
-          requireMotionValue(AutoMovieMotionHumanFrame.prepareSampleResult(context, {
+          requireMotionValue(AutoMovieMotionHumanFrame.prepareSample(context, {
             target, ...(delay === undefined ? {} : { delay }),
           })(contact)),
       );
@@ -1709,9 +1732,9 @@ describe("grip on rail digits", () => {
     )[
       AutoMovieEngineBoneIndex.rightUpperArm
     ]!.worldPosition;
-    const site = AutoMovieMotionHumanFrame.prepareAt(context, { target: GripGeometryFixture.BAR })(
+    const site: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: GripGeometryFixture.BAR })(
       0,
-    );
+    ));
     const affordance = rail.affordances![0]!;
     const expected: number = site.position.x + Math.max(
       -affordance.length! / 2,
@@ -1970,7 +1993,7 @@ describe("grip operate fixed slider", () => {
     const travel: number = 0.04;
     const context: IAutoMovieMotionHumanActionContext = {
       ...motionActionContext(body, {}),
-      prepareAim: () => () => aim,
+      prepareAim: (): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> => (): ReturnType<ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>> => ({ success: true, value: aim }),
     };
     const plan: IAutoMovieMotionHumanGrip.IOperation =
       requireMotionValue(AutoMovieMotionHumanGrip.operate(context, {

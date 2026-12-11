@@ -102,7 +102,7 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    */
   prepareAim(
     target: IAutoMovieMotionTarget,
-  ): (t: number) => IAutoMovieMotionHumanPerformanceAim.IResult;
+  ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;
 
   /**
    * Read another action by its anchor.

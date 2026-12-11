@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineAir, AutoMovieEngineGravity } from "@automovie/engine";
 import type {
   IAutoMovieBallisticSolution,
@@ -6,7 +7,6 @@ import type {
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanHeld,
   IAutoMovieResult,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -26,7 +26,7 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
  */
 export function prepareReleased<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
-  heldFrame: (t: number) => IAutoMovieRigidTransform,
+  heldFrame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>,
   aim: IAutoMovieMotionHumanCustody.IAim<Instant>,
   restitution: number | undefined,
 ): (release: IReleased) => IAutoMovieResult<IPlannedAim, IAutoMovieMotionError, null> {
@@ -59,17 +59,21 @@ export function prepareReleased<Instant extends string>(
     return (release: IReleased): IAutoMovieResult<IPlannedAim, IAutoMovieMotionError, null> =>
       aimed(release.time, release.point, release.shift);
   }
-  const surface: ((t: number) => IAutoMovieRigidTransform) | undefined =
+  const surface: typeof heldFrame | undefined =
     aim.surface === undefined
       ? undefined
       : AutoMovieMotionHumanFrame.prepareAt(context, { target: aim.surface });
   return (release: IReleased): IAutoMovieResult<IPlannedAim, IAutoMovieMotionError, null> => {
-    const hand: IAutoMovieVector3 = heldFrame(release.back!).position;
-    const floor: number = (
+    const returned: ReturnType<typeof heldFrame> = heldFrame(release.back!);
+    if (!returned.success) return returned;
+    const hand: IAutoMovieVector3 = returned.value.position;
+    const ground: ReturnType<typeof heldFrame> = (
       surface ?? AutoMovieMotionHumanFrame.prepareAt(context, {
         target: { type: "surface", under: release.point },
       })
-    )(release.time).position.y;
+    )(release.time);
+    if (!ground.success) return withContactWarnings(ground, returned);
+    const floor: number = ground.value.position.y;
     const velocity: IAutoMovieVector3 | undefined =
       prepareHumanCustodyRebound(
         floor,
@@ -78,14 +82,14 @@ export function prepareReleased<Instant extends string>(
         release.ball,
       )(release.point, hand, release.back! - release.time);
     if (velocity === undefined)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "reach",
         axis: "aim.at",
         value: release.back!,
         reason:
           "the release point or the hand is not above the surface the prop bounces on",
         fix: "release and take the prop back above the surface",
-      }, context.offset + release.back!, hand);
+      }, context.offset + release.back!, hand), returned, ground);
     const returning: IAutoMovieMotionHumanHeld.IHeld | undefined = release.returning;
     const value: IPlannedAim = {
       velocity,
@@ -99,6 +103,6 @@ export function prepareReleased<Instant extends string>(
         },
       }),
     };
-    return { success: true, value };
+    return withContactWarnings({ ...ground, value }, returned);
   };
 }

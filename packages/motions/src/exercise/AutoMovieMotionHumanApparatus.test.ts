@@ -306,9 +306,9 @@ describe("exercise rope swing template plan", () => {
       body,
       {},
     );
-    const hips: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(neutral, {
+    const hips: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(neutral, {
       target: { type: "link", link: "hips" },
-    })(0).position;
+    })(0)).position;
     const pivot: IAutoMovieVector3 = {
       x: hips.x + 0.8,
       y: hips.y + 2,
@@ -1006,7 +1006,7 @@ describe("rope monkey traverse", () => {
           assert.ok(
             station.support.kind === "prop" && station.support.point !== undefined,
           );
-          const material = take.site(
+          const material: ReturnType<AutoMovieMotionHumanPerformance["site"]> = take.site(
             station.support.subject,
             station.support.point,
           );
@@ -1023,7 +1023,7 @@ describe("rope monkey traverse", () => {
               `${part} loses its station at ${time} s`,
             );
             check(
-              AutoMovieEngineVector3.distance(current, material(time).position) <= tolerance,
+              AutoMovieEngineVector3.distance(current, requireMotionValue(material(time)).position) <= tolerance,
               `${part} misses its published material point at ${time} s`,
             );
           }

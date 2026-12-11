@@ -60,13 +60,6 @@ export function prepareHumanPropSite(
     // articulations the performance has moved composed on it.
     const placed: IAutoMovieMotionHumanProp.IPlacedPoint | undefined =
       moves?.(t, written);
-    if (placed !== undefined)
-      return { success: true, value: {
-        position: placed.point,
-        rotation: AutoMovieEngineQuaternion.normalize(
-          placed.rotation ?? world.rotation,
-        ),
-      } };
     const errors: IAutoMovieMotionError[] = [];
     const warnings: IAutoMovieMotionError[] = [];
     function report(finding: IAutoMovieArchetypeError): void {
@@ -75,6 +68,15 @@ export function prepareHumanPropSite(
       );
     }
     for (const diagnostic of sampled?.diagnostics ?? []) report(diagnostic);
+    function realized(value: IAutoMovieRigidTransform): ReturnType<NonNullable<typeof fallback>> {
+      return errors.length > 0 ? { success: false, value, errors, warnings }
+        : warnings.length > 0 ? { success: true, value, warnings } : { success: true, value };
+    }
+    if (placed !== undefined)
+      return realized({
+        position: placed.point,
+        rotation: AutoMovieEngineQuaternion.normalize(placed.rotation ?? world.rotation),
+      });
     const external: IAutoMovieMotionHumanProp.IPosed | undefined =
       sampled === undefined ? prop.poseAt?.(t, written) : undefined;
     const site: IAutoMovieAffordance | undefined =
@@ -107,7 +109,6 @@ export function prepareHumanPropSite(
       translation,
       site?.frame.rotation ?? IDENTITY,
     );
-    return errors.length > 0 ? { success: false, value, errors, warnings }
-      : warnings.length > 0 ? { success: true, value, warnings } : { success: true, value };
+    return realized(value);
   };
 }

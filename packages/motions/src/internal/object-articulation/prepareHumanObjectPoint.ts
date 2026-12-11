@@ -1,6 +1,7 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieMotionHumanProp,
 } from "@automovie/interface";
 
@@ -24,8 +25,8 @@ export function prepareHumanObjectPoint(
   const articulated: IHumanObjectPointReader["articulated"] =
     read === undefined
       ? undefined
-      : (travel): IHumanObjectPointResult => {
-          const found: IAutoMovieAffordance | undefined = read(travel);
+      : (travel: Readonly<Record<string, number>>, report?: (finding: IAutoMovieArchetypeError) => void): IHumanObjectPointResult => {
+          const found: IAutoMovieAffordance | undefined = read(travel, report);
           if (found === undefined) return rest;
           return {
             point: found.frame.translation,

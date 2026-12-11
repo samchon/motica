@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineQuaternion,
@@ -53,11 +54,11 @@ export function prepareBoxAcquisitions<Instant extends string>(
   const pinch: typeof fitted.value = fitted.value;
   if (pinch?.item === undefined) return { success: true, value: [], ...findings };
   const wristAt = AutoMovieEngineRigidTransform.prepareParent(pinch.item);
-  const local = AutoMovieEngineRigidTransform.prepareRelative(
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target })(
-      closed,
-    ),
-  );
+  const target: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target })(closed);
+  if (!target.success) return withContactWarnings(target, findings);
+  const local: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
+    AutoMovieEngineRigidTransform.prepareRelative(target.value);
   const rest = readGripSocket(context.body, props.side);
   const symmetry = context.prop(subject).prop.affordances?.find(
     ({ id }) => id === props.target.site,
@@ -88,5 +89,5 @@ export function prepareBoxAcquisitions<Instant extends string>(
       pinch.joints,
     );
   });
-  return { success: true, value, ...findings };
+  return withContactWarnings({ ...target, value }, findings);
 }

@@ -11,7 +11,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { prepareHeld } from "../grip/prepareHeld";
 import { HumanHandShape } from "../hand-kinematics/presets/HumanHandShape";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import type { IClearance } from "./IClearance";
@@ -46,18 +45,16 @@ export function handPreparePressShape(
     }),
   );
   const fingers: readonly IPressFinger[] = PRESS_FINGERS.map(
-    ({ digit, tip }): IPressFinger => {
+    ({ digit, tip }: (typeof PRESS_FINGERS)[number]): IPressFinger => {
       const goal: AutoMovieHumanDigit = `${props.side}${digit}`;
       return {
         digit,
         goal,
         flat: digitJoints(goal, flat),
-        shapes: prepareHeld(() =>
-          shapes.map(({ shape, joints }) => ({
+        shapes: shapes.map(({ shape, joints }: IPressedShape): Omit<IClearance, "height"> => ({
             joints: digitJoints(goal, joints),
             tip: humanHandPrepareOffset(body, props.side, tip, shape)().point,
           })),
-        ),
       };
     },
   );
@@ -82,8 +79,8 @@ export function handPreparePressShape(
         Object.assign(joints, finger.flat);
         continue;
       }
-      const heights: readonly IClearance[] = finger.shapes().map(
-        (shaped): IClearance => ({
+      const heights: readonly IClearance[] = finger.shapes.map(
+        (shaped: Omit<IClearance, "height">): IClearance => ({
           joints: shaped.joints,
           tip: shaped.tip,
           height: clearance + AutoMovieEngineVector3.dot(shaped.tip, up),

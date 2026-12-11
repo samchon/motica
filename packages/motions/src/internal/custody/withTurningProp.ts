@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
@@ -8,6 +9,8 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 
 /** Read the prop from the hand turning it while planning the incoming grip. */
@@ -21,7 +24,15 @@ export function withTurningProp(
     AutoMovieMotionHumanAuthoring.over(context, [turn]);
   const held: (t: number) => IAutoMovieRigidTransform = prepareHumanFrame(
     context, { type: "held", prop },
-  )(prepareHumanBeneath(under, end)).at;
+  )(prepareHumanBeneath(under, end)).pose;
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(under, end);
+  const moving: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, { type: "held", prop });
+  function observe(film: number): ReturnType<typeof moving.at> {
+    const t: number = film - context.offset;
+    const posture: ReturnType<typeof beneath> = beneath(t);
+    if (!posture.success) return posture;
+    return withContactWarnings(moving.at((): typeof posture.value => posture.value, t), posture);
+  }
   const before: IAutoMovieMotionHumanPropReader = context.prop(prop);
   const frame: IAutoMovieMotionHumanPropReader["frame"] =
     (t: number): IAutoMovieRigidTransform => held(t - context.offset);
@@ -36,26 +47,39 @@ export function withTurningProp(
       }),
     }),
     ...(before.prepareSite === undefined ? {} : {
-      prepareSite(site: string): (t: number) => IAutoMovieRigidTransform {
-        const read: (t: number) => IAutoMovieRigidTransform = before.prepareSite!(site);
-        return (t: number): IAutoMovieRigidTransform =>
-          AutoMovieEngineRigidTransform.prepareCompose(frame(t))(
-            AutoMovieEngineRigidTransform.prepareRelative(before.frame(t))(read(t)),
-          );
+      prepareSite(site: string): ReturnType<NonNullable<typeof before.prepareSite>> {
+        const read: ReturnType<NonNullable<typeof before.prepareSite>> = before.prepareSite!(site);
+        return (t: number): ReturnType<typeof read> => {
+          const result: ReturnType<typeof read> = read(t);
+          if (result.value === null) return result;
+          const placed: ReturnType<typeof observe> = observe(t);
+          if (!placed.success) return withContactWarnings({
+            ...placed, errors: [...(result.success ? [] : result.errors), ...placed.errors],
+          }, result);
+          const local: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(before.frame(t))(result.value);
+          return withContactWarnings({
+            ...result, value: AutoMovieEngineRigidTransform.prepareCompose(placed.value)(local),
+          }, placed);
+        };
       },
     }),
     ...(before.prepareSites === undefined ? {} : {
       prepareSites(
         sites: readonly string[],
-      ): (t: number) => readonly IAutoMovieRigidTransform[] {
-        const read: (t: number) => readonly IAutoMovieRigidTransform[] =
-          before.prepareSites!(sites);
-        return (t: number): readonly IAutoMovieRigidTransform[] => {
-          const into = AutoMovieEngineRigidTransform.prepareCompose(frame(t));
-          const out = AutoMovieEngineRigidTransform.prepareRelative(before.frame(t));
-          return read(t).map((site: IAutoMovieRigidTransform): IAutoMovieRigidTransform =>
-            into(out(site)),
-          );
+      ): ReturnType<NonNullable<typeof before.prepareSites>> {
+        const read: ReturnType<NonNullable<typeof before.prepareSites>> = before.prepareSites!(sites);
+        return (t: number): ReturnType<typeof read> => {
+          const result: ReturnType<typeof read> = read(t);
+          if (result.value === null) return result;
+          const placed: ReturnType<typeof observe> = observe(t);
+          if (!placed.success) return withContactWarnings({
+            ...placed, errors: [...(result.success ? [] : result.errors), ...placed.errors],
+          }, result);
+          const into: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> = AutoMovieEngineRigidTransform.prepareCompose(placed.value);
+          const out: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> = AutoMovieEngineRigidTransform.prepareRelative(before.frame(t));
+          return withContactWarnings({ ...result, value: result.value.map(
+            (site: IAutoMovieRigidTransform): IAutoMovieRigidTransform => into(out(site)),
+          ) }, placed);
         };
       },
     }),

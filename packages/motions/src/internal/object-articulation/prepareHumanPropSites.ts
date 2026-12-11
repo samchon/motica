@@ -1,12 +1,16 @@
 import type {
+  IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { IHumanPerformancePropSnapshot } from "../material-contact/site/IHumanPerformancePropSnapshot";
+import { prepareHumanPerformancePropSnapshot } from "../performance-state/prepareHumanPerformancePropSnapshot";
+import { locateHumanObjectFinding } from "./locateHumanObjectFinding";
 import { IDENTITY } from "../reference-frames/IDENTITY";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { composeHumanPropSite } from "./composeHumanPropSite";
 import type { ISite } from "./prepare-human-prop-sites/ISite";
 import { prepareHumanObjectAffordance } from "./prepareHumanObjectAffordance";
@@ -32,29 +36,50 @@ export function prepareHumanPropSites(
   state: IAutoMovieMotionHumanPerformanceState.IPropState,
   frame: IAutoMovieMotionHumanPropReader["frame"],
   ids: readonly string[],
-): (t: number) => IAutoMovieRigidTransform[] {
-  const { prop } = state;
+): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>> {
+  const { prop }: IAutoMovieMotionHumanPerformanceState.IPropState = state;
   const still: boolean = prop.point === undefined && prop.poseAt === undefined;
   const sites: readonly ISite[] = ids.map((id: string): ISite => {
-    const { rest, articulated } = prepareHumanObjectAffordance(prop, id);
+    const { rest, articulated }: ReturnType<typeof prepareHumanObjectAffordance> = prepareHumanObjectAffordance(prop, id);
     const translation: IAutoMovieVector3 | undefined =
       rest?.frame.translation ?? prop.points[id]?.point;
     if (still && articulated === undefined && translation !== undefined)
       return { translation, turn: rest?.frame.rotation ?? IDENTITY };
-    const read: ReturnType<typeof prepareHumanPropSite> = prepareHumanPropSite(state, frame, id);
-    return { read: (t: number): IAutoMovieRigidTransform => requireHumanValidation(read(t)) };
+    return { id, read: prepareHumanPropSite(state, frame, id) };
   });
-  const fixed: boolean = sites.some(
-    (site: ISite): boolean => site.read === undefined,
-  );
-  return (t: number): IAutoMovieRigidTransform[] => {
-    const world: IAutoMovieRigidTransform | undefined = fixed
-      ? frame(t)
+  const snapshot: ReturnType<typeof prepareHumanPerformancePropSnapshot> | undefined =
+    sites.some((site: ISite): boolean => site.read !== undefined)
+      ? prepareHumanPerformancePropSnapshot(prop, frame, (t: number): ReturnType<typeof state.travel> => state.travel(t))
       : undefined;
-    return sites.map((site: ISite): IAutoMovieRigidTransform =>
-      site.read === undefined
-        ? composeHumanPropSite(world!, site.translation, site.turn)
-        : site.read(t),
-    );
+  return (t: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>>> => {
+    const sample: IHumanPerformancePropSnapshot | undefined = snapshot?.(t);
+    const world: IAutoMovieRigidTransform | undefined = sample?.frame ?? (sites.length > 0 ? frame(t) : undefined);
+    const frames: IAutoMovieRigidTransform[] = [];
+    const errors: IAutoMovieMotionError[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
+    for (const finding of sample?.diagnostics ?? [])
+      (finding.severity === "warning" ? warnings : errors).push(locateHumanObjectFinding(finding, t, world!.position));
+    const material: IHumanPerformancePropSnapshot | undefined =
+      sample?.diagnostics === undefined ? sample : { ...sample, diagnostics: [] };
+    for (const site of sites) {
+      if (site.read === undefined) {
+        frames.push(composeHumanPropSite(world!, site.translation, site.turn));
+        continue;
+      }
+      const named: IAutoMovieAffordance | undefined = material?.posed.affordances?.find(
+        (entry: IAutoMovieAffordance): boolean => entry.id === site.id,
+      );
+      const sampled: ReturnType<typeof site.read> = site.read(t, material, named);
+      warnings.push(...(sampled.warnings ?? []));
+      if (!sampled.success) errors.push(...sampled.errors);
+      if (sampled.value !== null) frames.push(sampled.value);
+    }
+    if (errors.length > 0) return {
+      success: false,
+      value: frames.length === sites.length ? frames : null,
+      errors,
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+    return { success: true, value: frames, ...(warnings.length === 0 ? {} : { warnings }) };
   };
 }

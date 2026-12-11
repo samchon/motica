@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionHumanActionContext,
@@ -22,7 +23,9 @@ export function custodySeize<Instant extends string>(
 ): ReturnType<typeof AutoMovieMotionHumanGrip.on<Instant>> {
   const time: number = props.phases.time(props.time);
   const film: number = context.offset + time;
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, time);
+  if (!binding.success) return binding;
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   const holder: string | undefined = reader.holderAt === undefined
     ? reader.prop.held?.subject
     : reader.holderAt(film)?.subject;

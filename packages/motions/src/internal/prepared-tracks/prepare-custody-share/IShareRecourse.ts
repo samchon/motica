@@ -2,11 +2,11 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import type { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import type { IShareBinding } from "./IShareBinding";
 import type { IShareHands } from "./IShareHands";
 
@@ -17,7 +17,7 @@ export interface IShareRecourse {
   bindings: readonly IShareBinding[];
   hands: (at: IShareHands["at"]) => IAutoMovieResult<readonly IAutoMovieMotionHumanPreparedPart[], IAutoMovieMotionError, null>;
   prepareKeys: (
-    at: (t: number) => IAutoMovieMotionHumanPosture,
-  ) => IShareHands["at"];
+    at: ReturnType<typeof prepareHumanBeneathObservation>,
+  ) => IAutoMovieResult<IShareHands["at"], IAutoMovieMotionError, null>;
   initial: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>;
 }

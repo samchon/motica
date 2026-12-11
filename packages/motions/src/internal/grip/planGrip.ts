@@ -223,19 +223,25 @@ export function planGrip<Instant extends string>(
   // phase) is the grasp held: the arm stays on the grasp's own goal until
   // that stage's instant, on the body that reached it, instead of reaching
   // for the same place again.
+  const warnings: IAutoMovieMotionError[] = [
+    ...(preparedGrasp.warnings ?? []),
+    ...(selectedDigits.warnings ?? []),
+  ];
   let hold: Instant | undefined;
-  while (
-    prop !== undefined &&
-    after.length !== 0 &&
-    prepareStill(context, after[0]!, prop)(closed)
-  ) {
+  while (prop !== undefined && after.length !== 0) {
+    const still: ReturnType<ReturnType<typeof prepareStill>> = prepareStill(context, after[0]!, prop)(closed);
+    if (!still.success) return finish(still);
+    warnings.push(...(still.warnings ?? []));
+    if (!still.value) break;
     hold = after[0]!.start;
     after = after.slice(1);
   }
-  const laid: ILaid | undefined =
-    props.place === undefined
-      ? undefined
-      : prepareLaid(context, grasp, prop!, props.place)(closed);
+  const laying: ReturnType<ReturnType<typeof prepareLaid>> | undefined = props.place === undefined
+    ? undefined
+    : prepareLaid(context, grasp, prop!, props.place)(closed);
+  if (laying?.success === false) return finish(laying);
+  warnings.push(...(laying?.warnings ?? []));
+  const laid: ILaid | undefined = laying?.value;
   const later: readonly IAutoMovieMotionHumanReach.IStage<Instant>[] =
     laid === undefined
       ? after
@@ -244,17 +250,13 @@ export function planGrip<Instant extends string>(
     prop !== undefined &&
     (take || props.place !== undefined || after.some(moves));
   if (props.arrive === "moving" && !attached)
-    return refuseMovingGrip(context, closed, "a moving grip must carry the prop as it brakes");
+    return finish(refuseMovingGrip(context, closed, "a moving grip must carry the prop as it brakes"));
   const arrival: ReturnType<typeof readGripArrival> | undefined = props.arrive === "moving"
     ? readGripArrival(context, grasp.goal.target, closed)
     : undefined;
-  if (arrival?.success === false) return arrival;
+  if (arrival?.success === false) return finish(arrival);
   const velocity: IAutoMovieVector3 | undefined = arrival?.value;
-  const warnings: IAutoMovieMotionError[] = [
-    ...(preparedGrasp.warnings ?? []),
-    ...(selectedDigits.warnings ?? []),
-    ...(arrival?.warnings ?? []),
-  ];
+  warnings.push(...(arrival?.warnings ?? []));
   const brakeAt: Instant | undefined =
     velocity === undefined
       ? undefined
@@ -548,22 +550,16 @@ export function planGrip<Instant extends string>(
   if (placement?.success === false) return finish(placement);
   if (placement?.warnings !== undefined) warnings.push(...placement.warnings);
   const placed: Pick<IAutoMovieMotionHumanPreparedPart, 'wears' | 'mounts'> = placement?.value ?? { wears: [], mounts: [] };
+  const opening: ReturnType<typeof preshape> | undefined = props.digits?.open === "closure"
+    ? undefined
+    : preshape(context, props.side, grasp, prop, { start, end: closed }, peak.value, reach);
+  if (opening?.success === false) return finish(opening);
+  warnings.push(...(opening?.warnings ?? []));
   const value: ReturnType<typeof joinHumanParts> = joinHumanParts([
     reach,
     close,
     prepareHumanPart({
-      tracks:
-        props.digits?.open === "closure"
-          ? []
-          : preshape(
-              context,
-              props.side,
-              grasp,
-              prop,
-              { start, end: closed },
-              peak.value,
-              reach,
-            ).filter((track: IAutoMovieMotionHumanPreparedJoint): boolean =>
+      tracks: (opening?.value ?? []).filter((track: IAutoMovieMotionHumanPreparedJoint): boolean =>
               bones === undefined || bones.includes(track.bone),
             ),
       events: [

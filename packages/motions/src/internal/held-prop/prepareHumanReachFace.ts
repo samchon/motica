@@ -35,6 +35,7 @@ import { prepareHumanHeadShare } from "../partner-contact/prepareHumanHeadShare"
 import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../phase-clock/motionClock";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 import { prepareHandToFaceArm } from "../touch-placement/prepareHandToFaceArm";
 import { prepareHandToFaceVessel } from "../touch-placement/prepareHandToFaceVessel";
@@ -114,8 +115,17 @@ export function prepareHumanReachFace<Instant extends string>(
   const beneath: (t: number) => IAutoMovieMotionHumanPosture =
     (layered ? undefined : context.carrier?.posture) ??
     prepareHumanBeneath(context);
-  const entry: IAutoMovieMotionHumanPosture = beneath(0);
-  const at: IAutoMovieMotionHumanPosture = ready === 0 ? entry : beneath(ready);
+  const observe: ReturnType<typeof prepareHumanBeneathObservation> = layered || context.carrier === undefined
+    ? prepareHumanBeneathObservation(context)
+    : (t: number): ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> => ({ success: true, value: beneath(t) });
+  const opening: ReturnType<typeof observe> = observe(0);
+  if (!opening.success) return opening;
+  const arrived: ReturnType<typeof observe> | undefined = ready === 0 ? undefined : observe(ready);
+  if (arrived?.success === false) return withContactWarnings(arrived, opening);
+  const departing: ReturnType<typeof observe> | undefined = drink && ready < relax ? observe(relax) : undefined;
+  if (departing?.success === false) return withContactWarnings(departing, opening, arrived);
+  const entry: IAutoMovieMotionHumanPosture = opening.value;
+  const at: IAutoMovieMotionHumanPosture = arrived?.value ?? entry;
   const heldPhone: boolean = phone && prop !== undefined;
   const bones: IAutoMovieResolvedBones = heldPhone
     ? preparePoseBones(body, [bone])(context.entry.pose)
@@ -136,7 +146,7 @@ export function prepareHumanReachFace<Instant extends string>(
   const atFace: IAutoMovieMotionHumanPosture =
     row.head === 0 || (drink && ready < relax) ? at : turn.write(at, ready);
   const turned: IAutoMovieMotionHumanPosture =
-    drink && ready < relax ? turn.write(beneath(relax), relax) : atFace;
+    departing === undefined ? atFace : turn.write(departing.value, relax);
   const prepared: ReturnType<typeof prepareHeldVessel> | undefined =
     drink && prop !== undefined
       ? prepareHeldVessel(
@@ -151,16 +161,19 @@ export function prepareHumanReachFace<Instant extends string>(
           relax,
         )
       : undefined;
-  if (prepared?.success === false) return locateHeldPropRefusal(prepared, context.offset + ready);
+  if (prepared?.success === false) return withContactWarnings(locateHeldPropRefusal(prepared, context.offset + ready), opening, arrived, departing);
   const vessel: NonNullable<NonNullable<typeof prepared>["value"]> | undefined = prepared?.value;
   const heldSite: ReturnType<typeof facePropSite> | undefined = prop !== undefined && vessel === undefined && row.point === undefined
     ? facePropSite(context, props, prop)
     : undefined;
-  if (heldSite?.success === false) return heldSite;
+  if (heldSite?.success === false) return withContactWarnings(heldSite, opening, arrived, departing, prepared);
   const heldEffector: ReturnType<typeof prepareHeldPropEffector> | undefined = prop !== undefined && vessel === undefined
     ? prepareHeldPropEffector(context, row, side, prop, row.point ?? heldSite?.value)
     : undefined;
   const heldWarnings: readonly IAutoMovieMotionError[] = [
+    ...(opening.warnings ?? []),
+    ...(arrived?.warnings ?? []),
+    ...(departing?.warnings ?? []),
     ...(prepared?.warnings ?? []),
     ...(heldSite?.warnings ?? []),
     ...(heldEffector?.warnings ?? []),

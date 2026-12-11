@@ -6,8 +6,10 @@ import type { IAutoMovieMotionHumanInterruptRow } from "@automovie/interface";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import type { IPrevious } from "./IPrevious";
 import { find } from "./find";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
+import type { ICut } from "./ICut";
 
-describe("find", () => {
+describe("find", (): void => {
   const rowAny: IAutoMovieMotionHumanInterruptRow = {
     kind: "inertialize",
     entry: 0,
@@ -44,10 +46,10 @@ describe("find", () => {
     };
   }
 
-  test("returns undefined on a natural end without a cut or a gap after the previous action", () => {
-    const prev = previous({ any: [rowAny] });
+  test("returns null on a natural end without a cut or a gap after the previous action", (): void => {
+    const prev: IPrevious = previous({ any: [rowAny] });
     assert.equal(
-      find(
+      requireMotionValue(find(
         prev,
         { end: 3 },
         {
@@ -59,11 +61,11 @@ describe("find", () => {
           start: 3,
           accepts: {},
         },
-      ),
-      undefined,
+      )),
+      null,
     );
     assert.equal(
-      find(
+      requireMotionValue(find(
         prev,
         { end: 3, cut: { ratio: 1, time: 3 } },
         {
@@ -75,15 +77,15 @@ describe("find", () => {
           start: 3.5,
           accepts: {},
         },
-      ),
-      undefined,
+      )),
+      null,
     );
   });
 
-  test("prefers target-name rows over family and any rows and checks phase marker alignment", () => {
-    const prev = previous({ stand: [rowSpecific], any: [rowAny] });
+  test("prefers target-name rows over family and any rows and checks phase marker alignment", (): void => {
+    const prev: IPrevious = previous({ stand: [rowSpecific], any: [rowAny] });
     // At film t = 2 (local t = 1, share = 0.5), target-specific window [0.25, 0.75] matches.
-    const hit = find(
+    const hit: ICut | null = requireMotionValue(find(
       prev,
       { end: 3 },
       {
@@ -95,13 +97,13 @@ describe("find", () => {
         start: 2,
         accepts: {},
       },
-    );
-    assert.ok(hit !== undefined);
+    ));
+    assert.ok(hit !== null);
     assert.ok(nclose(hit.share, 0.5, 1e-12));
     assert.equal(hit.row, rowSpecific);
 
     // At film t = 1.2 (local t = 0.2, share = 0.1), outside specific [0.25, 0.75] -> no row even though any exists.
-    const miss = find(
+    const miss: ICut | null = requireMotionValue(find(
       prev,
       { end: 3 },
       {
@@ -113,14 +115,14 @@ describe("find", () => {
         start: 1.2,
         accepts: {},
       },
-    );
-    assert.ok(miss !== undefined);
+    ));
+    assert.ok(miss !== null);
     assert.equal(miss.row, undefined);
 
     // Phase-marker row requires a matching event at the cut time.
-    const prevPhase = previous({ stand: [rowPhase] }, [{ name: "peak", time: 1 }]);
+    const prevPhase: IPrevious = previous({ stand: [rowPhase] }, [{ name: "peak", time: 1 }]);
     assert.equal(
-      find(
+      requireMotionValue(find(
         prevPhase,
         { end: 3 },
         {
@@ -132,11 +134,11 @@ describe("find", () => {
           start: 2,
           accepts: {},
         },
-      )?.row,
+      ))?.row,
       rowPhase,
     );
     assert.equal(
-      find(
+      requireMotionValue(find(
         prevPhase,
         { end: 3 },
         {
@@ -148,7 +150,7 @@ describe("find", () => {
           start: 2.5,
           accepts: {},
         },
-      )?.row,
+      ))?.row,
       undefined,
     );
   });

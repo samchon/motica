@@ -49,12 +49,13 @@ export function prepareRigid(
         "a prop gripped in this act is moved by laying its point, not by a held line",
       fix: "lay the prop's point on the stage's frame, or grip the prop in an earlier action",
     }], time);
-  const point: (t: number) => IAutoMovieRigidTransform =
+  const point: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
     effector.site === undefined
-      ? (): IAutoMovieRigidTransform => gripped
+      ? { success: true, value: gripped }
       : AutoMovieMotionHumanFrame.prepareAt(context, {
           target: { type: "site", entity: effector.prop, site: effector.site },
-        });
+        })(time);
+  if (!point.success) return point;
   const contact: boolean =
     (goal.align ?? (goal.target.type === "site" ? "contact" : "frame")) ===
     "contact";
@@ -71,13 +72,13 @@ export function prepareRigid(
     AutoMovieEngineRigidTransform.prepareCompose(offset);
   // The socket in the point's frame, behind the opposition a contact takes.
   const carried: IAutoMovieRigidTransform = opposed(
-    AutoMovieEngineRigidTransform.prepareRelative(point(time))(socket),
+    AutoMovieEngineRigidTransform.prepareRelative(point.value)(socket),
   );
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     carried.rotation,
   );
   return {
-    success: true,
+    ...point,
     value: {
       ...goal,
       effector: { type: "hand", side: grasp.side, surface: "grip" },

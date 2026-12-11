@@ -18,14 +18,12 @@ import type {
 
 import { KINDS } from "../object-affordances/operation/operate-drive/KINDS";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { createHumanRangeRefusal } from "../human-refusal-diagnostics/createHumanRangeRefusal";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareReadPreparedScalar } from "../prepared-track-sampling/prepareReadPreparedScalar";
 import { prepareHumanStopScalarCurve } from "../prepared-tracks/prepareHumanStopScalarCurve";
 import { prepareHumanFrameScopeOther } from "../reference-frames/prepareHumanFrameScopeOther";
 import { prepareHumanObjectAffordance } from "./prepareHumanObjectAffordance";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { locateHumanObjectFinding } from "./locateHumanObjectFinding";
 
 /** Bind one receiver's material site to the curve published for its hinge. */
@@ -33,14 +31,14 @@ export function prepareHumanArticulatedToolTarget(
   context: IAutoMovieMotionHumanActionContext,
   { target, start, end, angle }: IArticulatedToolTarget,
 ): IAutoMovieResult<IPreparedArticulatedToolTarget, IAutoMovieMotionError, null> {
-  const binding: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(target.entity), start);
+  const binding: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, target.entity, start);
   if (!binding.success) return binding;
   const receiver: IAutoMovieMotionHumanPropReader = binding.value;
   const sites: readonly IAutoMovieAffordance[] = receiver.prop.affordances ?? [];
   const { rest, articulated }: ReturnType<typeof prepareHumanObjectAffordance> =
     prepareHumanObjectAffordance(receiver.prop, target.site);
-  const joint: IAutoMovieAffordance | undefined = sites.find(({ id }) => id === rest?.rides);
+  const joint: IAutoMovieAffordance | undefined = sites.find(({ id }: IAutoMovieAffordance): boolean => id === rest?.rides);
   if (
     joint === undefined ||
     (!KINDS.hinge.includes(joint.kind) && !KINDS.knob.includes(joint.kind)) ||
@@ -67,12 +65,6 @@ export function prepareHumanArticulatedToolTarget(
   const { minimum, maximum }: ReturnType<typeof AutoMovieEngineAffordanceValidation.affordanceTravelRange> =
     AutoMovieEngineAffordanceValidation.affordanceTravelRange(joint);
   const targetTravel: number = base + angle;
-  // The mechanism interpolates a bounded angular difference even when it has
-  // no stops. Its two authored keys must describe an actual turn.
-  if (!(targetTravel > -Infinity && targetTravel < Infinity))
-    return createHumanRangeRefusal("angle", targetTravel, {
-      kind: "range", minimum: null, maximum: null, open: "both", unit: "deg",
-    }, (finding) => refuseHumanMotion(finding, context.offset + end));
   const finish: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("angle", targetTravel, {
     kind: "range", minimum: minimum ?? null, maximum: maximum ?? null, unit: "deg",
   });
@@ -84,12 +76,12 @@ export function prepareHumanArticulatedToolTarget(
   const valueAt: (seconds: number) => number = prepareReadPreparedScalar(travel);
   const articulation: string = joint.id;
   const otherState: Readonly<Record<string, number>> = Object.fromEntries(
-    Object.entries(state).filter(([id]) =>
+    Object.entries(state).filter(([id]: [string, number]): boolean =>
       AutoMovieEngineAffordanceArticulation.leader(sites, id) !== articulation,
     ),
   );
   const pose: NonNullable<typeof articulated> = articulated;
-  type ReadSite = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSiteResult"]>>;
+  type ReadSite = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
   function place(film: number): ReturnType<ReadSite> {
     const errors: IAutoMovieMotionError[] = [];
     const warnings: IAutoMovieMotionError[] = [];
@@ -121,24 +113,18 @@ export function prepareHumanArticulatedToolTarget(
     ...receiver,
     // The forecast supplants the single site the tool reads while fitting.
     prepareSites: undefined,
-    prepareSiteResult(site: string): ReadSite {
+    prepareSite(site: string): ReadSite {
       if (site === target.site) return place;
-      if (receiver.prepareSiteResult !== undefined) return receiver.prepareSiteResult(site);
-      const read: (t: number) => IAutoMovieRigidTransform =
-        prepareHumanFrameScopeOther(context, target.entity, 0).site(site);
-      return (film: number): ReturnType<ReadSite> =>
-        readHumanValidation(context, (): IAutoMovieRigidTransform => read(film), film - context.offset);
+      if (receiver.prepareSite !== undefined) return receiver.prepareSite(site);
+      return prepareHumanFrameScopeOther(context, target.entity, 0).prepareSite!(site);
     },
-    prepareSite: (site: string): ((film: number) => IAutoMovieRigidTransform) => site === target.site
-      ? (film: number): IAutoMovieRigidTransform => requireHumanValidation(place(film))
-      : prepareHumanFrameScopeOther(context, target.entity, 0).site(site),
-    restsThrough: (film) => film <= context.offset + start && (receiver.restsThrough?.(film) ?? false),
+    restsThrough: (film: number): boolean => film <= context.offset + start && (receiver.restsThrough?.(film) ?? false),
   };
   const value: IPreparedArticulatedToolTarget = {
     drive: { prop: target.entity, articulation, travel },
     posed: {
       ...context,
-      prop: (name) => name === target.entity ? reader : context.prop(name),
+      prop: (name: string): IAutoMovieMotionHumanPropReader => name === target.entity ? reader : context.prop(name),
     },
   };
   return { success: true, value };

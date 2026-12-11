@@ -15,7 +15,6 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
-import { prepareHumanBoundTarget } from "../../human-performance-aim/prepareHumanBoundTarget";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import type { IPreparedLimbGoal } from "../../prepared-track-sampling/IPreparedLimbGoal";
 import { prepareReadPosedLimb } from "../../prepared-track-sampling/prepareReadPosedLimb";
@@ -24,9 +23,8 @@ import { prepareHumanPerformanceBones } from "../prepareHumanPerformanceBones";
 import { prepareHumanPerformancePose } from "../prepareHumanPerformancePose";
 import type { IBound } from "./IBound";
 import type { Limb } from "./Limb";
-import { bone } from "./bone";
 import { carrier } from "./carrier";
-import { readBound } from "./readBound";
+import { bone } from "./bone";
 import { prepareDrawn } from "./prepareDrawn";
 
 /**
@@ -43,6 +41,8 @@ export function layer(
   link: IAutoMovieMotionPropWearLink,
   limbs: readonly IBound[],
   start: number,
+  target: IAutoMovieMotionFrameTarget,
+  external: IAutoMovieRigidTransform | undefined,
 ): IAutoMovieMotionHumanLayer {
   const name: string = `bond:${wear.prop}`;
   return {
@@ -69,16 +69,7 @@ export function layer(
             pose,
           ),
       );
-      const target: IAutoMovieMotionFrameTarget =
-        link.type === "target"
-          ? prepareHumanBoundTarget(link.target)(
-              context.prepareAim(link.target)(start).point,
-            )
-          : { type: "link", link: carrier(limbs) };
-      const frame: IAutoMovieRigidTransform =
-        target.type === "link"
-          ? bone(bones[AutoMovieEngineBoneIndex[carrier(limbs)]]!)
-          : readBound(self, wearer, target, start);
+      const frame: IAutoMovieRigidTransform = external ?? bone(bones[AutoMovieEngineBoneIndex[carrier(limbs)]]!);
       const local: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> =
         AutoMovieEngineRigidTransform.prepareCompose(
           AutoMovieEngineRigidTransform.inverse(frame),

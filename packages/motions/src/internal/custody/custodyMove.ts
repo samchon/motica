@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -5,7 +6,6 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
   IAutoMovieResult,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -49,38 +49,46 @@ export function custodyMove<Instant extends string>(
   const last: IAutoMovieMotionHumanCustody.IKey<Instant> = props.path.at(-1)!;
   const upright: Instant = props.upright ?? last.time;
   const uprightTime: number = props.phases.time(upright);
-  const frameAt: ((t: number) => IAutoMovieRigidTransform) | undefined =
+  const frameAt: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> | undefined =
     props.orientation === "upright"
       ? AutoMovieMotionHumanFrame.prepareAt(context, { target: props.frame })
       : undefined;
-  const stages: IAutoMovieMotionHumanReach.IStage<Instant>[] = props.path.map(
-    (
-      key: IAutoMovieMotionHumanCustody.IKey<Instant>,
-    ): IAutoMovieMotionHumanReach.IStage<Instant> => ({
+  const stages: IAutoMovieMotionHumanReach.IStage<Instant>[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(grip.warnings ?? [])];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const key of props.path) {
+    const frame: ReturnType<NonNullable<typeof frameAt>> | undefined = frameAt?.(props.phases.time(key.time));
+    warnings.push(...(frame?.warnings ?? []));
+    if (frame?.success === false) {
+      errors.push(...frame.errors);
+      continue;
+    }
+    stages.push({
       type: "goal",
       goal: {
         effector: { type: "held", prop: props.prop },
         target: {
           type: "offset",
           of: props.frame,
-          transform: frameAt === undefined
+          transform: frame === undefined
             ? key.pose
-            : uprightPose(key.pose, frameAt(props.phases.time(key.time)).rotation),
+            : uprightPose(key.pose, frame.value.rotation),
         },
         align: "frame",
         track: "live",
       },
       start: key.time,
-    }),
-  );
+    });
+  }
+  if (errors.length > 0) return { success: false, value: null, errors, warnings };
   if (uprightTime < props.phases.time(last.time))
-    return humanValidationFailure(context, [{
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "parameter",
       axis: "upright",
       value: upright,
       reason: "the upright instant precedes the last prop key",
       fix: "return the body at or after the last key",
-    }], uprightTime);
+    }], uprightTime), { warnings });
   const reached: ReturnType<typeof AutoMovieMotionHumanReach.prepareArm> = AutoMovieMotionHumanReach.prepareArm(
     context,
     {
@@ -91,7 +99,7 @@ export function custodyMove<Instant extends string>(
       ...(props.recourse === undefined ? {} : { recourse: props.recourse }),
     },
   );
-  if (!reached.success) return reached;
+  if (!reached.success) return withContactWarnings(reached, { warnings });
   const reach: IAutoMovieMotionHumanPreparedPart =
     joinHumanParts([...reached.value.base, reached.value.part]);
   const lead: IAutoMovieMotionHumanPreparedPart = {
@@ -125,10 +133,10 @@ export function custodyMove<Instant extends string>(
       contacts: [humanCustodyGrip(props.lead, props.prop, 0, 1)],
       holds: [humanHeldHold(context, held)],
   });
-  const warnings: readonly IAutoMovieMotionError[] = [
+  warnings.push(
     ...(reached.warnings ?? []),
     ...(support?.warnings ?? []),
-  ];
+  );
   const findings: { warnings?: typeof warnings } = warnings.length === 0 ? {} : { warnings };
   return support?.success === false
     ? { ...support, ...findings }

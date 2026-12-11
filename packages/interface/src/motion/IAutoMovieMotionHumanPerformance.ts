@@ -547,15 +547,14 @@ export namespace IAutoMovieMotionHumanPerformance {
      *
      * @param subject The prop.
      * @param point The point's name.
-     * @returns The reader of the point's world frame, metres, from film
-     *   seconds.
-     * @throws {AutoMovieMotionHumanRefusal} When the prop or its point is
-     *   unknown.
+     * @returns The world frame in metres and any findings at a film second.
+     *   A missing prop or point has no frame. A rejected articulation may
+     *   retain the displayed frame.
      */
     site?(
       subject: string,
       point: string,
-    ): (t: number) => IAutoMovieRigidTransform;
+    ): (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null>;
 
     /**
      * One input per coupled degree of freedom a prop's acts or tracks have moved
@@ -681,7 +680,7 @@ export namespace IAutoMovieMotionHumanPerformance {
     ): (
       t: number,
       posture: IAutoMovieMotionHumanPosture,
-    ) => IAutoMovieMotionHumanPerformanceAim.IResult;
+    ) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;
 
     /**
      * The windows baked into this performance, in bake order.

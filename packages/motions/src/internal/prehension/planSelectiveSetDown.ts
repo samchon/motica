@@ -153,12 +153,15 @@ export function planSelectiveSetDown(
   const chosen: ILoose = selected.value;
   const keeper: ILoose = retained.value;
   const table: IAutoMovieMotionHumanPropReader = context.prop(stage.table.prop);
-  const face: IHumanMaterialContactFace | undefined =
+  const opening: IAutoMovieResult<IHumanMaterialContactFace, IAutoMovieMotionError, IHumanMaterialContactFace | null> | undefined =
     table.prop.fixed === true &&
     table.prop.motion === undefined &&
     !articulated(table.prop)
-      ? prepareHumanMaterialContact(table, stage.table.face)(start)?.at(start)
+      ? prepareHumanMaterialContact(table, stage.table.face)(start)?.opening()
       : undefined;
+  warnings.push(...(opening?.warnings ?? []));
+  if (opening?.success === false) return { ...opening, value: null, warnings };
+  const face: IHumanMaterialContactFace | undefined = opening?.value;
   const tableShapes: readonly IAutoMoviePhysicalShape[] =
     table.snapshot?.(start).posed.shapes ?? table.prop.shapes ?? [];
   const tableFrame: IAutoMovieRigidTransform = table.frame(start);

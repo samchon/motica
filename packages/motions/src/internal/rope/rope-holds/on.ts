@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieQuaternion,
@@ -12,7 +14,6 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import type { IOn } from "./IOn";
 import { prepareTurnUp } from "./prepareTurnUp";
 
@@ -27,16 +28,16 @@ export function on(
   context: IAutoMovieMotionHumanActionContext,
   rope: string,
   id: string,
-): ReturnType<typeof readHumanValidation<IOn>> {
+): IAutoMovieResult<IOn, IAutoMovieMotionError, null> {
   const site: IAutoMovieMotionFrameTargetSite = {
     type: "site",
     entity: rope,
     site: id,
   };
-  const read: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(context, () => AutoMovieMotionHumanFrame.prepareAt(
+  const read: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: site },
-  )(0));
+  )(0);
   if (!read.success) return read;
   const frame: IAutoMovieRigidTransform = read.value;
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(

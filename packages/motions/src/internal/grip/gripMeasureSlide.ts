@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { AutoMovieEngineAffordanceArticulation } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
@@ -18,7 +19,9 @@ export function gripMeasureSlide(
     Partial<Pick<IAutoMovieMotionHumanActionContext, "subject">>,
   props: IAutoMovieMotionHumanGrip.IMeasureSlide,
 ): IAutoMovieResult<IAutoMovieMotionHumanGrip.ISlideMeasurement, IAutoMovieMotionError, null> {
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
+  if (!binding.success) return binding;
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   const sites: readonly IAutoMovieAffordance[] = reader.prop.affordances ?? [];
   const slider: IAutoMovieAffordance | undefined = sites.find(
     (site) => site.id === props.site,

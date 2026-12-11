@@ -8,6 +8,7 @@ import {
 } from "@automovie/archetypes";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieMotionHumanOperateDrive,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
@@ -51,14 +52,14 @@ function nested(): void {
   };
   const unrelated: IAutoMovieAffordance = { ...hinge, id: "unrelated" };
   const affordances: IAutoMovieAffordance[] = [hinge, latch, grip, unrelated];
-  const project = AutoMovieArchetypeArticulation.prepare("nested", {
+  const project: ReturnType<typeof AutoMovieArchetypeArticulation.prepare> = AutoMovieArchetypeArticulation.prepare("nested", {
     parts: [],
     affordances,
   });
   function articulate(
     state: Readonly<Record<string, number>>,
   ): IAutoMovieMotionHumanProp.IPosed {
-    const frames = requireArchetypeFixture(project(new Map(Object.entries(state))));
+    const frames: ReturnType<typeof project>["value"] = requireArchetypeFixture(project(new Map(Object.entries(state))));
     return {
       affordances: affordances.map(
         (a: IAutoMovieAffordance): IAutoMovieAffordance => ({
@@ -91,6 +92,51 @@ function nested(): void {
       "knob",
     ));
   if (part === undefined) throw new Error("Expected nested latch");
+  const jam: IAutoMovieArchetypeError = {
+    domain: "archetype", archetype: "door", kind: "articulation", severity: "error",
+    axis: "hinge", path: "door.hinge", value: 90, feasible: null,
+    expected: "an admitted hinge", reason: "the hinge cannot open farther",
+    fix: "return the door to its working interval",
+  };
+  const warning: IAutoMovieArchetypeError = {
+    ...jam, severity: "warning", reason: "the hinge approaches its stop",
+  };
+  const blocked: IAutoMovieMotionHumanPropReader = {
+    ...reader,
+    prop: {
+      ...reader.prop,
+      articulate: (state: Readonly<Record<string, number>>): IAutoMovieMotionHumanProp.ArticulationResult =>
+        ({ success: false, value: articulate(state), errors: [jam], warnings: [warning] }),
+    },
+  };
+  const rejected: ReturnType<typeof operateDrivePreparePart> = operateDrivePreparePart(
+    { offset: 1, prop: (): IAutoMovieMotionHumanPropReader => blocked },
+    { kind: "prop", subject: "door", point: grip.id },
+    10,
+    "hinge",
+  );
+  assert.ok(!rejected.success);
+  assert.equal(rejected.value, null);
+  assert.equal(rejected.errors[0]?.source, jam);
+  assert.equal(rejected.warnings?.[0]?.source, warning);
+  assert.equal(rejected.errors[0]?.location?.filmTime, 1);
+  const stroke: ReturnType<typeof operateDrivePreparePart> = operateDrivePreparePart(
+    { offset: 0, prop: (): IAutoMovieMotionHumanPropReader => blocked },
+    { kind: "prop", subject: "door", point: grip.id },
+    90,
+    "knob",
+  );
+  assert.ok(stroke.success && stroke.value !== undefined);
+  for (const film of [2.5, 0.25, 2.5]) {
+    const sample: ReturnType<typeof stroke.value.place> = stroke.value.place(1, film);
+    assert.ok(!sample.success);
+    assert.equal(sample.errors[0]?.source, jam);
+    assert.equal(sample.errors[0]?.location?.filmTime, film);
+    assert.equal(sample.warnings?.[0]?.source, warning);
+    assert.equal(sample.warnings?.[0]?.location?.filmTime, film);
+    assert.ok(sample.value !== null);
+    assert.ok(vclose(sample.value.point, { x: film < 1 ? 1 : -1, y: 0, z: -1 }, ROUNDING));
+  }
   for (const [seconds, expected] of [
     [2.5, { x: -1, y: 0, z: -1 }],
     [0.25, { x: 1, y: 0, z: -1 }],
@@ -104,7 +150,7 @@ function nested(): void {
       (a: IAutoMovieAffordance): boolean => a.id === grip.id,
     )!;
     assert.ok(vclose(displayed.frame.translation, expected, ROUNDING) &&
-        vclose(part.place(1, seconds).point, expected, ROUNDING), `the same nested grip follows the displayed hinge at ${seconds} s`);
+        vclose(requireMotionValue(part.place(1, seconds)).point, expected, ROUNDING), `the same nested grip follows the displayed hinge at ${seconds} s`);
   }
 }
 
@@ -126,8 +172,8 @@ function nested(): void {
  * @evidence contracts/development/testing.md#behavioral-verification The real operated-part and drive readers consume typed articulated hierarchies with exact joint and frame callbacks.
  * @evidence contracts/development/testing.md#independent-expectations The slide uses the specified fraction of 0.5 m. The nested expected point follows the authored ancestor transform independently.
  */
-describe("drive", () => {
-  test("drives both displayed contact and authored motion from the operated joint coordinate", () => {
+describe("drive", (): void => {
+  test("drives both displayed contact and authored motion from the operated joint coordinate", (): void => {
     const frame: IAutoMovieAffordance["frame"] = {
       translation: { x: 0, y: 0, z: 1 },
       rotation: { x: 0, y: 0, z: 0, w: 1 },
@@ -201,8 +247,8 @@ describe("drive", () => {
         "slider",
       ));
     if (part === undefined) throw new Error("Expected a posed slider contact");
-    const late: IAutoMovieMotionHumanOperateDrive.IPlace = part.place(0.75, 6);
-    const early: IAutoMovieMotionHumanOperateDrive.IPlace = part.place(0.75, 4);
+    const late: IAutoMovieMotionHumanOperateDrive.IPlace = requireMotionValue(part.place(0.75, 6));
+    const early: IAutoMovieMotionHumanOperateDrive.IPlace = requireMotionValue(part.place(0.75, 4));
     assert.ok(part.contact === "pull" &&
         part.articulation === "drawer" &&
         nclose(part.base, 0.25, ROUNDING) &&

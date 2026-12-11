@@ -246,19 +246,28 @@ export function preparePutDownPlan(
   const reaches: ReturnType<
     ReturnType<typeof prepareReachable>
   > = prepareReachable(context, side)(bottom);
-  for (const target of targets) {
-    const reached: ReturnType<typeof reaches> = reaches(AutoMovieEngineVector3.add(place, target));
-    if (!reached.success) return { ...reached, warnings: [...warnings, ...(reached.warnings ?? [])] };
-    if (tool !== undefined)
-      prepareReachableStrikingRoll(
-        context,
-        tool,
-        0,
-        "take the prop by a grasp that aligns with the aperture",
-      )(
-        { ...frame, point: AutoMovieEngineVector3.add(frame.point, target) },
-        bottom,
-      );
+  const admitStop: ReturnType<typeof prepareReachableStrikingRoll> | undefined =
+    tool === undefined || targets.length === 0
+      ? undefined
+      : prepareReachableStrikingRoll(
+          context,
+          tool,
+          0,
+          "take the prop by a grasp that aligns with the aperture",
+        );
+  for (const [index, target] of targets.entries()) {
+    const film: number = context.offset + (travel.stops?.[index] ?? travel.aperture!);
+    const reached: ReturnType<typeof reaches> = reaches(AutoMovieEngineVector3.add(place, target), film);
+    warnings.push(...(reached.warnings ?? []));
+    if (!reached.success) return { ...reached, warnings };
+    if (admitStop === undefined) continue;
+    const aligned: ReturnType<typeof admitStop> = admitStop(
+      { ...frame, point: AutoMovieEngineVector3.add(frame.point, target) },
+      bottom,
+      film,
+    );
+    warnings.push(...(aligned.warnings ?? []));
+    if (!aligned.success) return { ...aligned, warnings };
   }
   // Over a carrier, a receiver this performer carries (a holster on the
   // hips of a rider rounding a marker) is still in the bone it rides, and
@@ -274,24 +283,31 @@ export function preparePutDownPlan(
   warnings.push(...(routeResult?.warnings ?? []));
   if (routeResult?.success === false) return { ...routeResult, warnings };
   const displacement: ((seconds: number) => IAutoMovieVector3) | undefined = routeResult?.value;
-  if (tool !== undefined && displacement === undefined)
-    prepareReachableStrikingRoll(
+  if (tool !== undefined && displacement === undefined) {
+    const aligned: ReturnType<ReturnType<typeof prepareReachableStrikingRoll>> = prepareReachableStrikingRoll(
       context,
       tool,
       0,
       "take the prop by a grasp that places its socket on the receiver",
-    )(frame, bottom);
+    )(frame, bottom, context.offset + down);
+    warnings.push(...(aligned.warnings ?? []));
+    if (!aligned.success) return { ...aligned, warnings };
+  }
   const placed: ReturnType<typeof reaches> = reaches(
     displacement === undefined
       ? place
       : AutoMovieEngineVector3.add(place, displacement(down)),
+    context.offset + down,
   );
-  if (!placed.success) return { ...placed, warnings: [...warnings, ...(placed.warnings ?? [])] };
+  warnings.push(...(placed.warnings ?? []));
+  if (!placed.success) return { ...placed, warnings };
   if (displacement !== undefined) {
     const released: ReturnType<typeof reaches> = reaches(
       AutoMovieEngineVector3.add(place, displacement(opened)),
+      context.offset + opened,
     );
-    if (!released.success) return { ...released, warnings: [...warnings, ...(released.warnings ?? [])] };
+    warnings.push(...(released.warnings ?? []));
+    if (!released.success) return { ...released, warnings };
   }
   // The stance is taken over the carry the arm moves freely in, to the
   // placement or to an aperture passage's first stop, held through the

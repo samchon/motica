@@ -10,7 +10,6 @@ import type {
   IAutoMovieProjectileContinue,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
@@ -25,6 +24,7 @@ import { prepareSample as humanPropFlightFramePrepareSample } from "../human-pro
 import type { IHandback as IHumanPropSweepHandback } from "../human-prop-sweep/IHandback";
 import type { IResult as IHumanPropSweepResult } from "../human-prop-sweep/IResult";
 import { prepareSweep as humanPropSweepPrepareSweep } from "../human-prop-sweep/prepareSweep";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { placeHumanRebound } from "../placeHumanRebound";
 import { prepareHumanPerformanceProp } from "../prepareHumanPerformanceProp";
 import type { Handover } from "./Handover";
@@ -81,21 +81,22 @@ export function fly(
   );
   // If a cut removed the return, keep the original flight. The receiving
   // grip, when placed, supplies the same clock even to a bounded read.
-  const velocity: IAutoMovieVector3 | undefined =
+  const bounce: ReturnType<typeof placeHumanRebound> | undefined =
     rebound === undefined || returning === undefined ||
     returning !== superseded || drag !== undefined
       ? undefined
       : placeHumanRebound(self, prop, launch, rebound, {
         subject: source.subject, from: time, to: returning, shown: start,
       });
+  if (bounce?.success === false) return bounce;
   const launchReady: ReturnType<typeof prepareLaunchPropProjectile> = prepareLaunchPropProjectile(
-    velocity === undefined ? launch : { ...launch, velocity },
+    bounce === undefined ? launch : { ...launch, velocity: bounce.value },
     drag,
     time,
   );
-  if (!launchReady.success) return launchReady;
+  if (!launchReady.success) return withContactWarnings(launchReady, bounce);
   const launched: ReturnType<typeof launchReady.value> = launchReady.value(start.position, start.rotation);
-  const warnings: IAutoMovieMotionError[] = [...(launchReady.warnings ?? []), ...(launched.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(bounce?.warnings ?? []), ...(launchReady.warnings ?? []), ...(launched.warnings ?? [])];
   if (!launched.success) return { ...launched, ...notices() };
   const thrown: IAutoMovieProjectile = launched.value;
   const supersededAt: number | undefined =

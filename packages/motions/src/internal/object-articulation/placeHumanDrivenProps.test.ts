@@ -97,6 +97,27 @@ describe("placeHumanDrivenProps", () => {
     );
     assert.equal(driven.at(0.5), undefined, "a later refusal leaves the first track unpublished");
 
+    // Independent ownership failures must name every blocked track before publication.
+    const blocked: ReturnType<typeof placeHumanDrivenProps> = placeHumanDrivenProps(self, {
+      ...action,
+      motion: {
+        ...action.motion,
+        tracks: [
+          propTrack,
+          { ...propTrack, prop: "absent", start: 0.25 },
+          { ...propTrack, start: 0.5, weight: { times: [0, 1], width: 1, degree: 0, coefficients: [0.5] } },
+        ],
+      },
+    });
+    assert.ok(!blocked.success);
+    assert.equal(blocked.value, null);
+    assert.equal(blocked.errors.length, 2);
+    assert.equal(blocked.errors[0]?.axis, "props.absent.track");
+    assert.equal(blocked.errors[0]?.location?.filmTime, 0.25);
+    assert.equal(blocked.errors[1]?.axis, "props.cart.track");
+    assert.equal(blocked.errors[1]?.location?.filmTime, 0.5);
+    assert.equal(driven.at(0.5), undefined);
+
     // Fixed props are refused.
     const fixedSelf = new HumanPerformanceState({
       seed: "unit",

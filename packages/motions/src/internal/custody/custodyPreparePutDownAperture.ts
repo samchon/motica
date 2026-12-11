@@ -9,7 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { preparePutDownPlan } from "../put-down/preparePutDownPlan";
 import { custodyPutDownPlan } from "./custodyPutDownPlan";
 
@@ -21,18 +21,25 @@ import { custodyPutDownPlan } from "./custodyPutDownPlan";
 export function custodyPreparePutDownAperture(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCustody.IPutDownAperture>,
 ): IAutoMovieResult<IAutoMovieMotionHumanAuthoring.IPrepare, IAutoMovieMotionError, null> {
-  const { prop, hand = "right", onto } = context.params;
-  function plan(): ReturnType<typeof preparePutDownPlan> {
-    function at(site: string): IAutoMovieVector3 {
-      return AutoMovieMotionHumanFrame.prepareAt(context, {
+  const { prop, hand = "right", onto }: IAutoMovieMotionHumanCustody.IPutDownAperture = context.params;
+  const positions: Map<string, IAutoMovieVector3> = new Map();
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const site of new Set([onto.point, onto.aperture, ...(onto.approach ?? []), ...(onto.insertion ?? [])])) {
+    const read: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, {
         target: { type: "site", entity: onto.prop, site },
-      })(0).position;
-    }
-    const seat: IAutoMovieVector3 = at(onto.point);
-    function offset(site: string): IAutoMovieVector3 {
-      return AutoMovieEngineVector3.subtract(at(site), seat);
-    }
-    return preparePutDownPlan(
+      })(0);
+    warnings.push(...(read.warnings ?? []));
+    if (read.success) positions.set(site, read.value.position);
+    else errors.push(...read.errors);
+  }
+  if (errors.length > 0) return { success: false, value: null, errors, warnings };
+  const seat: IAutoMovieVector3 = positions.get(onto.point)!;
+  function offset(site: string): IAutoMovieVector3 {
+    return AutoMovieEngineVector3.subtract(positions.get(site)!, seat);
+  }
+  const staged: ReturnType<typeof preparePutDownPlan> = withContactWarnings(preparePutDownPlan(
       {
         ...context,
         params: {
@@ -51,12 +58,7 @@ export function custodyPreparePutDownAperture(
         approach: (onto.approach ?? []).map(offset),
         insertion: (onto.insertion ?? []).map(offset),
       },
-    );
-  }
-  const read: ReturnType<typeof readHumanValidation<ReturnType<typeof plan>>> =
-    readHumanValidation(context, plan);
-  if (!read.success) return read;
-  const staged: ReturnType<typeof plan> = read.value;
+    ), { warnings });
   if (!staged.success) return staged;
   const value: IAutoMovieMotionHumanAuthoring.IPrepare = custodyPutDownPlan(
     context, staged.value, hand,

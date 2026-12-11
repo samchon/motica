@@ -7,14 +7,14 @@ import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotio
 
 /**
  * The interrupt row that legalises entering an action at a second, or
- * undefined when nothing is interrupted.
+ * null when nothing is interrupted.
  * Parameter subject: The person, for messages.
  * Parameter previous: The person's previous action.
  * Parameter before: Its schedule entry.
  * Parameter name: The action entered.
  * Parameter start: The entry second.
  * Parameter accepts: The entered action's own table of what may be cut into it.
- * Returns: The row, or undefined for a first action, a gap or a natural end.
+ * Returns: The row, or null for a first action, a gap or a natural end.
  * A cut outside every legal window reports all usable windows.
  */
 export function row(
@@ -22,9 +22,11 @@ export function row(
 ): IAutoMovieResult<IAutoMovieMotionHumanInterruptRow | null, IAutoMovieMotionError> {
   const { subject, previous, before, name }: IHumanSegmentCutEntered = props;
   if (previous === undefined || before === undefined) return { success: true, value: null };
-  const cut: ICut | undefined = find(previous, before, props);
-  if (cut === undefined || cut.row !== undefined) return { success: true, value: cut?.row ?? null };
-  const { rows, share } = cut;
+  const selected: ReturnType<typeof find> = find(previous, before, props);
+  if (!selected.success) return selected;
+  const cut: ICut | null = selected.value;
+  if (cut === null || cut.row !== undefined) return { ...selected, value: cut?.row ?? null };
+  const { rows, share }: ICut = cut;
   const legal: string =
     rows.length === 0
       ? "none declared"
@@ -39,7 +41,7 @@ export function row(
           )
           .join(", ");
   const next: string[] = Object.keys(previous.motion.interrupts);
-  return { success: false, value: null, errors: [toHumanMotionError({
+  return { ...selected, success: false, value: null, errors: [toHumanMotionError({
     kind: "cut",
     performer: subject,
     axis: "cut",

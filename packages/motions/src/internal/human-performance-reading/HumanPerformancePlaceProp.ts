@@ -26,7 +26,6 @@ import {
   prepareHumanObjectState,
 } from "../object-articulation/prepareHumanObjectState";
 import { prepareHumanPropSite } from "../object-articulation/prepareHumanPropSite";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { prepareHumanPropSites } from "../object-articulation/prepareHumanPropSites";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import {
@@ -152,12 +151,8 @@ export function HumanPerformancePlaceProp(
     const snapshot: (t: number) => IHumanPerformancePropSnapshot =
       prepareHumanPerformancePropSnapshot(prop, frame, (t) => state.travel(t));
     // Each reader prepares a site once, in its own preparation.
-    function prepareSiteResult(id: string): ReturnType<typeof prepareHumanPropSite> {
+    function prepareSite(id: string): ReturnType<typeof prepareHumanPropSite> {
       return prepareHumanPropSite(state!, frame, id);
-    }
-    function prepareSite(id: string): (t: number) => IAutoMovieRigidTransform {
-      const read: ReturnType<typeof prepareHumanPropSite> = prepareSiteResult(id);
-      return (t: number): IAutoMovieRigidTransform => requireHumanValidation(read(t));
     }
     return {
       prop,
@@ -169,10 +164,9 @@ export function HumanPerformancePlaceProp(
       [HUMAN_PERFORMANCE_PROP_MATERIAL]: {
         fixed: prop.poseAt === undefined && prop.articulate === undefined,
         snapshot,
-        prepareSiteResult,
+        prepareSite,
       },
       prepareSite,
-      prepareSiteResult,
       prepareSites: (ids: readonly string[]): ReturnType<typeof prepareHumanPropSites> =>
         prepareHumanPropSites(state, frame, ids),
       restsThrough: prepareHumanPerformanceRest(self, subject),

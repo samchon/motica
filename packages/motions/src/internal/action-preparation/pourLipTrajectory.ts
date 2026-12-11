@@ -31,6 +31,7 @@ import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanActio
 import { UP } from "../reference-frames/UP";
 import { planHumanAction } from "./planHumanAction";
 import { prepareHumanPlan } from "./prepareHumanPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -58,22 +59,37 @@ export function pourLipTrajectory(
   };
   const resting: boolean =
     receiving.reader.restsThrough?.(context.offset + phases.end) === true;
-  const mouth: ((t: number) => IAutoMovieRigidTransform) | undefined = resting
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  const mouth: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> | undefined = resting
     ? undefined
     : AutoMovieMotionHumanFrame.prepareAt(context, {
         target: { type: "site", entity: target, site: "mouth" },
       });
-  const above = (t: number): IAutoMovieVector3 => {
-    const { position } = mouth === undefined ? receiving.opening : mouth(t);
-    return { ...position, y: position.y + gap };
-  };
-  const approach: IAutoMovieVector3 = above(ready);
-  const flow: IAutoMovieVector3 = resting ? approach : above(flowStart);
-  const retreat: IAutoMovieVector3 = resting ? approach : above(relax);
-  const hand: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  const positions: IAutoMovieVector3[] = [];
+  for (const time of resting ? [ready] : [ready, flowStart, relax]) {
+    const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined =
+      mouth?.(time);
+    warnings.push(...(frame?.warnings ?? []));
+    if (frame !== undefined && !frame.success) {
+      errors.push(...frame.errors);
+      continue;
+    }
+    const position: IAutoMovieVector3 = (frame?.value ?? receiving.opening).position;
+    positions.push({ ...position, y: position.y + gap });
+  }
+  const wrist: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "link", link: `${side}Hand` } },
   )(0);
+  warnings.push(...(wrist.warnings ?? []));
+  if (!wrist.success) errors.push(...wrist.errors);
+  if (!wrist.success || errors.length !== 0)
+    return { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
+  const approach: IAutoMovieVector3 = positions[0]!;
+  const flow: IAutoMovieVector3 = resting ? approach : positions[1]!;
+  const retreat: IAutoMovieVector3 = resting ? approach : positions[2]!;
+  const hand: IAutoMovieRigidTransform = wrist.value;
   const inverseHand: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     hand.rotation,
   );
@@ -175,14 +191,20 @@ export function pourLipTrajectory(
     [1, flowStart, flow],
     [2, relax, retreat],
   ] as const) {
-    const reach = AutoMovieMotionHumanReach.prepareMeasure(context, {
+    const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: `${side}Arm`,
       side,
       target: { type: "world", transform: { position, rotation: upright } },
       effector: { type: "held", prop: source, site: "lip" },
     })(t);
+    warnings.push(...(measured.warnings ?? []));
+    if (!measured.success) {
+      errors.push(...measured.errors);
+      continue;
+    }
+    const reach: typeof measured.value = measured.value;
     if (reach.slack < 0)
-      return refuseHumanMotion({
+      errors.push(...refuseHumanMotion({
         kind: "reach",
         axis: `stages[${index}].goal.target`,
         value: reach.distance,
@@ -194,8 +216,10 @@ export function pourLipTrajectory(
         },
         reason: "the held lip cannot reach the mouth at that stage",
         fix: "move the recipient nearer or enter with a grip that reaches it",
-      }, context.offset);
+      }, context.offset + t).errors);
   }
+  if (errors.length !== 0)
+    return { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
   const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
     base,
     clock: phases.clock,
@@ -213,7 +237,7 @@ export function pourLipTrajectory(
     ],
   });
   const arm: typeof composed.value = composed.value;
-  if (arm === null) return noHumanMotionValue(composed);
+  if (arm === null) return withContactWarnings(noHumanMotionValue(composed), { warnings });
   const plan: ReturnType<typeof planHumanAction> = planHumanAction(
     arm,
     context,
@@ -232,7 +256,7 @@ export function pourLipTrajectory(
       end: span.end,
     },
   );
-  return { ...composed, value };
+  return withContactWarnings({ ...composed, value }, { warnings });
 }
 
 /** The source's allowed deviation from its asked up direction, degrees. */

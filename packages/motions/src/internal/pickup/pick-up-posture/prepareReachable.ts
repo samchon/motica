@@ -25,16 +25,16 @@ export function prepareReachable(
   side: AutoMovieHumanSide,
 ): (
   posture: IAutoMovieMotionHumanPosture,
-) => (wrist: IAutoMovieVector3) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+) => (wrist: IAutoMovieVector3, filmTime?: number) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const shoulder: ReturnType<typeof preparePickUpPostureShoulder> =
     preparePickUpPostureShoulder(context, side);
   const limit: number =
     context.body.measure.upperArm + context.body.measure.forearm;
   return (
     posture: IAutoMovieMotionHumanPosture,
-  ): ((wrist: IAutoMovieVector3) => IAutoMovieResult<undefined, IAutoMovieMotionError, null>) => {
+  ): ((wrist: IAutoMovieVector3, filmTime?: number) => IAutoMovieResult<undefined, IAutoMovieMotionError, null>) => {
     const from: IAutoMovieVector3 = shoulder(posture);
-    return (wrist: IAutoMovieVector3): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
+    return (wrist: IAutoMovieVector3, filmTime?: number): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
       const distance: number = AutoMovieEngineVector3.length(
         AutoMovieEngineVector3.subtract(wrist, from),
       );
@@ -46,7 +46,7 @@ export function prepareReachable(
           feasible: { kind: "range", minimum: 0, maximum: limit, unit: "m" },
           reason: `${context.subject}: the grip lies ${distance.toFixed(3)} m from the ${side} shoulder, beyond the arm's ${limit.toFixed(3)} m; bend or step closer first`,
           fix: "bend or step closer first",
-        }, context.offset, wrist);
+        }, filmTime ?? context.offset, wrist);
       return { success: true, value: undefined };
     };
   };

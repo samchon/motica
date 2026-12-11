@@ -156,7 +156,7 @@ export function createHumanPerformancePerson(
         ? {}
         : { attributes: performer.attributes }),
       actions: (): readonly IAutoMovieMotionHumanLayer.IAction[] => [],
-      prepareAim: (target: IAutoMovieMotionTarget) => {
+      prepareAim: (target: IAutoMovieMotionTarget): ReturnType<IAutoMovieMotionHumanLayer.IContext["prepareAim"]> => {
         const read: ReturnType<typeof prepareHumanAimTarget> =
           prepareHumanAimTarget(self, target, aiming);
         // Only a self target, the aiming performer named as a person, or
@@ -171,7 +171,7 @@ export function createHumanPerformancePerson(
             : undefined;
         const postureOf: ReturnType<typeof prepareHumanPerformancePosture> =
           prepareHumanPerformancePosture(self, performer.subject);
-        return (t: number) => read(t, postureOf(t, channels));
+        return (t: number): ReturnType<typeof read> => read(t, postureOf(t, channels));
       },
       random: (channel: string) =>
         humanSkillStream(skill, performer.subject, "layer", 0, channel),

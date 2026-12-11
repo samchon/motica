@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -80,14 +81,17 @@ export function custodyPress(
       continue;
     }
     const face: NonNullable<typeof support.value> = support.value;
-    palms.push({
-      side,
-      face,
-      travel: AutoMovieMotionHumanFrame.prepareDistance(context, {
+    const travel: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareDistance>> =
+      AutoMovieMotionHumanFrame.prepareDistance(context, {
         from: { type: "link", link: `${side}Hand` },
         to: face.target,
-      })(0),
-    });
+      })(0);
+    warnings.push(...(travel.warnings ?? []));
+    if (!travel.success) {
+      errors.push(...travel.errors);
+      continue;
+    }
+    palms.push({ side, face, travel: travel.value });
   }
   const findings: { warnings?: typeof warnings } = warnings.length === 0 ? {} : { warnings };
   if (errors.length !== 0) return { success: false, value: null, errors, ...findings };
@@ -179,7 +183,9 @@ function admitRestingSupports(
   duration: number,
 ): IAutoMovieResult<null, IAutoMovieMotionError> {
   const filmEnd: number = context.offset + duration;
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, prop);
+  if (!binding.success) return binding;
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   const declared = reader.prop;
   const still: boolean =
     reader.restsThrough?.(filmEnd) ??

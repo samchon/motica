@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { AutoMovieEngineMotionKeyCurve } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
@@ -93,6 +94,10 @@ export function handClose<Instant extends string>(
   const entered: IAutoMovieMotionHumanPosture["joints"] = {};
   for (const bone of bones)
     if (entry[bone] !== undefined) entered[bone] = entry[bone]!;
+  const wrist: ReturnType<ReturnType<typeof prepareWristAt>> = solids.wrist === undefined
+    ? prepareWristAt(context, props.side)(closed)
+    : { success: true, value: solids.wrist };
+  if (!wrist.success) return withContactWarnings(wrist, fitted);
   context.work?.({
     kind: "fit",
     operation: "closeHumanGrip",
@@ -104,7 +109,7 @@ export function handClose<Instant extends string>(
       props.side,
       props.grip ?? solids.grip,
     )(
-      solids.wrist ?? prepareWristAt(context, props.side)(closed),
+      wrist.value,
       solids.colliders,
       entered,
     ).joints;
@@ -115,7 +120,7 @@ export function handClose<Instant extends string>(
     aperture === undefined
       ? undefined
       : aperturePeak(aperture, entry, target, closed, closure.value, context.offset + closed);
-  const warnings: readonly IAutoMovieMotionError[] = [...(fitted.warnings ?? []), ...(timed?.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(fitted.warnings ?? []), ...(wrist.warnings ?? []), ...(timed?.warnings ?? [])];
   const metadata: Pick<typeof fitted, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (timed?.success === false) return { ...timed, ...metadata };
   const peak: number | undefined = timed?.value;

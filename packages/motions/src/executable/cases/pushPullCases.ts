@@ -7,6 +7,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPushPull,
@@ -87,20 +88,35 @@ function capture(
     everydayVerdicts.standard(performance, subject, who.body);
   const siteTolerance: number = AutoMovieEngineFilmTolerance.SITE;
   const slipTolerance: number = AutoMovieEngineFilmTolerance.SLIP;
+  const diagnostics: IAutoMovieMotionError[] = [];
 
   for (const side of sides) {
     const hand = prepareHumanTouchEffectorPoint(who.body, side, {
       surface: press ? "palm" : "grip",
       shape: press ? "flat" : "relaxed",
     });
-    const site: ((t: number) => IAutoMovieRigidTransform) | undefined =
+    const site: ReturnType<NonNullable<IAutoMovieMotionHumanPerformance.IView["site"]>> | undefined =
       performance.site?.(sled, side);
     if (site === undefined)
       throw new Error(`The prepared performance provides no reader for ${sled}.${side}.`);
-    const point = (t: number): IAutoMovieVector3 => {
-      const centre: IAutoMovieVector3 = site(t).position;
-      return press ? { ...centre, z: centre.z - radius } : centre;
-    };
+    const points: Map<number, IAutoMovieVector3> = new Map();
+    for (const t of hold) {
+      const sample: ReturnType<typeof site> = site(t);
+      diagnostics.push(...(sample.warnings ?? []));
+      if (!sample.success) diagnostics.push(...sample.errors);
+      if (sample.value === null)
+          return {
+            name, diagnostics,
+            times: FamilyCaseKit.times(performance, 0.3, [[start, cue], [release, "release"]]),
+            performers: [FamilyCaseKit.figure(performance, who.man)],
+            solids: [FamilyCaseKit.solid(performance, prop, 0x59646e)],
+          };
+      const centre: IAutoMovieVector3 = sample.value.position;
+      points.set(t, press ? { ...centre, z: centre.z - radius } : centre);
+    }
+    function point(t: number): IAutoMovieVector3 {
+      return points.get(t)!;
+    }
     checks.push(TouchVerdicts.within(
       `${side} ${press ? "palm on material" : "grip on handle"}`,
       (t): number => AutoMovieEngineVector3.distance(hand(bones(t)), point(t)),
@@ -189,6 +205,7 @@ function capture(
     performers: [FamilyCaseKit.figure(performance, who.man)],
     solids: [FamilyCaseKit.solid(performance, prop, 0x59646e)],
     verdicts: checks,
+    ...(diagnostics.length === 0 ? {} : { diagnostics }),
   };
 }
 

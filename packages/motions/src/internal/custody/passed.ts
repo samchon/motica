@@ -13,6 +13,7 @@ import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGr
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { readHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareCustodyAxialTurn } from "../prepared-tracks/prepareCustodyAxialTurn";
 import { humanCustodyGrip } from "../prop-custody/humanCustodyGrip";
 import { FOREARM } from "./FOREARM";
@@ -120,8 +121,8 @@ export function passed<Instant extends string>(
       time: props.end,
       take: true,
   });
-  if (!grip.success) return grip;
-  return { ...grip, value: joinHumanParts([
+  if (!grip.success) return withContactWarnings(grip, contact, angle, turned);
+  return withContactWarnings({ ...grip, value: joinHumanParts([
     ...(turn === undefined ? [] : [turn]),
     grip.value,
     prepareHumanPart({
@@ -130,5 +131,5 @@ export function passed<Instant extends string>(
       ],
       defaults: [overlap.use],
     }),
-  ]) };
+  ]) }, contact, angle, turned);
 }

@@ -67,6 +67,13 @@ describe("prepareHumanPropSite", () => {
 
     const readPedal: ReturnType<typeof prepareHumanPropSite> = prepareHumanPropSite(state, state.frame, "pedal");
     assert.ok(vclose(requireMotionValue(readPedal(2)).position, { x: 1.1, y: 0.32, z: 2.1 }, 1e-12));
+    const moving: ReturnType<typeof readPedal> = readPedal(2, {
+      ...snapshot, diagnostics: [warning, error],
+    });
+    assert.ok(!moving.success && moving.value !== null);
+    assert.equal(moving.errors[0]?.source, error);
+    assert.equal(moving.warnings?.[0]?.source, warning);
+    assert.ok(vclose(moving.value.position, { x: 1.1, y: 1.27, z: 2.1 }, 1e-12));
 
     const readWithFallback: ReturnType<typeof prepareHumanPropSite> = prepareHumanPropSite(
       state,

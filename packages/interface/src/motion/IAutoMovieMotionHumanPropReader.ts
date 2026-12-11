@@ -37,12 +37,10 @@ export interface IAutoMovieMotionHumanPropReader {
    * Uses the same prop placement as {@link frame}.
    *
    * @param id The prop's point or affordance name.
-   * @returns The named frame's reader at a film second.
+   * @returns The frame and its material findings at each film second. A
+   *   blocked articulation can retain a frame. A missing site leaves none.
    */
-  prepareSite?(id: string): (t: number) => IAutoMovieRigidTransform;
-
-  /** Read a named site's material findings and any frame retained at a film second. */
-  prepareSiteResult?(id: string): (
+  prepareSite?(id: string): (
     t: number,
   ) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null>;
 
@@ -51,17 +49,23 @@ export interface IAutoMovieMotionHumanPropReader {
    * MuJoCo's `mj_kinematics` composes every body's frame in one pass over its
    * tree and Drake's `RigidTransform` composes fixed frames.
    *
-   * Element `i` of the read equals `prepareSite(ids[i])(t)` bit for bit. A
+   * Element `i` of the value equals `prepareSite(ids[i])(t).value` bit for bit. A
    * rigid prop reads {@link frame} once per call and composes each site's
    * fixed local transform (`AutoMovieEngineRigidTransform.prepareCompose`); an
    * articulated site, a ring for one, reads its own chain.
    *
    * @param ids The props' point or affordance names, in the order of the read.
-   * @returns The named frames' reader at a film second, one frame per id.
+   * @returns A reader of one frame per id. A refused sample retains the array
+   *   only when every frame is available. Shared articulation findings occur
+   *   once per sample.
    */
   prepareSites?(
     ids: readonly string[],
-  ): (t: number) => readonly IAutoMovieRigidTransform[];
+  ): (t: number) => IAutoMovieResult<
+    readonly IAutoMovieRigidTransform[],
+    IAutoMovieMotionError,
+    readonly IAutoMovieRigidTransform[] | null
+  >;
 
   /**
    * Whether the prop provably stays as placed until a film second: its

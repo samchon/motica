@@ -1,3 +1,5 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -30,10 +32,9 @@ export function gripSoft<Instant extends string>(
   }
   const releases: ReturnType<typeof admitDriveOrder> = admitDriveOrder("until", start, end, true, context.offset + end);
   if (!releases.success) return releases;
-  if (
-    props.particle !== undefined &&
-    context.prop(props.prop).prop.soft === undefined
-  )
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, start);
+  if (!binding.success) return withContactWarnings(binding, releases);
+  if (props.particle !== undefined && binding.value.prop.soft === undefined)
     return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
@@ -41,14 +42,17 @@ export function gripSoft<Instant extends string>(
       reason: "a material particle must belong to a soft prop",
       fix: "name a prop with a soft domain",
     }, context.offset + start);
-  const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
+  const shaped: ReturnType<typeof AutoMovieMotionHumanHand.shape> =
     AutoMovieMotionHumanHand.shape(context, {
       phases: props.phases,
       side: props.side,
       shape: "fist",
       start: props.start ?? props.time,
       end: props.end,
-    }),
+    });
+  if (!shaped.success) return withContactWarnings(shaped, releases);
+  const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
+    shaped.value,
     prepareHumanPart({
       contacts: [
         {
@@ -65,5 +69,5 @@ export function gripSoft<Instant extends string>(
       ],
     }),
   ]);
-  return { success: true, value };
+  return withContactWarnings({ ...shaped, value }, releases);
 }

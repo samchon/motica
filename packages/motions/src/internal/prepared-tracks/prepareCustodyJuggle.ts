@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -39,7 +40,7 @@ import { humanCustodyGrip } from "../prop-custody/humanCustodyGrip";
 import { measureCustodyJuggle } from "../prop-custody/measureCustodyJuggle";
 import { SIDES } from "../reference-frames/SIDES";
 import { UP } from "../reference-frames/UP";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import { prepareHumanPostureLinkFrame } from "../reference-frames/prepareHumanPostureLinkFrame";
 import type { IHumanBeneathLimbKey } from "./IHumanBeneathLimbKey";
@@ -100,10 +101,11 @@ export function prepareCustodyJuggle<Instant extends string>(
     if (release !== 0) key(hands[beat.from], release, hands[beat.from].release);
     if (caught !== undefined) key(hands[beat.to], caught, hands[beat.to].catch);
   }
-  const beneath = prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
+  type HandFrame = (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
   const tracks: IAutoMovieMotionHumanPreparedLimb[] = [];
-  const readers: ReturnType<typeof readHumanValidation<Record<AutoMovieHumanSide, (t: number) => IAutoMovieRigidTransform>>> =
-    readHumanValidation(context, () => ({ left: prepareHandRead("left"), right: prepareHandRead("right") }));
+  const readers: ReturnType<typeof readHumanValidation<Record<AutoMovieHumanSide, HandFrame>>> =
+    readHumanValidation(context, (): Record<AutoMovieHumanSide, HandFrame> => ({ left: prepareHandRead("left"), right: prepareHandRead("right") }));
   if (!readers.success) return decline(readers);
   warnings.push(...(readers.warnings ?? []));
   const displayed: typeof readers.value = readers.value;
@@ -131,14 +133,20 @@ export function prepareCustodyJuggle<Instant extends string>(
     const air: number = beat.catch === undefined
       ? Math.sqrt(8 * beat.height / AutoMovieEngineGravity.STANDARD)
       : beat.catch - beat.release;
-    const released: IAutoMovieRigidTransform = displayed[beat.from](release);
+    const releaseFrame: ReturnType<HandFrame> = displayed[beat.from](release);
+    if (!releaseFrame.success) return decline(releaseFrame);
+    warnings.push(...(releaseFrame.warnings ?? []));
+    const released: IAutoMovieRigidTransform = releaseFrame.value;
     const centre: IAutoMovieVector3 =
       AutoMovieEngineRigidTransform.preparePoint(released)(
         ball.centreFromWrist,
       );
-    const receiving: IAutoMovieRigidTransform = caught === undefined
-      ? { position: to.catch, rotation: to.rotation }
+    const catchFrame: ReturnType<HandFrame> = caught === undefined
+      ? { success: true, value: { position: to.catch, rotation: to.rotation } }
       : displayed[beat.to](caught);
+    if (!catchFrame.success) return decline(catchFrame);
+    warnings.push(...(catchFrame.warnings ?? []));
+    const receiving: IAutoMovieRigidTransform = catchFrame.value;
     const target: IAutoMovieVector3 =
       AutoMovieEngineRigidTransform.preparePoint(receiving)(
         AutoMovieEngineVector3.add(
@@ -226,16 +234,22 @@ export function prepareCustodyJuggle<Instant extends string>(
   });
   return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 
-  function prepareHandRead(side: AutoMovieHumanSide): (t: number) => IAutoMovieRigidTransform {
+  function prepareHandRead(side: AutoMovieHumanSide): HandFrame {
     const wrist = prepareHumanPostureLinkFrame(body, `${side}Hand`);
     const keys: IHumanBeneathLimbKey[] = hands[side].keys;
-    if (keys.length === 1) return (t) => wrist(beneath(t));
+    if (keys.length === 1) return (t: number): ReturnType<HandFrame> => {
+      const posed: ReturnType<typeof beneath> = beneath(t);
+      return posed.success ? { ...posed, value: wrist(posed.value) } : posed;
+    };
     const track: IAutoMovieMotionHumanPreparedLimb = prepareHumanBeneathLimbTrack(context, {
       limb: `${side}Arm`, start: 0, end, command: "Custody.juggle",
     })(keys.sort((a, b) => a.time - b.time));
     tracks.push(track);
     const lay = prepareLayPreparedLimb(body, track);
-    return (t) => wrist(lay(t, [], beneath(t)));
+    return (t: number): ReturnType<HandFrame> => {
+      const posed: ReturnType<typeof beneath> = beneath(t);
+      return posed.success ? { ...posed, value: wrist(lay(t, [], posed.value)) } : posed;
+    };
   }
 
   function hand(side: AutoMovieHumanSide): IHand {
@@ -292,7 +306,9 @@ export function prepareCustodyJuggle<Instant extends string>(
     side: AutoMovieHumanSide,
   ): IAutoMovieResult<IBall, IAutoMovieMotionError, null> {
     const name: string = props.props[index]!;
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(name);
+    const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, name);
+    if (!binding.success) return binding;
+    const reader: IAutoMovieMotionHumanPropReader = binding.value;
     const holder = reader.holderAt?.(entry.time);
     const sphere = portableHumanPropSphere(reader.prop);
     if (sphere === undefined || (

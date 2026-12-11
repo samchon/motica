@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
@@ -190,21 +191,24 @@ export function custodyPlace<Instant extends string>(
   ];
   const findings: { warnings?: typeof warnings } = warnings.length === 0 ? {} : { warnings };
   if (supporting?.success === false) return { ...supporting, ...findings };
-  const value: ReturnType<typeof joinHumanParts> = joinHumanParts([
-    reach,
-    ...(supporting === undefined ? [] : [supporting.value]),
+  const shaped: ReturnType<typeof AutoMovieMotionHumanHand.shape> =
     AutoMovieMotionHumanHand.shape(context, {
       phases: props.phases,
       side: props.side,
       shape: "relaxed",
       start: release,
       end: props.end,
-    }),
+    });
+  if (!shaped.success) return withContactWarnings(shaped, findings);
+  const value: ReturnType<typeof joinHumanParts> = joinHumanParts([
+    reach,
+    ...(supporting === undefined ? [] : [supporting.value]),
+    shaped.value,
     prepareHumanPart({
       contacts: [humanCustodyGrip(held.side, props.prop, 0, end / motionEnd)],
       defaults: read === undefined ? [] : [read.use],
       ...placed.value,
     }),
   ]);
-  return { success: true, value, ...findings };
+  return withContactWarnings({ ...shaped, value }, findings);
 }

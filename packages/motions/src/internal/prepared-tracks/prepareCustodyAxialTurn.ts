@@ -24,7 +24,7 @@ import {
 } from "../body-kinematics/prepareAssembleHumanPosture";
 import { readHumanRegripSite } from "../held-regrip/humanRegripSite";
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { prepareHumanPostureLinkFrame } from "../reference-frames/prepareHumanPostureLinkFrame";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
@@ -47,20 +47,33 @@ export function prepareCustodyAxialTurn(
     : { success: true as const, value: handle };
   if (!admitted.success) return admitted;
   const site: IAutoMovieAffordance = admitted.value;
-  const under: ReturnType<typeof prepareHumanBeneath> =
-    prepareHumanBeneath(context, motionEnd);
+  const under: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context, motionEnd);
   const wrist: ReturnType<typeof prepareHumanPostureLinkFrame> =
     prepareHumanPostureLinkFrame(context.body, `${side}Hand`);
   const elbow: ReturnType<typeof prepareHumanPostureLinkFrame> =
     prepareHumanPostureLinkFrame(context.body, `${side}LowerArm`);
-  const initial: IAutoMovieMotionHumanPosture = under(start);
+  const times: readonly number[] = through > end ? [start, end, through] : [start, end];
+  const bases: IAutoMovieMotionHumanPosture[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(admitted.warnings ?? [])];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const time of times) {
+    const observed: ReturnType<typeof under> = under(time);
+    warnings.push(...(observed.warnings ?? []));
+    if (observed.success) bases.push(observed.value);
+    else errors.push(...observed.errors);
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
+  const initial: IAutoMovieMotionHumanPosture = bases[0]!;
   const hand: IAutoMovieRigidTransform = wrist(initial);
-  const item: IAutoMovieRigidTransform = prepareHumanFrame(
+  const item: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> = prepareHumanFrame(
     context,
     { type: "held", prop },
-  )(under).at(start);
+  )((): IAutoMovieMotionHumanPosture => initial).at(start);
+  warnings.push(...(item.warnings ?? []));
+  if (!item.success) return { ...item, warnings };
   const axis: IAutoMovieRigidTransform =
-    AutoMovieEngineRigidTransform.prepareCompose(item)({
+    AutoMovieEngineRigidTransform.prepareCompose(item.value)({
       position: site.frame.translation,
       rotation: site.frame.rotation,
     });
@@ -76,13 +89,6 @@ export function prepareCustodyAxialTurn(
     AutoMovieEngineRigidTransform.prepareLocalPoint(hand)(axis.position);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(context.body);
-  const times: readonly number[] = through > end
-    ? [start, end, through]
-    : [start, end];
-  const bases: readonly IAutoMovieMotionHumanPosture[] =
-    times.map((time: number): IAutoMovieMotionHumanPosture =>
-      time === start ? initial : under(time),
-    );
   const keys: readonly IHumanLimbKey[] = times.map(
     (time: number, index: number): IHumanLimbKey => {
       const base: IAutoMovieMotionHumanPosture = bases[index]!;
@@ -125,7 +131,6 @@ export function prepareCustodyAxialTurn(
   };
   const lay: ReturnType<typeof prepareLayPreparedLimb> =
     prepareLayPreparedLimb(context.body, track);
-  const errors: IAutoMovieMotionError[] = [];
   for (const [index, key] of keys.entries()) {
     const shown: IAutoMovieRigidTransform = wrist(
       lay(key.time, [], bases[index]!),
@@ -151,6 +156,6 @@ export function prepareCustodyAxialTurn(
       }, context.offset + key.time, axis.position));
   }
   return errors.length === 0
-    ? { success: true, value: prepareHumanPart({ tracks: [track] }) }
-    : { success: false, value: null, errors };
+    ? { success: true, value: prepareHumanPart({ tracks: [track] }), warnings }
+    : { success: false, value: null, errors, warnings };
 }
