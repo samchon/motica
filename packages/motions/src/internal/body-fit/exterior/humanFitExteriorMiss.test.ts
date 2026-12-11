@@ -9,6 +9,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import type { HumanFitExteriorReader } from "./HumanFitExteriorReader";
 import type { IHumanFitExteriorPair } from "./IHumanFitExteriorPair";
 import { humanFitExteriorMiss } from "./humanFitExteriorMiss";
@@ -45,8 +46,8 @@ const REMOTE: IAutoMovieMotionHumanBodyFitTypes.IExterior = surrounding({ x: 1 /
 const FARTHER: IAutoMovieMotionHumanBodyFitTypes.IExterior = surrounding({ x: 1 / 4, y: 0, z: -1 / 2 });
 
 test("measures a held pair's miss from the middle of the contact interval", () => {
-  const held: IHumanFitExteriorPair = humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
+  const held: IHumanFitExteriorPair = requireMotionValue(humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
     OFFSET_PLACED,
-  )(OFFSET_PLACED)[0]!;
+  ))(OFFSET_PLACED)[0]!;
   assert.ok(nclose(humanFitExteriorMiss(held), 1 / 8 - REQUIRED_CONTACT_PRECISION / 2, ROUNDOFF));
 });

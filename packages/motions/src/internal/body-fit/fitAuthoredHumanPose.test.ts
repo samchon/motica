@@ -7,6 +7,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTargetOffset,
   IAutoMovieMotionFrameTargetSurface,
   IAutoMovieMotionHumanActionContext,
@@ -121,6 +122,36 @@ describe("fitAuthoredHumanPose", async () => {
     }));
     const centre = AutoMovieMotionHumanBalance.prepareCentre(context)({ posture: centred.posture }).centre;
     assert.ok(nclose(middle.z - centre.z, 0.03, metres));
+  });
+
+  test("reports a vertical centre frame and independent invalid angles before fitting", (): void => {
+    const result: ReturnType<typeof fitAuthoredHumanPose> = fitAuthoredHumanPose(context, {
+      holds,
+      angles: [
+        { at: kneeAt, degrees: knee(0) },
+        { at: [kneeAt[1], kneeAt[1], kneeAt[2]], degrees: knee(150) },
+      ],
+      centre: {
+        of: {
+          type: "world",
+          transform: { position: target("left"), rotation: { x: 0.5, y: 0.5, z: 0.5, w: -0.5 } },
+        },
+        behind: {
+          key: "pose.fit.centre",
+          novice: 0.03,
+          elite: 0.03,
+          unit: "m",
+          source: { type: "provisional", missing: "a test's own distance" },
+        },
+      },
+    });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.path), [
+      "centre.of", "angles[0].degrees", "angles[1].at",
+    ]);
+    assert.equal(result.errors[0]!.location?.filmTime, context.offset);
+    assert.deepEqual(result.errors[0]!.location?.point, target("left"));
   });
 
   test("draws a scattered angle by seed, fits it, and replays a seed and the same props", () => {
