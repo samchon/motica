@@ -6,6 +6,8 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMoviePose,
@@ -17,7 +19,7 @@ import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPo
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack";
 import type { IKey } from "./IKey";
 
@@ -30,7 +32,7 @@ export function sunk(
   context: IAutoMovieMotionHumanActionContext,
   keys: readonly IKey[],
   window: { start: number; end: number },
-): IAutoMovieMotionHumanPreparedTrack[] {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedTrack[], IAutoMovieMotionError, null> {
   const resolve: (posture: IAutoMovieMotionHumanPosture) => IAutoMoviePose =
     AutoMovieMotionHumanPose.prepareResolve(context, context.entry.pose);
   const poses: IAutoMoviePose[] = keys.map((key: IKey): IAutoMoviePose =>
@@ -53,50 +55,55 @@ export function sunk(
       }),
     ),
   });
-  const legs: IAutoMovieMotionHumanPreparedTrack[] = (
-    ["left", "right"] as const
-  ).map(
-    (side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedTrack => {
-      const left: boolean = side === "left";
-      const knee: AutoMovieHumanoidBone = left
-        ? "leftLowerLeg"
-        : "rightLowerLeg";
-      const ankle: AutoMovieHumanoidBone = left ? "leftFoot" : "rightFoot";
-      const lower: number = left
-        ? AutoMovieEngineBoneIndex.leftLowerLeg
-        : AutoMovieEngineBoneIndex.rightLowerLeg;
-      const end: number = left
-        ? AutoMovieEngineBoneIndex.leftFoot
-        : AutoMovieEngineBoneIndex.rightFoot;
-      const posed: ReturnType<typeof preparePoseBones> = preparePoseBones(
-        context.body,
-        [knee, ankle],
-      );
-      return prepareHumanLimbTrack({
-        ...window,
-        body: context.body,
-        limb: `${side}Leg`,
-        command: "AutoMovieMotionHumanDuck.under",
-        ...(context.work === undefined ? {} : { work: context.work }),
-        keys: keys.map(
-          (key: IKey, i: number): IHumanLimbKey => {
-            const bones: IAutoMovieResolvedBones = posed(poses[i]!);
-            const foot: IAutoMovieResolvedBone = bones[end]!;
-            return {
-              type: "stop",
-              time: key.time,
-              pose: poses[i]!,
-              goal: {
-                point: foot.worldPosition,
-                rotation: foot.worldRotation,
-                bend: bones[lower]!.worldPosition,
-                reach: "exact",
-              },
-            };
-          },
-        ),
-      });
-    },
-  );
-  return [root, ...legs];
+  const tracks: IAutoMovieMotionHumanPreparedTrack[] = [root];
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
+  for (const side of sides) {
+    const left: boolean = side === "left";
+    const knee: AutoMovieHumanoidBone = left
+      ? "leftLowerLeg"
+      : "rightLowerLeg";
+    const ankle: AutoMovieHumanoidBone = left ? "leftFoot" : "rightFoot";
+    const lower: number = left
+      ? AutoMovieEngineBoneIndex.leftLowerLeg
+      : AutoMovieEngineBoneIndex.rightLowerLeg;
+    const end: number = left
+      ? AutoMovieEngineBoneIndex.leftFoot
+      : AutoMovieEngineBoneIndex.rightFoot;
+    const posed: ReturnType<typeof preparePoseBones> = preparePoseBones(
+      context.body,
+      [knee, ankle],
+    );
+    const leg: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
+      ...window,
+      body: context.body,
+      limb: `${side}Leg`,
+      command: "AutoMovieMotionHumanDuck.under",
+      ...(context.work === undefined ? {} : { work: context.work }),
+      keys: keys.map(
+        (key: IKey, i: number): IHumanLimbKey => {
+          const bones: IAutoMovieResolvedBones = posed(poses[i]!);
+          const foot: IAutoMovieResolvedBone = bones[end]!;
+          return {
+            type: "stop",
+            time: key.time,
+            pose: poses[i]!,
+            goal: {
+              point: foot.worldPosition,
+              rotation: foot.worldRotation,
+              bend: bones[lower]!.worldPosition,
+              reach: "exact",
+            },
+          };
+        },
+      ),
+    });
+    if (leg.warnings !== undefined) warnings.push(...leg.warnings);
+    if (leg.success) tracks.push(leg.value);
+    else errors.push(...leg.errors);
+  }
+  return errors.length === 0
+    ? { success: true, value: tracks, ...(warnings.length === 0 ? {} : { warnings }) }
+    : { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
 }

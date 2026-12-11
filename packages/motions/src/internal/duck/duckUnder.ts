@@ -1,6 +1,8 @@
 import type { AutoMovieEngineMotionKeyCurve } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanDuck,
   IAutoMovieMotionHumanPosture,
@@ -11,6 +13,7 @@ import type {
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import type { IAngles } from "./IAngles";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import { BOWED } from "./BOWED";
@@ -26,7 +29,7 @@ import { sunk } from "./sunk";
 export function duckUnder<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanDuck.IUnder<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const margins: IAutoMovieMotionHumanDefault.INumbered | undefined =
     props.margin === undefined
       ? AutoMovieMotionHumanDefaults.number(context, { key: "duck.margin" })
@@ -44,25 +47,43 @@ export function duckUnder<Instant extends string>(
   );
   const ramp: number = Math.min(lead, (end - start) / 2);
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const edge: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.edge });
-  const depth: (
-    edge: IAutoMovieRigidTransform,
-  ) => IAutoMovieMotionHumanDuck.IDuck = duckPrepareDepth(context.body, {
+  const edge: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAtResult> =
+    AutoMovieMotionHumanFrame.prepareAtResult(context, { target: props.edge });
+  const depth: ReturnType<typeof duckPrepareDepth> = duckPrepareDepth(context.body, {
     posture: entry,
     margin,
   });
   const ducked: (
     duck: IAutoMovieMotionHumanDuck.IDuck,
   ) => IAutoMovieMotionHumanPosture = prepareDucked(context.body, entry);
-  function fitted(t: number): IKey {
-    const duck: IAutoMovieMotionHumanDuck.IDuck = depth(edge(t));
-    return { time: t, posture: ducked(duck), duck };
+  const full: IKey[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  const times: readonly number[] = end - ramp === start + ramp
+    ? [start + ramp]
+    : [start + ramp, end - ramp];
+  for (const time of times) {
+    const frame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = edge(time);
+    if (frame.warnings !== undefined) warnings.push(...frame.warnings);
+    if (!frame.success) {
+      errors.push(...frame.errors);
+      continue;
+    }
+    const duck: ReturnType<typeof depth> = depth(frame.value);
+    if (duck.warnings !== undefined) warnings.push(...duck.warnings);
+    if (!duck.success) {
+      for (const finding of duck.errors)
+        errors.push({
+          ...finding,
+          performer: context.subject,
+          location: { ...finding.location, subject: context.subject, filmTime: context.offset + time },
+        });
+      continue;
+    }
+    full.push({ time, posture: ducked(duck.value), duck: duck.value });
   }
-  const full: readonly IKey[] =
-    end - ramp === start + ramp
-      ? [fitted(start + ramp)]
-      : [fitted(start + ramp), fitted(end - ramp)];
+  if (errors.length !== 0)
+    return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
   const rest: readonly IKey[] =
     ramp > 0
       ? [start, end].map(
@@ -78,15 +99,15 @@ export function duckUnder<Instant extends string>(
   );
   const window: { start: number; end: number } = { start, end };
   const bow: IAutoMovieMotionHumanPreparedTrack[] = BOWED.map(
-    ({ bone, angles }): IAutoMovieMotionHumanPreparedTrack => {
-      const [bent, spread, turned] = angles(entry) ?? [0, 0, 0];
+    ({ bone, angles }: (typeof BOWED)[number]): IAutoMovieMotionHumanPreparedTrack => {
+      const [bent, spread, turned]: IAngles = angles(entry) ?? [0, 0, 0];
       return prepareHumanJointTrack({
         ...window,
         bone,
         blend: "add",
         angles: keys.map(
           (key: IKey): AutoMovieEngineMotionKeyCurve.IVectorKey => {
-            const [f, a, w] = angles(key.posture) ?? [0, 0, 0];
+            const [f, a, w]: IAngles = angles(key.posture) ?? [0, 0, 0];
             return {
               type: "stop",
               time: key.time,
@@ -98,8 +119,14 @@ export function duckUnder<Instant extends string>(
     },
   );
   const drops: boolean = keys.some((key: IKey): boolean => key.duck.drop > 0);
-  return prepareHumanPart({
-    tracks: drops ? [...bow, ...sunk(context, keys, window)] : bow,
+  if (drops) {
+    const legs: ReturnType<typeof sunk> = sunk(context, keys, window);
+    if (legs.warnings !== undefined) warnings.push(...legs.warnings);
+    if (!legs.success) return { ...legs, ...(warnings.length === 0 ? {} : { warnings }) };
+    bow.push(...legs.value);
+  }
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
+    tracks: bow,
     defaults: [margins, leads].flatMap(
       (
         numbered: IAutoMovieMotionHumanDefault.INumbered | undefined,
@@ -107,4 +134,5 @@ export function duckUnder<Instant extends string>(
         numbered === undefined ? [] : [numbered.use],
     ),
   });
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }
