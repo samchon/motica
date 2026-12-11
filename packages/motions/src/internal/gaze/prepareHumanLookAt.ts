@@ -23,7 +23,7 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanArmSwing } from "../arm-trajectory/swing/prepareHumanArmSwing";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IHumanTrackKeys } from "../prepared-tracks/IHumanTrackKeys";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import type { IHumanGazeFittedTrack as IFitted } from "./IHumanGazeFittedTrack";
@@ -84,9 +84,16 @@ export function prepareHumanLookAt<Instant extends string>(
   // swing needs all channels for its collision check against the body.
   const gazeChannels: readonly AutoMovieMotionHumanChannel[] | undefined =
     turnsTrunk && props.hanging?.length ? undefined : ["root", "trunk", "head"];
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context, props.phases.end, gazeChannels);
-  const first: ReturnType<typeof shift> = shift(given.start, beneath(given.start));
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context, props.phases.end, gazeChannels);
+  const postures: Map<number, IAutoMovieMotionHumanPosture> = new Map();
+  function measureShift(t: number): ReturnType<typeof shift> {
+    const pose: ReturnType<typeof beneath> = beneath(t);
+    if (!pose.success) return pose;
+    postures.set(t, pose.value);
+    return withContactWarnings(shift(t, pose.value), pose);
+  }
+  const first: ReturnType<typeof shift> = measureShift(given.start);
   if (!first.success) return withContactWarnings(first, timed);
   // A quiet eye moves the window to hold the gaze before and through the
   // aimed movement; the shift is measured again where the window opens.
@@ -98,7 +105,7 @@ export function prepareHumanLookAt<Instant extends string>(
   const quiet: ILookQuieted = quieted.value;
   const window: IAutoMovieMotionInfluence = quiet.window;
   const adjusted: ReturnType<typeof shift> | undefined =
-    window.start === given.start ? undefined : shift(window.start, beneath(window.start));
+    window.start === given.start ? undefined : measureShift(window.start);
   if (adjusted?.success === false)
     return withContactWarnings(adjusted, timed, first, quieted);
   const opening: IShift = adjusted?.value ?? first.value;
@@ -157,11 +164,15 @@ export function prepareHumanLookAt<Instant extends string>(
   function fit(t: number): IAutoMovieResult<Key, IAutoMovieMotionError, null> {
     const known: Key | undefined = fitsByTime.get(t);
     if (known !== undefined) return { success: true, value: known };
-    const entry: IAutoMovieMotionHumanPosture = beneath(t);
+    const previous: IAutoMovieMotionHumanPosture | undefined = postures.get(t);
+    const pose: ReturnType<typeof beneath> =
+      previous === undefined ? beneath(t) : { success: true, value: previous };
+    if (!pose.success) return pose;
+    const entry: IAutoMovieMotionHumanPosture = pose.value;
     const prior: IAutoMovieRigidTransform | undefined = frames.get(t);
     const frame: ReturnType<Frame> =
       prior === undefined ? readFrame(t) : { success: true, value: prior };
-    if (!frame.success) return frame;
+    if (!frame.success) return withContactWarnings(frame, pose);
     const point: IAutoMovieVector3 = frame.value.position;
     const now: IAutoMovieMotionHumanGaze.IDirectionResult = direction(
       entry,
@@ -182,7 +193,7 @@ export function prepareHumanLookAt<Instant extends string>(
       posture: swing === undefined ? aimed : swing(aimed),
     };
     fitsByTime.set(t, key);
-    return { ...frame, value: key };
+    return withContactWarnings({ ...frame, value: key }, pose);
   }
   // The tracked joints share the same fits while each retains its own ramps.
   const channels: readonly IAutoMovieMotionInfluence[] = [
