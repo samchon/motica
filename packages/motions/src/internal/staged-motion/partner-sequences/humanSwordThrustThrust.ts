@@ -239,7 +239,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
 
         // A one-handed thrust recovers along its line to the guard
         // (`planTracedStrikingBlade`); a supported one back to the entry hold.
-        const clock: IAutoMovieMotionClock = humanSwordTimingTimed(
+        const timed: ReturnType<typeof humanSwordTimingTimed> = humanSwordTimingTimed(
           context,
           AutoMovieEngineVector3.length(
             AutoMovieEngineVector3.subtract(
@@ -259,6 +259,8 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
                 s.support === null ? drawn : entered,
               ),
         );
+        if (!timed.success) return timed;
+        const clock: IAutoMovieMotionClock = timed.value;
 
         // The landing follows a target that moves after the start.
         const followed: ReturnType<typeof HumanSwordFollow> = HumanSwordFollow(
@@ -266,7 +268,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
           a.target,
           clock.time("stroke"),
         );
-        if (!followed.success) return followed;
+        if (!followed.success) return withContactWarnings(followed, timed);
         const follow: IHumanSwordFollowFollower = followed.value;
         const drawing: (ratio: number) => IAutoMovieVector3 =
           AutoMovieEngineVector3.prepareLerp(drawn.point, landed.point);
@@ -320,7 +322,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
           },
           armTravel,
         );
-        return withContactWarnings({ success: true, value: planned }, followed);
+        return withContactWarnings({ success: true, value: planned }, timed, followed);
       }
 
       // The arm lays the thrust from its chamber to its landing as one

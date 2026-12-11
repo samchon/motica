@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieMotionClock,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanSword,
 } from "@automovie/interface";
@@ -40,20 +39,19 @@ export function humanSwordTimingTimed(
   carried: number,
   ready: number,
   back: number,
-): IAutoMovieMotionClock {
+): ReturnType<typeof motionClockPhrase> {
   const attack: number = humanSkillPrepareJitter(context.skill)(
     context.random("attack"),
     humanSwordTimingPeak(length, carried) / speed,
   );
   const recovery: number = readStrikingRecoveryFactor(context.skill);
-  return motionMannerTime(
-    motionClockPhrase({
-      prepare: (recovery * HUMAN_SWORD_TIMING_UNIT * ready) / speed,
-      attack,
-      follow: follow * attack,
-      hold: 0,
-      retract: (recovery * HUMAN_SWORD_TIMING_UNIT * back) / speed,
-    }),
-    motionManner(context, context.params.manner),
-  );
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+    prepare: (recovery * HUMAN_SWORD_TIMING_UNIT * ready) / speed,
+    attack,
+    follow: follow * attack,
+    hold: 0,
+    retract: (recovery * HUMAN_SWORD_TIMING_UNIT * back) / speed,
+  }, context.offset);
+  if (!phrase.success) return phrase;
+  return { ...phrase, value: motionMannerTime(phrase.value, motionManner(context, context.params.manner)) };
 }

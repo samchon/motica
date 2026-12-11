@@ -46,6 +46,7 @@ import { humanSwordHeld } from "./humanSwordHeld";
 import { humanSwordSetup } from "./humanSwordSetup";
 import { humanSwordTimingTravel } from "./humanSwordTimingTravel";
 import { isTakenSwordAttack } from "./isTakenSwordAttack";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { motionClockPhrase } from "./motionClockPhrase";
 import { prepareHumanSwordParryAside } from "./prepareHumanSwordParryAside";
 import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
@@ -178,22 +179,24 @@ export const humanSwordParryParry: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         speed;
       const lead: number = met.lead ?? natural;
       const recovery: number = readStrikingRecoveryFactor(context.skill);
+      const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+        prepare: Math.max(0, lead - natural),
+        attack: natural,
+        hold: HumanMotionBound.least(
+          "hold",
+          context.params.hold ?? met.stays,
+          0,
+          "s",
+        ),
+        retract:
+          (recovery *
+            HUMAN_SWORD_TIMING_UNIT *
+            humanSwordTimingTravel(s.tool, closed, held)) /
+          speed,
+      }, context.offset);
+      if (!phrase.success) return withContactWarnings(phrase, meetingReader);
       const clock: IAutoMovieMotionClock = motionMannerTime(
-        motionClockPhrase({
-          prepare: Math.max(0, lead - natural),
-          attack: natural,
-          hold: HumanMotionBound.least(
-            "hold",
-            context.params.hold ?? met.stays,
-            0,
-            "s",
-          ),
-          retract:
-            (recovery *
-              HUMAN_SWORD_TIMING_UNIT *
-              humanSwordTimingTravel(s.tool, closed, held)) /
-            speed,
-        }),
+        phrase.value,
         motionManner(context, context.params.manner),
       );
 
@@ -213,7 +216,7 @@ export const humanSwordParryParry: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
           held.rotation,
           closed.rotation,
         );
-      const value = planStrikingBlade(context, {
+      const value: IAutoMovieMotionHumanActionPlan = planStrikingBlade(context, {
         tool: s.tool,
         clock,
         ...(AutoMovieEngineVector3.length(met.aside) === 0
@@ -238,7 +241,7 @@ export const humanSwordParryParry: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         stay: false,
         stop: 1,
       });
-      return { success: true, value };
+      return withContactWarnings({ ...phrase, value }, meetingReader);
     },
   };
 

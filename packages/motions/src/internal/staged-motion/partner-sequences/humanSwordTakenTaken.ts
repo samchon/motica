@@ -16,6 +16,7 @@ import { planStrikingBlade } from "../../striking-blade/planStrikingBlade";
 import { readStrikingHeldInterrupts } from "../../striking-held/readStrikingHeldInterrupts";
 import { humanSwordHeld } from "./humanSwordHeld";
 import { humanSwordSetup } from "./humanSwordSetup";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { motionClockPhrase } from "./motionClockPhrase";
 import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import type { IStagedBladeLaw } from "../../weapon/IStagedBladeLaw";
@@ -64,7 +65,7 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
           fix: "name the anchor of the parry that took the blade",
         })] };
       const ending = p.until === undefined ? placed : context.action(p.until);
-      if (!ending.success) return ending;
+      if (!ending.success) return withContactWarnings(ending, placed);
       const until = ending.value;
       const end: number =
         until.offset + until.motion.end - context.offset;
@@ -115,16 +116,18 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
 
       const entered: IAutoMovieMotionHumanStrikingHeld.IHandFrame =
         humanSwordHeld(context, s.tool.side);
-      const value = planStrikingBlade(
+      const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+        prepare: 0,
+        attack: 0,
+        hold: end,
+        retract: 0,
+      }, context.offset);
+      if (!phrase.success) return withContactWarnings(phrase, placed, ending);
+      const value: IAutoMovieMotionHumanActionPlan = planStrikingBlade(
         context,
         {
           tool: s.tool,
-          clock: motionClockPhrase({
-            prepare: 0,
-            attack: 0,
-            hold: end,
-            retract: 0,
-          }),
+          clock: phrase.value,
           path: (): IAutoMovieMotionHumanStrikingHeld.IHandFrame => entered,
           back: s.tool.length,
           // A timing trial still observes the other action as currently placed.
@@ -139,6 +142,6 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         undefined,
         prepareFollow,
       );
-      return { success: true, value };
+      return withContactWarnings({ ...phrase, value }, placed, ending);
     },
   };

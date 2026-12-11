@@ -3,6 +3,8 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanActionPlan,
+  IAutoMovieResult,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanStrikingHeld,
   IAutoMovieMotionHumanSword,
   IAutoMovieMotionHumanSwordGuard,
@@ -33,7 +35,7 @@ export const humanSwordGuardGuard: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwordGuard.IParams>,
-    ): IAutoMovieMotionHumanActionPlan => {
+    ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
       const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       const set: number = 0.5 * readStrikingRecoveryFactor(context.skill);
       const duration: number = Math.max(set, context.params.duration ?? 1);
@@ -87,17 +89,19 @@ export const humanSwordGuardGuard: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
       // The arm sets from its entry hold to the guard over its own travel
       // there, the hand's or the elbow's, as one admitted trajectory
       // (`planTracedStrikingBlade`).
-      return planTracedStrikingBlade(
+      const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+        prepare: set,
+        attack: 0,
+        hold: duration - set,
+        retract: 0,
+      }, context.offset);
+      if (!phrase.success) return phrase;
+      const value: IAutoMovieMotionHumanActionPlan = planTracedStrikingBlade(
         context,
         {
           tool: s.tool,
           clock: motionMannerTime(
-            motionClockPhrase({
-              prepare: set,
-              attack: 0,
-              hold: duration - set,
-              retract: 0,
-            }),
+            phrase.value,
             motionManner(context, context.params.manner),
           ),
           path: (): IAutoMovieMotionHumanStrikingHeld.IHandFrame => pose,
@@ -134,5 +138,6 @@ export const humanSwordGuardGuard: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
           context.entry.posture,
         ),
       );
+      return { ...phrase, value };
     },
   };

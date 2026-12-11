@@ -112,7 +112,17 @@ export function motionHumanMeetingKind(
     const a: IHumanMeetingKindMet = flipped ? second : first;
     const b: IHumanMeetingKindMet = flipped ? first : second;
     if (b.declared.site)
-      throw new Error(`the ${props.kind} entry declares no hand contact`);
+      return refuseHumanMotion({
+        kind: "parameter",
+        performer: context.subject,
+        axis: "roles",
+        value: [
+          { name: first.role.name, subject: first.role.subject },
+          { name: second.role.name, subject: second.role.subject },
+        ],
+        reason: `the ${props.kind} entry declares no hand contact`,
+        fix: "choose a meeting with a hand role or use backToBack for two back sites",
+      }, context.offset);
     const ha: number | null = a.declared.band(a.role);
     const hb: number = b.declared.band(b.role)!;
     const pa: IHumanMeetingKindPivot = a.declared.pivot(a.role);

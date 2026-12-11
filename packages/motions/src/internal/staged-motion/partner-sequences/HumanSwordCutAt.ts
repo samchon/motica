@@ -218,7 +218,7 @@ export function HumanSwordCutAt(
             AutoMovieEngineVector3.scale(s.tool.axis, back),
           ),
         );
-        const clock: IAutoMovieMotionClock = humanSwordTimingTimed(
+        const timed: ReturnType<typeof humanSwordTimingTimed> = humanSwordTimingTimed(
           context,
           AutoMovieEngineVector3.length(
             AutoMovieEngineVector3.add(
@@ -237,6 +237,8 @@ export function HumanSwordCutAt(
             ? 0
             : humanSwordTimingTravel(s.tool, path(2), entered),
         );
+        if (!timed.success) return timed;
+        const clock: IAutoMovieMotionClock = timed.value;
 
         // The landing follows a target that moves after the start.
         const followed: ReturnType<typeof HumanSwordFollow> = HumanSwordFollow(
@@ -244,7 +246,7 @@ export function HumanSwordCutAt(
           a.target,
           clock.time("stroke"),
         );
-        if (!followed.success) return followed;
+        if (!followed.success) return withContactWarnings(followed, timed);
         const follow: IHumanSwordFollowFollower = followed.value;
         const planned: IAutoMovieMotionHumanActionPlan = planTracedStrikingBlade(
           context,
@@ -295,7 +297,7 @@ export function HumanSwordCutAt(
           },
           armTravel,
         );
-        return withContactWarnings({ success: true, value: planned }, followed);
+        return withContactWarnings({ success: true, value: planned }, timed, followed);
       }
     },
   };

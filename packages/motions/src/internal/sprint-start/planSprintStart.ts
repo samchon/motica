@@ -152,13 +152,16 @@ export function planSprintStart(
           sense: "heard",
           stimulus: "gun",
         });
-  const clock: IAutoMovieMotionClock = athleticsClock(
+  const timing: ReturnType<typeof athleticsClock> = athleticsClock(
     crouch.value,
     hold.value,
     p.drive,
     reaction?.delay ?? 0,
     modifiers,
+    context.offset,
   );
+  if (!timing.success) return withContactWarnings(timing, manner, placed, fitted);
+  const clock: IAutoMovieMotionClock = timing.value;
   const end: number = clock.end;
   const release: number =
     p.drive === undefined ? end : clock.time("release");
@@ -385,7 +388,7 @@ export function planSprintStart(
     contact: "set",
   });
   const action: typeof composed.value = composed.value;
-  if (action === null) return withContactWarnings(noHumanMotionValue(composed), manner, placed, fitted);
+  if (action === null) return withContactWarnings(noHumanMotionValue(composed), manner, placed, fitted, timing);
   const value: ISprintStartPlan = {
     plan: {
       ...action,
@@ -399,5 +402,5 @@ export function planSprintStart(
     palms: target.palms,
     drives: p.drive !== undefined,
   };
-  return withContactWarnings({ ...composed, value }, manner, placed, fitted);
+  return withContactWarnings({ ...composed, value }, manner, placed, fitted, timing);
 }
