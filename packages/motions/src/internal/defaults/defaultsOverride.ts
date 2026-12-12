@@ -23,10 +23,17 @@ export function defaultsOverride(
   const findings: IHumanMotionFinding[] = [];
   const seen: Set<IAutoMovieMotionHumanDefault.IOverride["key"]> = new Set();
   for (const [i, item] of props.overrides.entries()) {
-    if (
-      item.key === "clearance.armSwing" &&
-      (typeof item.value !== "number" || item.value < 0)
-    )
+    if ((item.key === "reach.recourse") !== (typeof item.value !== "number"))
+      findings.push({
+        kind: "parameter",
+        axis: `overrides[${i}].value`,
+        value: item.value,
+        reason: `the override of ${item.key} changes the default's value kind`,
+        fix: item.key === "reach.recourse"
+          ? "give the ordered list of recourses"
+          : "give a number in the default's unit",
+      });
+    else if (item.key === "clearance.armSwing" && typeof item.value === "number" && item.value < 0)
       findings.push({
         kind: "parameter",
         axis: item.key,

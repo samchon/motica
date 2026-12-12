@@ -68,7 +68,7 @@ export function wipe(
     params.hand,
   );
   function defaulted(
-    key: IAutoMovieMotionHumanDefault.Key,
+    key: IAutoMovieMotionHumanDefault.INumericValue["key"],
   ): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }

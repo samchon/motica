@@ -62,7 +62,7 @@ export function stretchYoga(
     enter: number;
     hold: number;
     share: number;
-    read: (key: IAutoMovieMotionHumanDefault.Key) => number;
+    read: (key: IAutoMovieMotionHumanDefault.INumericValue["key"]) => number;
     uses: readonly IAutoMovieMotionHumanDefault.IUse[];
   },
 ): ReturnType<typeof stretchStance> {

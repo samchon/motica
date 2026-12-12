@@ -41,6 +41,18 @@ describe("defaults override", (): void => {
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { seed: "one" });
     const other: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { seed: "two" });
     const citation: string = "test: a slower partner";
+    const mismatched: ReturnType<typeof AutoMovieMotionHumanDefaults.override> =
+      AutoMovieMotionHumanDefaults.override(context, {
+        overrides: [
+          { key: "handover.overlap", value: [], citation },
+          { key: "reach.recourse", value: 0.4, citation },
+        ],
+      });
+    assert.ok(!mismatched.success);
+    assert.deepEqual(
+      mismatched.errors.map((error: IAutoMovieMotionError): string => error.axis),
+      ["overrides[0].value", "overrides[1].value"],
+    );
     const part: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanDefaults.override(context, {
         overrides: [{ key: "handover.overlap", value: 0.4, citation }],

@@ -981,12 +981,10 @@ export namespace AutoMovieMotionHumanDefaults {
    * @param context The occurrence's context, as `value` takes it.
    * @param props The key and, for a load-scaled entry, the load's mass.
    * @returns The number to use and the use to report.
-   * @throws {Error} `parameter` (axis `key`) for a key
-   *   whose value is not a number (`reach.recourse`).
    */
   export function number(
     context: IAutoMovieMotionHumanActionContext,
-    props: IAutoMovieMotionHumanDefault.IValue,
+    props: IAutoMovieMotionHumanDefault.INumericValue,
   ): IAutoMovieMotionHumanDefault.INumbered {
     return defaultsNumber(context, props);
   }

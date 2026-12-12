@@ -95,7 +95,7 @@ export function prepareDanceTurn(
   // toward the right pivot is negative.
   const turn: number = (pivot === "right" ? -360 : 360) / count;
   const uses: IAutoMovieMotionHumanDefault.IUse[] = [];
-  function read(key: IAutoMovieMotionHumanDefault.Key): number {
+  function read(key: IAutoMovieMotionHumanDefault.INumericValue["key"]): number {
     const numbered: IAutoMovieMotionHumanDefault.INumbered =
       AutoMovieMotionHumanDefaults.number(context, { key });
     uses.push(numbered.use);

@@ -60,7 +60,7 @@ export function wallRunHumanWallRun(
   const p: IAutoMovieMotionHumanWallRun.IParams = context.params;
   const measure: IAutoMovieMotionHumanBody["measure"] = context.body.measure;
   function read(
-    key: IAutoMovieMotionHumanDefault.Key,
+    key: IAutoMovieMotionHumanDefault.INumericValue["key"],
   ): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }

@@ -9,8 +9,6 @@ import type {
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
 import { HUMAN_RANGE_MOTIONS } from "../reach-range/HUMAN_RANGE_MOTIONS";
-import { prepareHumanRangeDegrees } from "../reach-range/prepareHumanRangeDegrees";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { prepareHumanRangeLimit } from "../reach-range/prepareHumanRangeLimit";
 import { HUMAN_TARGET_DEFAULTS } from "../reference-frames/HUMAN_TARGET_DEFAULTS";
 import { HUMAN_RANGE_LEVELS } from "../seeded-variation/HUMAN_RANGE_LEVELS";
@@ -119,17 +117,15 @@ export function humanResolveTable(
     ...BONES.flatMap((bone): string[] => {
       const limit: ReturnType<typeof prepareHumanRangeLimit> =
         prepareHumanRangeLimit(bone);
-      return HUMAN_RANGE_MOTIONS.filter(
-        (motion): boolean => limit(motion) !== null,
-      ).map((motion): string => {
-        const degrees: ReturnType<typeof prepareHumanRangeDegrees> =
-          prepareHumanRangeDegrees(bone, motion);
-        return [
+      return HUMAN_RANGE_MOTIONS.flatMap((motion): string[] => {
+        const end: number | null = limit(motion);
+        if (end === null) return [];
+        return [[
           `${bone} ${motion}`,
           ...levels.map((level: AutoMovieMotionHumanRangeLevel): string =>
-            requireHumanValidation(degrees(level)).toFixed(2),
+            (HUMAN_RANGE_LEVELS[level] * end).toFixed(2),
           ),
-        ].join("\t");
+        ].join("\t")];
       });
     }),
   ].join("\n");

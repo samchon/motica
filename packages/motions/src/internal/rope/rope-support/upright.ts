@@ -73,7 +73,7 @@ export function upright(
   // The defaults the plan reads, each with the use it reports, in the order
   // they are read.
   function numbered(
-    key: IAutoMovieMotionHumanDefault.Key,
+    key: IAutoMovieMotionHumanDefault.INumericValue["key"],
   ): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }

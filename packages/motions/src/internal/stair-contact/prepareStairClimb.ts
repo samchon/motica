@@ -28,7 +28,7 @@ export function prepareStairClimb<Instant extends string>(
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const measured: ReturnType<typeof climbStairsStepTiming> = climbStairsStepTiming(context.body, props);
   if (!measured.success) return humanValidationFailure(context, measured.errors);
-  function read(key: IAutoMovieMotionHumanDefault.Key): IAutoMovieMotionHumanDefault.INumbered {
+  function read(key: IAutoMovieMotionHumanDefault.INumericValue["key"]): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }
   const clearance: IAutoMovieMotionHumanDefault.INumbered =

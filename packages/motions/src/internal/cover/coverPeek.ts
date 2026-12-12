@@ -92,7 +92,7 @@ export function coverPeek(
   // The exposure and the hold the law states, or the defaults table's.
   function given(
     value: number | undefined,
-    key: IAutoMovieMotionHumanDefault.Key,
+    key: IAutoMovieMotionHumanDefault.INumericValue["key"],
   ): IGiven {
     if (value !== undefined) return { value };
     const read: IAutoMovieMotionHumanDefault.INumbered =
