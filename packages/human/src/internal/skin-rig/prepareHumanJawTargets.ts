@@ -293,8 +293,8 @@ export function prepareHumanJawTargets(input: {
   const lining: Uint8Array = new Uint8Array(vertexCount);
   for (const v of input.lining) lining[v] = 1;
 
-  // The vertices a channel may move: those the jaw weighs, the lining's
-  // followers, and those a carried target moves.
+  // The jaw, lining and lip paths each contribute their own support.
+  // A channel can move additional vertices through its carried target.
   const weighed: number[] = [];
   const support: Uint8Array = new Uint8Array(vertexCount);
   for (let v: number = 0; v < vertexCount; ++v)
@@ -315,6 +315,23 @@ export function prepareHumanJawTargets(input: {
       include(v);
       include(host);
     }
+  }
+
+  // Opening and speech extend the list with their own skin support.
+  // Only points acquiring a jaw share also need the other correctives.
+  const common: number = weighed.length;
+  const oralOnly: number = 2;
+  let passive: number[] | undefined;
+  function jawVertices(): number[] {
+    if (weighed.length === common) return weighed;
+    if (passive) return passive;
+    passive = weighed.slice(0, common);
+    for (let i: number = common; i < weighed.length; ++i) {
+      const v: number = weighed[i]!;
+      if (bound[v] !== jawWeights[v]) passive.push(v);
+      else support[v] = oralOnly;
+    }
+    return passive;
   }
 
   const pivot: readonly number[] = jaw.pivot;
@@ -353,25 +370,25 @@ export function prepareHumanJawTargets(input: {
     const source: IAutoMovieMeshMorphTarget | undefined = input.carried.find(
       (t: IAutoMovieMeshMorphTarget): boolean => t.name === channel.channel,
     );
-    const vertices: number[] = [...weighed];
+    const speech: boolean = channel.channel.startsWith("viseme_");
+    const active: boolean = channel === open || speech;
+    if (active && paths === undefined)
+      paths = mouth && lipContact && rimSides?.some((side: number): boolean => side !== 0)
+        ? prepareHumanLipOpening(mouth, rimSides, lipContact, positions, lining, include)
+        : null;
+    const vertices: number[] = [...(active ? weighed : jawVertices())];
     if (source !== undefined)
       (source.indices ?? []).forEach((v: number, r: number): void => {
         carried[3 * v] = source.positions[3 * r]!;
         carried[3 * v + 1] = source.positions[3 * r + 1]!;
         carried[3 * v + 2] = source.positions[3 * r + 2]!;
-        if (support[v] === 0) vertices.push(v);
+        if (support[v] === 0 || (!active && support[v] === oralOnly)) vertices.push(v);
       });
 
     const seal: ReturnType<typeof closeHumanBilabialRim> =
       channel.channel === "viseme_PP" && rimSides
         ? closeHumanBilabialRim(positions, rimSides, carried, support, vertices)
         : undefined;
-    const speech: boolean = channel.channel.startsWith("viseme_");
-    const active: boolean = channel === open || speech;
-    if (active && paths === undefined)
-      paths = mouth && lipContact && rimSides?.some((side: number): boolean => side !== 0)
-        ? prepareHumanLipOpening(mouth, rimSides, lipContact, positions)
-        : null;
     const lip: ReturnType<ReturnType<typeof prepareHumanLipOpening>> | undefined =
       active ? paths?.(channel, carried) : undefined;
     if (mouth && speech && compression === undefined)

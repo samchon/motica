@@ -337,6 +337,78 @@ describe("prepareHumanJawTargets", (): void => {
   });
 
   /**
+   * @evidence contracts/development/testing.md#independent-expectations At halfway along VocalTractLab's rational quadratic the three homogeneous weights are 1, 3 and 1. Only the corner is common to the lips. Four fifths of the central opening remain.
+   * @evidence contracts/development/testing.md#behavioral-verification Measure separation after turning the lower lip. Only one upper midpoint occurs in the donor. Both must follow the common path even with zero jaw weight.
+   */
+  test("the two lip arcs retain their separation halfway to each corner", (): void => {
+    const { mouth }: ReturnType<typeof createHumanSkinTubeFace> = createHumanSkinTubeFace();
+    const front: number = mouth.front / 1000;
+    const height: number = mouth.stomion / 1000;
+    const width: number = mouth.width / 1000;
+    const positions: number[] = [0, 0, -1, 1, -0.5, -0.5, 0.5, 0.5].flatMap(
+      (z: number): number[] => [front, height, z * width],
+    );
+    const target: IAutoMovieMeshMorphTarget = prepareHumanJawTargets({
+      jaw: JAW, method: "linear", positions,
+      jawWeights: Float64Array.of(0, 1, 0, 0, 0, 1, 0, 1),
+      carried: [{
+        name: "jawOpen", indices: [4], positions: [0.001, 0, 0], normals: null,
+      }],
+      motions: new Map(), mouth, lining: [],
+      rimSides: Int8Array.of(1, -1, 1, 1, 1, -1, 1, -1),
+      lipContact: (): number => mouth.stomion, followers: NO_FOLLOWERS, shape,
+    })[0]!;
+    const expectedGap: number = -0.8 * JAW.channels[0]!.incisorShift[1];
+    const gaps: number[] = [4, 6].map((v: number): number => {
+      const upper: number = height + shiftOf(target, v)[1]!;
+      const opposite: number = v + 1;
+      const start: number = 3 * opposite;
+      const lower: number[] = shiftOf(target, opposite).map(
+        (d: number, a: number): number => d + positions[start + a]!,
+      );
+      return upper - about(OPEN, [0, 0, 0], lower)[1]!;
+    });
+    assert.ok(gaps.every((gap: number): boolean => Math.abs(gap - expectedGap) < 1e-10),
+      `halfway gaps ${gaps.join(", ")} m, expected ${expectedGap} m`);
+  });
+
+  /**
+   * @evidence contracts/development/testing.md#independent-expectations Adding a lateral jaw channel should require no extra reads of a stationary upper lip outside its donor support.
+   * @evidence contracts/development/testing.md#behavioral-verification Count reads of the same fixed rest point with and without a lateral channel. Give that channel its own donor and check the stored displacement.
+   */
+  test("a lateral shift visits a fixed lip only for its own carried target", (): void => {
+    const { mouth }: ReturnType<typeof createHumanSkinTubeFace> = createHumanSkinTubeFace();
+    const x: number = mouth.front / 1000;
+    const y: number = mouth.stomion / 1000;
+    let reads: number = 0;
+    const input: Parameters<typeof prepareHumanJawTargets>[0] = {
+      jaw: JAW, method: "linear", mouth,
+      positions: {
+        length: 6,
+        get 0(): number {
+          ++reads;
+          return x;
+        },
+        1: y, 2: 0, 3: x, 4: y, 5: 0,
+      },
+      jawWeights: Float64Array.of(0, 1),
+      carried: [], motions: new Map(), lining: [],
+      rimSides: Int8Array.of(1, -1), lipContact: (): number => mouth.stomion,
+      followers: NO_FOLLOWERS, shape,
+    };
+    prepareHumanJawTargets({ ...input, jaw: { ...JAW, channels: [JAW.channels[0]!] } });
+    const opening: number = reads;
+    reads = 0;
+    prepareHumanJawTargets(input);
+    assert.equal(reads, opening);
+    const side: IAutoMovieMeshMorphTarget = prepareHumanJawTargets({
+      ...input,
+      carried: [{ name: "jawLeft", indices: [0], positions: [0, 0, 0.001], normals: null }],
+    })[1]!;
+    assert.ok(Math.abs(shiftOf(side, 0)[2]! - 0.001) < 1e-10);
+  });
+
+  /**
    * @evidence contracts/development/testing.md#behavioral-verification Open a lower rim and the next vertex on its outer surface with the same jaw. Offset the fitted slit by a quarter millimetre so that the construction line lies below both vertices.
    * @evidence contracts/development/testing.md#independent-expectations An edge one tenth of a lining thickness beside the lower rim should remain shorter than one thickness as the mouth opens.
    */

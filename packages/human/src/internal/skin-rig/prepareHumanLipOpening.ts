@@ -18,21 +18,25 @@ import type { IHumanJawRig } from "./IHumanJawRig";
  * Without a donor opening, interpolate from the fixed maxilla to the
  * moving mandible, meeting halfway at the commissures.
  *
- * ESTIMATE: the lowest even polynomial joining centre and corner makes
- * the opening symmetric and tangent to the midline normal. Narrowing is
- * odd. The lower lip turns through the jaw angle from the free edge to
+ * ESTIMATE: use the lateral share of each resting half-lip as the
+ * parameter of a rational quadratic. The two central controls share
+ * one sagittal displacement. Narrowing is odd.
+ * The lower lip turns through the jaw angle from the free edge to
  * the vermilion border. The influence fades to the donor by the subnasale
  * and menton and over a half-width into each cheek, with zero end slopes.
  * These ranges do not model individual lip stiffness.
  *
  * Inputs use metres except for the mouth's dimensions in millimetres.
- * Write the residual before the free lining follows its own rim.
+ * Include all skin in the path, even on the fixed maxilla. Write the
+ * residual before the free lining follows its own rim.
  */
 export function prepareHumanLipOpening(
   mouth: IAutoMovieHumanOralAnatomy,
   sides: Int8Array,
   lipContact: (z: number) => number,
   positions: ArrayLike<number>,
+  lining: Uint8Array,
+  include: (v: number) => void,
 ): (motion: IHumanJawRig.IMotion, carried: Float64Array) => (v: number, rest: readonly number[], turned: readonly number[], soft: Float64Array) => void {
   let upperCentre: number = -1;
   let lowerCentre: number = -1;
@@ -65,36 +69,50 @@ export function prepareHumanLipOpening(
   // ESTIMATE: the two layers join over one mucosal thickness, limited to
   // the lip's half-width. This is a geometric scale, not material stiffness.
   const transition: number = Math.min(width, HUMAN_MOUTH_PRIOR_MUCOSA);
-  const samples: Map<number, ISample | null> = new Map();
+  const samples: Map<number, ISample> = new Map();
+  const rear: number = mouth.front - width;
+  const low: number = mouth.menton[1];
+  const high: number = mouth.subnasale;
   function fade(t: number): number {
     return 1 - t * t * (3 - 2 * t);
   }
-  function sample(v: number, rest: readonly number[]): ISample | null {
-    const x: number = 1000 * rest[0]!;
-    const z: number = 1000 * rest[2]!;
+  for (let v: number = 0; v < sides.length; ++v) {
+    if (lining[v]) continue;
+    const y: number = 1000 * positions[3 * v + 1]!;
+    if (y <= low || y >= high) continue;
+    const x: number = 1000 * positions[3 * v]!;
+    const z: number = 1000 * lateral(v);
+    const lateralDistance: number = Math.abs(z);
     const radial: number = Math.hypot(
-      Math.max(0, Math.abs(z) - width),
-      Math.max(0, mouth.front - width - x),
+      Math.max(0, lateralDistance - width),
+      Math.max(0, rear - x),
     ) / width;
-    if (radial >= 1) return null;
+    if (radial >= 1) continue;
     const contact: number = lipContact(z);
-    const h: number = 1000 * rest[1]! - contact;
+    const h: number = y - contact;
     const upper: boolean = sides[v] === 0 ? h >= 0 : sides[v] === 1;
     const height: number = upper ? mouth.upper : mouth.lower;
-    const end: number = upper ? mouth.subnasale - contact : contact - mouth.menton[1];
-    if (Math.abs(h) >= end) return null;
-    const extent: number = Math.abs(h) <= height ? 0 : (Math.abs(h) - height) / (end - height);
+    const end: number = upper ? high - contact : contact - low;
+    const offset: number = Math.abs(h);
+    if (offset >= end) continue;
+    const extent: number = offset <= height ? 0 : (offset - height) / (end - height);
     // Derived: match the linear coordinate to the constant cheek with
     // a cubic Hermite segment. At u = 0 the slope is zero, at u = 1 it
     // is one (Three.js r180 GLTFCubicSplineInterpolant.interpolate_).
-    const distance: number = Math.max(0, width - Math.abs(z));
+    const distance: number = Math.max(0, width - lateralDistance);
     const u: number = distance / transition;
     const t: number = u >= 1 ? z / width
       : Math.sign(z) * (1 - distance * u * (2 - u) / width);
-    return {
-      upper, weight: fade(radial) * fade(extent), lateral: t, corner: t * t,
-      turn: upper ? 0 : Math.max(-height, h) / 1000,
-    };
+    // Derived: the homogeneous sum for weights (1, 1.5, 1) is
+    // 1 + s(1 − s). Only the last control belongs to the corner.
+    const s: number = Math.abs(t);
+    const corner: number = s * s / (1 + s * (1 - s));
+    samples.set(v, {
+      upper, weight: fade(radial) * fade(extent), lateral: t,
+      corner,
+      turn: upper ? 0 : (1 - corner) * Math.max(-height, h) / 1000,
+    });
+    include(v);
   }
   type Apply = ReturnType<ReturnType<typeof prepareHumanLipOpening>>;
   return (motion: IHumanJawRig.IMotion, carried: Float64Array): Apply => {
@@ -135,19 +153,17 @@ export function prepareHumanLipOpening(
       }
     }
     const tilt: number = opening ? Math.sin(motion.flexion * Math.PI / 180) : 0;
+    const upperDX: number = cornerX - upperX;
+    const upperDY: number = cornerY - upperY;
+    const lowerDX: number = cornerX - lowerX;
+    const lowerDY: number = cornerY - lowerY;
 
     return (v: number, rest: readonly number[], turned: readonly number[], soft: Float64Array): void => {
-      let row: ISample | null | undefined = samples.get(v);
-      if (row === undefined) {
-        row = sample(v, rest);
-        samples.set(v, row);
-      }
+      const row: ISample | undefined = samples.get(v);
       if (!row) return;
-      const centreX: number = row.upper ? upperX : lowerX + tilt * row.turn;
-      const centreY: number = row.upper ? upperY : lowerY;
       const displacement: number[] = [
-        centreX + row.corner * (cornerX - centreX),
-        centreY + row.corner * (cornerY - centreY),
+        row.upper ? upperX + row.corner * upperDX : lowerX + row.corner * lowerDX + tilt * row.turn,
+        row.upper ? upperY + row.corner * upperDY : lowerY + row.corner * lowerDY,
         cornerZ * row.lateral,
       ];
       for (let k: number = 0; k < 3; ++k) {
