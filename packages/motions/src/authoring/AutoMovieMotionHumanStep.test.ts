@@ -4730,7 +4730,8 @@ describe("carrier prepared dock transfer", () => {
     const departing = display(
       readSourceEnd(
         contact,
-        inputs.map((sample) => sample(contact)),
+        inputs.map((sample: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(sample(contact))),
         ["root"],
         context.entry.posture,
       ),
