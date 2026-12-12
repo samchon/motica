@@ -8,8 +8,8 @@ import type {
 
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
+import { readHumanActionPlan } from "../../action-preparation/readHumanActionPlan";
 import { humanRideRide } from "./humanRideRide";
 
 /**
@@ -26,7 +26,14 @@ export function prepareBaseSeatedRide(
     if (planned.value === null) return { ...planned, value: null };
     ride = planned.value;
   }
-  const motion: IHumanPlan = planHumanAction(ride, context);
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(ride, context);
+  const errors: IAutoMovieMotionError[] = [
+    ...(planned.success ? [] : planned.errors),
+    ...(placed.success ? [] : placed.errors),
+  ];
+  const warnings: IAutoMovieMotionError[] = [...(planned.warnings ?? []), ...(placed.warnings ?? [])];
+  const motion: IHumanPlan | null = placed.value;
+  if (motion === null) return { success: false, value: null, errors, warnings };
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"riding">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
@@ -36,18 +43,20 @@ export function prepareBaseSeatedRide(
       },
     ],
   });
-  const warnings: readonly IAutoMovieMotionError[] = [...(planned.warnings ?? []), ...(timed.warnings ?? [])];
+  warnings.push(...(timed.warnings ?? []));
   const findings: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> =
     warnings.length === 0 ? {} : { warnings };
   if (!timed.success)
     return {
       ...timed,
-      errors: [...(planned.success ? [] : planned.errors), ...timed.errors],
+      errors: [...errors, ...timed.errors],
       ...findings,
     };
   const value: IAutoMovieMotionHumanBase.IPreparedSeatedRide = {
     phases: timed.value,
     base: prepareHumanPlan(motion),
   };
-  return { ...planned, value, ...findings };
+  return planned.success && placed.success
+    ? { success: true, value, ...findings }
+    : { success: false, value, errors, ...findings };
 }
