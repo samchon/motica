@@ -246,15 +246,15 @@ export function HumanSupportStep(
   // against it: a rider standing on a moving tread is at rest on it, and a
   // walk handed the tread's own speed would start as if already walking,
   // its first swing sweeping the toe along the tread.
-  const bearing: ReturnType<ReturnType<typeof humanSupportFramePrepareAt>> | undefined =
+  const departureFrame: ReturnType<ReturnType<typeof humanSupportFramePrepareAt>> | undefined =
     from === undefined ? undefined : humanSupportFramePrepareAt(
       context,
       { kind: "prop", subject: from },
       (t: number): IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError> =>
         ({ success: true, value: carriers.get(from)!.frame(t) }),
     )(context.offset);
-  if (bearing?.success === false) return { ...bearing, value: null };
-  const carried: IAutoMovieVector3 = bearing?.value.velocity ?? { x: 0, y: 0, z: 0 };
+  if (departureFrame?.success === false) return { ...departureFrame, value: null };
+  const carried: IAutoMovieVector3 = departureFrame?.value.velocity ?? { x: 0, y: 0, z: 0 };
   const lowered: IAutoMovieMotionHumanEntryState = {
     ...entry,
     velocity: {
