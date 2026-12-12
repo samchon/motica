@@ -79,10 +79,10 @@ describe("fitRecoveryImageLoft", (): void => {
   });
 
   test("retains an accepted elliptic fit on cancellation at transfer", (): void => {
-    const completed = fitRecoveryImageLoft(measuredSections(), ellipse);
+    const completed: ReturnType<typeof fitRecoveryImageLoft> = fitRecoveryImageLoft(measuredSections(), ellipse);
     assert.ok(completed.success);
     let polls: number = 0;
-    const result = fitRecoveryImageLoft(measuredSections(), ellipse, {
+    const result: ReturnType<typeof fitRecoveryImageLoft> = fitRecoveryImageLoft(measuredSections(), ellipse, {
       cancelled: (): boolean => ++polls === 3,
     });
     assert.ok(!result.success);

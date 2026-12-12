@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
 import { recoveryReasons } from "../test/recoveryReasons";
 import { recoveryPrismOracle as prism } from "../test/recovery/recoveryPrismOracle";
 import { reconstructRecoveryModel } from "./reconstructRecoveryModel";
@@ -94,13 +95,31 @@ describe("reconstructRecoveryModel", (): void => {
     );
   });
 
+  test("keeps section advice on a successful reconstruction and on cancellation", (): void => {
+    const input: prism.Input = prism.makeInput(false);
+    const finding: ReturnType<typeof recoveryFinding> = recoveryFinding(
+      "$input.section", "coverage", "The observed section has limited coverage",
+    );
+    input.reports[0]!.findings = [finding];
+    const completed: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(input);
+    assert.ok(completed.success);
+    assert.deepEqual(completed.warnings, [{ ...finding, path: "$input.reports[0].section" }]);
+    let polls: number = 0;
+    const cancelled: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(input, {
+      cancelled: (): boolean => ++polls === 3,
+    });
+    assert.equal(cancelled.type, "cancelled");
+    assert.deepEqual(cancelled.warnings, completed.warnings);
+    assert.deepEqual(cancelled.value, completed.value);
+  });
+
   test("names the stage a cancellation stopped", (): void => {
-    const completed = reconstructWithoutChanging(prism.makeInput(false));
+    const completed: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(prism.makeInput(false));
     assert.ok(completed.success);
     const stops: string[][] = [];
     for (let at: number = 1; at <= 4; at++) {
       let polls: number = 0;
-      const result = reconstructWithoutChanging(prism.makeInput(false), {
+      const result: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(prism.makeInput(false), {
         cancelled: (): boolean => ++polls >= at,
       });
       assert.equal(result.type, "cancelled");
