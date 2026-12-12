@@ -5,6 +5,7 @@ import type { IAutoMovieGeometryError } from "./IAutoMovieGeometryError";
 /** A refusal, interruption or incomplete measurement reported by recovery. */
 export type IAutoMovieRecoveryError =
   | IAutoMovieRecoveryError.IAdmission
+  | IAutoMovieRecoveryError.ICameraBudget
   | IAutoMovieRecoveryError.IDiagnostic
   | IAutoMovieRecoveryError.IFeasibleCapacity
   | IAutoMovieRecoveryError.IGeometry
@@ -22,6 +23,21 @@ export namespace IAutoMovieRecoveryError {
   export interface IAdmission extends IAutoMovieErrorBase<"recovery", "admission"> {
     /** The offending address, supplied policy or observed physical measurement. */
     readonly value: unknown;
+  }
+
+  /** A camera operation exceeded the work or storage limit named by its path. */
+  export interface ICameraBudget extends IAutoMovieErrorBase<"recovery", "camera-budget"> {
+    /** Observed demand and its supplied ceiling, in the same units. */
+    readonly value: ICameraBudgetValue;
+  }
+
+  /** Camera observations, comparisons or retained tracks at the first overrun. */
+  export interface ICameraBudgetValue {
+    /** Work or storage needed to proceed. */
+    readonly required: number;
+
+    /** Maximum admitted work or storage. */
+    readonly limit: number;
   }
 
   /** A diagnostic whose source reports an explanation without measured resources. */

@@ -2,15 +2,16 @@ import type { IAutoMovieRecoveryImageFeaturesExtraction } from "..";
 import type { IAutoMovieRecoveryTrackPair } from "./IAutoMovieRecoveryTrackPair";
 
 /**
- * Completed feature extraction and pairwise matching for an admitted camera
- * set. The result keeps source order and counts the descriptor comparisons
- * actually performed.
+ * Feature extraction and pairwise matching for an admitted camera set.
+ *
+ * An interruption retains completed views and pairs in source order. The
+ * comparison count excludes work that was requested but never performed.
  */
 export interface IAutoMovieRecoveryCameraSetObservation {
-  /** One retained feature population per admitted view, in source order. */
+  /** One retained feature population per completed view, in source order. */
   features: IAutoMovieRecoveryImageFeaturesExtraction.IResult[];
 
-  /** One record per unordered view pair, with both authored search directions. */
+  /** One record per completed view pair, with both authored search directions. */
   pairs: (readonly IAutoMovieRecoveryTrackPair[])[number][];
 
   /**
