@@ -254,7 +254,9 @@ describe("readPlayedHumanActionEvents seat contact", () => {
     // The independent cue intentionally falls after the early cut.
     const tapeSecond: number = 1.23;
     let captured: readonly IAutoMovieMotionHumanLayer.IAction[] = [];
-    const empty = AutoMovieMotionHumanSecondary.affect([]);
+    const empty: IAutoMovieMotionHumanLayer = requireMotionValue(
+      AutoMovieMotionHumanSecondary.affect([]),
+    );
     const observe: IAutoMovieMotionHumanLayer = {
       name: "observe-seated-action",
       prepare(context, window) {
@@ -321,10 +323,12 @@ describe("readPlayedHumanActionEvents seat contact", () => {
           ],
           partner: [
             {
-              layer: (window: IAutoMovieMotionHumanLayer.IWindow) =>
-                AutoMovieMotionHumanSecondary.affect([
-                  { kind: "cough", time: window.start, amplitude: 2 },
-                ]),
+              layer: (window: IAutoMovieMotionHumanLayer.IWindow): IAutoMovieMotionHumanLayer =>
+                requireMotionValue(
+                  AutoMovieMotionHumanSecondary.affect([
+                    { kind: "cough", time: window.start, amplitude: 2 },
+                  ]),
+                ),
               start: head,
               end: { ...head, offset: 0.3 },
               fade: 0,
