@@ -31,6 +31,7 @@ export function prepareAuthoredHumanPhaseSequenceResult<
 >(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanPhases.ISequence<Name, Alias>,
+  admittedManner?: ReturnType<typeof readMotionManner>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPhases<Name | "start" | "end" | Alias>, IAutoMovieMotionError, null> {
   const names: Set<string> = new Set();
   const lengths: IPhaseTimingAxis[] = [];
@@ -64,7 +65,7 @@ export function prepareAuthoredHumanPhaseSequenceResult<
     (phase: IAutoMovieMotionHumanPhases.IPhase<Name>): string[] =>
       phase.event === false ? [phase.name] : [],
   );
-  const manner: ReturnType<typeof readMotionManner> = readMotionManner(
+  const manner: ReturnType<typeof readMotionManner> = admittedManner ?? readMotionManner(
     context,
     props.manner,
   );

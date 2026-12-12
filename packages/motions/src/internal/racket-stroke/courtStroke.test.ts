@@ -11,6 +11,18 @@ import { courtStroke } from "./courtStroke";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("courtStroke", () => {
+  test("reports a refused pace before constructing a stroke clock", async (): Promise<void> => {
+    const outcome: ReturnType<typeof courtStroke> = courtStroke(
+      motionActionContext(await humanFixtureBody("m-average"), { manner: { pace: 0 } }),
+      "tennisServe",
+      {},
+    );
+    assert.ok(!outcome.success);
+    assert.equal(outcome.value, null);
+    assert.equal(outcome.errors[0]?.axis, "manner.pace");
+    assert.equal(outcome.errors[0]?.value, 0);
+  });
+
   test("scales stroke beat duration by sqrt(stature / REFERENCE_STATURE) and mirrors lead foot by side", async (): Promise<void> => {
     const body = await humanFixtureBody("m-average");
     const scale = Math.sqrt(body.measure.stature / REFERENCE_STATURE);

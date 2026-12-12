@@ -16,7 +16,9 @@ import { AutoMovieMotionHumanFoot } from "../../authoring/AutoMovieMotionHumanFo
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import type { AutoMovieMotionHumanWorkout } from "../../exercise/AutoMovieMotionHumanWorkout";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
-import { motionManner } from "../phase-clock/motionManner";
+import { readMotionManner } from "../phase-clock/readMotionManner";
+import { locatePhaseFailure } from "../phase-clock/locatePhaseFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { HUMAN_WORKOUT_RELAX_CUT as RELAX_CUT } from "../workout-planning/HUMAN_WORKOUT_RELAX_CUT";
 import { WORKOUT_DANCE } from "./WORKOUT_DANCE";
 import { WORKOUT_DANCE_STEP } from "./WORKOUT_DANCE_STEP";
@@ -144,9 +146,16 @@ export function prepareWorkoutDance(
   // A switch narrows each figure by all of its kinds at once.
   switch (params.kind) {
     case "stepTouch":
-    case "boxStep":
+    case "boxStep": {
+      const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, params.manner);
+      if (!manner.success) {
+        const failure: ReturnType<typeof locatePhaseFailure> = locatePhaseFailure(context, manner);
+        return withContactWarnings(clock.success ? failure : {
+          ...failure, errors: [...clock.errors, ...failure.errors],
+        }, clock);
+      }
       // The stepping figures walk a floor pattern.
-      return base(
+      return withContactWarnings(base(
         AutoMovieMotionHumanFoot.pattern(context, {
           lead: side,
           // Forward offsets in figure steps, converted to the pattern's
@@ -154,9 +163,10 @@ export function prepareWorkoutDance(
           pattern: forwardInSteps(context, WORKOUT_DANCE[params.kind]),
           windows,
           // The beat fixes the timing; the manner's extent lifts the swing.
-          clearance: 0.04 * motionManner(context, params.manner).extent,
+          clearance: 0.04 * manner.value.extent,
         }),
-      );
+      ), manner);
+    }
     case "bounce":
     case "sway":
       return planted(params);

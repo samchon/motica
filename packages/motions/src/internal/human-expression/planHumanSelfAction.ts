@@ -21,7 +21,9 @@ import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanR
 import { AutoMovieMotionHumanRepeat } from "../../authoring/AutoMovieMotionHumanRepeat";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { motionManner } from "../phase-clock/motionManner";
+import { readMotionManner } from "../phase-clock/readMotionManner";
+import { locatePhaseFailure } from "../phase-clock/locatePhaseFailure";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { RECOVERY_CUTS } from "./RECOVERY_CUTS";
 import { ROLL_BONES } from "./ROLL_BONES";
 import type { IHumanSelfActionPlace } from "./self-action/IHumanSelfActionPlace";
@@ -191,11 +193,13 @@ function raise(
   // A swept arm passes its via halfway up and halfway down.
   const via: IHumanSelfActionPlace | null = raised.via;
   const leg: number = via === null ? lift : lift / 2;
-  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Exclude<RaiseInstant, "start" | "end">>> =
-    AutoMovieMotionHumanPhases.sequenceResult<Exclude<RaiseInstant, "start" | "end">>(
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, p.manner);
+  if (!manner.success)
+    return withContactWarnings(locatePhaseFailure(context, manner), { warnings }, travelled);
+  const timed: ReturnType<typeof prepareAuthoredHumanPhaseSequenceResult<Exclude<RaiseInstant, "start" | "end">>> =
+    prepareAuthoredHumanPhaseSequenceResult<Exclude<RaiseInstant, "start" | "end">>(
       context,
       {
-        ...(p.manner === undefined ? {} : { manner: p.manner }),
         phases: [
           { name: "prepare", length: leg, event: false },
           ...(via === null
@@ -213,10 +217,11 @@ function raise(
             : [{ name: "lower" as const, length: leg, event: false }]),
         ],
       },
+      manner,
     );
   if (!timed.success) return withContactWarnings(timed, { warnings }, travelled);
   const phases: IAutoMovieMotionHumanPhases<RaiseInstant> = timed.value;
-  const drop: number = 0.2 * motionManner(context, p.manner).extent;
+  const drop: number = 0.2 * manner.value.extent;
   const arm = (
     side: AutoMovieHumanSide,
   ): IAutoMovieMotionHumanReach.IArm<RaiseInstant> => {

@@ -42,7 +42,9 @@ import {
   composeMotionHumanAction,
 } from "../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../phase-clock/motionClock";
-import { motionManner } from "../phase-clock/motionManner";
+import { readMotionManner } from "../phase-clock/readMotionManner";
+import { locatePhaseFailure } from "../phase-clock/locatePhaseFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { motionMannerTime } from "../phase-clock/motionMannerTime";
 import {
   prepareLiveHumanLegGoal as prepareHumanLegGoal,
@@ -84,10 +86,12 @@ export function courtStroke(
   const size: number = body.measure.stature;
   const arm: number = body.measure.upperArm + body.measure.forearm;
   const scale: number = Math.sqrt(size / REFERENCE_STATURE);
-  const manner: IAutoMovieMotionManner.IModifiers = motionManner(
+  const modifiers: ReturnType<typeof readMotionManner> = readMotionManner(
     context,
     context.params.manner,
   );
+  if (!modifiers.success) return locatePhaseFailure(context, modifiers);
+  const manner: IAutoMovieMotionManner.IModifiers = modifiers.value;
   const ready: number = profile.beats[0] * scale;
   const impact: number = ready + profile.beats[1] * scale;
   const recovery: number = profile.beats[2] * scale;
@@ -319,7 +323,7 @@ export function courtStroke(
     options.implement === undefined
       ? undefined
       : readHeldRacket(context, side, options.implement);
-  if (held?.success === false) return held;
+  if (held?.success === false) return withContactWarnings(held, modifiers);
   const tool: IAutoMovieMotionHumanStrikingHeld.ITool | undefined = held?.value;
   const racket: ReturnType<typeof courtRacketWrist> | undefined =
     tool === undefined
@@ -481,12 +485,12 @@ export function courtStroke(
       );
   }
 
-  const planned: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
+  const planned: ReturnType<typeof composeMotionHumanAction> = withContactWarnings(composeMotionHumanAction({
     base: humanBaseStill(duration, entry, contacts),
     clock,
     primitives,
     contact: "stroke",
-  });
+  }), modifiers, held);
   if (planned.value === null || tool === undefined) return planned;
   const plan: NonNullable<typeof planned.value> = planned.value;
   return { ...planned, value: {
