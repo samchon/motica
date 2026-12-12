@@ -303,7 +303,7 @@ export function prepareHumanMeetingTabletop(
         elbow: "placed",
       };
       const opposite: AutoMovieHumanSide = side === "left" ? "right" : "left";
-      const fitArm = prepareFitHumanLimb(body, limb);
+      const fitArm: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(body, limb);
       const enteredWrist: IAutoMovieVector3 | undefined =
         entered[AutoMovieEngineBoneIndex[hand]]?.worldPosition;
       // The displayed hinge already closes at this wrist. Prescribe its
@@ -315,7 +315,7 @@ export function prepareHumanMeetingTabletop(
           AutoMovieEngineFilmTolerance.RIGID
           ? prepareReadHumanLimbSeed(body, limb)(role.entry.pose)
           : null;
-      let fit: IAutoMovieSeededChainFit = fitArm(
+      const fitted: ReturnType<typeof fitArm> = fitArm(
         role.entry.pose,
         goal,
         [opposite],
@@ -327,19 +327,26 @@ export function prepareHumanMeetingTabletop(
               prescribed: true,
               tolerance: AutoMovieEngineRomTolerance,
             },
+        instants.stroke,
       );
+      warnings.push(...(fitted.warnings ?? []));
+      if (!fitted.success) return fitted;
+      let fit: IAutoMovieSeededChainFit = fitted.value;
       pose = fit.pose;
       bones = read(pose);
       palm = readPalm(bones);
       if (seed?.twist !== undefined && !reachesKey(bones, palm)) {
         // Let the forearm share a turn the wrist alone cannot take. The same
         // hinge branch and swivel still locate the bearing, which is read back.
-        fit = fitArm(role.entry.pose, goal, [opposite], undefined, {
+        const shared: ReturnType<typeof fitArm> = fitArm(role.entry.pose, goal, [opposite], undefined, {
           swivel: seed.swivel,
           branch: seed.branch,
           prescribed: true,
           tolerance: AutoMovieEngineRomTolerance,
-        });
+        }, instants.stroke);
+        warnings.push(...(shared.warnings ?? []));
+        if (!shared.success) return shared;
+        fit = shared.value;
         pose = fit.pose;
         bones = read(pose);
         palm = readPalm(bones);
@@ -368,7 +375,7 @@ export function prepareHumanMeetingTabletop(
         ]);
       });
       const materialKey: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = material.value(bones, face.frame);
-      const score = fit.value;
+      const score: IAutoMovieSeededChainFit["value"] = fit.value;
       if (
         (score?.overshoot ?? 0) > 0 ||
         blocked > 0 ||

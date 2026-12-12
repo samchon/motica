@@ -170,12 +170,19 @@ export function prepareHumanCourtGuard(
         ...prefixClock, errors: [...refusal.errors, ...prefixClock.errors],
       }, refusal);
       const prefix: typeof prefixClock.value = prefixClock.value;
-      const gait: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      const standing: ReturnType<typeof AutoMovieMotionHumanBase.enteredStanding> =
+        AutoMovieMotionHumanBase.enteredStanding(context, { phases: prefix });
+      if (!standing.success)
+        return withContactWarnings({
+          ...standing, errors: [...refusal.errors, ...standing.errors],
+        }, refusal, prefixClock);
+      return AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: prefix,
-        base: AutoMovieMotionHumanBase.entered(context, { phases: prefix, standing: true }),
-        parts: [refusal],
+        base: withContactWarnings({
+          success: false, value: standing.value, errors: refusal.errors,
+        }, refusal, prefixClock, standing),
+        parts: [],
       });
-      return withContactWarnings(gait, prefixClock);
     }
   }
   const route: ReturnType<typeof AutoMovieMotionHumanStep.gait> | undefined = inPlace
@@ -199,11 +206,17 @@ export function prepareHumanCourtGuard(
     ],
   });
   warnings.push(...(clock.warnings ?? []));
-  const notices: Pick<typeof clock, "warnings"> = warnings.length === 0 ? {} : { warnings };
-  if (!clock.success) return { ...clock, errors: [...errors, ...clock.errors], ...notices };
+  if (!clock.success)
+    return { ...clock, errors: [...errors, ...clock.errors], ...(warnings.length === 0 ? {} : { warnings }) };
   const phases: typeof clock.value = clock.value;
-  const base: IAutoMovieMotionHumanPreparedPart = gait ??
-    AutoMovieMotionHumanBase.entered(context, { phases, standing: true });
+  const placed: ReturnType<typeof AutoMovieMotionHumanBase.enteredStanding> = gait === undefined
+    ? AutoMovieMotionHumanBase.enteredStanding(context, { phases })
+    : { success: true, value: gait };
+  if (!placed.success)
+    return withContactWarnings({ ...placed, errors: [...errors, ...placed.errors] }, { warnings });
+  warnings.push(...(placed.warnings ?? []));
+  const notices: Pick<typeof placed, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  const base: IAutoMovieMotionHumanPreparedPart = placed.value;
   if (errors.length > 0) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: { success: false, errors, value: base, ...notices },
