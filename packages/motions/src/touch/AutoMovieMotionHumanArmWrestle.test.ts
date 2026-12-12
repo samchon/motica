@@ -5,6 +5,7 @@ import { AutoMovieEngineBoneIndex, AutoMovieEngineFilmTolerance } from "@automov
 import type {
   IAutoMovieMotionHumanArmWrestle,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionMeeting,
   IAutoMovieMotionMeetingKind,
@@ -24,6 +25,7 @@ import {
 } from "../index";
 import { prepareFrame } from "../internal/hand-placement/human-hand/prepareFrame";
 import { motionMeetingMet } from "../internal/meeting-timing/motionMeetingMet";
+import { prepareSocket } from "../internal/seated-placement/seated/prepareSocket";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
 import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
@@ -50,6 +52,15 @@ describe("AutoMovieMotionHumanSocial.armWrestleRole", () => {
       seated(body, "challenger", "loser", -0.55, 0, 0),
       seated(body, "champion", "winner", 0.55, 180, 0.2),
     ];
+    const socket: ReturnType<typeof prepareSocket> = prepareSocket(body);
+    const seats: number[] = entries.map(({ role }: ReturnType<typeof seated>): number =>
+      socket(role.entry!.posture).z,
+    );
+    assert.ok(
+      nclose(seats[0]!, -0.55, AutoMovieEngineFilmTolerance.SITE) &&
+      nclose(seats[1]!, 0.55, AutoMovieEngineFilmTolerance.SITE),
+      `the seated contestants' sockets must face the table at ±0.55 m, got ${seats.join(", ")} m`,
+    );
     const motions = entries.map(({ role, start, base, supports }, index) => {
       const other = entries[1 - index]!.role;
       const params: IAutoMovieMotionHumanArmWrestle.IParams = {
@@ -163,7 +174,7 @@ function seated(
       { name: "settle", length: 1, fixed: true, event: false },
     ],
   }));
-  const plan = AutoMovieMotionHumanAuthoring.prepare(inPlace, {
+  const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(inPlace, {
     phases,
     base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(inPlace, {
       phases, times: { contact: "touch", seated: "settle" },
@@ -173,7 +184,7 @@ function seated(
       },
     })),
     parts: [],
-  });
+  }));
   assert.ok(plan.ends);
   const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, plan)(plan.end, [], undefined, inPlace.entry.posture);
   const pose = AutoMovieMotionHumanPosture.prepareDisplay(body)(posture);
