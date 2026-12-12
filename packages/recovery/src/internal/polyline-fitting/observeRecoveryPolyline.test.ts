@@ -96,6 +96,8 @@ describe("observeRecoveryPolyline", (): void => {
   });
 
   test("names the stage a cancellation stopped", (): void => {
+    const completed = observeRecoveryPolyline(path(line), { curveFormat: "bezier" });
+    assert.ok(completed.success);
     const stops: string[][] = [];
     // The fit polls four times: before and after naming, after fitting, after progress.
     for (let at: number = 1; at <= 4; at++) {
@@ -106,6 +108,8 @@ describe("observeRecoveryPolyline", (): void => {
       });
       assert.equal(result.success, false);
       assert.equal(result.type, "cancelled");
+      assert.deepEqual(result.value, at < 3 ? null : completed.value);
+      if (at >= 3) assert.deepEqual(result.warnings, completed.warnings);
       stops.push(recoveryReasons(result));
     }
     assert.deepEqual(stops, [

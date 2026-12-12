@@ -95,6 +95,8 @@ describe("reconstructRecoveryModel", (): void => {
   });
 
   test("names the stage a cancellation stopped", (): void => {
+    const completed = reconstructWithoutChanging(prism.makeInput(false));
+    assert.ok(completed.success);
     const stops: string[][] = [];
     for (let at: number = 1; at <= 4; at++) {
       let polls: number = 0;
@@ -102,6 +104,8 @@ describe("reconstructRecoveryModel", (): void => {
         cancelled: (): boolean => ++polls >= at,
       });
       assert.equal(result.type, "cancelled");
+      assert.deepEqual(result.value, at < 3 ? null : completed.value);
+      if (at >= 3) assert.deepEqual(result.warnings, completed.warnings);
       stops.push(recoveryReasons(result));
     }
     assert.deepEqual(stops, [

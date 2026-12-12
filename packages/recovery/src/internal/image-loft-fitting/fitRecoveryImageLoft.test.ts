@@ -78,6 +78,20 @@ describe("fitRecoveryImageLoft", (): void => {
     );
   });
 
+  test("retains an accepted elliptic fit on cancellation at transfer", (): void => {
+    const completed = fitRecoveryImageLoft(measuredSections(), ellipse);
+    assert.ok(completed.success);
+    let polls: number = 0;
+    const result = fitRecoveryImageLoft(measuredSections(), ellipse, {
+      cancelled: (): boolean => ++polls === 3,
+    });
+    assert.ok(!result.success);
+    assert.equal(result.type, "cancelled");
+    assert.deepEqual(result.value, completed.value);
+    assert.deepEqual(result.warnings, completed.warnings);
+    assert.deepEqual(recoveryReasons(result), ["Cancelled before fit transfer"]);
+  });
+
   function assertRefusal(result: IAutoMovieRecoveryResult<unknown>, diagnostic: RegExp, label: string): void {
     assert.equal(result.type, "refused", label);
     assert.equal(result.success, false, label);
