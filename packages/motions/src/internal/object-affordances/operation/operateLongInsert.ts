@@ -1,3 +1,4 @@
+import { mapPreparedHumanPlan } from "../../action-preparation/mapPreparedHumanPlan";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
@@ -586,7 +587,7 @@ export function operateLongInsert(
       contacts: [...source.contacts, ...custody],
       ...(prepare === undefined
         ? {}
-        : { prepare: () => prepareCustody(prepare.call(source)) }),
+        : { prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(source, prepareCustody) }),
     };
   }
 }

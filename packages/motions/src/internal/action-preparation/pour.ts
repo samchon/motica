@@ -27,7 +27,7 @@ import { readHumanPropBinding } from "../human-performance-reading/readHumanProp
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { humanBaseUnder } from "../partner-contact/humanBaseUnder";
 import { UP } from "../reference-frames/UP";
-import { planHumanAction } from "./planHumanAction";
+import { readHumanActionPlan } from "./readHumanActionPlan";
 import { volumes } from "./pour/volumes";
 import { pourLipTrajectory } from "./pourLipTrajectory";
 import { prepareHumanPart } from "./prepareHumanPart";
@@ -125,12 +125,15 @@ export function pour(
     start: "start",
     end: "end",
   });
+  const placed: ReturnType<typeof readHumanActionPlan> | undefined =
+    context.carrier === undefined ? readHumanActionPlan(base, context) : undefined;
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base:
-      context.carrier === undefined
-        ? prepareHumanPlan(planHumanAction(base, context))
-        : prepareHumanPart({}),
+    base: placed === undefined
+      ? prepareHumanPart({})
+      : placed.success
+        ? { ...placed, value: prepareHumanPlan(placed.value) }
+        : { ...placed, value: placed.value === null ? null : prepareHumanPlan(placed.value) },
     decisive: "flowStart",
     parts: held.success
       ? [held, pourLipTrajectory(context, { phases, base, side, lip, outward, receiving })]

@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import { HUMAN_CHANNEL_ORDER } from "../action-channels/HUMAN_CHANNEL_ORDER";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareOperatePlan } from "../arm-targeting/operate/plan";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
@@ -26,7 +26,9 @@ export function prepareGripOperate(
   });
   if (planned.value === null) return noHumanMotionValue(planned);
   const action: IAutoMovieMotionHumanActionPlan = planned.value;
-  const motion: ReturnType<typeof planHumanAction> = planHumanAction(action, context);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const motion: typeof placed.value = placed.value;
   const channels: IAutoMovieMotionHumanActionPlan["channels"] =
     action.channels;
   const value: IAutoMovieMotionHumanGrip.IOperation = {
@@ -44,7 +46,7 @@ export function prepareGripOperate(
           },
     ),
     end: motion.end,
-    ...(planned.success && action.contact !== undefined ? { decisive: action.contact } : {}),
+    ...(placed.success && action.contact !== undefined ? { decisive: action.contact } : {}),
   };
-  return { ...planned, value };
+  return { ...placed, value };
 }

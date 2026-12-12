@@ -10,10 +10,9 @@ import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import type { IHumanPlanOver } from "../action-preparation/IHumanPlanOver";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { motionHumanToolCycles } from "./motionHumanToolCycles";
 
 /** Prepare the one-handed tool cycles with their own clock and cut windows. */
@@ -25,9 +24,9 @@ export function useTool(
   );
   const plan: IAutoMovieMotionHumanActionPlan | null = planned.value;
   if (plan === null) return noHumanMotionValue(planned);
-  const resolved: ReturnType<typeof readHumanValidation<ReturnType<typeof planHumanAction>>> = readHumanValidation(context, (): ReturnType<typeof planHumanAction> => planHumanAction(plan, context));
-  if (!resolved.success) return resolved;
-  const motion: ReturnType<typeof planHumanAction> = resolved.value;
+  const resolved: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (resolved.value === null) return noHumanMotionValue(resolved);
+  const motion: typeof resolved.value = resolved.value;
   const side: AutoMovieHumanSide | undefined = plan.wields?.side;
   const over: IHumanPlanOver | undefined =
     context.carrier === undefined || side === undefined
@@ -41,7 +40,12 @@ export function useTool(
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"work">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "work", length: motion.end, fixed: true, event: false }],
   });
-  if (!clock.success) return clock;
+  const warnings: IAutoMovieMotionError[] = [...(resolved.warnings ?? []), ...(clock.warnings ?? [])];
+  if (!clock.success) return {
+    ...clock,
+    errors: resolved.success ? clock.errors : [...resolved.errors, ...clock.errors],
+    warnings,
+  };
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: { ...clock.value, events: () => [] },
@@ -68,15 +72,19 @@ export function useTool(
         ],
       },
     });
-  const warnings: readonly IAutoMovieMotionError[] = [...(planned.warnings ?? []), ...(prepared.warnings ?? [])];
+  warnings.push(...(prepared.warnings ?? []));
   const notes: Pick<typeof prepared, "warnings"> = warnings.length === 0 ? {} : { warnings };
-  if (!planned.success)
+  if (!resolved.success)
     return {
       success: false,
       value: prepared.value,
-      errors: [...planned.errors, ...(prepared.success ? [] : prepared.errors)],
+      errors: [...resolved.errors, ...(prepared.success ? [] : prepared.errors)],
       ...notes,
     };
   if (!prepared.success) return { ...prepared, ...notes };
-  return { success: true, value: { ...prepared.value, offers: planned.value.offers }, ...notes };
+  return {
+    ...prepared,
+    value: planned.success ? { ...prepared.value, offers: planned.value.offers } : prepared.value,
+    ...notes,
+  };
 }

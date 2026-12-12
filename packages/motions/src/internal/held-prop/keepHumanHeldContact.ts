@@ -4,6 +4,7 @@ import type {
   IAutoMovieMotionHumanHeld,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import { humanHeldGrip } from "./humanHeldGrip";
 import { humanHeldHold } from "./humanHeldHold";
 
@@ -31,6 +32,6 @@ export function keepHumanHeldContact(
     ...keep(plan),
     ...(plan.prepare === undefined
       ? {}
-      : { prepare: () => keep(plan.prepare!()) }),
+      : { prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(plan, keep) }),
   };
 }

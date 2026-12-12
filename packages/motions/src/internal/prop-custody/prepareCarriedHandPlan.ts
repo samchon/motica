@@ -17,6 +17,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { humanBaseUnder } from "../partner-contact/humanBaseUnder";
 import { prepareHumanGripBones } from "../pickup/prepareHumanGripBones";
@@ -136,6 +137,6 @@ export function prepareCarriedHandPlan(
     ...wrap(plan),
     ...(plan.prepare === undefined
       ? {}
-      : { prepare: () => wrap(plan.prepare!()) }),
+      : { prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(plan, wrap) }),
   };
 }

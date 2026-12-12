@@ -22,7 +22,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
 import { humanJointsPulse } from "../authored-joint-motion/humanJointsPulse";
@@ -261,9 +261,8 @@ export function prepareHumanReachFace<Instant extends string>(
   const warnings: IAutoMovieMotionError[] = [
     ...heldWarnings,
     ...(fitted.warnings ?? []),
-    ...(composed.warnings ?? []),
   ];
-  if (composed.value === null) return { ...noHumanMotionValue(composed), warnings };
+  if (composed.value === null) return withContactWarnings(noHumanMotionValue(composed), { warnings });
   const plan: NonNullable<typeof composed.value> = composed.value;
   const kept: IAutoMovieMotionHumanActionPlan =
     carried === undefined || !composed.success ? plan : keepHumanHeldContact(context, plan, carried.value);
@@ -271,22 +270,26 @@ export function prepareHumanReachFace<Instant extends string>(
     composed.success && heldPhone && prop !== undefined && sameEar && body.profile.earRayOrigin !== undefined
       ? prepareHandToFaceHeldPhone(context, side, prop, clock)
       : undefined;
-  warnings.push(...(checked?.warnings ?? []));
-  if (checked?.success === false) return { ...checked, warnings };
+  if (checked?.success === false) return withContactWarnings(checked, { warnings }, composed);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
+    { ...composed, value: kept, warnings: [...(composed.warnings ?? []), ...(checked?.warnings ?? [])] },
+    context,
+  );
+  if (placed.value === null) return withContactWarnings(noHumanMotionValue(placed), { warnings });
   const verify: IAutoMovieMotionHumanActionPlan["verifyDisplayed"] = checked?.value;
   const channels: AutoMovieMotionHumanChannel[] = [`${side}Arm`];
   if (prop === undefined) channels.push(`${side}Hand`);
   if (row.head !== 0) channels.push("head");
   const value: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(
     {
-      ...planHumanAction(kept, context),
-      events: composed.success ? [{ name: start, time: ready }] : [],
+      ...placed.value,
+      events: placed.success ? [{ name: start, time: ready }] : [],
       hands: [side],
-      ...(verify === undefined || !composed.success ? {} : { verifyDisplayed: verify }),
+      ...(verify === undefined || !placed.success ? {} : { verifyDisplayed: verify }),
     },
     { name: `reach.face.${side}`, channels, start: 0, end: plan.end },
   );
-  return { ...composed, value, ...(warnings.length === 0 ? {} : { warnings }) };
+  return withContactWarnings({ ...placed, value }, { warnings });
 }
 
 /** Map the authored instants onto the daily touch's transport and stroke. */

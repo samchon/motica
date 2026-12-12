@@ -9,6 +9,7 @@ import type {
   IAutoMovieMotionHumanProp,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { pickUpMoving } from "./pickUpMoving";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
@@ -81,7 +82,7 @@ describe("pickUpMoving", () => {
             ? { prop: part, frame: support.motion! }
             : fixture.prop(subject),
       }));
-      const prepared = source.prepare?.() ?? source;
+      const prepared: IAutoMovieMotionHumanActionPlan = requireMotionValue(readPreparedHumanPlan(source));
       const inspected = prepared.goals ?? source.goals ?? source;
       const keys = prepared.events;
       const closed = keys.find(({ name }) => name === "gripClosed")!.time;

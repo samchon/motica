@@ -6,8 +6,9 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import { planHumanAction } from "../action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { motionHumanLongTool } from "../tool-use/motionHumanLongTool";
 
 /**
@@ -19,5 +20,9 @@ export function toolTwoHanded(
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const plan: ReturnType<typeof motionHumanLongTool> = motionHumanLongTool({ ...context, params: props });
   if (!plan.success) return plan;
-  return { ...plan, value: prepareHumanPlan(planHumanAction(plan.value, context)) };
+  const placed: ReturnType<typeof readHumanActionPlan> = withContactWarnings(
+    readHumanActionPlan(plan.value, context), plan,
+  );
+  if (!placed.success) return { ...placed, value: null };
+  return { ...placed, value: prepareHumanPlan(placed.value) };
 }

@@ -274,10 +274,13 @@ export function preparePutDownPlan(
   // the hand's goal rides that bone (`prepareCarriedHandPlan`), so its
   // world track is not the placement's: only a receiver in the world must
   // keep a constant-velocity track.
-  const ridden: boolean =
-    context.carrier !== undefined &&
-    onto !== undefined &&
-    readCarriedTargetBone(context, onto.prop) !== undefined;
+  const riding: ReturnType<typeof readCarriedTargetBone> | undefined =
+    context.carrier !== undefined && onto !== undefined
+      ? readCarriedTargetBone(context, onto.prop)
+      : undefined;
+  warnings.push(...(riding?.warnings ?? []));
+  if (riding?.success === false) return { ...riding, warnings };
+  const ridden: boolean = riding?.value !== undefined;
   const routeResult: ReturnType<typeof putDownTargetTranslation> | undefined =
     ridden ? undefined : putDownTargetTranslation(context, duration, aperture);
   warnings.push(...(routeResult?.warnings ?? []));
@@ -562,10 +565,7 @@ export function preparePutDownPlan(
       plan,
       context,
       side,
-      context.params.on?.bone ??
-        (onto === undefined
-          ? undefined
-          : readCarriedTargetBone(context, onto.prop)),
+      context.params.on?.bone ?? riding?.value,
     ));
   return finish(plan);
 

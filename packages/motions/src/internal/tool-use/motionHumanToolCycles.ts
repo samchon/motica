@@ -26,6 +26,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import { prepareHumanArmMoveMove } from "../arm-motion-phrases/prepareHumanArmMoveMove";
 import { prepareHumanArmTargetOrigin } from "../arm-targeting/prepareHumanArmTargetOrigin";
 import { prepareHumanArmTargetPoint } from "../arm-targeting/prepareHumanArmTargetPoint";
@@ -512,7 +513,7 @@ export function motionHumanToolCycles(
     ...preparedPlan(composed),
     ...(composed.prepare === undefined
       ? {}
-      : { prepare: () => preparedPlan(composed.prepare!()) }),
+      : { prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(composed, preparedPlan) }),
   };
 
   if (context.carrier === undefined) {

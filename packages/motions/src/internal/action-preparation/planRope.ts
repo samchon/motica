@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanRope,
 } from "@automovie/interface";
@@ -9,7 +10,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { ropeSwing } from "../human-reaction/fall/stunt-fall-pose/ropeSwing";
 import { upright as ropeSupportUpright } from "../rope/rope-support/upright";
-import { planHumanAction } from "./planHumanAction";
+import { readHumanActionPlan } from "./readHumanActionPlan";
 import { prepareHumanPlan } from "./prepareHumanPlan";
 
 /**
@@ -47,10 +48,15 @@ export function planRope(
         phases: [{ name: "swing", length: plan.end, fixed: true, event: false }],
       });
       if (!clock.success) return { ...clock, warnings: [...(planned.warnings ?? []), ...(clock.warnings ?? [])] };
+      const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+      const warnings: readonly IAutoMovieMotionError[] = [
+        ...(planned.warnings ?? []), ...(clock.warnings ?? []), ...(placed.warnings ?? []),
+      ];
+      if (placed.value === null) return { ...noHumanMotionValue(placed), warnings };
       return AutoMovieMotionHumanAuthoring.prepareResult(context, {
         yields: plan.yields ?? [],
         phases: clock.value,
-        base: { ...planned, value: prepareHumanPlan(planHumanAction(plan, context)), warnings: [...(planned.warnings ?? []), ...(clock.warnings ?? [])] },
+        base: { ...placed, value: prepareHumanPlan(placed.value), warnings },
         parts: [],
       });
     }

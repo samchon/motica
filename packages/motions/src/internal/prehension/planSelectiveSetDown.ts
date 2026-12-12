@@ -44,6 +44,7 @@ import type {
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
 import { prepareHumanTimingAimed } from "../authored-motion-timing/prepareHumanTimingAimed";
 import { HUMAN_ARM_TRAJECTORY_TOLERANCE } from "../body-kinematics/HUMAN_ARM_TRAJECTORY_TOLERANCE";
@@ -1571,10 +1572,12 @@ export function planSelectiveSetDown(
   const carryHold = carried === undefined
     ? undefined
     : humanHeldHold(context, carried);
-  const bodyWithCarry: IAutoMovieMotionHumanActionPlan.Read = carried === undefined
-    ? readBody
-    : prepareOtherCarry();
-  function prepareOtherCarry(): IAutoMovieMotionHumanActionPlan.Read {
+  const otherCarry: ReturnType<typeof readPreparedHumanPlan> | undefined =
+    carried === undefined ? undefined : prepareOtherCarry();
+  warnings.push(...(otherCarry?.warnings ?? []));
+  if (otherCarry?.success === false) return { ...otherCarry, value: null, warnings };
+  const bodyWithCarry: IAutoMovieMotionHumanActionPlan.Read = otherCarry?.value.posture ?? readBody;
+  function prepareOtherCarry(): ReturnType<typeof readPreparedHumanPlan> {
     const otherLimb: AutoMovieHumanLimb = otherHand === "left"
       ? "leftArm"
       : "rightArm";
@@ -1604,7 +1607,7 @@ export function planSelectiveSetDown(
       span: { start: 0, ready: 0, relax: duration, end: duration },
       after: "angles",
     });
-    return (carry.prepare?.() ?? carry).posture;
+    return readPreparedHumanPlan(carry);
   }
 
   function preparePosture(

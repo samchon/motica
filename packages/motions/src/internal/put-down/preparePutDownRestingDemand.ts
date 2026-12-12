@@ -13,6 +13,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { STRIKING_ROLL_LIMITS } from "../striking-held/STRIKING_ROLL_LIMITS";
 
 /**
@@ -41,7 +42,9 @@ export function preparePutDownRestingDemand(
     return undefined;
 
   // A contact supplies the prop frame in the candidate grip.
-  const prop = context.prop(params.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, params.prop);
+  if (!bound.success) return undefined;
+  const prop: typeof bound.value = bound.value;
   const contacts: readonly IAutoMovieAffordance[] = prop.prop.affordances ?? [];
   if (contacts.length === 0) return undefined;
   const destination: IAutoMovieRigidTransform = {

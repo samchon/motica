@@ -11,6 +11,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { readPutDownTargetSocketFrame } from "./preparePutDownTargetSocketFrame";
 import { readPutDownTargetWorldSocket } from "./preparePutDownTargetWorldSocket";
 
@@ -40,16 +41,20 @@ export function preparePutDownTargetSeated(
       position: { x: 0, y: 0, z: 0 },
       rotation: AutoMovieEngineQuaternion.identity(),
     } };
+    const receiver: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, onto.prop);
+    if (!receiver.success) return receiver;
     const origin: ReturnType<ReturnType<typeof readPutDownTargetWorldSocket>> =
-      readPutDownTargetWorldSocket(context.prop(onto.prop), onto.point)(context.offset);
+      readPutDownTargetWorldSocket(receiver.value, onto.point)(context.offset);
     if (!origin.success) return origin;
     return { ...origin, value: {
       position: AutoMovieEngineQuaternion.rotateVector(AutoMovieEngineQuaternion.inverse(origin.value.rotation), rested),
       rotation: AutoMovieEngineQuaternion.identity(),
     } };
   }
+  const carried: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, context.params.prop);
+  if (!carried.success) return carried;
   const source: ReturnType<ReturnType<typeof readPutDownTargetSocketFrame>> = readPutDownTargetSocketFrame(
-    context.prop(context.params.prop),
+    carried.value,
     via,
   )(context.offset);
   if (!source.success) return source;

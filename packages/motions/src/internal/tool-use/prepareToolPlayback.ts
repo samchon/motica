@@ -4,6 +4,7 @@ import type {
   IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import type { IPrepareToolPlaybackProps } from "./prepare-tool-playback/IPrepareToolPlaybackProps";
 import { prepareTrajectory } from "./prepare-tool-playback/prepareTrajectory";
 import { prepareUnderTool } from "./prepare-tool-playback/prepareUnderTool";
@@ -19,10 +20,9 @@ export function prepareToolPlayback<Plan extends IAutoMovieMotionHumanActionPlan
   if (props.work === undefined) return props.plan;
   return {
     ...props.plan,
-    prepare: (): IAutoMovieMotionHumanActionPlan => {
-      const prepared: IAutoMovieMotionHumanActionPlan =
-        props.plan.prepare?.() ?? props.plan;
-      return {
+    prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(
+      props.plan,
+      (prepared: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan => ({
         ...prepared,
         preparePlaced: (
           person: IAutoMovieMotionHumanSegment.IPerson,
@@ -40,7 +40,7 @@ export function prepareToolPlayback<Plan extends IAutoMovieMotionHumanActionPlan
             },
           };
         },
-      };
-    },
+      }),
+    ),
   };
 }

@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { refuseHumanMissing } from "../human-performance-reading/refuseHumanMissing";
 import { testAffordance } from "../test/motions/testAffordance";
 import { readPutDownSocketTarget } from "./preparePutDownSocketTarget";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
@@ -21,6 +23,18 @@ function makeReader(prop: IAutoMovieMotionHumanProp): IAutoMovieMotionHumanPropR
 }
 
 describe("preparePutDownSocketTarget", () => {
+  test("reports both missing props in socket order at the placement instant", (): void => {
+    const result: ReturnType<typeof readPutDownSocketTarget> = readPutDownSocketTarget({
+      params: { prop: "mug", onto: { prop: "shelf", point: "slot", via: "base" } },
+      offset: 3,
+      prop: (name: string): never => { throw refuseHumanMissing("prop", name, []); },
+    }, { prop: "shelf", point: "slot", via: "base" });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ value }: IAutoMovieMotionError): IAutoMovieMotionError["value"] => value), ["shelf", "mug"]);
+    for (const error of result.errors) assert.equal(error.location?.filmTime, 3);
+  });
+
   test("returns the world destination socket directly without via, aligns source socket via onto destination socket when given, and refuses unknown socket names", () => {
     const yaw90 = AutoMovieEngineQuaternion.prepareAxisAngle({
       x: 0,

@@ -12,6 +12,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type { IPutDownTargetTrack } from "./IPutDownTargetTrack";
 import { admitPutDownRigidFrame } from "./preparePutDownTargetRequireRigid";
 import { readPutDownTargetSocketFrame } from "./preparePutDownTargetSocketFrame";
@@ -40,11 +41,12 @@ export function putDownTargetTranslation(
   const onto: IAutoMovieMotionHumanPutDown.IParams["onto"] =
     context.params.onto;
   if (onto === undefined) return { success: true, value: undefined };
-  const receiver: IAutoMovieMotionHumanPropReader = context.prop(onto.prop);
-  const carrier: IPutDownTargetTrack | undefined = putDownTargetTrack(
-    context,
-    onto.prop,
-  );
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, onto.prop);
+  if (!bound.success) return bound;
+  const receiver: IAutoMovieMotionHumanPropReader = bound.value;
+  const track: ReturnType<typeof putDownTargetTrack> = putDownTargetTrack(context, receiver);
+  if (!track.success) return track;
+  const carrier: IPutDownTargetTrack | undefined = track.value;
   const socket: ReturnType<typeof readPutDownTargetWorldSocket> = readPutDownTargetWorldSocket(receiver, onto.point);
   const mounts: readonly ReturnType<typeof readPutDownTargetSocketFrame>[] = (carrier?.mounts ?? []).map(({ parent, point }) => readPutDownTargetSocketFrame(parent, point));
   const entered: ReturnType<typeof socket> = socket(context.offset);

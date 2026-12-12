@@ -27,9 +27,8 @@ import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { IPickUpLift } from "./IPickUpLift";
 import { planCalibratedPickUpGrasp } from "./planCalibratedPickUpGrasp";
 import { resolvePickUpLift } from "./resolvePickUpLift";
@@ -94,11 +93,10 @@ export function preparePickUp(
   if (!calibrated.success) return warnings.length === 0 ? calibrated : { ...calibrated, warnings };
   if (calibrated.value !== undefined) {
     const action: NonNullable<typeof calibrated.value> = calibrated.value;
-    const placed: ReturnType<typeof readHumanValidation<ReturnType<typeof planHumanAction>>> =
-      readHumanValidation(context, () => planHumanAction(action, context));
+    const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(action, context);
     const findings: readonly IAutoMovieMotionError[] = [...warnings, ...(placed.warnings ?? [])];
-    if (!placed.success) return findings.length === 0 ? placed : { ...placed, warnings: findings };
-    const plan: ReturnType<typeof planHumanAction> = placed.value;
+    if (!placed.success) return { ...placed, value: null, warnings: findings };
+    const plan: typeof placed.value = placed.value;
     const pickup: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"pickup">> =
       AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [

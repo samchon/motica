@@ -6,6 +6,7 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { preparePutDownRestingDemand } from "../put-down/preparePutDownRestingDemand";
 import { readPutDownSocketTarget } from "../put-down/preparePutDownSocketTarget";
 import { putDownTargetTrack } from "../put-down/putDownTargetTrack";
@@ -20,10 +21,14 @@ export function prepareHumanCustodyDemands(
   params: IAutoMovieMotionHumanPutDownPlacement,
 ): IAutoMovieMotionHumanActionContext.Demands | undefined {
   if (params.type === "world") return preparePutDownRestingDemand(context, params);
-  const onto = params.onto;
-  const via = onto?.via;
+  const onto: typeof params.onto = params.onto;
+  const via: string | undefined = onto?.via;
   if (onto === undefined || via === undefined) return undefined;
-  if (putDownTargetTrack(context, onto.prop) !== undefined) return undefined;
+  // Only actual placement reports an unavailable future mount.
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, onto.prop);
+  if (!bound.success) return undefined;
+  const track: ReturnType<typeof putDownTargetTrack> = putDownTargetTrack(context, bound.value);
+  if (!track.success || track.value !== undefined) return undefined;
   const seated: ReturnType<typeof readPutDownSocketTarget> = readPutDownSocketTarget(
     { ...context, params },
     onto,

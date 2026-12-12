@@ -29,7 +29,7 @@ import { prepareHumanArmTargetGoal } from "../arm-targeting/prepareHumanArmTarge
 import { humanArmCarryCarried } from "../arm-trajectory/humanArmCarryCarried";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
 import { UP } from "../reference-frames/UP";
-import { planHumanAction } from "./planHumanAction";
+import { placeHumanActionResult } from "./placeHumanActionResult";
 import { prepareHumanPlan } from "./prepareHumanPlan";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
@@ -236,18 +236,15 @@ export function pourLipTrajectory(
       }),
     ],
   });
-  const arm: typeof composed.value = composed.value;
-  if (arm === null) return withContactWarnings(noHumanMotionValue(composed), { warnings });
-  const plan: ReturnType<typeof planHumanAction> = planHumanAction(
-    arm,
-    context,
-  );
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(composed, context);
+  if (placed.value === null) return withContactWarnings(noHumanMotionValue(placed), { warnings });
+  const plan: typeof placed.value = placed.value;
   const value: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(
     {
       ...plan,
       events: [],
       contacts: plan.contacts.slice(base.contacts.length),
-      ...(composed.success ? { hands: [side] } : {}),
+      ...(placed.success ? { hands: [side] } : {}),
     },
     {
       name: `pour.${side}Arm`,
@@ -256,7 +253,7 @@ export function pourLipTrajectory(
       end: span.end,
     },
   );
-  return withContactWarnings({ ...composed, value }, { warnings });
+  return withContactWarnings({ ...placed, value }, { warnings });
 }
 
 /** The source's allowed deviation from its asked up direction, degrees. */

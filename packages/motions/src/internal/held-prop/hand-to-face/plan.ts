@@ -28,6 +28,7 @@ import { AutoMovieMotionHumanBend } from "../../../authoring/AutoMovieMotionHuma
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import { humanJointsAdd } from "../../action-channels/humanJointsAdd";
 import { humanJointsChannels } from "../../action-channels/humanJointsChannels";
+import { mapPreparedHumanPlan } from "../../action-preparation/mapPreparedHumanPlan";
 import { prepareHumanArmObservationReachingGoal } from "../../arm-observation/prepareHumanArmObservationReachingGoal";
 import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
 import { humanArmPlannedTogether } from "../../arm-pose-planning/humanArmPlannedTogether";
@@ -45,8 +46,8 @@ import { humanBaseUnder } from "../../partner-contact/humanBaseUnder";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import { prepareHumanHeadShare } from "../../partner-contact/prepareHumanHeadShare";
 import { composeMotionHumanAction } from "../../phase-clock/composeMotionHumanAction";
-import { motionClock } from "../../phase-clock/motionClock";
-import { motionManner } from "../../phase-clock/motionManner";
+import { motionClockResult } from "../../phase-clock/motionClockResult";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { motionMannerTime } from "../../phase-clock/motionMannerTime";
 import { prepareHumanVariationDrawUniforms } from "../../seeded-variation/prepareHumanVariationDrawUniforms";
 import { motionClockPhrase } from "../../staged-motion/partner-sequences/motionClockPhrase";
@@ -168,10 +169,9 @@ export function plan(
     if (!fixed.success) return fixed;
     hold = fixed.value;
   }
-  const modifiers: IAutoMovieMotionManner.IModifiers = motionManner(
-    context,
-    p.manner,
-  );
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, p.manner);
+  if (!manner.success) return locateHeldPropRefusal(manner, context.entry.time);
+  const modifiers: IAutoMovieMotionManner.IModifiers = manner.value;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   const bones: IAutoMovieResolvedBones = preparePoseBones(body)(
     context.entry.pose,
@@ -186,7 +186,7 @@ export function plan(
       ...(p.hand === undefined ? {} : { side: p.hand }),
       axis: "prop",
     });
-  if (!selected.success) return selected;
+  if (!selected.success) return withContactWarnings(selected, manner);
   const first: AutoMovieHumanSide = selected.value;
 
   // The acting hand's effector: the row's implied tool, or the point of
@@ -218,7 +218,7 @@ export function plan(
     const side: AutoMovieHumanSide = first === "right" ? "left" : "right";
     const name: AutoMovieHumanoidRegion = handToFaceMirrored(row.other, first);
     const free: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side, axis: "hand" });
-    if (!free.success) return free;
+    if (!free.success) return withContactWarnings(free, manner, selected);
     hands.push({ side, name, place: region(side, name) });
   }
 
@@ -264,8 +264,10 @@ export function plan(
     },
     firstName,
   );
-  if (!grasp.success) return grasp;
-  const warnings: IAutoMovieMotionError[] = [...(grasp.warnings ?? [])];
+  if (!grasp.success) return withContactWarnings(grasp, manner, selected);
+  const warnings: IAutoMovieMotionError[] = [
+    ...(manner.warnings ?? []), ...(selected.warnings ?? []), ...(grasp.warnings ?? []),
+  ];
   const grip: typeof grasp.value = grasp.value;
   let kept: IAutoMovieMotionHumanGrasp.IKey | null = grip;
   if (p.aim !== undefined) {
@@ -276,13 +278,13 @@ export function plan(
       p.aim.target === undefined ||
       row.upright === true
     )
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "parameter",
         axis: "aim",
         value: p.aim,
         reason: "aiming needs a framing target and a non-drinking grasp that sets a held prop's pivot at the face",
         fix: "name the framing target and the held prop's grasp and face point",
-      }, context.entry.time);
+      }, context.entry.time), { warnings });
     const aimed: ReturnType<typeof prepareAimedFaceGrip> = prepareAimedFaceGrip(
       context,
       first,
@@ -304,13 +306,13 @@ export function plan(
   if (
     p.prop !== undefined && firstName !== null && row.upright === true &&
     !handToFaceDrinkable(context.entry.uses[first], firstName)
-  ) return refuseHumanMotion({
+  ) return withContactWarnings(refuseHumanMotion({
     kind: "reach",
     axis: "facing",
     value: first,
     reason: `the ${first} hand holds ${p.prop} by a grip chosen for its reach alone, not for drinking from it at the ${row.region}, so no arm brings it to the lips as a person drinks`,
     fix: `take ${p.prop} by a grip for its use: \`pickUp\` with \`use\` bringing its ${row.point ?? "lip"} to the mouth`,
-  }, context.entry.time);
+  }, context.entry.time), { warnings });
   function grasped(carried: IAutoMovieMotionHumanHeld.IHeld): IAutoMovieResult<IGrasped, IAutoMovieMotionError, null> {
     if (firstName === null) {
       const prepared: ReturnType<typeof prepareHeldPropEffector> = prepareHeldPropEffector(context, row, carried, p.point);
@@ -471,13 +473,16 @@ export function plan(
       : { fixed: ["strokeStart", "stroke", "strokeEnd"] },
   );
   const arrival: number = timed.time("ready");
-  const clock: IAutoMovieMotionClock = motionClock(timed.end, [
+  const checkedClock: ReturnType<typeof motionClockResult> = motionClockResult(timed.end, [
     ...timed.instants,
     { name: row.at, time: arrival },
     ...(row.at === "contact" ? [] : [{ name: "contact", time: arrival }]),
     ...(row.at === "release" ? [] : [{ name: "release", time: timed.time("relax") }]),
     { name: "taskEnd", time: timed.time("strokeEnd") },
-  ]);
+  ], context.offset);
+  if (!checkedClock.success) return withContactWarnings(checkedClock, { warnings });
+  warnings.push(...(checkedClock.warnings ?? []));
+  const clock: IAutoMovieMotionClock = checkedClock.value;
 
   const primitives: IAutoMovieMotionHumanPrimitive[] = [];
   if (head !== 0)
@@ -611,7 +616,7 @@ export function plan(
       },
       ...(prepare === undefined
         ? {}
-        : { prepare: () => prepareVerification(prepare()) }),
+        : { prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(source, prepareVerification) }),
     };
   }
   const plan: IAutoMovieMotionHumanActionPlan = prepareVerification(composed.value);

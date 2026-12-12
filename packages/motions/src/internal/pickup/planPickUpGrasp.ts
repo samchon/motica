@@ -31,12 +31,12 @@ import type {
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
 import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
 import { prepareHumanTimingAimed } from "../authored-motion-timing/prepareHumanTimingAimed";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { humanContactFreedom } from "../contact-freedom/humanContactFreedom";
@@ -615,11 +615,9 @@ export function planPickUpGrasp(
       return [toHumanMotionError(cannotGrip(), context.offset + reach)];
   };
   if (context.settled !== true) return accepted({ ...traced, verifyDisplayed });
-  const fitted: IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => traced.prepare?.() ?? traced, reach);
-  if (!fitted.success)
-    return warnings.length === 0 ? fitted : { ...fitted, warnings: [...warnings, ...(fitted.warnings ?? [])] };
+  const fitted: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(traced);
   warnings.push(...(fitted.warnings ?? []));
+  if (!fitted.success) return { ...fitted, value: null, warnings };
   const { prepare: _prepare, ...prepared }: IAutoMovieMotionHumanActionPlan = fitted.value;
   // The fit samples the admitted wrist and the sweep measures its digits.
   // Resolve those observations through the body's bound readers.

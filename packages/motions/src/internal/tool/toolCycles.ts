@@ -6,7 +6,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { motionHumanToolCycles } from "../tool-use/motionHumanToolCycles";
 
@@ -18,9 +18,10 @@ export function toolCycles(
   props: IAutoMovieMotionHumanUseTool.IParams,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const plan: ReturnType<typeof motionHumanToolCycles> = motionHumanToolCycles({ ...context, params: props });
-  if (plan.success) return { ...plan, value: prepareHumanPlan(planHumanAction(plan.value, context)) };
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(plan, context);
+  if (placed.success) return { ...placed, value: prepareHumanPlan(placed.value) };
   return {
-    ...plan,
-    value: plan.value === null ? null : prepareHumanPlan(planHumanAction(plan.value, context)),
+    ...placed,
+    value: placed.value === null ? null : prepareHumanPlan(placed.value),
   };
 }

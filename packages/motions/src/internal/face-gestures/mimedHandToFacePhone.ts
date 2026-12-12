@@ -8,7 +8,7 @@ import type {
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { admitTask } from "../held-prop/hand-to-face/admitTask";
 import { handToFace } from "../held-prop/handToFace";
@@ -49,10 +49,10 @@ export function mimedHandToFacePhone(
   });
   if (!free.success) return free;
   const side: AutoMovieHumanSide = free.value;
-  const prepared = handToFace.plan(context);
+  const prepared: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(handToFace.plan(context), context);
   if (prepared.value === null) return noHumanMotionValue(prepared);
   const motion: IHumanPlan = {
-    ...planHumanAction(prepared.value, context),
+    ...prepared.value,
     hands: [side],
   };
   const base = prepareHumanPlan(
