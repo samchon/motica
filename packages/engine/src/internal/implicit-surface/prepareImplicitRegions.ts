@@ -155,6 +155,7 @@ export function prepareImplicitRegions(
     // Derived from FCL's k-DOP interval overlap test:
     // https://github.com/flexible-collision-library/fcl/blob/be0f1b9b7ef219cecf5f5611c5a79e8577580e13/include/fcl/math/bv/kDOP-inl.h
     const slabs: Float64Array = new Float64Array(6 * regionCount);
+    const bounded: Uint8Array = new Uint8Array(regionCount);
     const candidates: number[][] = regions.map((): number[] => []);
     const gap: number = 2 * clearance;
 
@@ -203,6 +204,10 @@ export function prepareImplicitRegions(
     ): boolean {
       // A field-only obstacle has no skinned samples to rule out contact.
       if (!lists[frame]!.length || !lists[test]!.length) return false;
+      if (!bounded[frame]) {
+        bound(frame, positions);
+        bounded[frame] = 1;
+      }
       const q: IAutoMovieQuaternion = turns[frame]!;
       let outside: number = 0b111111;
       for (const v of lists[test]!) {
@@ -295,7 +300,7 @@ export function prepareImplicitRegions(
 
       for (const r of needed) {
         candidates[r]!.length = 0;
-        bound(r, positions);
+        bounded[r] = 0;
       }
       for (const a of needed)
         for (const b of active[a]!) {

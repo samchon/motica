@@ -185,8 +185,8 @@ describe("prepareImplicitContact", () => {
 
   /**
    * @evidence contracts/development/common.md#meaningful-documentation Turning the support box around its axis must not widen the implicit plate.
-   * @evidence contracts/development/testing.md#behavioral-verification Bring a planar field on z = 0.5 m onto two points and turn its square support by 45 degrees.
-   * @evidence contracts/development/testing.md#independent-expectations The two points project to 85 and 113 mm along a local axis. Only the first lies within the 100 mm half-width. Both lie inside the world box.
+   * @evidence contracts/development/testing.md#behavioral-verification Bring a planar field on z = 0.5 m onto two points, rotate its support by 45 degrees and count reads of the first point's x coordinate.
+   * @evidence contracts/development/testing.md#independent-expectations The points project to 85 and 113 mm on a local axis. Only the first lies within the 100 mm half-width. Projection needs one read. The plate has no skinned vertices to compare against a second set of bounds.
    */
   test("rejects the empty corners of a rotated support box", (): void => {
     const fixed: IAutoMovieResolvedBone = bone([0, 0, 0], turn([0, 0, 1], 0));
@@ -215,7 +215,18 @@ describe("prepareImplicitContact", () => {
       clearance: CLEARANCE,
     });
     const posed: IAutoMovieResolvedBone = bone([0, 0, 0], turn([0, 0, 1], Math.PI / 4));
-    assert.deepEqual([...project([fixed, posed], points).vertices], [0]);
+    let reads: number = 0;
+    const observed: ArrayLike<number> = {
+      ...points,
+      length: points.length,
+      get 0(): number {
+        ++reads;
+        return points[0]!;
+      },
+    };
+    assert.deepEqual([...project([fixed, posed], observed).vertices], [0]);
+    // With no members on the plate, no interval test can use this point.
+    assert.equal(reads, 1);
   });
 
   /**
@@ -260,7 +271,7 @@ describe("prepareImplicitContact", () => {
    * @evidence contracts/development/testing.md#independent-expectations The gap starts at ten millimetres. Three millimetres remain after skinning, well beyond the requested clearance. A rigid turn preserves that separation.
    */
   test("keeps a displaced vertex in the free gap between disjoint capsules", (): void => {
-    const project = apart.prepare();
+    const project: ReturnType<typeof prepareImplicitContact> = apart.prepare();
     for (const angle of [0, Math.PI / 4]) {
       const q: IAutoMovieQuaternion = turn([1, 0, 0], angle);
       const posed: IAutoMovieResolvedBone[] = [
