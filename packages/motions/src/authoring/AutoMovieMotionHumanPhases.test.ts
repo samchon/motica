@@ -1,4 +1,3 @@
-import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
@@ -7,6 +6,8 @@ import { nclose } from "@automovie/config";
 import { AutoMovieEngineMotionStack } from "@automovie/engine";
 import type {
   IAutoMovieMotionCycle,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
@@ -83,10 +84,10 @@ describe("phases", () => {
         distance: REACH,
         target: HANDLE,
       })).duration;
-      const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+      const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
         context,
         spec,
-      );
+      ));
       const at = (instant: IAutoMovieMotionHumanPhases.Instant): number =>
         phases.time(instant);
       assert.ok(at("start") === 0 &&
@@ -118,10 +119,10 @@ describe("phases", () => {
 
       // With no wait and no hold the approach opens the action and the
       // release opens at the contact.
-      const bare: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+      const bare: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
         context,
         { approach: { type: "aimed", reach: REACH, target: HANDLE } },
-      );
+      ));
       assert.ok(bare.time("approach") === 0 &&
           bare.time("release") === bare.time("contact") &&
           nclose(bare.time("contact"), aimed) &&
@@ -418,10 +419,10 @@ describe("phases cycle", () => {
 describe("phases influence", () => {
   test("The phases' influence weighs a modifier over two of their instants: 0 outside its window, its peak between the ramps, and minimum-jerk on each ramp, so the weight and its first two derivatives are continuous at all four corners", async () => {
     const body = await humanFixtureBody("m-average");
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       motionActionContext(body, {}),
       { delay: 0.2, approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const from: number = phases.time("approach");
     const to: number = phases.time("release");
     const window: number = to - from;
@@ -505,47 +506,20 @@ describe("phases refusal", (): void => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     for (const seed of ["unit", "other"]) {
       const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { seed, offset: 5 });
-      function refusal(run: () => unknown): HumanMotionAbort | null {
-        try {
-          run();
-        } catch (error: unknown) {
-          if (isHumanMotionAbort(error)) return error;
-          throw error;
-        }
-        return null;
-      }
-      function refused(
-        title: string,
-        run: () => unknown,
-        axis: string,
-        feasible?: IAutoMovieErrorFeasible,
-      ): void {
-        const found: HumanMotionAbort | null = refusal(run);
-        assert.ok(found !== null &&
-            found.kind === "parameter" &&
-            found.axis === axis &&
-            (feasible === undefined ||
-              JSON.stringify(found.feasible) === JSON.stringify(feasible)) &&
-            found.fix.length > 0 &&
-            !found.fix.includes(". "), `${seed}: ${title}`);
-      }
-
-      refused(
+      declined(
         "a reach of no length",
-        () => AutoMovieMotionHumanPhases.of(context, { approach: 0 }),
+        AutoMovieMotionHumanPhases.of(context, { approach: 0 }),
         "spec",
       );
-      refused(
+      declined(
         "a negative hold",
-        () =>
-          AutoMovieMotionHumanPhases.of(context, { approach: 0.5, hold: -0.1 }),
+        AutoMovieMotionHumanPhases.of(context, { approach: 0.5, hold: -0.1 }),
         "spec.hold",
         { kind: "range", minimum: 0, maximum: null, unit: "s" },
       );
-      refused(
+      declined(
         "an added name that repeats an instant",
-        () =>
-          AutoMovieMotionHumanPhases.of(context, {
+        AutoMovieMotionHumanPhases.of(context, {
             approach: 0.5,
             names: { contact: "release" },
           }),
@@ -596,10 +570,10 @@ describe("phases refusal", (): void => {
         "phases[1].length",
       );
 
-      const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+      const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
         context,
         { delay: 0.2, approach: 0.6, hold: 0.5, release: 0.4 },
-      );
+      ));
       const from: number = phases.time("approach");
       const window: number = phases.time("release") - from;
       assert.ok(phases.time("start") < from, `${seed}: the influence opens after the start`);

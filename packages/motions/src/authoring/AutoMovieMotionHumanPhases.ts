@@ -95,8 +95,7 @@ export namespace AutoMovieMotionHumanPhases {
    * @param context The action's context, whose performer, manner draws and
    *   tempo time the moving phases.
    * @param spec The phases.
-   * @returns The phases on one clock.
-   * @throws {Error} `parameter`: on a negative length
+   * @returns The phases or the findings for a negative length
    *   (axis `spec.<phase>`), a scaled `duration` below zero or `reference` at
    *   or below zero (axis `spec.<phase>.<field>`), when every length is 0
    *   (axis `spec`), on a name that repeats an instant (axis
@@ -110,7 +109,7 @@ export namespace AutoMovieMotionHumanPhases {
   export function of<Alias extends string = never>(
     context: IAutoMovieMotionHumanActionContext,
     spec: IAutoMovieMotionHumanPhases.ISpec<Alias>,
-  ): IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanPhases.Instant | Alias> {
+  ): ReturnType<typeof prepareAuthoredHumanPhase<Alias>> {
     return prepareAuthoredHumanPhase<Alias>(context, spec);
   }
 

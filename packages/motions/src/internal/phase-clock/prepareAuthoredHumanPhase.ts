@@ -14,7 +14,8 @@ import type { IPhaseTimingAxis } from "./IPhaseTimingAxis";
 import { MOTION_CLOCK_START } from "./MOTION_CLOCK_START";
 import { admitPhaseDuration } from "./admitPhaseDuration";
 import { fixedPhaseLengths } from "./fixedPhaseLengths";
-import { motionManner } from "./motionManner";
+import { readMotionManner } from "./readMotionManner";
+import { locatePhaseFailure } from "./locatePhaseFailure";
 import { motionMannerTime } from "./motionMannerTime";
 import { prepareHumanPhaseAliases } from "./prepareHumanPhaseAliases";
 import { preparePhaseTiming } from "./preparePhaseTiming";
@@ -22,7 +23,7 @@ import { readAuthoredHumanPhases } from "./readAuthoredHumanPhases";
 import { readHumanReachPhaseInstant } from "./readHumanReachPhaseInstant";
 import { readScaledPhaseLength } from "./readScaledPhaseLength";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Lays out one reach to a contact and back on one clock: an optional wait,
@@ -40,8 +41,7 @@ import { requireHumanValidation } from "../human-refusal-diagnostics/requireHuma
  * @param context The action's context, whose performer, manner draws and
  *   tempo time the moving phases.
  * @param spec The phases.
- * @returns The phases on one clock.
- * @throws {Error} `parameter`: on a negative length
+ * @returns The phases or the findings for a negative length
  *   (axis `spec.<phase>`), a scaled `duration` below zero or `reference` at
  *   or below zero (axis `spec.<phase>.<field>`), when every length is 0
  *   (axis `spec`), on a name that repeats an instant (axis
@@ -55,19 +55,29 @@ import { requireHumanValidation } from "../human-refusal-diagnostics/requireHuma
 export function prepareAuthoredHumanPhase<Alias extends string = never>(
   context: IAutoMovieMotionHumanActionContext,
   spec: IAutoMovieMotionHumanPhases.ISpec<Alias>,
-): IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanPhases.Instant | Alias> {
-  const wait: number = requireHumanValidation(admitPhaseDuration("spec.wait", spec.delay ?? 0));
-  const hold: number = requireHumanValidation(admitPhaseDuration("spec.hold", spec.hold ?? 0));
-  const modifiers: IAutoMovieMotionManner.IModifiers = motionManner(
-    context,
-    spec.manner,
-  );
-  const approachLength: IAutoMovieMotionHumanPhases.Length =
-    spec.release === undefined &&
-    typeof spec.approach === "object" &&
-    spec.approach.type === "scaled"
-      ? requireHumanValidation(readScaledPhaseLength(context, "spec.approach", spec.approach))
-      : spec.approach;
+): IAutoMovieResult<IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanPhases.Instant | Alias>, IAutoMovieMotionError, null> {
+  const delay: ReturnType<typeof admitPhaseDuration> = admitPhaseDuration("spec.wait", spec.delay ?? 0);
+  const held: ReturnType<typeof admitPhaseDuration> = admitPhaseDuration("spec.hold", spec.hold ?? 0);
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, spec.manner);
+  const scaled: ReturnType<typeof readScaledPhaseLength> | undefined =
+    spec.release === undefined && typeof spec.approach === "object" && spec.approach.type === "scaled"
+      ? readScaledPhaseLength(context, "spec.approach", spec.approach)
+      : undefined;
+  if (!delay.success || !held.success || !manner.success || scaled?.success === false)
+    return locatePhaseFailure(context, withContactWarnings({
+      success: false,
+      value: null,
+      errors: [
+        ...(delay.success ? [] : delay.errors),
+        ...(held.success ? [] : held.errors),
+        ...(manner.success ? [] : manner.errors),
+        ...(scaled?.success === false ? scaled.errors : []),
+      ],
+    }, delay, held, manner, scaled));
+  const wait: number = delay.value;
+  const hold: number = held.value;
+  const modifiers: IAutoMovieMotionManner.IModifiers = manner.value;
+  const approachLength: IAutoMovieMotionHumanPhases.Length = scaled?.value ?? spec.approach;
   // The phrase's `strokeStart` opens the approach and its `relax` the
   // release.
   const lengths: readonly IPhaseTimingAxis[] = [
@@ -82,16 +92,16 @@ export function prepareAuthoredHumanPhase<Alias extends string = never>(
       length: spec.release ?? approachLength,
     },
   ];
-  const spans = (): IAutoMovieMotionManner.ISpans => ({
+  const spans: IAutoMovieMotionManner.ISpans = {
     holds: ["start", "stroke"],
     fixed: fixedPhaseLengths(lengths),
-  });
-  const { clock, uses }: IPhaseTiming =
-    requireHumanValidation(preparePhaseTiming(
+  };
+  const timing: ReturnType<typeof preparePhaseTiming> = preparePhaseTiming(
     context,
     lengths,
     (durations: readonly number[]): IAutoMovieResult<IAutoMovieMotionClock, IAutoMovieMotionError, null> => {
-      const [approach, release] = durations as readonly [number, number];
+      const approach: number = durations[0]!;
+      const release: number = durations[1]!;
       if (wait + approach + hold + release === 0)
         return refuseHumanMotion({
           kind: "parameter",
@@ -110,12 +120,12 @@ export function prepareAuthoredHumanPhase<Alias extends string = never>(
       return { ...phrase, value: motionMannerTime(
         phrase.value,
         modifiers,
-        spans(),
+        spans,
       ) };
     },
     () => ({
       modifiers,
-      manner: spans(),
+      manner: spans,
       spans: [
         { opening: MOTION_CLOCK_START, duration: wait },
         { opening: "ready", duration: 0 },
@@ -125,20 +135,26 @@ export function prepareAuthoredHumanPhase<Alias extends string = never>(
         { opening: "relax", index: 1 },
       ],
     }),
-  ));
-  return readAuthoredHumanPhases(clock, {
-    placement: { subject: context.subject, offset: context.offset },
-    aliases: [
-      ...HUMAN_REACH_PHASE_ALIASES,
-      ...requireHumanValidation(prepareHumanPhaseAliases(
-        "spec.names",
-        spec.names ?? {},
-        clock,
-        ["start", "approach", "contact", "release", "end"],
-        readHumanReachPhaseInstant,
-      )),
-    ],
-    silent: [],
-    uses,
-  });
+  );
+  if (!timing.success)
+    return locatePhaseFailure(context, withContactWarnings(timing, delay, held, manner, scaled));
+  const { clock, uses }: IPhaseTiming = timing.value;
+  const aliases: ReturnType<typeof prepareHumanPhaseAliases> = prepareHumanPhaseAliases(
+    "spec.names",
+    spec.names ?? {},
+    clock,
+    ["start", "approach", "contact", "release", "end"],
+    readHumanReachPhaseInstant,
+  );
+  if (!aliases.success)
+    return locatePhaseFailure(context, withContactWarnings(aliases, delay, held, manner, scaled, timing));
+  return withContactWarnings({
+    success: true,
+    value: readAuthoredHumanPhases<IAutoMovieMotionHumanPhases.Instant | Alias>(clock, {
+      placement: { subject: context.subject, offset: context.offset },
+      aliases: [...HUMAN_REACH_PHASE_ALIASES, ...aliases.value],
+      silent: [],
+      uses,
+    }),
+  }, delay, held, manner, scaled, timing, aliases);
 }
