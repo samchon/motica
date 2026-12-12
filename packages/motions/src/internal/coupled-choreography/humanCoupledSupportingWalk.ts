@@ -37,12 +37,12 @@ export function humanCoupledSupportingWalk(
   );
   if (!support.success && support.value === null) return { ...support, value: null };
   const { phases, walk }: NonNullable<typeof support.value> = support.value!;
-  if (!support.success) return {
-    ...support,
-    value: AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases: { ...phases, events: () => [] }, base: walk, parts: [], interrupts: {},
-    }),
-  };
+  if (!support.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base: { ...support, value: walk },
+      parts: [],
+    });
   const far: IAutoMovieMotionHumanMeeting.ILinkHold = {
     effector: { type: "hand", side, surface: "grip" },
     on: { type: "site", site: side === "left" ? "wristLeft" : "wristRight" },

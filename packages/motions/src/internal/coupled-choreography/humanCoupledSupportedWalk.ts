@@ -1,7 +1,6 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
-  IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCoupled,
   IAutoMovieMotionHumanEffectorGoal,
@@ -90,12 +89,12 @@ export function humanCoupledSupportedWalk(
   );
   if (!support.success && support.value === null) return withContactWarnings({ ...support, value: null }, left, right, transport);
   const { phases, walk }: NonNullable<typeof support.value> = support.value!;
-  if (!support.success) return withContactWarnings({
-    ...support,
-    value: AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases: { ...phases, events: (): IAutoMovieMotionEvent[] => [] }, base: walk, parts: [], interrupts: {},
-    }),
-  }, left, right, transport);
+  if (!support.success)
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base: { ...support, value: walk },
+        parts: [],
+      }), left, right, transport);
   function arm(
     side: AutoMovieHumanSide,
     goal: IAutoMovieMotionHumanEffectorGoal,
