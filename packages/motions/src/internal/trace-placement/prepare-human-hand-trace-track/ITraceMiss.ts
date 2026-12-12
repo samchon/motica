@@ -1,14 +1,11 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+
+import type { ITraceCourseMiss } from "./ITraceCourseMiss";
 
 export interface ITraceMiss {
   time: number;
   gap: number;
   bound: number;
-  elbowProblem?: string;
-  course?: {
-    delta: IAutoMovieVector3;
-    span: number;
-    slip: number;
-    depth: number;
-  };
+  elbowProblem?: string | readonly IAutoMovieMotionError[];
+  course?: ITraceCourseMiss;
 }

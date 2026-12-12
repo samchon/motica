@@ -60,7 +60,6 @@ import {
 import {
   resolve as humanSkillResolve,
 } from "../internal/striking-timing/human-skill/resolve";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -68,7 +67,6 @@ import {
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import { AutoMovieMotionHumanFrame } from "./AutoMovieMotionHumanFrame";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * `AutoMovieMotionHumanRepeat.of` strokes an arm on top of the hold beneath
@@ -669,22 +667,22 @@ describe("repeat meeting", () => {
     function share(
       own: IHandshaker,
       other: IHandshaker,
-    ): IAutoMovieMotionHumanMeeting.IShared {
-      return requireMotionValue(AutoMovieMotionHumanMeeting.share(
+    ): ReturnType<typeof AutoMovieMotionHumanMeeting.share> {
+      return AutoMovieMotionHumanMeeting.share(
         {
           ...own.context,
-          meeting: (kind) =>
+          meeting: (kind: Parameters<typeof prepareMotionMeeting>[0]): ReturnType<ReturnType<typeof prepareMotionMeeting>> =>
             prepareMotionMeeting(kind)([own.role, other.role], { start: 0 }),
         },
         {
           kind: "handshake",
-          roles: [own.role, other.role].map(({ name, subject }) => ({
+          roles: [own.role, other.role].map(({ name, subject }: IAutoMovieMotionMeetingRole): IAutoMovieMotionHumanMeeting.IShareRole => ({
             name,
             subject,
             side: "right" as const,
           })),
         },
-      ));
+      );
     }
     const amplitude: number = 0.025;
     const gap: number = 0.6;
@@ -713,18 +711,17 @@ describe("repeat meeting", () => {
       gap + Math.sqrt(excess ** 2 - delta.x ** 2) - delta.z,
       180,
     );
-    const refused: HumanMotionAbort | null = captureRefusal(
-      isHumanMotionAbort,
-      () => share(a, far),
-    );
-    assert.ok(refused?.kind === "reach" &&
+    const distant: ReturnType<typeof share> = share(a, far);
+    const refused: ReturnType<typeof readMotionFinding> = readMotionFinding(distant);
+    assert.equal(distant.value, null);
+    assert.ok(refused.kind === "reach" &&
         refused.axis === "roles" &&
         refused.feasible?.kind === "range" &&
         refused.feasible.maximum !== null &&
         nclose(refused.feasible.maximum, maximum, 1e-12), "a gap inside the unreserved span exceeds the handshake's reserved limit");
 
-    const initiator: IAutoMovieMotionHumanMeeting.IShared = share(a, b);
-    const responder: IAutoMovieMotionHumanMeeting.IShared = share(b, a);
+    const initiator: IAutoMovieMotionHumanMeeting.IShared = requireMotionValue(share(a, b));
+    const responder: IAutoMovieMotionHumanMeeting.IShared = requireMotionValue(share(b, a));
     const point: IAutoMovieVector3 = initiator.frames.initiator!.position;
     for (const [own, meeting] of [
       [a, initiator],

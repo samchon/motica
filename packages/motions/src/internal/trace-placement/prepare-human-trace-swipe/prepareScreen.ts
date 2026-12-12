@@ -17,7 +17,7 @@ import type { IScreen } from "./IScreen";
 import type { ISwipe } from "./ISwipe";
 import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -41,7 +41,8 @@ export function prepareScreen(
   const from: number = firstShare.value;
   const to: number = lastShare.value;
   const { entity, site }: ISwipe["screen"] = props.screen;
-  const prop: IAutoMovieResult<IAutoMovieMotionHumanPropReader, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(entity), props.start);
+  const prop: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, entity, props.start);
   if (!prop.success) return prop;
   const read: IAutoMovieMotionHumanPropReader = prop.value;
   const screen: IAutoMovieAffordance | undefined = read.prop.affordances?.find(

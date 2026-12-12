@@ -9,16 +9,20 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieResult,
 } from "@automovie/interface";
-import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Read the prop's material point on the displayed entry, including a posed site. */
 export function heldTip(
   context: IAutoMovieMotionHumanActionContext,
   effector: IAutoMovieMotionHumanEffectorHeld,
 ): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(effector.prop);
   const time: number = context.entry.time;
+  const bound: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, effector.prop, time - context.offset);
+  if (!bound.success) return bound;
+  const reader: IAutoMovieMotionHumanPropReader = bound.value;
   if (effector.site === undefined)
     return { success: true, value: reader.frame(time).position };
   const site: string = effector.site;

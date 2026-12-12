@@ -16,7 +16,6 @@ import type {
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMoviePose,
   IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
   IAutoMovieSwivelSeed,
   IAutoMovieVector3,
   IAutoMovieMotionError,
@@ -36,9 +35,11 @@ import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { radiansHumanCurve } from "../prepared-tracks/radiansHumanCurve";
 import type { IHandTraceTrack } from "./prepare-human-hand-trace-track/IHandTraceTrack";
 import type { ITraceKey } from "./prepare-human-hand-trace-track/ITraceKey";
+import type { ITraceInsert } from "./prepare-human-hand-trace-track/ITraceInsert";
 import type { ITraceMiss } from "./prepare-human-hand-trace-track/ITraceMiss";
 import type { ITraceProbe } from "./prepare-human-hand-trace-track/ITraceProbe";
 import type { ITraceSpan } from "./prepare-human-hand-trace-track/ITraceSpan";
+import type { ITraceWristReading } from "./prepare-human-hand-trace-track/ITraceWristReading";
 import type { ITraceWrist } from "./prepare-human-hand-trace-track/ITraceWrist";
 import { TRACE_CONTACT_FINEST } from "./prepare-human-hand-trace-track/TRACE_CONTACT_FINEST";
 import { TRACE_PROBE_SHARES } from "./prepare-human-hand-trace-track/TRACE_PROBE_SHARES";
@@ -48,7 +49,6 @@ import { traceRefusal } from "./prepare-human-hand-trace-track/traceRefusal";
 import { traceTrack } from "./prepare-human-hand-trace-track/traceTrack";
 import { traceWristAim } from "./prepare-human-hand-trace-track/traceWristAim";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { ITraceDisplay } from "./prepare-human-hand-trace-track/ITraceDisplay";
 
@@ -72,7 +72,7 @@ export function prepareHumanHandTraceTrack(
   const start: number = stops[0]!;
   const end: number = stops[stops.length - 1]!;
   const limb: AutoMovieHumanLimb = `${side}Arm`;
-  const elbow = `${side}LowerArm` as const;
+  const elbow: `${typeof side}LowerArm` = `${side}LowerArm`;
   const placeWrist: ReturnType<typeof preparePlacePreparedBone> =
     preparePlacePreparedBone(body, `${side}Hand`);
   const stopped: ReadonlySet<number> = new Set(stops);
@@ -91,10 +91,10 @@ export function prepareHumanHandTraceTrack(
   function probe(time: number): IAutoMovieResult<ITraceProbe, IAutoMovieMotionError, null> {
     const known: ITraceProbe | undefined = probes.get(time);
     if (known !== undefined) return { success: true, value: known };
-    const placed: ReturnType<IHandTraceTrack["frame"]> = props.frame(time);
+    const placed: ReturnType<IHandTraceTrack["observe"]> = props.observe(time);
     if (!placed.success) return placed;
-    const transform: IAutoMovieRigidTransform = placed.value;
-    const posture: IAutoMovieMotionHumanPosture = props.beneath(time);
+    if (placed.warnings !== undefined) warnings.push(...placed.warnings);
+    const { transform, posture }: typeof placed.value = placed.value;
     const rule: ReturnType<NonNullable<typeof elbowAt>> | undefined = elbowAt?.(posture, time);
     if (rule?.success === false) return rule;
     if (rule?.warnings !== undefined) warnings.push(...rule.warnings);
@@ -116,7 +116,7 @@ export function prepareHumanHandTraceTrack(
   function pose(time: number): IAutoMoviePose {
     const known: IAutoMoviePose | undefined = poses.get(time);
     if (known !== undefined) return known;
-    const read: IAutoMoviePose = props.pose(time);
+    const read: IAutoMoviePose = props.pose(time, probes.get(time)!.posture);
     poses.set(time, read);
     return read;
   }
@@ -171,7 +171,7 @@ export function prepareHumanHandTraceTrack(
       swivel: { width: 1, degree: 0, times: [start], coefficients: swivel },
       twist: { width: 1, degree: 0, times: [start], coefficients: twist },
     };
-    const atWrist = prepareLay(base);
+    const atWrist: ReturnType<typeof prepareLay> = prepareLay(base);
     function key(
       time: number,
       turn: number,
@@ -189,13 +189,12 @@ export function prepareHumanHandTraceTrack(
         point,
         lever,
       );
-      const world = rule === undefined
+      const world: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> | undefined = rule === undefined
         ? undefined
         : AutoMovieEngineRigidTransform.prepareCompose(sample.transform);
-      let trial: Extract<ReturnType<ElbowAt["fit"]>, { success: true }>["value"] | undefined;
       swivel[0] = turn;
       twist[0] = pronation;
-      function aim(goal: IAutoMovieVector3): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
+      function aim(goal: IAutoMovieVector3): IAutoMovieResult<ITraceWristReading, IAutoMovieMotionError, null> {
         position[0] = goal.x;
         position[1] = goal.y;
         position[2] = goal.z;
@@ -203,8 +202,7 @@ export function prepareHumanHandTraceTrack(
           return { success: true, value: local(naturalSurface(lay())) };
         const fitted: ReturnType<ElbowAt["fit"]> = rule.fit(pose(time), world!({ position: goal, rotation }), branch, lay);
         if (!fitted.success) return fitted;
-        trial = fitted.value;
-        return { ...fitted, value: local(trial.shown.point) };
+        return { ...fitted, value: { ...local(fitted.value.shown.point), trial: fitted.value } };
 
         function lay(seed?: IAutoMovieSwivelSeed): IAutoMovieMotionHumanPosture {
           if (seed !== undefined) {
@@ -216,9 +214,11 @@ export function prepareHumanHandTraceTrack(
       }
       let aimed: ReturnType<typeof traceWristAim> = traceWristAim(previousWrist ?? center, point, touch / 8, aim);
       if (!aimed.success) return aimed;
+      if (aimed.warnings !== undefined) warnings.push(...aimed.warnings);
       if (aimed.value.gap > touch / 4 && previousWrist !== undefined) {
         aimed = traceWristAim(center, point, touch / 8, aim);
         if (!aimed.success) return aimed;
+        if (aimed.warnings !== undefined) warnings.push(...aimed.warnings);
       }
       if (aimed.value.gap > touch / 4 && preceding !== undefined) {
         // Continue from the wrist already admitted on the adjoining course key.
@@ -228,20 +228,17 @@ export function prepareHumanHandTraceTrack(
         );
         const continued: ReturnType<typeof traceWristAim> = traceWristAim(admittedWrist, point, touch / 8, aim);
         if (!continued.success) return continued;
+        if (continued.warnings !== undefined) warnings.push(...continued.warnings);
         if (continued.value.gap < aimed.value.gap) aimed = continued;
       }
       const corrected: ITraceWrist = aimed.value;
       if (corrected.gap > touch / 4)
         return traceRefusal(context, limb, { time, gap: corrected.gap, bound: touch / 4 }, worldPoint(time));
-      if (rule !== undefined) {
-        // Newton's last probe need not be the retained wrist.
-        const actual: ReturnType<typeof aim> = aim(corrected.position);
-        if (!actual.success) return actual;
-        const gap: number = AutoMovieEngineVector3.distance(actual.value, point);
-        if (gap > touch / 4)
-          return traceRefusal(context, limb, { time, gap, bound: touch / 4 }, worldPoint(time));
-        const problem: ReturnType<ElbowAt["problem"]> = rule.problem(trial!.laid, trial!.shown);
+      const trial: ITraceWristReading["trial"] = corrected.reading.trial;
+      if (rule !== undefined && trial !== undefined) {
+        const problem: ReturnType<ElbowAt["problem"]> = rule.problem(trial.laid, trial.shown);
         if (!problem.success) return problem;
+        if (problem.warnings !== undefined) warnings.push(...problem.warnings);
         if (problem.value !== undefined)
           return traceElbowRefusal(context, limb, time, problem.value, worldPoint(time));
       }
@@ -283,12 +280,12 @@ export function prepareHumanHandTraceTrack(
         worldHumanLimbGoal(sample.transform, goal);
       const entry: IAutoMoviePose = pose(time);
       context.work?.({ kind: "fit", operation: "fitHumanLimb", command });
-      const fitted: ReturnType<typeof readHumanValidation<ReturnType<typeof fit>>> = readHumanValidation(context, (): ReturnType<typeof fit> => previous === undefined
-        ? fit(entry, worldGoal, [])
+      const fitted: ReturnType<typeof fit> = previous === undefined
+        ? fit(entry, worldGoal, [], undefined, undefined, context.offset + time)
         : continueFit(entry, worldGoal, [], undefined, {
             ...previous,
             tolerance: AutoMovieEngineHingedArmSwivel.RESOLUTION,
-          }), time);
+          }, context.offset + time);
       if (!fitted.success)
         return { ...fitted, errors: fitted.errors.map((finding: IAutoMovieMotionError): IAutoMovieMotionError => ({
           ...finding,
@@ -297,14 +294,14 @@ export function prepareHumanHandTraceTrack(
         })) };
       const seed: IAutoMovieSwivelSeed | null = fitted.value.seed;
       if (seed === null)
-        return refuseHumanMotion({
+        return withContactWarnings(refuseHumanMotion({
           performer: context.subject,
           kind: "reach",
           axis: `keys[${index}].goal`,
           value: previous === undefined ? worldGoal.point : goal.point,
           reason: `the ${limb} took no swivel at its key: its chain is not hinged or is degenerate there`,
           fix: "move the goal within the limb's reach, off its root",
-        }, context.offset + time, worldGoal.point);
+        }, context.offset + time, worldGoal.point), fitted);
       previous = seed;
       return { ...fitted, value: seed };
     }
@@ -346,6 +343,7 @@ export function prepareHumanHandTraceTrack(
       for (const [index, time] of times.entries()) {
         const fitted: ReturnType<typeof naturalSeed> = naturalSeed(time, index);
         if (!fitted.success) return fitted;
+        if (fitted.warnings !== undefined) warnings.push(...fitted.warnings);
         seeds.push(fitted.value);
       }
       natural = posed(seeds, times);
@@ -393,12 +391,13 @@ export function prepareHumanHandTraceTrack(
         const shown: ReturnType<ElbowAt["read"]> = rule.read(laid);
         const problem: ReturnType<ElbowAt["problem"]> = rule.problem(laid, shown);
         if (!problem.success) return problem;
+        if (problem.warnings !== undefined) warnings.push(...problem.warnings);
         return { success: true, value: {
           point: local(shown.point),
           ...(problem.value === undefined ? {} : { problem: problem.value }),
         } };
       }
-      const inserts: (ITraceMiss & { index: number })[] = [];
+      const inserts: ITraceInsert[] = [];
       for (let index: number = 1; index < keys.length; ++index) {
         const from: number = keys[index - 1]!.time;
         const to: number = keys[index]!.time;
@@ -569,16 +568,17 @@ export function prepareHumanHandTraceTrack(
     });
     const bend: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> | undefined =
       rule?.bend({ position: goal.point, rotation: goal.rotation! });
-    warnings.push(...(bend?.warnings ?? []));
     if (bend !== undefined && !bend.success) return bend;
+    if (bend?.warnings !== undefined) warnings.push(...bend.warnings);
     context.work?.({ kind: "fit", operation: "fitHumanLimb", command });
-    const refit: ReturnType<typeof readHumanValidation<ReturnType<typeof fit>>> = readHumanValidation(context, (): ReturnType<typeof fit> => fit(pose(middle), {
+    const refit: ReturnType<typeof fit> = fit(pose(middle), {
       point: goal.point,
       bend: bend?.value ?? goal.bend,
       ...(rule === undefined ? {} : { elbow: "placed" }),
-    }, []), middle);
+    }, [], undefined, undefined, context.offset + middle);
     if (!refit.success)
-      return refit.errors.every(({ kind }: IAutoMovieMotionError): boolean => kind === "reach") ? opening : refit;
+      return refit.errors.every(({ kind }: IAutoMovieMotionError): boolean => kind === "reach") ? withContactWarnings(opening, refit) : refit;
+    if (refit.warnings !== undefined) warnings.push(...refit.warnings);
     const neutral: IAutoMoviePose = refit.value.pose;
     const lower: IAutoMovieQuaternion = body.poseResolution
       .prepareBones([elbow])

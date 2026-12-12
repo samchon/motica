@@ -1,3 +1,4 @@
+import { AutoMovieEngineQuaternion, AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionFrameTarget,
@@ -6,9 +7,10 @@ import type {
   IAutoMovieMotionHumanEffector,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieResult,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { humanStrokeSideOf } from "./humanStrokeSideOf";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -24,16 +26,15 @@ export function humanStrokeFramed(
   if (effector.type === "held") {
     if (effector.site === undefined)
       return { success: true, value: { type: "held", prop: effector.prop } };
-    const prop: IAutoMovieMotionHumanPropReader["prop"] = context.prop(
-      effector.prop,
-    ).prop;
+    const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, effector.prop, time);
+    if (!bound.success) return bound;
+    const reader: IAutoMovieMotionHumanPropReader = bound.value;
     const name: string = effector.site;
-    if (
-      prop.points[name] === undefined &&
-      prop.affordances?.some(
-        (a: IAutoMovieAffordance): boolean => a.id === name,
-      ) !== true
-    )
+    const point: IAutoMovieMotionHumanPropReader["prop"]["points"][string] | undefined = reader.prop.points[name];
+    const affordance: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(
+      (entry: IAutoMovieAffordance): boolean => entry.id === name,
+    );
+    if (point === undefined && affordance === undefined)
       return refuseHumanMotion({
         performer: context.subject,
         kind: "affordance",
@@ -42,19 +43,23 @@ export function humanStrokeFramed(
         reason: `${effector.prop} has no site ${name} to stroke with`,
         fix: "name a site the prop declares",
       }, context.offset + time);
-    // The site and the prop's own frame where the prop is as the act starts,
-    // read through the frame reader that resolves points and affordances
-    // alike.
-    const relative: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> =
-      AutoMovieMotionHumanFrame.prepareRelative(context, {
-        target: { type: "site", entity: effector.prop, site: name },
-        in: { type: "root", entity: effector.prop },
-      })(0);
-    if (!relative.success) return relative;
-    return { ...relative, value: {
+    // The held offset is fixed at entry. A posed site still needs its
+    // live material frame there, while a rigid site already names the offset.
+    const placed: ReturnType<ReturnType<NonNullable<typeof reader.prepareSite>>> | undefined =
+      reader.prepareSite?.(name)(context.offset);
+    if (placed?.success === false) return { ...placed, value: null };
+    const transform: IAutoMovieRigidTransform = placed !== undefined
+      ? AutoMovieEngineRigidTransform.prepareRelative(reader.frame(context.offset))(placed.value)
+      : {
+          position: affordance?.frame.translation ?? point!.point,
+          rotation: affordance === undefined
+            ? AutoMovieEngineQuaternion.identity()
+            : AutoMovieEngineQuaternion.normalize(affordance.frame.rotation),
+        };
+    return { success: true, ...(placed?.warnings === undefined ? {} : { warnings: placed.warnings }), value: {
       type: "offset",
       of: { type: "held", prop: effector.prop },
-      transform: relative.value,
+      transform,
     } };
   }
   const side: ReturnType<typeof humanStrokeSideOf> = humanStrokeSideOf(context, effector, time);
