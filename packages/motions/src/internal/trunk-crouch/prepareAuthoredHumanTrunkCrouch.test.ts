@@ -64,7 +64,7 @@ describe("prepareAuthoredHumanTrunkCrouch", async () => {
         body,
         requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
-          base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
+          base: AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
           parts: [part],
         })),
       );
