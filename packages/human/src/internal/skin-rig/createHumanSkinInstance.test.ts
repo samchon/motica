@@ -61,6 +61,7 @@ test("reading a mouth part does not project the whole body", (): void => {
 });
 
 /**
+ * @evidence contracts/development/common.md#meaningful-documentation Reading the globe leaves the teeth untouched. Reading the teeth binds them once across jaw poses.
  * @evidence contracts/development/testing.md#behavioral-verification Observe reads of two meshes through the prepared shape, including repeated queries and a pose update.
  * @evidence contracts/development/testing.md#independent-expectations Resolving bones and placing a globe do not use the lower teeth. The unposed lower teeth lie at the input points and retain their own buffer after jaw motion.
  */
