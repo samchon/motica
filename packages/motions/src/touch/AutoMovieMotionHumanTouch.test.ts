@@ -39,7 +39,6 @@ import type {
 } from "@automovie/interface";
 import { flinch } from "../internal/human-reaction/contact-response/flinch";
 import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 /** A right fingertip touch reaches its own shoulder's nearest named patch. */
 describe("touch self shoulder", () => {
@@ -368,8 +367,9 @@ describe("touch partner takes", () => {
       (e: IAutoMovieScheduleEntry): boolean =>
         e.subject === "a" && e.intent.capability === capability,
     );
-    assert.ok(entry !== undefined, `a ${capability} is scheduled`);
-    return entry!;
+    assert.ok(entry !== undefined,
+      `a ${capability} is scheduled. Findings: ${JSON.stringify(take.errors)}`);
+    return entry;
   }
 
   /* `ready` comes before `relax`, with a hold between them. */
@@ -516,8 +516,8 @@ describe("touch hold rail", () => {
       });
 
     // 1. The digits on the bar, midway through the hold.
-    const ready: number = requireHumanValidation(film.time({ of: "hold", event: "ready" }));
-    const relax: number = requireHumanValidation(film.time({ of: "hold", event: "relax" }));
+    const ready: number = requireMotionValue(film.time({ of: "hold", event: "ready" }));
+    const relax: number = requireMotionValue(film.time({ of: "hold", event: "relax" }));
     const mid: number = (ready + relax) / 2;
     const radius: number = (bar.aperture ?? 0) / 2;
     const axis: { y: number; z: number } = {
@@ -686,14 +686,14 @@ describe("touch observed prop", () => {
       };
     }
     function contact(take: ITake): number {
-      return requireHumanValidation(take.performance.time({ of: "reach", event: "strokeEnd" }));
+      return requireMotionValue(take.performance.time({ of: "reach", event: "strokeEnd" }));
     }
     function meetsSite(scene: ITake): boolean {
       return scene.gap(contact(scene)) <= CONTACT;
     }
     const baseline = take(undefined);
-    const start = requireHumanValidation(baseline.performance.time({ of: "reach", event: "start" }));
-    const ready = requireHumanValidation(baseline.performance.time({ of: "reach", event: "ready" }));
+    const start: number = requireMotionValue(baseline.performance.time({ of: "reach", event: "start" }));
+    const ready: number = requireMotionValue(baseline.performance.time({ of: "reach", event: "ready" }));
     const stationary = take("observed");
     assert.deepStrictEqual(contact(stationary), contact(baseline), "stationary contact");
     assert.deepStrictEqual(AutoMovieEngineVector3.distance(
@@ -713,7 +713,7 @@ describe("touch observed prop", () => {
       const scene: ITake = take("observed", cue, -0.06, undefined, (t) => {
         latestRead = Math.max(latestRead, t);
       });
-      assert.deepStrictEqual(requireHumanValidation(scene.performance.time({ of: "reach", event: "ready" })), ready, "the moved prop does not retime the original approach");
+      assert.deepStrictEqual(requireMotionValue(scene.performance.time({ of: "reach", event: "ready" })), ready, "the moved prop does not retime the original approach");
       const miss: number = scene.gap(contact(scene));
       if (miss > CONTACT) {
         const expected: IAutoMovieResolvedBone = baseline.wrist(
@@ -750,11 +750,16 @@ describe("touch observed prop", () => {
       assert.ok(cueGap <= CONTACT, "approach at the cue stays within 1 mm");
     }
 
-    const earlyCut = take("observed", late, -1.1, "early");
-    assert.ok(requireHumanValidation(earlyCut.performance.time({ of: "withdraw", event: "start" })) < late, "the early cut plays the withdrawal before the tote moves");
-    assert.throws(() => contact(earlyCut), Error, "a cut discards the unplayed contact");
-    const exact = take("observed", late, -0.06, "contact");
-    assert.deepStrictEqual(contact(exact), requireHumanValidation(exact.performance.time({ of: "withdraw", event: "start" })), "the exact cut retains the contact");
+    const earlyCut: ITake = take("observed", late, -1.1, "early");
+    assert.ok(requireMotionValue(earlyCut.performance.time({ of: "withdraw", event: "start" })) < late, "the early cut plays the withdrawal before the tote moves");
+    const discarded: ReturnType<typeof earlyCut.performance.time> =
+      earlyCut.performance.time({ of: "reach", event: "strokeEnd" });
+    assert.equal(discarded.success, false, "a cut discards the unplayed contact");
+    assert.equal(discarded.value, null);
+    assert.equal(discarded.errors[0]!.axis, "event");
+    assert.equal(discarded.errors[0]!.value, "strokeEnd");
+    const exact: ITake = take("observed", late, -0.06, "contact");
+    assert.deepStrictEqual(contact(exact), requireMotionValue(exact.performance.time({ of: "withdraw", event: "start" })), "the exact cut retains the contact");
     assert.ok(meetsSite(exact), "contact at the cut still lands");
     for (const cut of [undefined, "contact"] as const) {
       const refused: boolean = take("observed", late, -1.1, cut).performance.errors.some(

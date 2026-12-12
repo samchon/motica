@@ -49,7 +49,7 @@ import { gripped } from "./gripped";
 import { prepareSitedFrame } from "./prepareSitedFrame";
 import { presented } from "./presented";
 import { restsOf } from "./restsOf";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
@@ -241,12 +241,12 @@ export function act(
       : undefined;
   if (contactProp !== undefined) {
     const { subject, point: site }: IAutoMovieMotionTargetProp = contactProp;
-    const grip: ReturnType<typeof readHumanValidation<IAutoMovieAffordance["grip"]>> =
-      readHumanValidation(context, () => context.prop(subject).prop.affordances?.find(
-        (affordance: IAutoMovieAffordance): boolean => affordance.id === site,
-      )?.grip);
-    if (!grip.success) return withContactWarnings(grip, ...sites, picked);
-    if (grip.value !== undefined)
+    const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+    if (!bound.success) return withContactWarnings(bound, ...sites, picked);
+    const grip: IAutoMovieAffordance["grip"] = bound.value.prop.affordances?.find(
+      (affordance: IAutoMovieAffordance): boolean => affordance.id === site,
+    )?.grip;
+    if (grip !== undefined)
       return withContactWarnings(gripped(context, { type: "site", entity: subject, site }, first, hold), ...sites, picked);
   }
 
@@ -357,7 +357,13 @@ export function act(
           ...(duration === undefined ? {} : { cycleSeconds: duration }),
         });
   if (!measured.success) return withContactWarnings(measured, ...sites, picked, measuredTravel);
-  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "strokeStart" | "strokeEnd" | "relax", "ready">> =
+  // Approach a partner from the raised end of the pat or tap. A direct
+  // sweep from rest to the contact can cut through the arm below it.
+  const raised: IAutoMovieMotionHumanEffectorGoal | undefined =
+    partnerContact && lift > 0 && stroke?.type === "between"
+      ? stroke.to
+      : undefined;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "lower" | "strokeStart" | "strokeEnd" | "relax", "ready">> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
@@ -365,6 +371,11 @@ export function act(
           length: { type: "transport", reach: travel },
           event: false,
         },
+        ...(raised === undefined ? [] : [{
+          name: "lower" as const,
+          length: { type: "transport" as const, reach: lift },
+          event: false,
+        }]),
         { name: "strokeStart", length: measured.value, fixed: true },
         { name: "strokeEnd", length: hold, still: true },
         { name: "relax", length: { type: "transport", reach: travel } },
@@ -399,6 +410,12 @@ export function act(
     const site: IAutoMovieMotionTarget | undefined = side === first
       ? p.target
       : p.other;
+    // A palm resting on the performer needs both fitted contact keys.
+    // Replaying the nominal wrist after projection can lift it off the body.
+    const ownPalm: boolean =
+      p.clear === undefined && goal.effector.type === "hand" &&
+      goal.effector.surface === "palm" &&
+      (site?.kind === "self" || (site?.kind === "person" && site.subject === context.subject));
     const folded: boolean =
       goal.effector.type === "hand" && p.effector === "fingertips" && still &&
       (site?.kind === "self" || (site?.kind === "person" && site.subject === context.subject)) &&
@@ -414,10 +431,15 @@ export function act(
                 goal,
                 start: "strokeStart",
                 end: "relax",
-                ...(side === first && exact ? { touch: true as const } : {}),
+                ...((side === first && exact) || ownPalm ? { touch: true as const } : {}),
               },
             ]
           : [
+              ...(raised === undefined ? [] : [{
+                type: "goal" as const,
+                goal: { ...raised, delay: 0 },
+                start: "lower" as const,
+              }]),
               {
                 type: "stroke",
                 stroke: own,
