@@ -18,9 +18,9 @@ export namespace AutoMovieMotionHumanAnimalLeading {
    * hand starts returning, and the material grasp's closure and opening events.
    *
    * @param context The handler, staged moving animal, lead site and clock.
-   * @returns The single-arm overlay and its non-carrying grip.
-   * @throws {Error} For an invalid clock, missing
-   *   moving lead handle, or an inadmissible reach.
+   * @returns The single-arm overlay and its non-carrying grip. A failed
+   *   clock or unavailable handle returns no overlay. A failed reach reports
+   *   its findings alongside any usable preparation.
    * @mechanics delegated
    */
   export function leadAnimal(

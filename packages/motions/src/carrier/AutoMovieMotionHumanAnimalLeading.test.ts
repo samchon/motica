@@ -13,6 +13,8 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
@@ -65,7 +67,24 @@ test("the handler's authored grip reads the live lead through release", async ()
   const params: IAutoMovieMotionHumanLeadAnimal = {
     on: "animal", hand: "right", duration: 2, transition: 0.5,
   };
-  const context = motionActionContext(body, params, { props: [prop] });
+  const base: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLeadAnimal> =
+    motionActionContext(body, params, { props: [prop] });
+  const reader: IAutoMovieMotionHumanPropReader = {
+    ...base.prop(prop.subject),
+    prepareSite(id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
+      assert.equal(id, site.id);
+      const read: ReturnType<NonNullable<typeof prop.point>> = prop.point!(id);
+      return (time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> => {
+        const posed: IAutoMovieMotionHumanProp.IPlacedPoint = read(time, {})!;
+        return { success: true, value: { position: posed.point, rotation: posed.rotation! } };
+      };
+    },
+  };
+  const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLeadAnimal> = {
+    ...base,
+    prop: (id: string): IAutoMovieMotionHumanPropReader =>
+      id === prop.subject ? reader : base.prop(id),
+  };
   const plan: IAutoMovieMotionHumanPrepared =
     requireMotionValue(AutoMovieMotionHumanAnimalLeading.leadAnimal(context));
   assert.ok(plan.overlay);
