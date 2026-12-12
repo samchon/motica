@@ -119,7 +119,7 @@ export function prepareInitialPropHolds(
         reason: `${prop.subject} declares no affordance named ${held.site}`,
         fix: "name an affordance the prop declares",
       });
-    if ((prop.shapes ?? []).length === 0)
+    if (prop.shapes === undefined || prop.shapes.length === 0)
       return refuseHumanMotion({
         kind: "affordance",
         axis: `props.${prop.subject}.shapes`,
@@ -163,6 +163,7 @@ export function prepareInitialPropHolds(
       grip,
       axialRoll: grip === "power" && affordance.symmetry === "round",
       fingers: closed.joints,
+      shapes: prop.shapes,
       offset: {
         position: AutoMovieEngineQuaternion.rotateVector(
           inverse,

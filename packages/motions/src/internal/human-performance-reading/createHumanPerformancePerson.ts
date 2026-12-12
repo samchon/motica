@@ -83,7 +83,12 @@ export function createHumanPerformancePerson(
               ): IAutoMovieMotionHumanPosture["joints"] => ({
                 ...poseInitialHoldingArm(
                   h.side,
-                  prepareInitialHoldingArm(performer.body, h.side, elbow),
+                  prepareInitialHoldingArm(
+                    performer.body,
+                    h.side,
+                    elbow,
+                    held.length === 2 ? h : undefined,
+                  ),
                   elbow,
                 ),
                 ...h.fingers,

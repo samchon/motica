@@ -10,6 +10,7 @@ import {
   AutoMovieEngineKinematics,
   AutoMovieEngineMotionAirborneTakeoff,
   AutoMovieEngineMotionBound,
+  AutoMovieEnginePhysics,
   AutoMovieEnginePhysicsCache,
   AutoMovieEngineQuaternion,
   AutoMovieEngineRandom,
@@ -248,8 +249,17 @@ test("a conflicting initial grip preserves both admissible held props", async ()
   ]);
   assert.deepEqual(result.value.prop("conflict")(0), ball.frame);
   assert.deepEqual(result.value.segments(performer.subject).map(({ id }) => id), ["inspection"]);
-  const left: IAutoMovieVector3 = result.value.prop("left")(0).position;
-  const right: IAutoMovieVector3 = result.value.prop("right")(0).position;
+  const first: IAutoMovieRigidTransform = result.value.prop("left")(0);
+  const second: IAutoMovieRigidTransform = result.value.prop("right")(0);
+  const left: IAutoMovieVector3 = first.position;
+  const right: IAutoMovieVector3 = second.position;
+  assert.ok(ball.shapes?.length);
+  for (const a of ball.shapes)
+    for (const b of ball.shapes)
+      assert.ok(
+        AutoMovieEnginePhysics.prepareShapePairContact(a, b)(first, second).distance >= 0,
+        "both balls clear one another on entry",
+      );
   assert.ok(Math.abs(left.x - right.x) > 0.2, `the left and right balls follow opposite hands: ${JSON.stringify({ left, right })}`);
   assert.ok(left.y > 0.5 && right.y > 0.5, "both fitted grips keep their balls above the floor");
 });

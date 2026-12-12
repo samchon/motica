@@ -2,6 +2,7 @@ import type {
   AutoMovieGripKind,
   AutoMovieHumanSide,
   IAutoMovieMotionHumanGrip,
+  IAutoMoviePhysicalShape,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -16,5 +17,7 @@ export interface IHeld {
   grip: AutoMovieGripKind;
   axialRoll: boolean;
   fingers: IAutoMovieMotionHumanGrip.ICloseResult["joints"];
+  /** Local solids for the two-arm carrying stance. */
+  shapes: readonly IAutoMoviePhysicalShape[];
   offset: IAutoMovieRigidTransform;
 }
