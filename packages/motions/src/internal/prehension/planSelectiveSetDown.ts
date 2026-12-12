@@ -92,6 +92,7 @@ import { readPrehensionCarryDuration } from "./readPrehensionCarryDuration";
 import { readPrehensionDuration } from "./readPrehensionDuration";
 import { readPrehensionPeak } from "./readPrehensionPeak";
 import type { IHumanMotionFinding } from "../human-refusal-diagnostics/IHumanMotionFinding";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
@@ -118,7 +119,7 @@ export function planSelectiveSetDown(
   const warnings: IAutoMovieMotionError[] = [];
   function geometry(source: IAutoMovieGeometryError | IAutoMovieMotionError, at: number = start): IAutoMovieMotionError {
     if (source.domain === "motion") return source.location?.filmTime === undefined
-      ? { ...source, location: { ...source.location, filmTime: context.offset + at } }
+      ? { ...source, location: { ...source.location, filmTime: at } }
       : source;
     return mapHumanGripGeometryFinding(source, at, context.subject);
   }
@@ -147,12 +148,21 @@ export function planSelectiveSetDown(
     return decline("items", "use two loose subjects and a separate fixed table");
 
   const selected: ReturnType<typeof item> = item(context, stage.selected);
-  if (!selected.success) return selected;
   const retained: ReturnType<typeof item> = item(context, stage.retained);
-  if (!retained.success) return retained;
+  const surface: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, stage.table.prop);
+  warnings.push(...(selected.warnings ?? []), ...(retained.warnings ?? []), ...(surface.warnings ?? []));
+  if (!selected.success || !retained.success || !surface.success)
+    return {
+      success: false, value: null, warnings,
+      errors: [
+        ...(selected.success ? [] : selected.errors),
+        ...(retained.success ? [] : retained.errors),
+        ...(surface.success ? [] : surface.errors),
+      ],
+    };
   const chosen: ILoose = selected.value;
   const keeper: ILoose = retained.value;
-  const table: IAutoMovieMotionHumanPropReader = context.prop(stage.table.prop);
+  const table: IAutoMovieMotionHumanPropReader = surface.value;
   const opening: IAutoMovieResult<IHumanMaterialContactFace, IAutoMovieMotionError, IHumanMaterialContactFace | null> | undefined =
     table.prop.fixed === true &&
     table.prop.motion === undefined &&
@@ -2086,7 +2096,9 @@ function item(
   context: IAutoMovieMotionHumanActionContext,
   requested: IAutoMovieMotionHumanSelectiveSetDown.IItem,
 ): IAutoMovieResult<ILoose, IAutoMovieMotionError, null> {
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(requested.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, requested.prop);
+  if (!bound.success) return bound;
+  const reader: IAutoMovieMotionHumanPropReader = bound.value;
   const shape: IAutoMoviePhysicalShapeBox | undefined =
     reader.prop.shapes?.length === 1 && reader.prop.shapes[0]?.kind === "box"
       ? reader.prop.shapes[0]

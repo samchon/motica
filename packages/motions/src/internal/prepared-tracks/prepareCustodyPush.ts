@@ -105,18 +105,18 @@ export function prepareCustodyPush<Instant extends string>(
       fix: "name a set instant at or before the start",
     }, context.offset + set));
 
-  const beneath: ReturnType<typeof preparePushUnderlay> =
-    preparePushUnderlay(context, motionEnd);
+  const lean: number = measured.effort.lean;
+  const beneath: ReturnType<typeof preparePushUnderlay> | undefined =
+    lean === 0 || props.path === undefined ? preparePushUnderlay(context, motionEnd) : undefined;
   const courseResult: ReturnType<typeof prepareCourse> = prepareCourse(context, props, {
     start,
     end,
     entry: measured.entry,
-    beneath,
+    ...(beneath === undefined ? {} : { beneath }),
   });
   if (!courseResult.success) return decline(courseResult);
   warnings.push(...(courseResult.warnings ?? []));
   const course: IPushCourse = courseResult.value;
-  const lean: number = measured.effort.lean;
   // With a set, the lean opens there and is at full weight as the hands
   // close and the carrier starts.
   const leaned: ReturnType<typeof AutoMovieMotionHumanTrunk.lean> | undefined =
@@ -135,7 +135,7 @@ export function prepareCustodyPush<Instant extends string>(
   const trunk: IAutoMovieMotionHumanPreparedPart = leaned?.value ?? prepareHumanPart({});
   const under: ReturnType<typeof preparePushUnderlay> =
     lean === 0
-      ? beneath
+      ? beneath!
       : preparePushUnderlay(
           AutoMovieMotionHumanAuthoring.over(context, [trunk]),
           motionEnd,
@@ -150,13 +150,17 @@ export function prepareCustodyPush<Instant extends string>(
   }
   const keys: IContactKey[] = [];
   for (const time of course.times) {
-    const frame: ReturnType<typeof course.at> = course.at(time);
+    const posed: ReturnType<typeof under> = lean === 0 && time === start && course.opening !== undefined
+      ? { success: true, value: course.opening } : under(time);
+    if (!posed.success) return decline(posed);
+    warnings.push(...(posed.warnings ?? []));
+    const posture: IAutoMovieMotionHumanPosture = posed.value;
+    const frame: ReturnType<typeof course.at> = course.at(
+      time, lean === 0 ? posture : time === start ? course.opening : undefined,
+    );
     if (!frame.success) return decline(frame);
     warnings.push(...(frame.warnings ?? []));
-    const contact: ReturnType<typeof key> = key(time, frame.value);
-    if (!contact.success) return decline(contact);
-    warnings.push(...(contact.warnings ?? []));
-    keys.push(contact.value);
+    keys.push({ time, frame: frame.value, posture, pose: assemble(posture).pose });
   }
   if (release > end) {
     const final: ReturnType<typeof key> = key(release, keys[keys.length - 1]!.frame);

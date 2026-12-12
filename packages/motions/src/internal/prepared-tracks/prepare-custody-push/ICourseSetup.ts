@@ -9,5 +9,5 @@ export interface ICourseSetup {
   start: number;
   end: number;
   entry: IAutoMovieRigidTransform;
-  beneath: ReturnType<typeof prepareHumanBeneathObservation>;
+  beneath?: ReturnType<typeof prepareHumanBeneathObservation>;
 }

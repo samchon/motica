@@ -87,7 +87,6 @@ import {
   prepareFrame as humanHandPrepareFrame,
 } from "../internal/hand-placement/human-hand/prepareFrame";
 import { pickUpBottle } from "../internal/test/motions/authoring/pickUpBottle";
-import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 /**
@@ -1386,16 +1385,17 @@ describe("handling selective set down", () => {
       { type: "sequence", parts: [lead.node, staged.node, follow.node] },
       [tabletop, selected, retained, other],
     );
-    const retainedGrip: number = requireHumanValidation(performance.time({
+    assert.deepEqual(performance.errors, []);
+    const retainedGrip: number = requireMotionValue(performance.time({
       of: params.id,
       event: "retainedGrip",
     }));
-    const selectedGrip: number = requireHumanValidation(performance.time({
+    const selectedGrip: number = requireMotionValue(performance.time({
       of: params.id,
       event: "selectedGrip",
     }));
-    const settled: number = requireHumanValidation(performance.time({ of: params.id, event: "settled" }));
-    const released: number = requireHumanValidation(performance.time({
+    const settled: number = requireMotionValue(performance.time({ of: params.id, event: "settled" }));
+    const released: number = requireMotionValue(performance.time({
       of: params.id,
       event: "release",
     }));
@@ -1652,7 +1652,13 @@ describe("handling selective set down", () => {
         },
       ],
     };
-    assert.throws(() => film(staged.node, [tabletop, selected]), isHumanMotionAbort);
+    const missing: AutoMovieMotionHumanPerformance = film(staged.node, [tabletop, selected]);
+    assert.equal(missing.errors.length, 1);
+    assert.equal(missing.errors[0]?.kind, "affordance");
+    assert.equal(missing.errors[0]?.axis, "prop");
+    assert.equal(missing.errors[0]?.value, retained.subject);
+    assert.deepEqual(missing.schedule.entries, []);
+    assert.deepEqual(missing.prop(selected.subject)(0), selected.frame);
     const refused = film(staged.node, [tabletop, selected, oversized]).errors[0];
     assert.ok(refused?.kind === "affordance" && refused.axis.startsWith("selectiveSetDown."),
       "the oversized item still has no admissible acquisition");

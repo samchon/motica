@@ -21,6 +21,7 @@ import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import type { IStationaryHangOpening } from "../container-opening/IStationaryHangOpening";
 import { UP } from "../reference-frames/UP";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { prepareMonkeyTraverseEntry } from "../rope/prepareMonkeyTraverseEntry";
 import type { IClock } from "../rope/rope-holds/IClock";
@@ -111,9 +112,11 @@ function plan(
         fix: "start the crawl directly on its staged ground or bar support",
       }, context.offset, context.entry.posture.root);
   }
-  const reader: IAutoMovieMotionHumanPropReader | undefined = monkey
-    ? readHumanFrameProp(context, p.rope)
-    : context.prop(p.rope);
+  const bound: ReturnType<typeof readHumanPropBinding> | undefined =
+    monkey ? undefined : readHumanPropBinding(context, p.rope);
+  if (bound?.success === false) return bound;
+  const reader: IAutoMovieMotionHumanPropReader | undefined =
+    bound === undefined ? readHumanFrameProp(context, p.rope) : bound.value;
   if (reader === undefined)
     return refuseCrossing("rope", p.rope, "the performance has no such rope");
   const measured: ReturnType<typeof read> = read(

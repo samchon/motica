@@ -32,6 +32,7 @@ import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHa
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -60,7 +61,7 @@ export function prepareRopeRappel(
   if (!entered.success) return entered;
 
   const { rope, line: site } = props;
-  const stagedProp: ReturnType<typeof readHumanValidation<ReturnType<IAutoMovieMotionHumanActionContext["prop"]>>> = readHumanValidation(context, () => context.prop(rope));
+  const stagedProp: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, rope);
   if (!stagedProp.success) return stagedProp;
   const reader: ReturnType<IAutoMovieMotionHumanActionContext["prop"]> = stagedProp.value;
   const line: ReturnType<typeof ropeLineRead> = ropeLineRead({ ...context, prop: () => reader }, rope, site);

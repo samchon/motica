@@ -1,5 +1,6 @@
 import type {
   IAutoMovieMotionHumanPreparedInput,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedProp,
 } from "@automovie/interface";
 
@@ -10,5 +11,7 @@ export interface IPushCourse {
   input?: IAutoMovieMotionHumanPreparedInput;
   track: IAutoMovieMotionHumanPreparedProp;
   times: readonly number[];
-  at: IHumanFrameReader["at"];
+  /** Lower posture already used to express the entry relative to the root. */
+  opening?: IAutoMovieMotionHumanPosture;
+  at(t: number, posture?: IAutoMovieMotionHumanPosture): ReturnType<IHumanFrameReader["at"]>;
 }

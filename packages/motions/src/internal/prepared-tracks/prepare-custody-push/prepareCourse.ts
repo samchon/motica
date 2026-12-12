@@ -12,6 +12,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanPreparedInput,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedProp,
   IAutoMovieQuaternion,
   IAutoMovieResult,
@@ -46,17 +47,12 @@ export function prepareCourse<Instant extends string>(
       ? undefined
       : { name: `custody.push:${props.carrier}:course`, target };
   const parent: IPushCourse["at"] | undefined =
-    props.path === undefined
-      ? (t: number): ReturnType<IPushCourse["at"]> => {
-          const posture: ReturnType<typeof beneath> = beneath(t);
-          if (!posture.success) return posture;
-          return {
-            ...posture, value: { position: posture.value.root, rotation: humanPostureHeading(posture.value) },
-          };
-        }
-      : target === undefined
-        ? undefined
-        : AutoMovieMotionHumanFrame.prepareAt(context, { target });
+    props.path !== undefined && target !== undefined
+      ? AutoMovieMotionHumanFrame.prepareAt(context, { target })
+      : undefined;
+  function root(posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform {
+    return { position: posture.root, rotation: humanPostureHeading(posture) };
+  }
   const explicit: readonly ICourseKey[] | undefined = props.path?.map(
     ({ time, pose }: IAutoMovieMotionHumanCustody.IKey<Instant>): ICourseKey => ({
       time: props.phases.time(time),
@@ -86,7 +82,11 @@ export function prepareCourse<Instant extends string>(
           fix: "order the keys between start and end, with one key per instant",
         }, context.offset + time);
   }
-  const opening: ReturnType<IPushCourse["at"]> | undefined = parent?.(start);
+  const arrived: ReturnType<NonNullable<typeof beneath>> | undefined =
+    explicit === undefined ? beneath!(start) : undefined;
+  if (arrived?.success === false) return arrived;
+  const opening: ReturnType<IPushCourse["at"]> | undefined =
+    arrived === undefined ? parent?.(start) : { ...arrived, value: root(arrived.value) };
   if (opening?.success === false) return opening;
   const localEntry: IAutoMovieRigidTransform =
     opening === undefined
@@ -153,11 +153,19 @@ export function prepareCourse<Instant extends string>(
     track,
     times,
     ...(input === undefined ? {} : { input }),
-    at: (t: number): ReturnType<IPushCourse["at"]> => {
+    ...(arrived === undefined ? {} : { opening: arrived.value }),
+    at: (t: number, posture?: IAutoMovieMotionHumanPosture): ReturnType<IPushCourse["at"]> => {
       const pose: IAutoMovieRigidTransform = {
         position: position(t),
         rotation: rotation(t),
       };
+      if (explicit === undefined) {
+        const at: ReturnType<NonNullable<typeof beneath>> = posture === undefined
+          ? beneath!(t) : { success: true, value: posture };
+        if (!at.success) return at;
+        const anchor: IAutoMovieRigidTransform = t === start ? opening!.value! : root(at.value);
+        return { ...at, value: AutoMovieEngineRigidTransform.prepareCompose(anchor)(pose) };
+      }
       if (parent === undefined) return { success: true, value: pose };
       const frame: ReturnType<typeof parent> = t === start
         ? { success: true, value: opening!.value! }
