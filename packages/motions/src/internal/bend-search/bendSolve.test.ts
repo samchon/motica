@@ -132,12 +132,12 @@ test("fits translated and mirrored key postures eagerly and replays only exact s
         posture: { ...posture, root: shift },
         get point(): IAutoMovieVector3 {
           ++wristReads;
-          return AutoMovieEngineVector3.add(point, shift));
+          return AutoMovieEngineVector3.add(point, shift);
         },
       },
     ],
     preparePreset,
-  );
+  ));
   const mirrorRead: (t: number) => IAutoMovieVector3 | undefined = accepted(prepareHumanBendSolveKeys(
     { body, side: "right" },
     [{ time: 0.25, posture, point: mirror(point) }],
