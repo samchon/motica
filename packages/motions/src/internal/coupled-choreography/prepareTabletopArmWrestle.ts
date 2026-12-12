@@ -219,10 +219,14 @@ export function prepareTabletopArmWrestle(
       if (onFace(elbow) === undefined)
         return refuse("surface", role.subject, "the shoulder-side elbow point falls outside its receiving face", time, role.subject);
       const towardTable = AutoMovieEngineVector3.dot(AutoMovieEngineVector3.subtract(elbow, shoulder), normal) >= 0;
-      const reach = AutoMovieEngineMath.bracketedMinimum(miss,
+      const reach: ReturnType<typeof AutoMovieEngineMath.bracketedMinimum> = AutoMovieEngineMath.bracketedMinimum(miss,
         towardTable ? 0 : -90, towardTable ? 90 : 0, AutoMovieEngineRomTolerance);
       if (reach.value > AutoMovieEngineFilmTolerance.SITE)
-        return refuse("clasp", role.subject, "the seated shoulder does not close its upper arm onto the elbow point", time, role.subject);
+        return refuse(
+          "clasp", role.subject,
+          `the seated shoulder does not close its upper arm onto the elbow point (${(reach.value * 1000).toFixed(1)} mm gap at ${reach.at.toFixed(2)} degrees of pitch)`,
+          time, role.subject, elbow,
+        );
       const set = leaning(reach.at);
       const pose = resolve({
         ...set,
@@ -261,10 +265,11 @@ export function prepareTabletopArmWrestle(
     reason: string,
     time: number,
     performer: string = context.subject,
+    point?: IAutoMovieVector3,
   ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
     return { success: false, value: null, errors: [toHumanMotionError({
       kind: axis === "surface" ? "affordance" : "reach", axis, value, reason, performer,
       fix: "put both seats and the clasp within reach of the receiving table faces",
-    }, time)] };
+    }, time, point)] };
   }
 }
