@@ -8,8 +8,11 @@ import type {
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanProp,
   IAutoMovieVector3,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 import type { BallCourtInstant } from "../BallCourtInstant";
@@ -57,16 +60,54 @@ async function context(
 
 /** The downward push of a velocity aim, metres per second. */
 function push(
-  aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant>,
+  result: ReturnType<typeof aim>,
 ): number {
+  const aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant> = requireMotionValue(result);
   assert.equal(aimed.type, "velocity");
-  if (aimed.type !== "velocity") return NaN;
   assert.equal(aimed.velocity.x, 0);
   assert.equal(aimed.velocity.z, 0);
   return -aimed.velocity.y;
 }
 
 describe("aim", () => {
+  // A quarter turn about +Z lowers a centre offset along -X by 4 cm.
+  function rotated(height: number): IBallCourtSphere {
+    const base: IBallCourtSphere = ball(0.8);
+    return {
+      reader: {
+        ...base.reader,
+        frame: (): IAutoMovieRigidTransform => ({
+          position: { x: 0, y: height, z: 0.4 },
+          rotation: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 },
+        }),
+      },
+      sphere: { radius: RADIUS, centre: { x: -0.04, y: 0, z: 0 } },
+    };
+  }
+
+  test("returns the displayed collider centre to its held height", async (): Promise<void> => {
+    const speed: number = push(aim(
+      await context("dribbleRelease"), rotated(HELD), "dribbleRelease", PHRASES.dribbleRelease, undefined,
+    ));
+    const g: number = AutoMovieEngineGravity.STANDARD;
+    const drop: number = HELD - 0.04 - RADIUS;
+    const rebound: number = (0.8 ** 2 * (speed ** 2 + 2 * g * drop)) / (2 * g);
+    assert.ok(Math.abs(rebound - drop) < 1e-9, `rebound ${rebound} m, drop ${drop} m`);
+  });
+
+  test("refuses a displayed ball penetrating the floor at entry", async (): Promise<void> => {
+    const opening: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBallSport.IParams> =
+      motionActionContext<IAutoMovieMotionHumanBallSport.IParams>(await BODY, { kind: "dribbleRelease" }, { offset: 2 });
+    const result: ReturnType<typeof aim> =
+      aim(opening, rotated(RADIUS + 0.02), "dribbleRelease", PHRASES.dribbleRelease, undefined);
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.equal(finding.axis, "prop");
+    assert.equal(finding.value, "ball");
+    assert.equal(finding.location?.filmTime, 2);
+    assert.ok(Math.abs(finding.location!.point!.y - (RADIUS - 0.02)) < 1e-9);
+  });
+
   test("pushes a dribble so the rebound returns to the held centre", async () => {
     const g: number = AutoMovieEngineGravity.STANDARD;
     const drop: number = HELD - RADIUS;
@@ -121,13 +162,13 @@ describe("aim", () => {
       ["bouncePass", RADIUS],
     ] as const)
       for (const authored of [undefined, 0.5]) {
-        const aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant> = aim(
+        const aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant> = requireMotionValue(aim(
           await context(kind, authored),
           ball(0.8),
           kind,
           PHRASES[kind],
           target,
-        );
+        ));
         assert.equal(aimed.type, "target");
         if (aimed.type !== "target") continue;
         assert.deepEqual(aimed.target, {
