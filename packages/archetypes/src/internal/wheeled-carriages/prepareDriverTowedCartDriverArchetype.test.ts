@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
@@ -123,4 +124,25 @@ test("refuses a collapsed driving segment instead of displaying a fictitious gri
   assert.equal(lost.errors[0]!.axis, "lines");
   assert.equal(lost.errors[0]!.value, "line-left");
   assert.equal(lost.errors[0]!.location?.filmTime, 1);
+});
+
+test("uses the actual lead direction on a vertical driving segment", (): void => {
+  const ride: CartRide = requireArchetypeFixture(
+    towedRideArchetype(LEADER, "coupling", CART, "coupling", {
+      lines: [{ id: "line-left", radius: 0.01, points: [
+        { type: "held", held: (): IAutoMovieVector3 => ({ x: 0.1, y: 2, z: 0.2 }) },
+        { type: "held", held: (): IAutoMovieVector3 => ({ x: 0.1, y: 0, z: 0.2 }) },
+      ] }],
+    }),
+  );
+  const binding: ReturnType<typeof prepareDriverTowedCartDriverArchetype> =
+    prepareDriverTowedCartDriverArchetype(CART, ride);
+  const grip: NonNullable<ReturnType<typeof binding.point>["value"]> =
+    requireArchetypeFixture(binding.point("leftLineGrip"));
+  const sample: ReturnType<typeof grip> = grip(1, {});
+  assert.ok(sample.success);
+  near(AutoMovieArchetypeFrame.axis(sample.value, "x"), { x: 0, y: 1, z: 0 }, "line tangent");
+  assert.equal(sample.value.translation.x, 0.1);
+  assert.equal(sample.value.translation.z, 0.2);
+  assert.ok(sample.value.translation.y >= 0 && sample.value.translation.y <= 2);
 });
