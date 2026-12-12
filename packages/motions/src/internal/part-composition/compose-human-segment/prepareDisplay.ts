@@ -432,7 +432,7 @@ export function prepareDisplay(
           return {
             posture: write === undefined ? last.posture : write(t, last.posture),
             fits: {
-              ...fits,
+              ...(last.admission === undefined ? fits : admitted(fits, last.admission)),
               contact: built.contact,
               stop: stopped,
               planted: last.seeds,

@@ -34,7 +34,7 @@ export function prepareCustodyOffer(
     prepareHumanTouchEffectorLocal(body, held.side)({
       surface: "grip",
       shape: "relaxed",
-    });
+    }).value;
   const axis: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     held.frame.rotation,
     UP,

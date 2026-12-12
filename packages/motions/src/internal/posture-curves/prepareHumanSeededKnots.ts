@@ -1,7 +1,6 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import type { IPrepareHumanAdaptiveKnotsPoint } from "./IPrepareHumanAdaptiveKnotsPoint";
 import type { IPrepareHumanAdaptiveKnotsSeededKnots } from "./IPrepareHumanAdaptiveKnotsSeededKnots";
 import type { IPrepareHumanAdaptiveKnotsSeededProps } from "./IPrepareHumanAdaptiveKnotsSeededProps";
@@ -28,10 +27,21 @@ import { prepareHumanSeededKnotsJoin as join } from "./prepareHumanSeededKnotsJo
 export function prepareHumanSeededKnots<T>(
   props: IPrepareHumanAdaptiveKnotsSeededProps<T>,
 ): IPrepareHumanAdaptiveKnotsSeededKnots<T> {
-  return requireHumanValidation(prepareHumanSeededKnotsResult(props));
+  return prepareHumanSeededKnotsResult(props).value;
 }
 
 /** Lay the same knots while allowing the exact sample to report a finding. */
+export function prepareHumanSeededKnotsResult<T>(
+  props: IPrepareHumanAdaptiveKnotsSeededProps<T>,
+): IAutoMovieResult.ISuccess<IPrepareHumanAdaptiveKnotsSeededKnots<T>, IAutoMovieMotionError>;
+export function prepareHumanSeededKnotsResult<T>(
+  props: Omit<IPrepareHumanAdaptiveKnotsSeededProps<T>, "evaluate"> & {
+    evaluate(
+      t: number,
+      near: IPrepareHumanAdaptiveKnotsPoint<T> | undefined,
+    ): IPrepareHumanAdaptiveKnotsPoint<T> | IAutoMovieResult<IPrepareHumanAdaptiveKnotsPoint<T>, IAutoMovieMotionError, null>;
+  },
+): IAutoMovieResult<IPrepareHumanAdaptiveKnotsSeededKnots<T>, IAutoMovieMotionError, null>;
 export function prepareHumanSeededKnotsResult<T>(
   props: Omit<IPrepareHumanAdaptiveKnotsSeededProps<T>, "evaluate"> & {
     evaluate(

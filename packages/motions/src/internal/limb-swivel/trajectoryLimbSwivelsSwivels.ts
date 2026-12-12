@@ -27,7 +27,6 @@ import {
 import { prepareReadHumanLimbSeed } from "../body-kinematics/prepareReadHumanLimbSeed";
 import { prepareRefitHumanPosture } from "../body-kinematics/prepareRefitHumanPosture";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import type { TrajectoryHumanElbowPathLimb } from "../walk-tempo/TrajectoryHumanElbowPathLimb";
 import { prepareTrajectoryHumanElbowPathSeed } from "../walk-tempo/prepareTrajectoryHumanElbowPathSeed";
 import { trajectoryHumanElbowPathLaid } from "../walk-tempo/trajectoryHumanElbowPathLaid";
@@ -290,6 +289,7 @@ export function trajectoryLimbSwivelsSwivels(
     }
     return {
       time: t,
+      admission: solved.admission,
       seeds: recorded(seeds),
       placed: seeds,
       others: solves.map(
@@ -528,12 +528,8 @@ export function trajectoryLimbSwivelsSwivels(
     from: IFit,
     steps: number,
   ): IFit | undefined {
-    try {
-      return fit(times[j]!, posture, from, nearRefined, undefined, steps);
-    } catch (error: unknown) {
-      if (!isHumanMotionAbort(error) || error.structural) throw error;
-      return undefined;
-    }
+    const trial: IFit = fit(times[j]!, posture, from, nearRefined, undefined, steps);
+    return trial.admission?.success === false ? undefined : trial;
   }
   // Every knot is fitted here, in order, and the minimum-jerk path through
   // them (`trajectoryLimbSwivelKnotsRates`, Flash and Hogan 1985) is prepared
@@ -547,6 +543,7 @@ export function trajectoryLimbSwivelsSwivels(
     times,
     instants,
     posture: goals,
+    admission: ({ knot }: IStrode): IFit["admission"] => knot.admission,
     first: (): IStrode => {
       const knot: IFit = laidAt(
         0,
@@ -717,6 +714,7 @@ type Places<T> = readonly (T | undefined)[];
  * A fitted knot with its seeds by the limbs' places.
  */
 interface IFit extends ITrajectoryLimbSwivelKnotsSwivelKnot {
+  admission?: IAutoMovieMotionHumanResolveHumanPosture.ISeeded["admission"];
   /**
    * The prepared posture data, present only where the original fit stands.
    */

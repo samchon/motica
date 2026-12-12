@@ -19,6 +19,7 @@ import type { IPlan as IStepOverPathPlan } from "../../foot-support/step-over-pa
  * Parameter measure: Refit one probe starting at that prepared height.
  * Parameter leadToe: The toe extension that shares the prepared lead clock.
  * Parameter observed: Height added above the fit's current unraised ankle.
+ * Parameter missed: Report an insufficient prepared lift at a probe.
  * Returns: The corrected posture.
  */
 export type Swing = (
@@ -27,6 +28,7 @@ export type Swing = (
   measure?: AutoMovieHumanSide,
   leadToe?: (t: number) => number,
   observed?: (height: number) => void,
+  missed?: (side: AutoMovieHumanSide, time: number, deficit: number) => void,
 ) => (
   posture: IAutoMovieMotionHumanPosture,
   t: number,

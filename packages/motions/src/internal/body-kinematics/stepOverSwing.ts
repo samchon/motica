@@ -38,7 +38,6 @@ import type { IPrepared as IStepOverSwingPrepared } from "./step-over-swing/IPre
 import type { IScope as IStepOverSwingScope } from "./step-over-swing/IScope";
 import type { ISwingAttitude } from "./step-over-swing/ISwingAttitude";
 import { SWING_CLEARANCE_PASSES } from "./step-over-swing/SWING_CLEARANCE_PASSES";
-import { SwingClearanceRefusal } from "./step-over-swing/SwingClearanceRefusal";
 import type { Swing as StepOverSwingSwing } from "./step-over-swing/Swing";
 
 /**
@@ -138,6 +137,7 @@ export function stepOverSwing(
     measure?: AutoMovieHumanSide,
     leadToe?: (t: number) => number,
     observed?: (height: number) => void,
+    missed?: (side: AutoMovieHumanSide, time: number, deficit: number) => void,
   ): ReturnType<StepOverSwingSwing> {
     const leadObserved: boolean =
       channels === undefined || channels.includes(leadLeg.limb);
@@ -277,7 +277,7 @@ export function stepOverSwing(
       // A local observation feeds the span's preparation. Replay probes
       // still enforce the original rigid bound.
       if (lift !== undefined && side !== measure && deficit > limit)
-        throw new SwingClearanceRefusal(side, t, deficit);
+        missed?.(side, t, deficit);
       observed?.(height - start.y);
       return corrected;
     };

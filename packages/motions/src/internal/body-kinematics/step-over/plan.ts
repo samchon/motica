@@ -47,7 +47,7 @@ import type { IHumanPoseBones } from "../IHumanPoseBones";
 import { humanPostureHeading } from "../humanPostureHeading";
 import { preparePoseBones } from "../preparePoseBones";
 import type { IPrepared as IStepOverSwingPrepared } from "../step-over-swing/IPrepared";
-import { SwingClearanceRefusal } from "../step-over-swing/SwingClearanceRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import type { Swing as StepOverSwingSwing } from "../step-over-swing/Swing";
 import { stepOverSwing } from "../stepOverSwing";
 import type { IPrepared as IStepOverPrepared } from "./IPrepared";
@@ -355,7 +355,23 @@ export function plan(
       right: prepareLift("right"),
     };
     const at = { left: lift.left.at, right: lift.right.at };
-    const read = preparePosture(landed, (channels) => swing(channels, at));
+    let missedSide: AutoMovieHumanSide | undefined;
+    let missedTime: number = 0;
+    function missed(side: AutoMovieHumanSide, time: number, deficit: number): void {
+      if (source.miss !== undefined) return;
+      missedSide = side;
+      missedTime = time;
+      source.miss = refuseHumanMotion({
+        kind: "reach",
+        axis: "to",
+        value: time,
+        performer: context.subject,
+        reason: `the displayed ${side} sole is ${(deficit * 1000).toFixed(1)} mm below its clearance at ${time.toFixed(3)} s`,
+        fix: "use a lower obstacle or stand farther back before crossing it",
+      }, context.offset + time);
+    }
+    const read: IAutoMovieMotionHumanActionPlan["posture"] = preparePosture(landed,
+      (channels) => swing(channels, at, undefined, undefined, undefined, missed));
     let stabilized: boolean = false;
     const repair = { left: prepareProbe("left", at), right: prepareProbe("right", at) };
     const source: IStepOverTrackSource = {
@@ -365,10 +381,12 @@ export function plan(
           return 2 * lift[lead].revision(t) + (stabilized ? 1 : 0);
         return lift[trail].revision(t);
       },
-      refine(error: unknown): boolean {
-        if (!(error instanceof SwingClearanceRefusal)) return false;
-        const side = error.side;
-        if (!lift[side].include(error.time, repair[side](error.time).lift)) return false;
+      refine(): boolean {
+        if (missedSide === undefined) return false;
+        const side: AutoMovieHumanSide = missedSide;
+        if (!lift[side].include(missedTime, repair[side](missedTime).lift)) return false;
+        missedSide = undefined;
+        delete source.miss;
         source.changed = side;
         return true;
       },
@@ -392,7 +410,7 @@ export function plan(
           }),
         );
         source.read = preparePosture(landed, (channels) =>
-          swing(channels, at, undefined, toe),
+          swing(channels, at, undefined, toe, undefined, missed),
         );
         repair[lead] = prepareProbe(lead, at, toe);
         return lift[lead].times;

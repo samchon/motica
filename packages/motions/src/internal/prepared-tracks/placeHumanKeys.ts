@@ -14,7 +14,7 @@ export function placeHumanKeys(
     type: "direct",
     times: props.times,
     fit: (time: number): number => time,
-    error: (times: readonly number[]): ((t: number) => number) =>
+    error: (times: readonly number[]): ReturnType<IHumanKeyPlacement["error"]> =>
       props.error(times),
   });
   return placed.success

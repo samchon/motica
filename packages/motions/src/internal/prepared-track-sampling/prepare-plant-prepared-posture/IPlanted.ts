@@ -7,6 +7,9 @@ import type {
  * A posture planted.
  */
 export interface IPlanted {
+  /** Findings from all plant fits on this sample. */
+  admission?: IAutoMovieMotionHumanResolveHumanPosture.ISeeded["admission"];
+
   /** The posture. */
   posture: IAutoMovieMotionHumanPosture;
 

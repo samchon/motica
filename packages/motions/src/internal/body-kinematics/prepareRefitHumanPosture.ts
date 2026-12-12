@@ -13,7 +13,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { prepareApplyHumanLimbFit } from "../limb-chain-placement/prepareApplyHumanLimbFit";
 import { prepareOrderHumanLimbs } from "../limb-chain-placement/prepareOrderHumanLimbs";
 import type { IHumanPostureRoute } from "./IHumanPostureRoute";
@@ -227,7 +226,14 @@ export function prepareRefitHumanPosture(
   function refit(
     ...args: Parameters<IHumanPostureRefit["result"]>
   ): IAutoMovieMotionHumanResolveHumanPosture.ISeeded {
-    return requireHumanValidation(result(...args));
+    const fitted: ReturnType<IHumanPostureRefit["result"]> = result(...args);
+    if (fitted.success && fitted.warnings === undefined) return fitted.value;
+    // A display can still show the admitted prefix, or the input pose when
+    // no limb fit. Trajectory preparation checks admission before advancing.
+    return {
+      ...(fitted.value ?? { pose: args[0], seeds: {}, values: {} }),
+      admission: { ...fitted, value: null },
+    };
   }
   return Object.assign(refit, { single, result });
 }

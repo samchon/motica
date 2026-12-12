@@ -152,7 +152,7 @@ export function prepareHumanArmChainContinued(
             },
           };
       }
-    return { left, right, near: next, input: undefined };
+    return { left, right, near: next, input: undefined, admission: solved.admission };
   }
   // An instant whose posture, goals included, is the one before it keeps
   // that instant's fit: the refinement a continued fit runs never returns
@@ -186,6 +186,7 @@ export function prepareHumanArmChainContinued(
       instants: distinct(knots),
       posture,
       first: (): IInstant => next(posture(times[0]!)),
+      admission: (instant: IInstant): IInstant["admission"] => instant.admission,
       next: (k: number, before: IInstant): IInstant =>
         next(posture(times[k]!), before),
       arm: (
@@ -358,6 +359,7 @@ interface ITrack {
  * does not carry the input of the replaced fit.
  */
 interface IInstant {
+  admission?: IAutoMovieMotionHumanResolveHumanPosture.ISeeded["admission"];
   left: IAutoMovieMotionHumanArmAngles.IAngles | undefined;
   right: IAutoMovieMotionHumanArmAngles.IAngles | undefined;
   near: IAutoMovieMotionHumanResolveHumanPosture.INear;

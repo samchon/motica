@@ -18,8 +18,8 @@ import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
 import { FIT_CLEAR_ARM_POSE_STEP } from "../arm-pose-planning/FIT_CLEAR_ARM_POSE_STEP";
 import type { IFitClearArmPoseProps } from "../arm-pose-planning/IFitClearArmPoseProps";
 import type { IFitClearArmPoseReach } from "../arm-pose-planning/IFitClearArmPoseReach";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
-import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanHandOf } from "./humanHandOf";
 import type { Live } from "./prepare-fit-clear-arm-pose/Live";
 import { prepareGoal } from "./prepare-fit-clear-arm-pose/prepareGoal";
@@ -87,7 +87,9 @@ export function prepareFitClearArmPose(
     }
     if (errors.length !== 0) return { success: false, value: null, errors };
     const reach: IFitClearArmPoseReach | undefined = props.reach;
-    const seed: IAutoMoviePose = reach?.entry ?? resolve(props.posture).pose;
+    const opening: ReturnType<typeof resolve> | undefined = reach === undefined ? resolve(props.posture) : undefined;
+    if (opening?.admission?.success === false) return opening.admission;
+    const seed: IAutoMoviePose = reach?.entry ?? opening!.pose;
     const ready: number = reach?.seconds ?? 0;
     const relax: number = reach === undefined ? FIT_CLEAR_ARM_POSE_STEP : ready;
     const end: number =
@@ -116,8 +118,7 @@ export function prepareFitClearArmPose(
         ),
       );
     }
-    return readHumanValidation(undefined, (): IAutoMovieMotionHumanPosture => {
-      const traced: IAutoMovieMotionHumanActionPlan = trajectoryArmGoal({
+    const traced: IAutoMovieMotionHumanActionPlan = trajectoryArmGoal({
         context: { body, entry: { pose: seed } },
         plan,
         side,
@@ -131,8 +132,13 @@ export function prepareFitClearArmPose(
                 { side: second, ...(grasp === undefined ? {} : { grasp }) },
               ],
             }),
-      });
-      return traced.posture(relax);
     });
+    const prepared: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(traced);
+    return withContactWarnings(
+      prepared.success
+        ? { ...prepared, value: prepared.value.posture(relax) }
+        : { ...prepared, value: null },
+      opening?.admission,
+    );
   };
 }

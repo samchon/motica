@@ -3,6 +3,7 @@ import type {
   IAutoMovieMotionHumanArmTrajectory,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanResolveHumanPosture,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
@@ -38,6 +39,9 @@ export interface ITrajectoryHumanElbowPathTrajectory<Knot> {
    * The first knot.
    */
   first(): Knot;
+
+  /** Findings carried by a displayable knot before it can seed the next fit. */
+  admission?(knot: Knot): IAutoMovieMotionHumanResolveHumanPosture.ISeeded["admission"];
 
   /**
    * A knot continuing the previous arm and its admitted swivel arc.

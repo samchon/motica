@@ -253,15 +253,18 @@ export function prepareHumanReachFace<Instant extends string>(
           }
         : {}),
   };
-  const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
-    base: { end: phases.end, events: [], contacts: [], posture: beneath },
-    clock,
-    primitives: [...(row.head === 0 ? [] : [turn]), ...touchPrimitive(stroke)],
-  });
+  const touch: ReturnType<typeof touchPrimitive> = touchPrimitive(stroke);
   const warnings: IAutoMovieMotionError[] = [
     ...heldWarnings,
     ...(fitted.warnings ?? []),
   ];
+  if (!touch.success) return withContactWarnings(touch, { warnings });
+  if (touch.warnings !== undefined) warnings.push(...touch.warnings);
+  const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
+    base: { end: phases.end, events: [], contacts: [], posture: beneath },
+    clock,
+    primitives: [...(row.head === 0 ? [] : [turn]), ...touch.value],
+  });
   if (composed.value === null) return withContactWarnings(noHumanMotionValue(composed), { warnings });
   const plan: NonNullable<typeof composed.value> = composed.value;
   const kept: IAutoMovieMotionHumanActionPlan =

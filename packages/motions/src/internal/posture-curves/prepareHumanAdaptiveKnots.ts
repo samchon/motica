@@ -1,6 +1,5 @@
 import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import type { IPrepareHumanAdaptiveKnotsKnots } from "./IPrepareHumanAdaptiveKnotsKnots";
 import type { IPrepareHumanAdaptiveKnotsPoint } from "./IPrepareHumanAdaptiveKnotsPoint";
 import type { IPrepareHumanAdaptiveKnotsProps } from "./IPrepareHumanAdaptiveKnotsProps";
@@ -52,10 +51,18 @@ import { prepareHumanSeededKnotsResult } from "./prepareHumanSeededKnots";
 export function prepareHumanAdaptiveKnots(
   props: IPrepareHumanAdaptiveKnotsProps,
 ): IPrepareHumanAdaptiveKnotsKnots {
-  return requireHumanValidation(prepareHumanAdaptiveKnotsResult(props));
+  return prepareHumanAdaptiveKnotsResult(props).value;
 }
 
 /** Return the first refused adaptive sample before constructing a trajectory. */
+export function prepareHumanAdaptiveKnotsResult(
+  props: IPrepareHumanAdaptiveKnotsProps,
+): IAutoMovieResult.ISuccess<IPrepareHumanAdaptiveKnotsKnots, IAutoMovieMotionError>;
+export function prepareHumanAdaptiveKnotsResult(
+  props: Omit<IPrepareHumanAdaptiveKnotsProps, "evaluate"> & {
+    evaluate(t: number): readonly number[] | IAutoMovieResult<readonly number[], IAutoMovieMotionError, null>;
+  },
+): IAutoMovieResult<IPrepareHumanAdaptiveKnotsKnots, IAutoMovieMotionError, null>;
 export function prepareHumanAdaptiveKnotsResult(
   props: Omit<IPrepareHumanAdaptiveKnotsProps, "evaluate"> & {
     evaluate(t: number): readonly number[] | IAutoMovieResult<readonly number[], IAutoMovieMotionError, null>;

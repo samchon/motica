@@ -28,6 +28,19 @@ import { prepareRefitHumanPosture } from "./prepareRefitHumanPosture";
 import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 
+test("the display retains its opening pose and both refused arm findings", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const pose: IAutoMoviePose = { skeleton: body.skeleton.id, root: null, joints: [] };
+  const shown: IAutoMovieMotionHumanResolveHumanPosture.ISeeded = prepareRefitHumanPosture(body)(pose, {
+    leftArm: { point: { x: 3, y: 1, z: 0 }, bend: { x: 1, y: 1, z: 0 }, reach: "exact" },
+    rightArm: { point: { x: -3, y: 1, z: 0 }, bend: { x: -1, y: 1, z: 0 }, reach: "exact" },
+  }, {});
+  assert.equal(shown.pose, pose);
+  assert.deepEqual(shown.seeds, {});
+  assert.equal(shown.admission?.success, false);
+  assert.deepEqual(shown.admission.errors.map(({ path }) => path), ["leftArm.point", "rightArm.point"]);
+});
+
 test("reports both exact arm misses in order before publishing a paired pose", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const pose: IAutoMoviePose = { skeleton: body.skeleton.id, root: null, joints: [] };

@@ -543,7 +543,10 @@ export function plan(
             },
           }),
     };
-    primitives.push(...touchPrimitive(stroke));
+    const touch: ReturnType<typeof touchPrimitive> = touchPrimitive(stroke);
+    if (!touch.success) return withContactWarnings(touch, { warnings });
+    if (touch.warnings !== undefined) warnings.push(...touch.warnings);
+    primitives.push(...touch.value);
   }
   const base: IAutoMovieMotionHumanActionPlan = humanBaseUnder(
     context,

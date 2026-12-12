@@ -8,6 +8,7 @@ import type {
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanTouch,
+  IAutoMovieMotionHumanTouchEffector,
   IAutoMovieMotionHumanTouchForm,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -40,6 +41,7 @@ import { prepareHumanTouchUprightTip } from "./prepareHumanTouchUprightTip";
  */
 export function prepareTouchGoal(
   props: IAutoMovieMotionHumanTouch.ITouch,
+  rest: IAutoMovieMotionHumanTouchEffector.ILocalResult,
 ): Pick<IAutoMovieMotionHumanArmCarry.ICarry, "goal" | "prepareChosenGoal"> {
   const { body, clock, side } = props;
   const form: IAutoMovieMotionHumanTouchForm.IForm =
@@ -65,6 +67,7 @@ export function prepareTouchGoal(
       side,
       props.effector,
       props.lay === "reach",
+      rest,
     );
   const lie: ReturnType<typeof prepareHumanTouchLaidLie> =
     prepareHumanTouchLaidLie(body, side, props.lay, props.elbow);

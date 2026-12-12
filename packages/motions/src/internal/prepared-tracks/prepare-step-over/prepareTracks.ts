@@ -10,7 +10,7 @@ import type {
 
 import { AutoMovieMotionHumanPosture } from "../../../posture/AutoMovieMotionHumanPosture";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import type { HumanFittedKeyProbe } from "../HumanFittedKeyProbe";
 import type { IPrepared as IStepOverPrepared } from "../../body-kinematics/step-over/IPrepared";
 import type { ITrackSource as IStepOverTrackSource } from "../../body-kinematics/step-over/ITrackSource";
 import { SIDES as PREPARE_STEP_OVER_SIDES } from "../../reference-frames/SIDES";
@@ -59,7 +59,7 @@ export function prepareTracks(
     if (previous !== undefined && previous.revision === revision)
       return previous.posture;
     const posture: IAutoMovieMotionHumanPosture = source.read(time);
-    postures.set(time, { revision, posture });
+    if (source.miss === undefined) postures.set(time, { revision, posture });
     return posture;
   }
   let lastFit: IPrepareStepOverTrackFit | undefined;
@@ -67,13 +67,13 @@ export function prepareTracks(
   let anchors: readonly number[] = [...new Set(required)];
   let placed: ReturnType<typeof placeHumanKeys>;
   for (;;) {
-    try {
-      placed = placeHumanKeys({
+    placed = placeHumanKeys({
         times: anchors,
         error: (times: readonly number[]) => {
           const complete: boolean = times.at(-1) === plan.end;
           if (complete) anchors = times;
           const keys: readonly IPrepareStepOverKey[] = prepareStepOverKeyPostures(read, times);
+          if (source.miss !== undefined) return source.miss;
           const previous: IPrepareStepOverTrackFit | undefined = lastFit;
           const reusable: IPrepareStepOverTrackFit | undefined =
             previous !== undefined &&
@@ -103,12 +103,15 @@ export function prepareTracks(
             lastFit = { times: [...times], root, left, right };
             latest = measure;
           }
-          return measure;
+          return (time: number): ReturnType<HumanFittedKeyProbe<number>> => {
+            const error: number = measure(time);
+            return source.miss ?? error;
+          };
         },
       });
-    } catch (error) {
-      if (source.refine(error)) continue;
-      return readHumanValidation(context, () => { throw error; });
+    if (source.miss !== undefined) {
+      if (source.refine()) continue;
+      return source.miss;
     }
     if (placed.success) break;
     const error: IAutoMovieMotionError | undefined = placed.errors[0];

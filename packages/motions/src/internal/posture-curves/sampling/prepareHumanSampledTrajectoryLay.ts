@@ -1,7 +1,6 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import { requireHumanValidation } from "../../human-refusal-diagnostics/requireHumanValidation";
 import type { IPrepareHumanSampledTrajectoryKnot } from "../IPrepareHumanSampledTrajectoryKnot";
 import { joinHumanSampledKnots } from "../joinHumanSampledKnots";
 import { prepareHumanAdaptiveKnotsResult } from "../prepareHumanAdaptiveKnots";
@@ -15,10 +14,22 @@ export function prepareHumanSampledTrajectoryLay(
   clock: HumanSampledTrajectorySpans,
   fixed?: readonly (readonly (readonly number[])[])[],
 ): (t: number) => number[] {
-  return requireHumanValidation(prepareHumanSampledTrajectoryLayResult(props, clock, fixed));
+  return prepareHumanSampledTrajectoryLayResult(props, clock, fixed).value;
 }
 
 /** Lay each stretch only after all of its required samples are admitted. */
+export function prepareHumanSampledTrajectoryLayResult(
+  props: IPrepareHumanSampledTrajectoryProps,
+  clock: HumanSampledTrajectorySpans,
+  fixed?: readonly (readonly (readonly number[])[])[],
+): IAutoMovieResult.ISuccess<(t: number) => number[], IAutoMovieMotionError>;
+export function prepareHumanSampledTrajectoryLayResult(
+  props: Omit<IPrepareHumanSampledTrajectoryProps, "sample"> & {
+    sample(t: number): readonly number[] | IAutoMovieResult<readonly number[], IAutoMovieMotionError, null>;
+  },
+  clock: HumanSampledTrajectorySpans,
+  fixed?: readonly (readonly (readonly number[])[])[],
+): IAutoMovieResult<(t: number) => number[], IAutoMovieMotionError, null>;
 export function prepareHumanSampledTrajectoryLayResult(
   props: Omit<IPrepareHumanSampledTrajectoryProps, "sample"> & {
     sample(t: number): readonly number[] | IAutoMovieResult<readonly number[], IAutoMovieMotionError, null>;

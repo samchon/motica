@@ -7,7 +7,6 @@ import { polynomialThroughReads } from "./polynomialThroughReads";
 import type { IKey } from "./prepare-human-curve/IKey";
 import type { ISegment } from "./prepare-human-curve/ISegment";
 import { prepareHumanKeyReader } from "./prepareHumanKeyReader";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * Prepare one channel's stop, pass and velocity keys as polynomial segments.
@@ -23,7 +22,7 @@ import { requireHumanValidation } from "../human-refusal-diagnostics/requireHuma
 export function prepareHumanCurve(
   channel: IHumanKeyTrack,
   rootStops: boolean = false,
-  read: (t: number) => readonly number[] = requireHumanValidation(prepareHumanKeyReader(channel)),
+  read: (t: number) => readonly number[] = generatedReader(channel),
 ): IAutoMovieMotionHumanPreparedCurve {
   const keys: readonly IKey[] = channel.keys;
   const times: number[] = keys.map(({ time }: IKey): number => time);
@@ -99,4 +98,13 @@ export function prepareHumanCurve(
     coefficients,
     ...(width === 4 ? { origins } : {}),
   };
+}
+
+/** Authored channels supply their admitted reader. Internally generated keys
+ * must already be a valid channel on the law's own clock. */
+function generatedReader(channel: IHumanKeyTrack): (t: number) => readonly number[] {
+  const prepared: ReturnType<typeof prepareHumanKeyReader> = prepareHumanKeyReader(channel);
+  if (!prepared.success)
+    throw new Error(`Invalid generated ${channel.type} curve: ${prepared.errors[0]!.reason}`);
+  return prepared.value;
 }

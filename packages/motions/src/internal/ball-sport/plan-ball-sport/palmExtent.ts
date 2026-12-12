@@ -34,7 +34,7 @@ export function palmExtent(
     prepareHumanTouchEffectorLocal(body, side)({
       surface: "palm",
       shape: "flat",
-    });
+    }).value;
   let extent: number = 0;
   for (const segment of body.colliders.segments) {
     if (segment.bone !== `${side}Hand`) continue;

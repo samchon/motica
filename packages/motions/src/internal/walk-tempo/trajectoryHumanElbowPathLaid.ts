@@ -40,10 +40,17 @@ export function trajectoryHumanElbowPathLaid<Knot>(
   );
   const out: Knot[] = [];
   const warnings: IAutoMovieMotionError[] = [];
+  function admit(knot: Knot, previous?: Knot): IAutoMovieResult<Knot, IAutoMovieMotionError, null> {
+    const result: ReturnType<NonNullable<typeof trajectory.admission>> =
+      knot === previous ? undefined : trajectory.admission?.(knot);
+    if (result === undefined) return { success: true, value: knot };
+    return result.success ? { ...result, value: knot } : result;
+  }
   for (let i: number = 0; i < times.length; ++i) {
-    const fit: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
+    const read: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
       undefined, (): Knot => i === 0 ? trajectory.first() : trajectory.next(i, out[i - 1]!),
     );
+    const fit: ReturnType<typeof admit> = read.success ? admit(read.value, out[i - 1]) : read;
     if (fit.warnings !== undefined) warnings.push(...fit.warnings);
     if (fit.success) {
       out.push(fit.value);
@@ -85,9 +92,10 @@ export function trajectoryHumanElbowPathLaid<Knot>(
       if (!played.success) return { ...played, value: out, warnings };
       out.length = from + 1;
       for (let k: number = from + 1; k <= to; ++k) {
-        const replacement: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
+        const planned: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
           undefined, (): Knot => trajectory.planned(k, out[k - 1]!, limb, played.value(times[k]!)),
         );
+        const replacement: ReturnType<typeof admit> = planned.success ? admit(planned.value, out[k - 1]) : planned;
         if (replacement.warnings !== undefined) warnings.push(...replacement.warnings);
         if (!replacement.success) return { ...replacement, value: out, warnings };
         out.push(replacement.value);

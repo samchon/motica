@@ -1,6 +1,8 @@
 import { AutoMovieEngineMotionSampling } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanContactWindow,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPrimitive,
   IAutoMovieMotionHumanTouch,
   IAutoMovieMotionHumanTouchForm,
@@ -13,6 +15,7 @@ import { TOUCH_TIP } from "./TOUCH_TIP";
 import { prepareHumanDrinkingArmCarried } from "./drinking/prepareHumanDrinkingArmCarried";
 import { humanTouchContactsWindows } from "./humanTouchContactsWindows";
 import { prepareTouchGoal } from "./prepareTouchGoal";
+import { prepareHumanTouchEffectorLocal } from "./prepareHumanTouchEffectorLocal";
 
 /**
  * A touch: the arm and the fingers on one clock. The arm's whole touch is
@@ -34,18 +37,21 @@ import { prepareTouchGoal } from "./prepareTouchGoal";
  */
 export function touchPrimitive(
   props: IAutoMovieMotionHumanTouch.ITouch,
-): IAutoMovieMotionHumanPrimitive[] {
+): IAutoMovieResult<IAutoMovieMotionHumanPrimitive[], IAutoMovieMotionError, null> {
   const { body, clock, side } = props;
+  const local: ReturnType<ReturnType<typeof prepareHumanTouchEffectorLocal>> =
+    prepareHumanTouchEffectorLocal(body, side)(props.effector);
+  if (!local.success) return { ...local, value: null };
   const form: IAutoMovieMotionHumanTouchForm.IForm =
     HUMAN_TOUCH_FORM_FORMS[props.kind];
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const weight = clock.envelope(["start", "ready"], ["relax", "end"]);
-  const goal = prepareTouchGoal(props);
+  const goal: ReturnType<typeof prepareTouchGoal> = prepareTouchGoal(props, local.value);
   const perceived =
     props.perceived === undefined
       ? undefined
-      : prepareTouchGoal({ ...props, ...props.perceived }).goal;
+      : prepareTouchGoal({ ...props, ...props.perceived }, local.value).goal;
   const arm: IAutoMovieMotionHumanPrimitive = humanArmCarryCarried({
     body,
     side,
@@ -99,7 +105,7 @@ export function touchPrimitive(
       tool && props.contact?.kind === "person" ? undefined : props.contact,
       props.rests ?? [],
     );
-  return [
+  const value: IAutoMovieMotionHumanPrimitive[] = [
     {
       ...arm,
       ...(contacts.length === 0 ? {} : { contacts }),
@@ -117,4 +123,5 @@ export function touchPrimitive(
           ),
         ]),
   ];
+  return { ...local, value };
 }

@@ -17,6 +17,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import { prepareHumanFootPoint } from "../dance-choreography/prepareHumanFootPoint";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import type { IHumanFramePrepared } from "../stair-contact/IHumanFramePrepared";
@@ -249,4 +250,3 @@ export function preparePlanNamedVault(
       : { ...verified, warnings: [...support.warnings, ...(verified.warnings ?? [])] };
   };
 }
-import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";

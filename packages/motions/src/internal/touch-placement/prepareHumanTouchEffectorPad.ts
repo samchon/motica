@@ -67,7 +67,7 @@ export function prepareHumanTouchEffectorPad(
     ]);
     const at: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       body.rest[hand]!,
-      localOf(effector).point,
+      localOf(effector).value.point,
     );
     return Math.max(0, -distanceOf(bones)(at).distance);
   };

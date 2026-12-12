@@ -225,7 +225,8 @@ export function* ballSportCases(
             detail: `${lows.length} palm drops`,
           });
           let worst: number = 0;
-          const local = prepareHumanTouchEffectorLocal(body, "right")(palm);
+          const local: ReturnType<ReturnType<typeof prepareHumanTouchEffectorLocal>>["value"] =
+            prepareHumanTouchEffectorLocal(body, "right")(palm).value;
           for (const t of lows) {
             const hand = bonesOf(t)[AutoMovieEngineBoneIndex.rightHand]!;
             const n: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
@@ -296,7 +297,8 @@ export function* ballSportCases(
             const inward: number = side === "left" ? -1 : 1;
             const bone: AutoMovieHumanoidBone = `${side}Hand`;
             const hand = bonesOf(stroke)[AutoMovieEngineBoneIndex[bone]]!;
-            const local = prepareHumanTouchEffectorLocal(body, side)(palm);
+            const local: ReturnType<ReturnType<typeof prepareHumanTouchEffectorLocal>>["value"] =
+              prepareHumanTouchEffectorLocal(body, side)(palm).value;
             const n: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
               hand.worldRotation,
               local.normal,
@@ -449,7 +451,8 @@ function courtDribbleCase(
   const palm = { surface: "palm", shape: "flat" } as const;
   const pointOf: ReturnType<typeof prepareHumanTouchEffectorPoint> =
     prepareHumanTouchEffectorPoint(body, "right", palm);
-  const local = prepareHumanTouchEffectorLocal(body, "right")(palm);
+  const local: ReturnType<ReturnType<typeof prepareHumanTouchEffectorLocal>>["value"] =
+    prepareHumanTouchEffectorLocal(body, "right")(palm).value;
   let tilt: number = 0;
   let off: number = 0;
   for (const t of pushes) {

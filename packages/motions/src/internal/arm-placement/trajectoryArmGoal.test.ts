@@ -10,7 +10,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { syntheticHumanPlan } from "../test/motions/synthetic/syntheticHumanPlan";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
@@ -92,5 +94,3 @@ describe("trajectoryArmGoal", async () => {
     assert.ok(refusal!.reason.includes("m/s"));
   });
 });
-import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
-import { requireMotionValue } from "../test/motions/requireMotionValue";

@@ -54,7 +54,7 @@ export function prepareHumanDrinkingArmCarried(
   const up: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
   const axis: IAutoMovieVector3 =
     touch.held === undefined
-      ? prepareHumanTouchEffectorLocal(body, side)(touch.effector).forward
+      ? prepareHumanTouchEffectorLocal(body, side)(touch.effector).value.forward
       : AutoMovieEngineQuaternion.rotateVector(
           AutoMovieEngineQuaternion.inverse(touch.held),
           up,

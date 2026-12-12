@@ -1,5 +1,4 @@
 import type { AutoMovieHumanoidBone, IAutoMovieMotionHumanRange } from "@automovie/interface";
-import { requireHumanValidation } from "../../human-refusal-diagnostics/requireHumanValidation";
 import { prepareHumanRangeDegrees } from "../../reach-range/prepareHumanRangeDegrees";
 
 function jointGestureDegrees(
@@ -7,7 +6,12 @@ function jointGestureDegrees(
   motion: IAutoMovieMotionHumanRange.Motion,
   amount: IAutoMovieMotionHumanRange.Amount,
 ): number {
-  return requireHumanValidation(prepareHumanRangeDegrees(bone, motion)(amount));
+  // Only fixed entries below reach this function at module initialization.
+  const angle: ReturnType<ReturnType<typeof prepareHumanRangeDegrees>> =
+    prepareHumanRangeDegrees(bone, motion)(amount);
+  if (!angle.success)
+    throw new Error(`Invalid built-in gesture for ${bone}.${motion}: ${angle.errors[0]!.reason}`);
+  return angle.value;
 }
 
 /*
