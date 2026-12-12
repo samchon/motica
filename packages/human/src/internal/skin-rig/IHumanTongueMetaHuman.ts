@@ -10,10 +10,8 @@ import type {
  * moves them. Only the midline and the person's left are listed; the right
  * mirrors the left across the midsagittal plane.
  *
- * Places are tongue coordinates: the station runs from the tip (0) to the
- * furthest-back skinned point (1) along `axis`, the lateral share of the half
- * width from the midline toward the person's right (+1), and the vertical
- * share of the section's height from the underside (0) to the dorsum (1).
+ * The central pivots use lengths from the tip. The surface helpers use
+ * section coordinates, measured along the skinned axis.
  */
 export interface IHumanTongueMetaHuman {
   /**
@@ -50,13 +48,18 @@ export namespace IHumanTongueMetaHuman {
     /** The helper or bone it rides. */
     readonly parent: AutoMovieSkinJoint;
 
-    /** Station of its origin. */
+    /** The length basis for a chain pivot or a section landmark. */
+    readonly basis: "tip" | "section";
+
+    /** Distance back from the tip as a fraction of anatomical length for
+     * the chain or measured axis length for a section. */
     readonly station: number;
 
     /** Lateral share of its origin. */
     readonly lateral: number;
 
-    /** Vertical share of its origin. */
+    /** Rise from the tip in anatomical lengths for the chain or vertical
+     * share from the underside to the dorsum for a section. */
     readonly vertical: number;
 
     /** Its rest frame's turn about the head's +Z, degrees, before the head's. */

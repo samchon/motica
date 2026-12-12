@@ -14,7 +14,9 @@ import type { IHumanTongueMetaHuman } from "./IHumanTongueMetaHuman";
  *   `length`: the same tongue's length in `HUMAN_MOUTH_PRIOR_TONGUE`'s
  *   definition, 45.05 mm, so a tongue scales MetaHuman's slides by its own
  *   length over it.
- * - `joints`: each joint's origin in tongue coordinates, and its rest frame's
+ * - `joints`: the chain's sagittal offsets from the tip divided by anatomical
+ *   length, and the remaining surface landmarks in local section coordinates
+ *   (docs/sources/tongue-polar-interpolation.md). Each rest frame uses the
  *   turn about +Z (MetaHuman's every tongue joint turns only in the sagittal
  *   plane). `FACIAL_C_Tongue1` .. `FACIAL_C_Tongue4` are the chain;
  *   `FACIAL_C_TongueUpper2/3`, `FACIAL_C_TongueLower3` and
@@ -48,15 +50,15 @@ export const HUMAN_TONGUE_METAHUMAN: IHumanTongueMetaHuman = {
   length: 45.05,
   axis: 51.1,
   joints: [
-    { helper: "tongueRoot", parent: "jaw", station: 0.814, lateral: 0, vertical: 0.384, pitch: 30 },
-    { helper: "tongueBody", parent: "tongueRoot", station: 0.579, lateral: 0, vertical: 0.736, pitch: 0 },
-    { helper: "tongueBodyDorsum", parent: "tongueBody", station: 0.679, lateral: 0, vertical: 0.997, pitch: 0 },
-    { helper: "leftTongueBodyMargin", parent: "tongueBody", station: 0.577, lateral: -0.993, vertical: 0.528, pitch: 0 },
-    { helper: "tongueBlade", parent: "tongueBody", station: 0.341, lateral: 0, vertical: 0.655, pitch: -15 },
-    { helper: "tongueBladeDorsum", parent: "tongueBlade", station: 0.355, lateral: 0, vertical: 0.99, pitch: -15 },
-    { helper: "tongueBladeUnderside", parent: "tongueBlade", station: 0.345, lateral: 0, vertical: 0.079, pitch: -15 },
-    { helper: "leftTongueBladeMargin", parent: "tongueBlade", station: 0.339, lateral: -0.997, vertical: 0.525, pitch: -15 },
-    { helper: "tongueTip", parent: "tongueBlade", station: 0.105, lateral: 0, vertical: 0.567, pitch: -20 },
+    { helper: "tongueRoot", parent: "jaw", basis: "tip", station: 0.91898, lateral: 0, vertical: 0.10282, pitch: 30 },
+    { helper: "tongueBody", parent: "tongueRoot", basis: "tip", station: 0.63372, lateral: 0, vertical: 0.19623, pitch: 0 },
+    { helper: "tongueBodyDorsum", parent: "tongueBody", basis: "section", station: 0.679, lateral: 0, vertical: 0.997, pitch: 0 },
+    { helper: "leftTongueBodyMargin", parent: "tongueBody", basis: "section", station: 0.577, lateral: -0.993, vertical: 0.528, pitch: 0 },
+    { helper: "tongueBlade", parent: "tongueBody", basis: "tip", station: 0.37538, lateral: 0, vertical: 0.09545, pitch: -15 },
+    { helper: "tongueBladeDorsum", parent: "tongueBlade", basis: "section", station: 0.355, lateral: 0, vertical: 0.99, pitch: -15 },
+    { helper: "tongueBladeUnderside", parent: "tongueBlade", basis: "section", station: 0.345, lateral: 0, vertical: 0.079, pitch: -15 },
+    { helper: "leftTongueBladeMargin", parent: "tongueBlade", basis: "section", station: 0.339, lateral: -0.997, vertical: 0.525, pitch: -15 },
+    { helper: "tongueTip", parent: "tongueBlade", basis: "tip", station: 0.12027, lateral: 0, vertical: -0.00198, pitch: -20 },
   ],
   weights: [
     // FACIAL_C_Tongue1

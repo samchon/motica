@@ -12,9 +12,11 @@ import type { IHumanHarmonicField } from "./IHumanHarmonicField";
 import type { IHumanJawRig } from "./IHumanJawRig";
 import type { IHumanJawTargetShape } from "./IHumanJawTargetShape";
 import type { IHumanMouthLiningField } from "./IHumanMouthLiningField";
+import type { IHumanOralTransfer } from "./IHumanOralTransfer";
 import { prepareHumanLipCompression } from "./prepareHumanLipCompression";
 import { prepareHumanLipOpening } from "./prepareHumanLipOpening";
 import { prepareHumanMandibularClearance } from "./prepareHumanMandibularClearance";
+import { prepareHumanOralTransfer } from "./prepareHumanOralTransfer";
 import { subtractHumanJawCorrective } from "./subtractHumanJawCorrective";
 
 /**
@@ -61,8 +63,9 @@ import { subtractHumanJawCorrective } from "./subtractHumanJawCorrective";
  *
  * A viseme's motion (`deriveHumanVisemeJaws`) is MakeHuman's own, `M = H`, so
  * its target reproduces the carried `viseme_<name>` shift outside the lip
- * paths, limited at the upper dental envelope by
- * `prepareHumanLipCompression`. It keeps its name. The turn also drives the opening
+ * paths. After compression against the dental envelope, the soft tissues
+ * share a displacement field through their thickness (`prepareHumanOralTransfer`).
+ * Each viseme keeps its name. The turn also drives the opening
  * corrective. Each channel other than jawOpen therefore stores the difference
  * from the opening at its flexion, for positions and normals alike.
  *
@@ -85,6 +88,7 @@ export function prepareHumanJawTargets(input: {
   positions: ArrayLike<number>;
   indices?: ArrayLike<number>;
   jawWeights: Float64Array;
+  redistributeJaw?: (vertex: number, share: number) => number;
   carried: readonly IAutoMovieMeshMorphTarget[];
   motions: ReadonlyMap<string, IHumanRigidMotion>;
   lining: readonly number[];
@@ -280,6 +284,8 @@ export function prepareHumanJawTargets(input: {
 
   const { jaw, positions, jawWeights, followers }: typeof input = input;
   const { liningField, rimSides, mouth, lipContact }: typeof input = input;
+  const { redistributeJaw }: typeof input = input;
+  let bound: Float64Array = jawWeights;
   const vertexCount: number = positions.length / 3;
   const shift: Float64Array = new Float64Array(3 * vertexCount);
   const carried: Float64Array = new Float64Array(3 * vertexCount);
@@ -326,6 +332,7 @@ export function prepareHumanJawTargets(input: {
   let opening: IHumanJawTargetShape | undefined;
   let paths: ReturnType<typeof prepareHumanLipOpening> | null | undefined;
   let rhs: Float64Array[] | undefined;
+  let transfer: IHumanOralTransfer | null = null;
   const channels: readonly IHumanJawRig.IMotion[] =
     open === undefined || open === jaw.channels[0]
       ? jaw.channels
@@ -355,8 +362,10 @@ export function prepareHumanJawTargets(input: {
         if (support[v] === 0) vertices.push(v);
       });
 
-    if (channel.channel === "viseme_PP" && input.rimSides !== undefined)
-      closeHumanBilabialRim(positions, input.rimSides, carried, support, vertices);
+    const seal: ReturnType<typeof closeHumanBilabialRim> =
+      channel.channel === "viseme_PP" && rimSides
+        ? closeHumanBilabialRim(positions, rimSides, carried, support, vertices)
+        : undefined;
     const speech: boolean = channel.channel.startsWith("viseme_");
     const active: boolean = channel === open || speech;
     if (active && paths === undefined)
@@ -432,18 +441,62 @@ export function prepareHumanJawTargets(input: {
       }
     }
 
+    // The oral field lives in posed space. Complete the displacement
+    // before subtracting the joint or storing a sparse corrective.
+    const coupled: boolean = active && mouth !== undefined &&
+      input.indices !== undefined && input.lining.length > 0 && open !== undefined;
+    if (coupled) {
+      for (const v of vertices) {
+        const i: number = 3 * v;
+        const x: number = carried[i]! + soft[i]!;
+        const y: number = carried[i + 1]! + soft[i + 1]!;
+        const z: number = carried[i + 2]! + soft[i + 2]!;
+        soft[i] = x + (relief?.(v, x, y, z) ?? 0) - positions[i]!;
+        soft[i + 1] = y - positions[i + 1]!;
+        soft[i + 2] = z - positions[i + 2]!;
+      }
+      if (channel === open)
+        transfer = prepareHumanOralTransfer({
+          positions, indices: input.indices!, mouth: mouth!, lining, liningField,
+          pivot, jawWeights, opening: soft,
+        });
+      if (transfer) {
+        if (channel === open) {
+          if (redistributeJaw) {
+            bound = jawWeights.slice();
+            transfer.bind((v: number, share: number): void => {
+              bound[v] = redistributeJaw(v, share);
+            });
+          }
+          // The opening determines the common support. A stationary head
+          // vertex may acquire jaw weight even if no donor listed it.
+          const extra: Set<number> = new Set(vertices.slice(weighed.length));
+          for (const v of transfer.vertices) {
+            if (support[v]) continue;
+            include(v);
+            if (extra.has(v)) continue;
+            vertices.push(v);
+            for (let a: number = 0; a < 3; ++a)
+              carried[3 * v + a] = positions[3 * v + a]!;
+          }
+        }
+        transfer.apply(soft, placeTurn(1).apply);
+        seal?.(soft);
+      }
+    }
+    const base: ArrayLike<number> = coupled ? positions : carried;
     const moved: number[] = [];
     for (const v of vertices) {
-      const w: number = jawWeights[v]!;
+      const w: number = bound[v]!;
       const blendTurn: IBlend = placeTurn(w);
-      if (placeTurn === placeJaw) read(carried, v, joint);
+      if (placeTurn === placeJaw && w === jawWeights[v]) read(carried, v, joint);
       else {
         read(positions, v, point);
         blendTurn.apply(point, joint);
       }
       for (let a: number = 0; a < 3; ++a)
-        target[a] = carried[3 * v + a]! + soft[3 * v + a]!;
-      if (relief !== undefined)
+        target[a] = base[3 * v + a]! + soft[3 * v + a]!;
+      if (!coupled && relief !== undefined)
         target[0]! += relief(v, target[0]!, target[1]!, target[2]!);
       for (let a: number = 0; a < 3; ++a) target[a]! -= joint[a]!;
       blendTurn.solve(target, joint);
@@ -473,10 +526,10 @@ export function prepareHumanJawTargets(input: {
         read(positions, v, point);
         for (let a: number = 0; a < 3; ++a)
           point[a] = point[a]! + shift[3 * v + a]!;
-        placeTurn(jawWeights[v]!).apply(point, out);
+        placeTurn(bound[v]!).apply(point, out);
       },
       back: (v: number, normal: readonly number[], out: number[]): void =>
-        placeTurn(jawWeights[v]!).solve(normal, out),
+        placeTurn(bound[v]!).solve(normal, out),
     });
     for (const v of moved) shift.fill(0, 3 * v, 3 * v + 3);
     if (channel.channel !== "jawOpen") {

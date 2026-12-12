@@ -14,6 +14,7 @@ import { createHumanSkinTubeFace } from "../test/skin-rig/createHumanSkinTubeFac
 import { HUMAN_MOUTH_PRIOR_MUCOSA } from "../head/mouth-prior/HUMAN_MOUTH_PRIOR_MUCOSA";
 import { humanToothLabialProfile } from "../head/mouth-construction/humanToothLabialProfile";
 import { fillHumanMouthLining } from "./fillHumanMouthLining";
+import { prepareHumanJawRedistribution } from "./prepareHumanJawRedistribution";
 import { prepareHumanJawTargets } from "./prepareHumanJawTargets";
 import { prepareHumanLipContact } from "./prepareHumanLipContact";
 
@@ -118,6 +119,43 @@ const JAW: IHumanJawRig = {
 const POSITIONS: number[] = [0.09, 1.47, 0.01, 0.1, 1.5, -0.02, 0.08, 1.46, 0];
 const WEIGHTS: Float64Array = Float64Array.of(1, 0.5, 0);
 
+describe("the jaw share across the oral patch", (): void => {
+  /**
+   * @evidence contracts/development/testing.md#independent-expectations Two quarter shares of one joint outweigh every other influence even when the jaw keeps its current share.
+   * @evidence contracts/development/testing.md#behavioral-verification Combine a repeated primary entry and inspect all four influence slots.
+   */
+  test("keeps the dominant joint first when merging a split influence", (): void => {
+    const bones: number[] = [2, 0, 0, 1];
+    const weights: number[] = [0.375, 0.25, 0.25, 0.125];
+    const bind: (vertex: number, share: number) => number =
+      prepareHumanJawRedistribution(0, 1, bones, weights);
+    assert.equal(bind(0, 0.125), 0.125);
+    assert.deepEqual(bones, [0, 2, 1, 0]);
+    assert.deepEqual(weights, [0.5, 0.375, 0.125, 0]);
+  });
+
+  test("includes the primary joint's normalization remainder", (): void => {
+    const bones: number[] = [1, 0, 1, 1];
+    const weights: number[] = [0.75, 0.25 - Number.EPSILON, 0, Number.EPSILON];
+    const bind: (vertex: number, share: number) => number =
+      prepareHumanJawRedistribution(0, 1, bones, weights);
+    assert.equal(bind(0, 0.5), 0.5);
+    assert.deepEqual(weights, [0.5, 0.5, 0, 0]);
+  });
+
+  test("preserves other bone weights and returns only a storable share", (): void => {
+    const bones: number[] = [0, 2, 0, 0, 1, 2, 3, 4, 0, 1, 2, 3];
+    const weights: number[] = [0.75, 0.25, 0, 0, 0.5, 0.25, 0.125, 0.125, 0.5, 0.25, 0.125, 0.125];
+    const bind: (vertex: number, share: number) => number =
+      prepareHumanJawRedistribution(0, 1, bones, weights);
+    assert.equal(bind(0, 0.5), 0.5);
+    assert.equal(bind(1, 0.25), 0.5);
+    assert.equal(bind(2, 1), 0.75);
+    assert.deepEqual(bones, [1, 2, 0, 0, 1, 2, 3, 4, 1, 2, 3, 0]);
+    assert.deepEqual(weights, [0.5, 0.25, 0.25, 0, 0.5, 0.25, 0.125, 0.125, 0.75, 0.125, 0.125, 0]);
+  });
+});
+
 /** The jaw's turn about the pivot, then `slide`, applied to `p`. */
 const about = (
   q: AutoMovieQuaternionTuple,
@@ -134,6 +172,49 @@ const about = (
 };
 
 describe("prepareHumanJawTargets", (): void => {
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification Pull a chin triangle over a raised point of the attached lining. Repeat at two anatomical scales with the same tissue clearance.
+   * @evidence contracts/development/testing.md#independent-expectations The three equally spaced corners surround the peak. Even if all three individually clear their nearest wall, their barycentre must stay in front of the peak.
+   */
+  test("the skin spanning a raised lining stays outside it during speech", (): void => {
+    for (const scale of [0.9, 1.1]) {
+      const { mouth }: ReturnType<typeof createHumanSkinTubeFace> = createHumanSkinTubeFace(scale);
+      const x: number = mouth.vestibule.x / 1000;
+      const y: number = (mouth.stomion - 3 * mouth.lower) / 1000;
+      const r: number = HUMAN_MOUTH_PRIOR_MUCOSA / 2000;
+      const positions: number[] = [x, y, 0];
+      for (const offset of [-r, r / 4])
+        for (let i: number = 0; i < 3; ++i) {
+          const angle: number = 2 * Math.PI * i / 3;
+          positions.push(x + offset, y + r * Math.cos(angle), r * Math.sin(angle));
+        }
+      const opening: IHumanJawRig.IMotion = {
+        ...JAW.channels[0]!, rotation: [0, 0, 0, 1], incisorShift: [0, 0, 0],
+      };
+      const speech: IHumanJawRig.IMotion = {
+        ...opening, channel: "viseme_FF", flexion: 0,
+      };
+      const targets: IAutoMovieMeshMorphTarget[] = prepareHumanJawTargets({
+        jaw: { ...JAW, channels: [opening, speech] }, method: "dual-quaternion", mouth,
+        positions, indices: [0, 2, 1, 0, 3, 2, 0, 1, 3, 4, 5, 6],
+        jawWeights: new Float64Array(7).fill(1),
+        carried: [{
+          name: speech.channel, indices: [4, 5, 6],
+          positions: [-r, 0, 0, -r, 0, 0, -r, 0, 0], normals: null,
+        }],
+        motions: new Map(), lining: [0, 1, 2, 3], followers: NO_FOLLOWERS, shape,
+      });
+      const target: IAutoMovieMeshMorphTarget = targets.find(
+        (t: IAutoMovieMeshMorphTarget): boolean => t.name === speech.channel,
+      )!;
+      const mean: number = [4, 5, 6].reduce(
+        (sum: number, v: number): number => sum + shiftOf(target, v)[0]!, 0,
+      ) / 3;
+      assert.deepEqual(shiftOf(target, 0), [0, 0, 0]);
+      assert.ok(mean < 0 && mean > -r / 4, `skin clearance ${1000 * (r / 4 + mean)} mm`);
+    }
+  });
+
   /**
    * @evidence contracts/development/testing.md#independent-expectations A fixed upper lip has no jaw translation. Its first lining edge retains its rest vector under an upper shift and when a second target omits that shift.
    * @evidence contracts/development/testing.md#behavioral-verification Store two channels in order from one rim with a welded copy, no jaw weight and no free interior.

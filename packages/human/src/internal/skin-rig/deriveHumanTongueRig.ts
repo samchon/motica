@@ -28,8 +28,10 @@ import { prepareHumanTongueWeights } from "./prepareHumanTongueWeights";
  * they weigh the tongue.
  *
  * Each helper sits in the tongue's rest sections (`humanTongueSections`) at
- * its MetaHuman joint's tongue coordinates, the station read on this tongue's
- * length from its tip, and its rest frame is the joint's turned by the head's
+ * its joint's tongue coordinates. The chain's sagittal offsets and slides
+ * share the same length scale. The margin and dorsal helpers follow the
+ * thickness of each section (docs/sources/tongue-polar-interpolation.md).
+ * Each rest frame is the joint's turned by the head's
  * turn (`IHumanJawRig.headTurn`), so each helper's local axes are its joint's
  * and a joint row turns the helper as RigLogic turns the joint: the helper's
  * flexion, abduction and twist turn about the joint's local X, Y and Z, which
@@ -81,27 +83,33 @@ export function deriveHumanTongueRig(
   }
   const placed: IPlaced[] = law.joints.flatMap(
     (joint: IHumanTongueMetaHuman.IJoint): IPlaced[] => {
-      const share: number = 1 - (joint.station * law.axis) / law.length;
+      const share: number = 1 - (joint.basis === "tip"
+        ? joint.station
+        : (joint.station * law.axis) / law.length);
       const section: IHumanTongueSection = readHumanTongueSection(
         sections,
         share,
       );
       const bottom: number = section.centre - section.down;
       const top: number = section.centre + section.up;
-      const at = (lateral: number): IPlaced => ({
-        joint,
-        helper: lateral > 0 ? right(joint.helper) : joint.helper,
-        parent:
-          lateral > 0 && joint.parent !== "jaw"
+      const height: number = joint.basis === "tip"
+        ? Math.max(bottom, Math.min(top, tongue.tipTop + joint.vertical * length))
+        : bottom + joint.vertical * (top - bottom);
+      const x: number = (tongue.back + share * length) / 1000;
+      const y: number = height / 1000;
+      const half: number = section.half / 1000;
+      const rotation: AutoMovieQuaternionTuple = humanSkeletonMathFromAxisAngle(z, headTurn + joint.pitch);
+      function at(lateral: number): IPlaced {
+        return {
+          joint,
+          helper: lateral > 0 ? right(joint.helper) : joint.helper,
+          parent: lateral > 0 && joint.parent !== "jaw"
             ? right(joint.parent as AutoMovieSkinHelperBone)
             : joint.parent,
-        position: [
-          (tongue.back + share * length) / 1000,
-          (bottom + joint.vertical * (top - bottom)) / 1000,
-          (lateral * section.half) / 1000,
-        ],
-        rotation: humanSkeletonMathFromAxisAngle(z, headTurn + joint.pitch),
-      });
+          position: [x, y, lateral * half],
+          rotation,
+        };
+      }
       return joint.lateral === 0
         ? [at(0)]
         : [at(joint.lateral), at(-joint.lateral)];

@@ -8,6 +8,8 @@
  * the mean. This is the least-squares change that retains their resting
  * clearance. The two end columns each have one vertex and need no repair.
  * Apply this before the lining follows the lips and the joint is factored out.
+ *
+ * @returns The same paired projection for the transferred field.
  */
 export function closeHumanBilabialRim(
   positions: ArrayLike<number>,
@@ -15,7 +17,7 @@ export function closeHumanBilabialRim(
   shifts: Float64Array,
   support: Uint8Array,
   vertices: number[],
-): void {
+): ((field: Float64Array) => void) | undefined {
   const upper: number[] = [];
   const lower: number[] = [];
   for (let v: number = 0; v < sides.length; ++v)
@@ -30,15 +32,25 @@ export function closeHumanBilabialRim(
     return best;
   }
   const moved: Set<number> = new Set(vertices);
+  const pairs: number[] = [];
   for (const a of upper) {
     const b: number = partner(a, lower);
     if (partner(b, upper) !== a) continue;
-    for (let k: number = 0; k < 3; ++k) {
-      const mean: number = (shifts[3 * a + k]! + shifts[3 * b + k]!) / 2;
-      shifts[3 * a + k] = mean;
-      shifts[3 * b + k] = mean;
-    }
+    pairs.push(3 * a, 3 * b);
     for (const v of [a, b])
       if (support[v] === 0 && !moved.has(v)) vertices.push(v);
   }
+  function project(field: Float64Array): void {
+    for (let i: number = 0; i < pairs.length; i += 2) {
+      const a: number = pairs[i]!;
+      const b: number = pairs[i + 1]!;
+      for (let k: number = 0; k < 3; ++k) {
+        const mean: number = (field[a + k]! + field[b + k]!) / 2;
+        field[a + k] = mean;
+        field[b + k] = mean;
+      }
+    }
+  }
+  project(shifts);
+  return project;
 }

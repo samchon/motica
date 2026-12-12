@@ -98,6 +98,24 @@ describe("deriveHumanTongueRig", (): void => {
   const rig: IHumanTongueRig = deriveHumanTongueRig(rest(), 0, JAW);
 
   /**
+   * @evidence contracts/development/testing.md#independent-expectations The tongue controls scale translations by length and keep joint angles. At fixed length, adding dorsal soft tissue around a chain that still fits cannot change its lever arms.
+   * @evidence contracts/development/testing.md#behavioral-verification Raise the dorsum without moving the tip, root or jaw. Compare the actual tip excursions under the engine's helper composition for both protrusion and retraction.
+   */
+  test("dorsal thickness alone does not change the chain's reach", (): void => {
+    const thicker: IHumanTongueRig = deriveHumanTongueRig({ ...rest(), dorsum: 24 }, 0, JAW);
+    const neutral: AutoMovieVector3Tuple = tipAt(rig, {});
+    const other: AutoMovieVector3Tuple = tipAt(thicker, {});
+    for (const protrusion of [-1, 1]) {
+      const a: AutoMovieVector3Tuple = tipAt(rig, { protrusion });
+      const b: AutoMovieVector3Tuple = tipAt(thicker, { protrusion });
+      for (let k: number = 0; k < 3; ++k) {
+        const error: number = (a[k]! - neutral[k]!) - (b[k]! - other[k]!);
+        assert.ok(Math.abs(error) < 1e-9, `tip excursion changed by ${error} mm on axis ${k}`);
+      }
+    }
+  });
+
+  /**
    * @evidence contracts/development/testing.md#behavioral-verification At either end a tongue section collapses to one point. The same helper slide must move all approaches to this point together.
    * @evidence contracts/development/testing.md#independent-expectations Sample the upper and lower centre lines one micrometre short of the end and again a tenth as far away. For a continuous field with a finite derivative their weight difference decreases at least linearly near the end. Allow twice that leading-order change for curvature and packing.
    */

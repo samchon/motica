@@ -65,6 +65,7 @@ import { fillHumanMouthLining } from "./fillHumanMouthLining";
 import { groupCoincidentHumanSkinVertices } from "./groupCoincidentHumanSkinVertices";
 import { humanVisemeJoints } from "./humanVisemeJoints";
 import { prepareHumanJawTargets } from "./prepareHumanJawTargets";
+import { prepareHumanJawRedistribution } from "./prepareHumanJawRedistribution";
 import { prepareHumanLipContact } from "./prepareHumanLipContact";
 import { prepareHumanPhysicalVertices } from "./prepareHumanPhysicalVertices";
 import { prepareHumanSkinTargetShape } from "./prepareHumanSkinTargetShape";
@@ -578,6 +579,9 @@ export function prepareHumanSkin(
       positions,
       indices,
       jawWeights,
+      redistributeJaw: prepareHumanJawRedistribution(
+        paletteIndex.get("head")!, jawPalette, boneIndices, weights,
+      ),
       carried,
       motions,
       liningField,
