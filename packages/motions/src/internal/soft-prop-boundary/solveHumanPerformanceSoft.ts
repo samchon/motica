@@ -53,8 +53,9 @@ export function solveHumanPerformanceSoft(
   const { seed, spans }: NonNullable<typeof initial.value> = initial.value;
   const count: number = spans === undefined ? budget.value : spans.length - 1;
   const through: number = spans === undefined || initial.success ? state.end : Math.min(state.end, count * dt);
-  const rims: ReturnType<typeof prepareHumanPerformanceSoftRims> =
+  const boundary: ReturnType<typeof prepareHumanPerformanceSoftRims> =
     prepareHumanPerformanceSoftRims(seed);
+  const rims: ReadonlyMap<string, readonly number[]> | undefined = boundary.value ?? undefined;
 
   // Keep the authored order and bind each closure against its solved prefix.
   const windows: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] = (
@@ -90,9 +91,10 @@ export function solveHumanPerformanceSoft(
         );
   const errors: IAutoMovieMotionError[] = [
     ...(initial.success ? [] : initial.errors),
+    ...(boundary.success ? [] : boundary.errors),
     ...(transfer?.success === false ? transfer.errors : []),
   ];
-  const warnings: IAutoMovieMotionError[] = [...(budget.warnings ?? []), ...(initial.warnings ?? []), ...(transfer?.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(budget.warnings ?? []), ...(initial.warnings ?? []), ...(boundary.warnings ?? []), ...(transfer?.warnings ?? [])];
   const handoff = transfer?.value ?? undefined;
 
   // The displayed bones of every person the domain or a grip names, read

@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanDefenceOutcome,
   IAutoMovieMotionHumanLexiconBladeParams,
   IAutoMovieMotionHumanPreparedPart,
@@ -78,14 +80,14 @@ export namespace AutoMovieMotionHumanWeapon {
    * @param context The occurrence's context.
    * @param props The phases, the weapon, the window and the record.
    * @returns The part: the limb's three capsules as weapons.
-   * @throws {Error} `parameter` (axis `end`) when the
+   *   Returns `parameter` (axis `end`) when the
    *   window closes at or before its opening: name a closing instant after the
    *   opening one.
    */
   export function offer<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWeapon.IOffer<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
     return weaponOffer<Instant>(context, props);
   }
 
@@ -141,7 +143,7 @@ export namespace AutoMovieMotionHumanWeapon {
    *   movement starts no earlier, so a defender still busy defends late or
    *   fails, and a forced outcome that start cannot reach refuses.
    * @returns The decision.
-   * @throws {Error} `parameter` (axis `outcome`) when no
+   *   Returns `parameter` (axis `outcome`) when no
    *   plausible timing at any allowed stretch reaches the forced outcome, with
    *   `feasible` the outcomes it reaches: force one of those, or change the
    *   attack's telegraph or the defender's proficiency. `parameter` (axis
@@ -154,7 +156,7 @@ export namespace AutoMovieMotionHumanWeapon {
   export function defend(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWeapon.IDefend,
-  ): IAutoMovieMotionHumanDefenceOutcome.IDecision {
+  ): IAutoMovieResult<IAutoMovieMotionHumanDefenceOutcome.IDecision, IAutoMovieMotionError, null> {
     return weaponDefend(context, props);
   }
 
@@ -204,7 +206,7 @@ export namespace AutoMovieMotionHumanWeapon {
    * @param props The strike.
    * @returns The part: the limb's path, its event and, for a `stop`, its
    *   weapon.
-   * @throws {Error} `parameter`, each with its fix:
+   *   Returns `parameter`, each with its fix:
    *   (axis `start`) unless `start`, `time` and `end` run in order: order them;
    *   (axis `limb`) for a limb surface with no limb: name the limb, or strike
    *   with the head; (axis `peak`) for a limb strike with no peak speed: state

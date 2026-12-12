@@ -16,6 +16,7 @@ import { AutoMovieMotionHumanCustody } from "../authoring/AutoMovieMotionHumanCu
 import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../authoring/AutoMovieMotionHumanReach";
 import { FIREARM_POSES } from "../internal/firearm/FIREARM_POSES";
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import { firearmEyeFrame } from "../internal/firearm/firearmEyeFrame";
 import { humanWeaponFirearmDraw } from "../internal/staged-motion/prop-poses/humanWeaponFirearmDraw";
 import { humanWeaponFirearmHolster } from "../internal/staged-motion/prop-poses/humanWeaponFirearmHolster";
@@ -267,11 +268,13 @@ export namespace AutoMovieMotionHumanFirearm {
     const base: ReturnType<typeof baseStand> = warnings === undefined ? stood : { ...stood, warnings: [...warnings, ...(stood.warnings ?? [])] };
     if (!base.success) return base;
     const hand: AutoMovieHumanSide = context.params.hand ?? "right";
-    const frame: IAutoMovieMotionFrameTarget = firearmEyeFrame(
+    const aimed: ReturnType<typeof firearmEyeFrame> = firearmEyeFrame(
       context,
       hand,
       context.params.target,
     );
+    if (!aimed.success) return withContactWarnings(aimed, base);
+    const frame: IAutoMovieMotionFrameTarget = aimed.value;
     const effector: IAutoMovieMotionHumanEffectorHeld = {
       type: "held",
       prop: context.params.gun,
@@ -280,7 +283,7 @@ export namespace AutoMovieMotionHumanFirearm {
     };
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base,
+      base: aimed.warnings === undefined ? base : { ...base, warnings: [...(base.warnings ?? []), ...aimed.warnings] },
       parts: [
         AutoMovieMotionHumanReach.arm(context, {
           phases,

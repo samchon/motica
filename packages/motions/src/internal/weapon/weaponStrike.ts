@@ -2,6 +2,7 @@ import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineMotionSampling,
   AutoMovieEngineQuaternion,
+  AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
@@ -22,7 +23,6 @@ import type {
   IAutoMovieMotionHumanVariation,
   IAutoMovieMotionHumanWeapon,
   IAutoMovieMotionWeaponContact,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
   IAutoMovieResult,
 } from "@automovie/interface";
@@ -174,7 +174,7 @@ export function weaponStrike<Instant extends string>(
       fix: "state the share of the peak speed the strike lands at, such as 0.78 for a straight punch or 0.55 for a roundhouse kick",
     }]);
 
-  const tracking: ReturnType<typeof prepareHumanWeaponStrikeTracking> =
+  const tracked: ReturnType<typeof prepareHumanWeaponStrikeTracking> =
     prepareHumanWeaponStrikeTracking(
       context,
       props.target,
@@ -182,8 +182,11 @@ export function weaponStrike<Instant extends string>(
       start,
       time,
     );
+  if (!tracked.success) return tracked;
+  const tracking: typeof tracked.value = tracked.value;
+  const warnings: IAutoMovieMotionError[] = [...(tracked.warnings ?? [])];
   if (outcome.type === "feint" && tracking?.corrections.length)
-    return trackingRefusal("feint", context.offset + start);
+    return { ...trackingRefusal("feint", context.offset + start), ...notices() };
   const target: IAutoMovieMotionFrameTarget = tracking?.target ?? props.target;
 
   // The run toward the contact, on the nominal target: one minimum-jerk
@@ -194,7 +197,7 @@ export function weaponStrike<Instant extends string>(
   // slack there), so a target near full reach lands with a shorter one. The
   // slack is the end joint's, where the goal below lays it with its striking
   // surface on the target (`align: "contact"`).
-  const measured: IAutoMovieMotionHumanReach.IMeasured =
+  const measure: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
     AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb,
       side,
@@ -202,6 +205,9 @@ export function weaponStrike<Instant extends string>(
       effector,
       align: "contact",
     })(time);
+  warnings.push(...(measure.warnings ?? []));
+  if (!measure.success) return { ...measure, ...notices() };
+  const measured: IAutoMovieMotionHumanReach.IMeasured = measure.value;
   const travel: number = measured.travel;
   // The follow-through is judged on the peak read at the skill with no
   // draw, so the refusal never depends on the seed.
@@ -231,14 +237,14 @@ export function weaponStrike<Instant extends string>(
     readHumanReachDistalShare(effector) === undefined &&
     measured.distance > segments + AutoMovieEngineFilmTolerance.REFINEMENT
   )
-    return humanValidationFailure(context, [{
+    return { ...humanValidationFailure(context, [{
       kind: "reach",
       axis: "target",
       value: measured.distance,
       feasible: { kind: "range", minimum: 0, maximum: segments, unit: "m" },
       reason: `the ${limb} lays its striking surface on the target with its end joint ${(1000 * measured.distance).toFixed(0)} mm from its root at the contact, past its ${(1000 * segments).toFixed(0)} mm`,
       fix: "stage the striker closer, or step in before the strike (AutoMovieMotionHumanGuard.advance)",
-    }], time);
+    }], time), ...notices() };
   // The follow-through at a peak speed, metres, and the unit's time from it.
   // A target the posture at the contact reaches (the entry's, or the body
   // the parts beneath carry, such as a step in) bounds it by the limb's
@@ -280,7 +286,7 @@ export function weaponStrike<Instant extends string>(
     time +
     (1 - contact) * ((1.875 * follow(nominal)) / (nominal * rest));
   if (followed >= end)
-    return humanValidationFailure(context, [{
+    return { ...humanValidationFailure(context, [{
       kind: "parameter",
       axis: "end",
       value: props.end,
@@ -293,7 +299,7 @@ export function weaponStrike<Instant extends string>(
       },
       reason: `the follow-through runs until ${followed.toFixed(3)} s, past the return at ${end.toFixed(3)} s`,
       fix: "move the return later",
-    }], time);
+    }], time), ...notices() };
   const peak: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range });
 
@@ -304,8 +310,8 @@ export function weaponStrike<Instant extends string>(
       distance: travel,
       target: 0,
     });
-  if (!accurate.success) return accurate;
-  const warnings: IAutoMovieMotionError[] = [...(accurate.warnings ?? [])];
+  warnings.push(...(accurate.warnings ?? []));
+  if (!accurate.success) return { ...accurate, ...notices() };
   const drawnResult: ReturnType<typeof AutoMovieMotionHumanVariation.offset> =
     AutoMovieMotionHumanVariation.offset(context, {
       key: "weapon.aim",
@@ -371,12 +377,14 @@ export function weaponStrike<Instant extends string>(
           context.body,
           limb,
         )(posture, end);
-        const frame: IAutoMovieRigidTransform = prepareHumanFrame(
+        const frame: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> = prepareHumanFrame(
           context,
           scattered,
         )().at(time);
+        warnings.push(...(frame.warnings ?? []));
+        if (!frame.success) return { ...frame, ...notices() };
         short = AutoMovieEngineQuaternion.rotateVector(
-          AutoMovieEngineQuaternion.inverse(frame.rotation),
+          AutoMovieEngineQuaternion.inverse(frame.value.rotation),
           AutoMovieEngineVector3.scale(
             AutoMovieEngineVector3.normalize(
               AutoMovieEngineVector3.subtract(checked.root, end),
@@ -426,6 +434,14 @@ export function weaponStrike<Instant extends string>(
         });
     warnings.push(...(reached.warnings ?? []));
     if (!reached.success) return { ...reached, ...notices() };
+    const offer: ReturnType<typeof weaponOffer<Instant>> = weaponOffer(context, {
+      phases: props.phases,
+      weapon: { type: "limb", limb },
+      start: props.start,
+      end: props.time,
+    });
+    warnings.push(...(offer.warnings ?? []));
+    if (!offer.success) return { ...offer, ...notices() };
     const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
       reached.value,
       prepareHumanPart({
@@ -433,12 +449,7 @@ export function weaponStrike<Instant extends string>(
         defaults,
         variations,
       }),
-      weaponOffer(context, {
-        phases: props.phases,
-        weapon: { type: "limb", limb },
-        start: props.start,
-        end: props.time,
-      }),
+      offer.value,
     ]);
     return { ...reached, value, ...notices() };
   }
@@ -491,21 +502,20 @@ export function weaponStrike<Instant extends string>(
   // contact and how far the aim lay from the target there. The contact the
   // performance commits reaches this act as `context.stops`; an extension
   // meets one only where a body stands in its line.
-  const aimedAt: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: aimed });
-  const targetAt: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target });
-  const record = (): IAutoMovieMotionHumanStrikingRecord.IRecord => {
-    const aimedPoint: IAutoMovieVector3 = aimedAt(time).position;
-    const planned: IAutoMovieVector3 = tracking === undefined
-      ? aimedPoint
-      : AutoMovieEngineVector3.add(aimedPoint, tracking.displacement());
+  const targetAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target })(time);
+  warnings.push(...(targetAt.warnings ?? []));
+  if (!targetAt.success) return { ...targetAt, ...notices() };
+  const aimFrame: typeof targetAt.value = tracking?.target.transform ?? targetAt.value;
+  const aimedPoint: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(aimFrame)(aimed.transform.position);
+  const planned: IAutoMovieVector3 = tracking === undefined
+    ? aimedPoint
+    : AutoMovieEngineVector3.add(aimedPoint, tracking.displacement());
+  const offset: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(planned, targetAt.value.position);
+  function record(): IAutoMovieMotionHumanStrikingRecord.IRecord {
     return {
       limb: ENDS[limb],
-      offset: AutoMovieEngineVector3.subtract(
-        planned,
-        targetAt(time).position,
-      ),
+      offset,
       planned,
       // `Reach.strike` refuses a goal beyond the limb, so the planned
       // contact is reached.
@@ -514,14 +524,17 @@ export function weaponStrike<Instant extends string>(
       stop: (t: number): number | undefined =>
         met !== undefined && met <= t ? met : undefined,
     };
-  };
-  const offered: IAutoMovieMotionHumanPreparedPart = weaponOffer(context, {
+  }
+  const offer: ReturnType<typeof weaponOffer<Instant>> = weaponOffer(context, {
     phases: props.phases,
     weapon: { type: "limb", limb },
     start: props.start,
     end: props.time,
     record,
   });
+  warnings.push(...(offer.warnings ?? []));
+  if (!offer.success) return { ...offer, ...notices() };
+  const offered: IAutoMovieMotionHumanPreparedPart = offer.value;
   // The first committed contact on any capsule covered by this offer.
   const met: number | undefined = context.stops?.find(
     (stop: IAutoMovieMotionWeaponContact): boolean =>

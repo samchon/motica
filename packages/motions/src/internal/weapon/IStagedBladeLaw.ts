@@ -10,6 +10,5 @@ import type {
 export interface IStagedBladeLaw<P extends object>
   extends Omit<IAutoMovieMotionHumanActionLaw<P>, "plan"> {
   plan: (context: IAutoMovieMotionHumanActionContext<P>) =>
-    | IAutoMovieMotionHumanActionPlan
-    | IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null>;
+    IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null>;
 }

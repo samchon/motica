@@ -1,6 +1,8 @@
 import type {
   IAutoMovieMotionHumanDefenceOutcome,
   IAutoMovieRandom,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -16,7 +18,7 @@ import {
   humanWeaponDefenceReactions,
 } from "./human-weapon-defence-decide/humanWeaponDefenceReactions";
 import { humanWeaponDefenceClassify } from "./humanWeaponDefenceClassify";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Decide a defence: drawn from the defender's skill, or forced into a band.
@@ -30,9 +32,11 @@ export function humanWeaponDefenceDecide(
   input: IAutoMovieMotionHumanDefenceOutcome.IInput,
   random: IAutoMovieRandom,
   forced?: IAutoMovieMotionHumanDefenceOutcome.Outcome,
-): IAutoMovieMotionHumanDefenceOutcome.IDecision {
+  performer: string = "",
+): IAutoMovieResult<IAutoMovieMotionHumanDefenceOutcome.IDecision, IAutoMovieMotionError, null> {
   if (input.hit <= input.launch)
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
+      performer,
       kind: "parameter",
       axis: "attack.hit",
       value: input.hit,
@@ -45,9 +49,10 @@ export function humanWeaponDefenceDecide(
       },
       reason: "a strike makes contact after it launches",
       fix: "give a contact second after the launch",
-    });
+    }, input.launch);
   if (input.movement <= 0)
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
+      performer,
       kind: "parameter",
       axis: "movement",
       value: input.movement,
@@ -60,25 +65,27 @@ export function humanWeaponDefenceDecide(
       },
       reason: "a defence takes a positive time",
       fix: "give the defence's movement time in seconds, above 0",
-    });
+    }, input.launch);
   if (input.telegraph < 0 || input.telegraph > 1)
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
+      performer,
       kind: "parameter",
       axis: "attack.telegraph",
       value: input.telegraph,
       feasible: { kind: "range", minimum: 0, maximum: 1, unit: "" },
       reason: "a telegraph is the share of the attack its preparation shows",
       fix: "give a telegraph in [0, 1]",
-    });
+    }, input.launch);
   const [sLow, sHigh] = input.stretch ?? [1, 1];
   if (sLow > 1 || sHigh < 1)
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
+      performer,
       kind: "parameter",
       axis: "attack.stretch",
       value: `${sLow} ${sHigh}`,
       reason: "an attack's stretch band contains its own duration, the factor 1",
       fix: "give a band low at or below 1 and high at or above 1",
-    });
+    }, input.launch);
   const [rLow, rHigh] = humanWeaponDefenceReactions(input.skill);
   const [aLow, aHigh] = humanWeaponDefenceAnticipation(input.skill);
   // The movement starts no earlier than the defender is free: a start the
@@ -93,7 +100,7 @@ export function humanWeaponDefenceDecide(
     const lead: number = aLow + (aHigh - aLow) * random.float(3);
     const start: number = moving(input.launch + reacted - lead * input.telegraph);
     const margin: number = input.hit - (start + input.movement);
-    return {
+    return { success: true, value: {
       outcome: humanWeaponDefenceClassify(margin, input.movement),
       start,
       reaction: reacted,
@@ -101,7 +108,7 @@ export function humanWeaponDefenceDecide(
       margin,
       stretch: 1,
       hit: input.hit,
-    };
+    } };
   }
 
   // The plausible margins: the earliest start reacts fastest with the most
@@ -160,14 +167,15 @@ export function humanWeaponDefenceDecide(
         return Math.max(b0, reach[0]) <= Math.min(b1, reach[1]);
       },
     );
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
+      performer,
       kind: "parameter",
       axis: "outcome",
       value: forced,
       feasible: { kind: "alternatives", values: reachable },
       reason: `a ${forced} defence needs a margin in [${wanted[0].toFixed(3)}, ${wanted[1].toFixed(3)}] s, but plausible timing gives [${q0.toFixed(3)}, ${q1.toFixed(3)}] s even at attack stretch ${factor.toFixed(3)}`,
       fix: "force one of the outcomes listed, or change what sets the timing: the attack's telegraph or the defender's proficiency",
-    });
+    }, input.launch);
   }
 
   // A strictly-inside draw: the late band's ends are exclusive.
@@ -191,7 +199,7 @@ export function humanWeaponDefenceDecide(
   }
   const realised: number = moving(input.launch + reacted - lead * input.telegraph);
   const realisedMargin: number = hit - (realised + input.movement);
-  return {
+  return { success: true, value: {
     outcome: humanWeaponDefenceClassify(realisedMargin, input.movement),
     start: realised,
     reaction: reacted,
@@ -199,7 +207,7 @@ export function humanWeaponDefenceDecide(
     margin: realisedMargin,
     stretch: factor,
     hit,
-  };
+  } };
 }
 
 /*

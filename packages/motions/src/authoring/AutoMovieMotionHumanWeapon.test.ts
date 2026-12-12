@@ -10,7 +10,9 @@ import type {
   AutoMovieHumanLimb,
   IAutoMovieMotionEvent,
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanDefenceOutcome,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
@@ -32,14 +34,12 @@ import {
   AutoMovieMotionHumanPosture,
   AutoMovieMotionHumanWeapon,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * A weapon offer prepares a limb's striking capsules and active window, and a
@@ -86,12 +86,12 @@ describe("weapon", () => {
         ],
       }));
     function offer(limb: AutoMovieHumanLimb): IAutoMovieMotionHumanPreparedPart {
-      return AutoMovieMotionHumanWeapon.offer(context, {
+      return requireMotionValue(AutoMovieMotionHumanWeapon.offer(context, {
         phases,
         weapon: { type: "limb", limb },
         start: "launch",
         end: "impact",
-      });
+      }));
     }
 
     // 1. The arm's capsules and their window.
@@ -142,9 +142,7 @@ describe("weapon", () => {
       assert.deepEqual(weapon.rides, ["weapon.rightArm"], "the capsule's ride");
 
     // 6. A window out of order.
-    const late: HumanMotionAbort | null = captureRefusal(
-      isHumanMotionAbort,
-      () =>
+    const late: IAutoMovieMotionError = readMotionFinding(
         AutoMovieMotionHumanWeapon.offer(context, {
           phases,
           weapon: { type: "limb", limb: "rightArm" },
@@ -252,19 +250,6 @@ describe("weapon defend", () => {
     movement: 0.2,
   };
 
-  /*
-   * The refusal a call throws, or null when it returns.
-   */
-  function refusal(run: () => unknown): HumanMotionAbort | null {
-    try {
-      run();
-    } catch (error: unknown) {
-      if (isHumanMotionAbort(error)) return error;
-      throw error;
-    }
-    return null;
-  }
-
   test("The weapon owner decides a defence from the two performers' timing: in time with a margin to spare, late within half the defence's movement, failed beyond; unforced it is whatever the defender's draws give; forced, the start is drawn strictly inside both the outcome's band and the defender's plausible band, stretching the attack toward it, and an outcome no allowed stretch makes plausible is refused", async () => {
     const body = await humanFixtureBody("m-average");
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(
@@ -286,10 +271,10 @@ describe("weapon defend", () => {
       [0.0625, -0.1875, "fail"],
     ];
     for (const [hit, margin, outcome] of margins) {
-      const decision = AutoMovieMotionHumanWeapon.defend(novice, {
+      const decision: IAutoMovieMotionHumanDefenceOutcome.IDecision = requireMotionValue(AutoMovieMotionHumanWeapon.defend(novice, {
         attack: { launch: -0.335, hit, telegraph: 0.5 },
         movement: 0.25,
-      });
+      }));
       assert.ok(nclose(decision.margin, margin, 1e-12) && decision.outcome === outcome, `the ${margin} s margin is ${outcome}`);
     }
 
@@ -305,27 +290,27 @@ describe("weapon defend", () => {
       [[1e-12, 0.5, 0, 0], low, 0],
     ];
     for (const [floats, reaction, lead] of draws) {
-      const decision = AutoMovieMotionHumanWeapon.defend(
+      const decision: IAutoMovieMotionHumanDefenceOutcome.IDecision = requireMotionValue(AutoMovieMotionHumanWeapon.defend(
         { ...novice, random: () => table(floats) },
         DEFEND,
-      );
+      ));
       assert.ok(nclose(decision.reaction, reaction, 1e-12) &&
           nclose(decision.lead, lead, 1e-12) &&
           nclose(decision.start, reaction - 0.5 * lead, 1e-12), `the novice draws ${reaction} s reaction and ${lead} s lead`);
     }
     // 3. Unforced, on a performer's context.
     const free: IAutoMovieMotionHumanDefenceOutcome.IDecision =
-      AutoMovieMotionHumanWeapon.defend(context, DEFEND);
+      requireMotionValue(AutoMovieMotionHumanWeapon.defend(context, DEFEND));
     assert.ok(nclose(free.margin, 0.4 - (free.start + 0.2), 1e-12) &&
         free.outcome === (free.margin >= 0 ? "inTime" : free.margin > -0.1 ? "late" : "fail") &&
         free.stretch === 1 &&
-        JSON.stringify(AutoMovieMotionHumanWeapon.defend(context, DEFEND)) ===
+        JSON.stringify(requireMotionValue(AutoMovieMotionHumanWeapon.defend(context, DEFEND))) ===
           JSON.stringify(free), "unforced");
 
     // 4. Forced.
     for (const outcome of ["inTime", "late", "fail"] as const) {
       const forced: IAutoMovieMotionHumanDefenceOutcome.IDecision =
-        AutoMovieMotionHumanWeapon.defend(novice, { ...DEFEND, forced: outcome });
+        requireMotionValue(AutoMovieMotionHumanWeapon.defend(novice, { ...DEFEND, forced: outcome }));
       assert.ok(forced.outcome === outcome &&
           forced.reaction >= low - 1e-12 &&
           forced.reaction <= high + 1e-12 &&
@@ -334,7 +319,7 @@ describe("weapon defend", () => {
     }
 
     // 5. Refusals.
-    const implausible: HumanMotionAbort | null = refusal(() =>
+    const implausible: IAutoMovieMotionError = readMotionFinding(
       AutoMovieMotionHumanWeapon.defend(context, {
         attack: { launch: 0, hit: 0.01, telegraph: 0.5, stretch: [1, 1] },
         movement: 0.2,
@@ -354,7 +339,7 @@ describe("weapon defend", () => {
       ],
     ];
     for (const [axis, props] of cases) {
-      const found: HumanMotionAbort | null = refusal(() =>
+      const found: IAutoMovieMotionError = readMotionFinding(
         AutoMovieMotionHumanWeapon.defend(context, props),
       );
       assert.ok(found !== null && found.kind === "parameter" && found.axis === axis, `a defence is refused on ${axis}`);
@@ -613,7 +598,7 @@ describe("weapon strike", () => {
       return (t: number) =>
         read(
           t,
-          frames.map((sample) => sample(t)),
+          frames.map((sample: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(sample(t))),
           undefined,
           context.entry.posture,
         );
@@ -797,7 +782,7 @@ describe("weapon strike tracking", () => {
       return {
         motion,
         wrist: (t: number): IAutoMovieVector3 =>
-          hand.map(display(read(t, frames.map((sample) => sample(t)), undefined, context.entry.posture)))[
+          hand.map(display(read(t, frames.map((sample: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(sample(t))), undefined, context.entry.posture)))[
             AutoMovieEngineBoneIndex.rightHand
           ]!.worldPosition,
       };

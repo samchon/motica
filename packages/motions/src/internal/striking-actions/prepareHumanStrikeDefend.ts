@@ -143,7 +143,7 @@ export function prepareHumanStrikeDefend(
     AutoMovieMotionHumanVariation.quantity(context, {
       range: STRIKING_RANGES.defendMovement,
     });
-  const decision: IAutoMovieMotionHumanDefenceOutcome.IDecision =
+  const judged: ReturnType<typeof AutoMovieMotionHumanWeapon.defend> =
     AutoMovieMotionHumanWeapon.defend(context, {
       attack: {
         launch: strike.offset,
@@ -156,6 +156,8 @@ export function prepareHumanStrikeDefend(
       // before it, the defence starts there and is late or fails.
       earliest: context.offset,
     });
+  if (!judged.success) return withContactWarnings(judged, placed);
+  const decision: IAutoMovieMotionHumanDefenceOutcome.IDecision = judged.value;
   // The defence's instants on its own clock: it reads at its start, is set
   // one movement later, meets the contact, and holds one movement past the
   // later of the set and the contact.
@@ -200,7 +202,7 @@ export function prepareHumanStrikeDefend(
     ],
     names: { end: "recovered" },
   });
-  if (!timing.success) return withContactWarnings(timing, placed);
+  if (!timing.success) return withContactWarnings(timing, placed, judged);
   const phases: typeof timing.value = timing.value;
 
   // The struck side: the region's own, or the side the attacking limb comes
@@ -386,7 +388,7 @@ export function prepareHumanStrikeDefend(
       }
     }
   })();
-  const offers: IAutoMovieMotionHumanPreparedPart[] = limbs.map((limb) =>
+  const offers: ReturnType<typeof AutoMovieMotionHumanWeapon.offer>[] = limbs.map((limb: typeof limbs[number]): ReturnType<typeof AutoMovieMotionHumanWeapon.offer> =>
     AutoMovieMotionHumanWeapon.offer(context, {
       phases,
       weapon: { type: "limb", limb },
@@ -409,7 +411,7 @@ export function prepareHumanStrikeDefend(
     base,
     parts: [...parts, ...offers],
     decisive: "set",
-  }), placed, timing);
+  }), placed, judged, timing);
 }
 
 /** A region's own side; none for a central region. */

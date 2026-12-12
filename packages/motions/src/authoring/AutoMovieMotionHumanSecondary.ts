@@ -2,7 +2,9 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAffect,
   IAutoMovieMotionHumanBreath,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanLayer,
+  IAutoMovieResult,
   IAutoMovieMotionHumanSecondary,
 } from "@automovie/interface";
 
@@ -105,15 +107,15 @@ export namespace AutoMovieMotionHumanSecondary {
    * the rate, and one prepared curve per joint in a sample.
    *
    * @param options The resting rate and the bouts; a resting adult when absent.
-   * @returns The layer, named `breath`.
-   * @throws {Error} `parameter` on `rate` that is not
+   * @returns The layer of admitted bouts, or null for a refused rate or no usable bout.
+   *   Returns parameter errors for a rate that is not
    *   positive, on `exertion.level` outside 0 to 1, on `exertion.recovery` that
    *   is not positive and on `exertion.end` before its `start`: give a positive
    *   rate and recovery, a level from 0 to 1 and an end after the start.
    */
   export function breath(
     options: IAutoMovieMotionHumanBreath.IOptions | undefined = undefined,
-  ): IAutoMovieMotionHumanLayer {
+  ): IAutoMovieResult<IAutoMovieMotionHumanLayer, IAutoMovieMotionError, IAutoMovieMotionHumanLayer | null> {
     return prepareBreath(options);
   }
 
@@ -136,13 +138,12 @@ export namespace AutoMovieMotionHumanSecondary {
    * its own `seed` keys, the kind and start when absent. Skill changes nothing.
    *
    * @param displays The displays, in any order.
-   * @returns The layer, named `affect`.
-   * @throws {Error} `parameter` on `duration` for a length
-   *   the display does not fit in, with the least that fits: lengthen it.
+   * @returns The layer of admitted displays, or null if all were refused.
+   *   Each rejected duration carries the display time and minimum length.
    */
   export function affect(
     displays: readonly IAutoMovieMotionHumanAffect.IDisplay[],
-  ): IAutoMovieMotionHumanLayer {
+  ): IAutoMovieResult<IAutoMovieMotionHumanLayer, IAutoMovieMotionError, IAutoMovieMotionHumanLayer | null> {
     return prepareAffect(displays);
   }
 }

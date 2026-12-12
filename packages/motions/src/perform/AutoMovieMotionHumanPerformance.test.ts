@@ -3980,7 +3980,7 @@ describe("perform layers terminal", () => {
           [subject]: [
             {
               type: "wholeFilm",
-              layer: AutoMovieMotionHumanSecondary.breath({ rate: 30 }),
+              layer: requireMotionValue(AutoMovieMotionHumanSecondary.breath({ rate: 30 })),
             },
             { type: "value", layer: head, start, end, fade: 0 },
           ],
@@ -4341,7 +4341,7 @@ describe("perform played cue", () => {
         layers: {
           actor: [
             {
-              layer: AutoMovieMotionHumanSecondary.affect([]),
+              layer: requireMotionValue(AutoMovieMotionHumanSecondary.affect([])),
               start,
               end: 6,
               anchor: "response",

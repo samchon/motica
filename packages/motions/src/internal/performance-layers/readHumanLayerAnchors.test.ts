@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieMotionHumanPerformanceState } from "@automovie/interface";
 
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareBreath } from "../performance-breath/prepareBreath";
 
 import { readHumanLayerAnchors } from "./readHumanLayerAnchors";
 
-const breath = prepareBreath();
+const breath: ReturnType<typeof prepareBreath>["value"] = requireMotionValue(prepareBreath());
 const layered: IAutoMovieMotionHumanPerformanceState.ILayersOf[] = [
   {
     subject: "a",

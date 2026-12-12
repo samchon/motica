@@ -50,9 +50,8 @@ export function track(
   aim: (t: number) => IAutoMovieVector3,
   timing: IAutoMovieMotionHumanStrikingAim.ITiming,
   offset: IAutoMovieVector3,
+  times: readonly number[] = observations(timing),
 ): IAutoMovieMotionHumanStrikingAim.ITracker {
-  const times: number[] = observations(timing);
-
   // Every observation's prediction, made once here in observation order:
   // the knots of the corrections the tracker superposes.
   let previous: IAutoMovieVector3 = aim(timing.launch - timing.step);

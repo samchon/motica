@@ -13,6 +13,7 @@ import type {
 
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { IDENTITY } from "../reference-frames/IDENTITY";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
@@ -66,7 +67,7 @@ export function headed<Instant extends string>(
       reason: "a miss passes clear of its target by a positive gap",
       fix: "state the gap in metres, such as 0.15 across a face",
     }]);
-  const tracking: ReturnType<typeof prepareHumanWeaponStrikeTracking> =
+  const tracked: ReturnType<typeof prepareHumanWeaponStrikeTracking> =
     prepareHumanWeaponStrikeTracking(
       context,
       props.target,
@@ -74,15 +75,25 @@ export function headed<Instant extends string>(
       start,
       time,
     );
-  if (tracking?.corrections.length) return trackingRefusal("head strike", context.offset + start);
+  if (!tracked.success) return tracked;
+  const tracking: typeof tracked.value = tracked.value;
+  if (tracking?.corrections.length)
+    return withContactWarnings(trackingRefusal("head strike", context.offset + start), tracked);
   const target: IAutoMovieMotionFrameTarget = tracking?.target ?? props.target;
   const through: IAutoMovieVector3 = props.through ?? STRAIGHT;
   const aim: IAutoMovieMotionHumanWeapon.IAim = props.aim ?? { x: 0, z: 0 };
   // The head's travel to the target, the distance its feint shares.
+  const head: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+    prepareHumanFrame(context, { type: "link", link: "head" })().at(start);
+  const goalFrame: typeof head = prepareHumanFrame(context, target)().at(time);
+  if (!head.success || !goalFrame.success)
+    return withContactWarnings({
+      success: false, value: null,
+      errors: [...(head.success ? [] : head.errors), ...(goalFrame.success ? [] : goalFrame.errors)],
+    }, tracked, head, goalFrame);
   const travel: number = AutoMovieEngineVector3.distance(
-    prepareHumanFrame(context, { type: "link", link: "head" })().at(start)
-      .position,
-    prepareHumanFrame(context, target)().at(time).position,
+    head.value.position,
+    goalFrame.value.position,
   );
   const place: IAutoMovieVector3 = landing(
     outcome,
@@ -118,7 +129,7 @@ export function headed<Instant extends string>(
       fall: end - time,
       within: [goal],
     });
-  if (!leaned.success) return leaned;
+  if (!leaned.success) return withContactWarnings(leaned, tracked, head, goalFrame);
   const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
     leaned.value,
     prepareHumanPart({
@@ -126,5 +137,5 @@ export function headed<Instant extends string>(
       ...(tracking === undefined ? {} : { variations: tracking.variations }),
     }),
   ]);
-  return { ...leaned, value };
+  return withContactWarnings({ ...leaned, value }, tracked, head, goalFrame);
 }

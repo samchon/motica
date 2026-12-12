@@ -25,7 +25,7 @@ import type {
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { measureHumanThreadOpening } from "../apparel/overhead/measureHumanThreadOpening";
 import { preparePlacePreparedBones } from "../prepared-track-sampling/preparePlacePreparedBones";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import { frameHumanSurface } from "../reference-frames/frameHumanSurface";
 import { readSoftClothCuff } from "../soft-prop-boundary/readSoftClothCuff";
 import type { ISockProbe } from "./prepare-human-material-sock/ISockProbe";
@@ -40,7 +40,8 @@ import { refuse } from "./prepare-human-material-sock/refuse";
 import { slotOf } from "./prepare-human-material-sock/slotOf";
 import { slotsOf } from "./prepare-human-material-sock/slotsOf";
 import { verifyPassage } from "./prepare-human-material-sock/verifyPassage";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -72,8 +73,9 @@ export function prepareHumanMaterialSock<Instant extends string>(
   if (offset < 0 || offset + end > material.end)
     return refuse("times", offset + end, "the sock insertion must fit inside the prepared film span");
 
-  const domain: IAutoMovieMotionHumanProp.ISoftDomain | undefined =
-    context.prop(props.garment).prop.soft;
+  const garment: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.garment);
+  if (!garment.success) return garment;
+  const domain: IAutoMovieMotionHumanProp.ISoftDomain | undefined = garment.value.prop.soft;
   if (domain === undefined || "lattice" in domain || domain.rims?.[props.opening] === undefined)
     return refuse("opening", props.opening, "name a cuff boundary on the indexed sock cloth");
   const marker: number = domain.rims[props.opening]!;
@@ -193,9 +195,7 @@ export function prepareHumanMaterialSock<Instant extends string>(
   });
   for (const [cue, time, depth] of [["ready", ready, rear], ["opening", opening, 0], ["clear", clear, inside]] as const)
     targets.push({ cue, time, point: vector.subtract(vector.addScaled(measured.centre, axis, depth), toeOffset) });
-  let track: IAutoMovieMotionHumanPreparedLimb;
-  try {
-    track = prepareHumanLimbTrack({
+  const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       body, limb, start: 0, end, command: "AutoMovieMotionHumanReach.thread",
       ...(context.work === undefined ? {} : { work: context.work }),
       keys: targets.map(({ time, point }) => ({
@@ -205,24 +205,26 @@ export function prepareHumanMaterialSock<Instant extends string>(
         retainFittedWrist: true,
       })),
     });
-  } catch (error) {
-    if (!isHumanMotionAbort(error) || error.structural) throw error;
-    if (error.kind !== "reach") return { success: false, value: null, errors: [error] };
-    const key: string | undefined = /^keys\[(\d+)\]/u.exec(error.axis)?.[1];
-    const target: ISockTarget | undefined = key === undefined
-      ? undefined
-      : targets[Number(key)];
-    if (target === undefined) return { success: false, value: null, errors: [error] };
-    return refuseHumanMotion({
-      kind: error.kind,
-      axis: error.axis,
-      value: target.point,
-      feasible: error.feasible,
-      reason: `${error.reason} at the sock ${target.cue} cue (film second ${offset + target.time})`,
-      fix: error.fix,
-    }, offset + target.time, target.point);
+  if (!fitted.success) {
+    return {
+      ...fitted,
+      errors: fitted.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => {
+        if (error.kind !== "reach") return error;
+        const key: string | undefined = /^keys\[(\d+)\]/u.exec(error.axis)?.[1];
+        const target: ISockTarget | undefined = key === undefined ? undefined : targets[Number(key)];
+        if (target === undefined) return error;
+        const filmTime: number = offset + target.time;
+        return {
+          ...error,
+          value: target.point,
+          reason: `${error.reason} at the sock ${target.cue} cue (film second ${filmTime})`,
+          location: { ...error.location, filmTime, point: target.point },
+        };
+      }),
+    };
   }
-  const blocked = verifyPassage(context, track, probes, samples, cuff, domain.indices, {
+  const track: IAutoMovieMotionHumanPreparedLimb = fitted.value;
+  const blocked: ReturnType<typeof verifyPassage> = verifyPassage(context, track, probes, samples, cuff, domain.indices, {
     ready,
     opening,
     clear,
@@ -246,13 +248,13 @@ export function prepareHumanMaterialSock<Instant extends string>(
       };
     },
   });
-  if (blocked !== undefined) return blocked;
-  const value = prepareHumanPart({
+  if (blocked !== undefined) return withContactWarnings(blocked, fitted);
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: [track],
     events: [
       { name: "opening", time: opening },
       { name: "clear", time: clear },
     ],
   });
-  return { success: true, value };
+  return { ...fitted, value };
 }

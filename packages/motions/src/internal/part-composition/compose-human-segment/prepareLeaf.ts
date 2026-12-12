@@ -6,7 +6,6 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSegment,
-  IAutoMovieSeededChainFit,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
@@ -133,7 +132,7 @@ export function prepareLeaf(
       const { side, carry }: IAutoMovieMotionHumanSegment.IHeld = own[i]!;
       if (carry === undefined) continue;
       const limb: AutoMovieHumanLimb = ARM[side];
-      const fitted: IAutoMovieSeededChainFit = single[limb](
+      const fitted: ReturnType<typeof single[typeof limb]> = single[limb](
         posed(posture),
         humanCarriedGoal(carry),
         SIDES,
@@ -143,12 +142,20 @@ export function prepareLeaf(
           : near.placed === limb
             ? placedAt(near.fits.carried, limb)
             : continued(near.fits.carried, near.tolerance)[limb],
+        undefined,
+        undefined,
+        t,
       );
-      seeds[limb] = fitted.seed;
-      const checked: ReturnType<typeof admitCarry> = admitCarry(side, carry, fitted.pose, t);
+      if (fitted.warnings !== undefined) warnings.push(...fitted.warnings);
+      if (!fitted.success) {
+        errors.push(...fitted.errors);
+        continue;
+      }
+      seeds[limb] = fitted.value.seed;
+      const checked: ReturnType<typeof admitCarry> = admitCarry(side, carry, fitted.value.pose, t);
       if (!checked.success) errors.push(...checked.errors);
       if (checked.warnings !== undefined) warnings.push(...checked.warnings);
-      posture = written(posture, fitted.pose);
+      posture = written(posture, fitted.value.pose);
     }
     const admission: IAutoMovieMotionHumanComposed.IFits["admission"] =
       errors.length > 0

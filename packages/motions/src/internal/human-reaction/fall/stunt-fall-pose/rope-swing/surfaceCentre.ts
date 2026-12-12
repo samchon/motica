@@ -1,4 +1,4 @@
-import { readHumanValidation } from "../../../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../../../../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionError,
@@ -21,7 +21,7 @@ export function surfaceCentre(
   subject: string,
   id: string,
 ): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
-  const placed: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> = readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(subject));
+  const placed: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
   if (!placed.success) return placed;
   const reader: IAutoMovieMotionHumanPropReader = placed.value;
   const surface: IAutoMovieAffordance | undefined =

@@ -63,14 +63,14 @@ export function prepareLocate(
             ...(preparePlaced === undefined
               ? {}
               : {
-                  preparePlaced: (...args: Parameters<typeof preparePlaced>) => {
-                    const placement = runLocatedHumanRefusal(
+                  preparePlaced: (...args: Parameters<typeof preparePlaced>): ReturnType<typeof preparePlaced> => {
+                    const placement: ReturnType<typeof preparePlaced> = runLocatedHumanRefusal(
                       where,
                       () => preparePlaced(...args),
                     );
-                    return placement?.read === undefined
+                    return !placement.success || placement.value?.read === undefined
                       ? placement
-                      : { ...placement, read: located(placement.read) };
+                      : { ...placement, value: { ...placement.value, read: located(placement.value.read) } };
                   },
                 }),
             ...(stop === undefined

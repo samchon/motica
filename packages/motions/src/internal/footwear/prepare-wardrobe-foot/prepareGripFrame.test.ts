@@ -251,7 +251,7 @@ describe("prepareGripFrame (#4671)", async () => {
     }
 
     // Reversed and interleaved re-reads stay bit-exact.
-    assert.deepStrictEqual(read(forwardShoe), front);
-    assert.deepStrictEqual(read(reversedShoe), back);
+    assert.deepStrictEqual(requireMotionValue(read(forwardShoe)), front);
+    assert.deepStrictEqual(requireMotionValue(read(reversedShoe)), back);
   });
 });

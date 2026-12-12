@@ -22,8 +22,8 @@ export function prepareBlade<P extends object>(
     ...context,
     params,
   });
-  if ("success" in planned && !planned.success) return planned;
-  const plan: IAutoMovieMotionHumanActionPlan = "success" in planned ? planned.value : planned;
+  if (!planned.success) return planned;
+  const plan: IAutoMovieMotionHumanActionPlan = planned.value;
   const motion: ReturnType<typeof planHumanAction> = planHumanAction(
     plan,
     context,
@@ -33,7 +33,7 @@ export function prepareBlade<P extends object>(
       { name: "staging", length: motion.end, fixed: true, event: false },
     ],
   });
-  if (!clock.success) return "success" in planned ? withContactWarnings(clock, planned) : clock;
+  if (!clock.success) return withContactWarnings(clock, planned);
   const phases: typeof clock.value = clock.value;
   const yields: IAutoMovieMotionHumanActionPlan["yields"] =
     plan.yields ?? law.yields;
@@ -53,5 +53,5 @@ export function prepareBlade<P extends object>(
     ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
     ...(yields === undefined ? {} : { yields }),
   };
-  return withContactWarnings({ ...clock, value }, "success" in planned ? planned : undefined);
+  return withContactWarnings({ ...clock, value }, planned);
 }

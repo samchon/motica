@@ -14,7 +14,7 @@ import { isHumanMissing } from "./refuseHumanMissing";
  */
 export function readHumanPropBinding(
   context: Pick<IAutoMovieMotionHumanActionContext, "prop"> &
-    Partial<Pick<IAutoMovieMotionHumanActionContext, "offset">>,
+    Partial<Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject">>,
   subject: string,
   time: number = 0,
 ): IAutoMovieResult<IAutoMovieMotionHumanPropReader, IAutoMovieMotionError, null> {
@@ -23,7 +23,7 @@ export function readHumanPropBinding(
   } catch (error: unknown) {
     if (!isHumanMissing(error, "prop", subject)) throw error;
     return refuseHumanMotion(
-      error,
+      { ...error, performer: error.performer || context.subject || "" },
       context.offset === undefined ? undefined : context.offset + time,
     );
   }

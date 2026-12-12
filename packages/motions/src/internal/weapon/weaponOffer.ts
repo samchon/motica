@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedWeapon,
@@ -9,7 +11,7 @@ import type {
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanWeaponSegments } from "../weapon-contact/humanWeaponSegments";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Offer a striking limb to the joint contact resolution over a window, and
@@ -18,11 +20,11 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
 export function weaponOffer<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanWeapon.IOffer<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const opened: number = props.phases.time(props.start);
   const closed: number = props.phases.time(props.end);
   if (closed <= opened)
-    throw createHumanMotionAbort({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "end",
       value: props.end,
@@ -35,11 +37,11 @@ export function weaponOffer<Instant extends string>(
       },
       reason: `the weapon's window closes at ${closed.toFixed(3)} s, not after it opens at ${opened.toFixed(3)} s`,
       fix: "name a closing instant after the opening one",
-    });
+    }], closed);
   const tail: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "weapon.tail" });
   const ride: string = `weapon.${props.weapon.limb}`;
-  return prepareHumanPart({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     weapons: humanWeaponSegments(
       context.body,
       props.weapon.limb,
@@ -62,4 +64,5 @@ export function weaponOffer<Instant extends string>(
     modifiers: [ride],
     defaults: [tail.use],
   });
+  return { success: true, value };
 }

@@ -11,7 +11,8 @@ import type {
   IAutoMovieMotionHumanResolveHumanPosture,
   IAutoMovieMotionHumanSegment,
   IAutoMoviePose,
-  IAutoMovieSeededChainFit,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
@@ -157,7 +158,7 @@ export function prepareDisplay(
         );
         if (none(built.contacts))
           return { ...built, carried, contact: undefined };
-        const fitted: IAutoMovieMotionHumanResolveHumanPosture.ISeeded = refit(
+        const fitted: ReturnType<typeof refit.result> = refit.result(
           posed(built.posture),
           built.contacts,
           near === undefined ? {} : continued(near.fits.contact, near.tolerance),
@@ -165,8 +166,14 @@ export function prepareDisplay(
         return {
           ...built,
           carried,
-          posture: written(built.posture, fitted.pose),
-          contact: fitted.seeds,
+          fits: admitted(built.fits, fitted),
+          posture: fitted.value === null ? built.posture : written(built.posture, fitted.value.pose),
+          contacts: fitted.success ? built.contacts : Object.fromEntries(
+            Object.entries(built.contacts).filter(([limb]: [string, IAutoMovieHumanLimbGoal]): boolean =>
+              fitted.value !== null && limb in fitted.value.seeds,
+            ),
+          ),
+          contact: fitted.value?.seeds,
         };
       }
       return {
@@ -256,20 +263,22 @@ export function prepareDisplay(
               }
             }
             if (driven) continue;
+            let leaf: IAutoMovieMotionHumanComposed.IFits = built.fits;
+            while (leaf.over !== undefined) leaf = leaf.over;
+            if (leaf.carried[ARM[held.side]] === undefined && leaf.admission?.success === false) continue;
             extra[ARM[held.side]] = humanCarriedGoal(held.carry);
             added = true;
           }
 
           // A stopped weapon's limb holds its contact.
+          let fits: IAutoMovieMotionHumanComposed.IFits = built.fits;
           const stopped: Partial<
             Record<AutoMovieHumanLimb, IAutoMovieSwivelSeed | null>
           > = {};
           for (let i: number = 0; i < stops.length; ++i) {
             const stop: ISegment["stops"][number] = stops[i]!;
             if (t <= stop.time) continue;
-            extra[stop.limb] = stop.goal;
-            added = true;
-            const fitted: IAutoMovieSeededChainFit = single[stop.limb](
+            const fitted: ReturnType<typeof single[typeof stop.limb]> = single[stop.limb](
               posed(posture),
               stop.goal,
               SIDES,
@@ -277,9 +286,16 @@ export function prepareDisplay(
               near === undefined
                 ? placedAt(shown, stop.limb)
                 : continued(near.fits.stop, near.tolerance)[stop.limb],
+              undefined,
+              undefined,
+              t,
             );
-            stopped[stop.limb] = fitted.seed;
-            posture = written(posture, fitted.pose);
+            fits = admitted(fits, fitted);
+            if (!fitted.success) continue;
+            extra[stop.limb] = stop.goal;
+            added = true;
+            stopped[stop.limb] = fitted.value.seed;
+            posture = written(posture, fitted.value.pose);
           }
           const plants: IAutoMovieMotionHumanPosture["limbs"] =
             own.length === 0
@@ -413,7 +429,7 @@ export function prepareDisplay(
           return {
             posture: write === undefined ? last.posture : write(t, last.posture),
             fits: {
-              ...built.fits,
+              ...fits,
               contact: built.contact,
               stop: stopped,
               planted: last.seeds,
@@ -423,4 +439,25 @@ export function prepareDisplay(
       };
     };
   };
+
+  /** Preserve earlier fitting diagnostics on the retained branch of a display. */
+  function admitted(
+    fits: IAutoMovieMotionHumanComposed.IFits,
+    result: IAutoMovieResult<unknown, IAutoMovieMotionError>,
+  ): IAutoMovieMotionHumanComposed.IFits {
+    if (result.success && !result.warnings?.length) return fits;
+    const previous: IAutoMovieMotionHumanComposed.IFits["admission"] = fits.admission;
+    const errors: readonly IAutoMovieMotionError[] = [
+      ...(previous?.success === false ? previous.errors : []),
+      ...(result.success ? [] : result.errors),
+    ];
+    const warnings: readonly IAutoMovieMotionError[] = [
+      ...(previous?.warnings ?? []),
+      ...(result.warnings ?? []),
+    ];
+    const admission: IAutoMovieResult<null, IAutoMovieMotionError> = errors.length === 0
+      ? { success: true, value: null, warnings }
+      : { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
+    return { ...fits, admission };
+  }
 }
