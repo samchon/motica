@@ -34,6 +34,8 @@ export function readHumanHeldContactSides(
     point,
   );
   return effect.success
-    ? { ...effect, value: readHeldPropRimTurns(held.side).map((turn) => effect.value(turn)) }
+    ? { ...effect, value: readHeldPropRimTurns(held.side).map(
+      (turn: number): IAutoMovieMotionHumanTouchEffector.IEffector => effect.value(turn),
+    ) }
     : effect;
 }
