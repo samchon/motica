@@ -41,7 +41,6 @@ import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 function createGroup(
@@ -100,10 +99,10 @@ test("a moving focus carries four distinct reactions and returns their arms to r
   assert.ok(display.value !== null);
   const onsets: number[] = [];
   const spans = performers.map(({ subject }, index) => {
-    const start: number = requireHumanValidation(take.time({ of: subject, event: "reaction" }));
-    const end: number = requireHumanValidation(take.time({ of: subject, event: "reactionSettled" }));
-    const strokeStart: number = requireHumanValidation(take.time({ of: subject, event: "strokeStart" }));
-    const strokeEnd: number = requireHumanValidation(take.time({ of: subject, event: "strokeEnd" }));
+    const start: number = requireMotionValue(take.time({ of: subject, event: "reaction" }));
+    const end: number = requireMotionValue(take.time({ of: subject, event: "reactionSettled" }));
+    const strokeStart: number = requireMotionValue(take.time({ of: subject, event: "strokeStart" }));
+    const strokeEnd: number = requireMotionValue(take.time({ of: subject, event: "strokeEnd" }));
     const stroke: number = (strokeStart + strokeEnd) / 2;
     assert.ok(start >= cue + 0.06 && start <= cue + 0.28, `${subject} starts within the seeded window`);
     onsets.push(start);

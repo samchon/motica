@@ -163,7 +163,6 @@ import { preparedCurve } from "../internal/test/motions/preparedCurve";
 import { assertDeepClose } from "../internal/test/motions/assertDeepClose";
 import { createHumanMotionAbort, isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 import { runLocatedHumanRefusal } from "../internal/human-refusal-diagnostics/runLocatedHumanRefusal";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * @evidence contracts/development/testing.md#behavioral-verification Samples displayed bones in a final hold with and without the author's freeze.
@@ -866,7 +865,7 @@ test("a refused hand takeover preserves the preceding motion and its events", as
     result.value.segments(performer.subject).map(({ id, entryTime, end }) => [id, entryTime, end]),
     [["wait", 0, 1], ["after", 1, 2]],
   );
-  assert.equal(requireHumanValidation(result.value.time({ of: "wait", event: "kept" })), 0.8);
+  assert.equal(requireMotionValue(result.value.time({ of: "wait", event: "kept" })), 0.8);
   const display = result.value.frame({
     people: [{ subject: performer.subject, bones: ["rightHand"] }],
     props: [{ subject: ball.subject, frame: true }],
@@ -978,7 +977,7 @@ describe("perform align lead in", () => {
     const performance = play(1.6);
     const segments = performance.segments(performer.subject);
     const [lead, synced] = segments;
-    const arrive: number = requireHumanValidation(performance.time({ of: "block", event: "arrive" }));
+    const arrive: number = requireMotionValue(performance.time({ of: "block", event: "arrive" }));
     assert.ok(segments.length === 2 &&
         synced !== undefined &&
         lead !== undefined &&
@@ -1062,7 +1061,7 @@ describe("perform align start residual", () => {
       const placed = performance.segments(performer.subject)[0]!;
       assert.ok(nclose(placed.entryTime, 1.5, HUMAN_SCHEDULE_CUT_TOLERANCE) &&
           nclose(
-            requireHumanValidation(performance.time({ of: "measured", event: "arrive" })),
+            requireMotionValue(performance.time({ of: "measured", event: "arrive" })),
             2,
             HUMAN_SCHEDULE_CUT_TOLERANCE,
           ), label);
@@ -2077,7 +2076,7 @@ describe("perform event share refusal", () => {
       assert.ok(result.success);
       const performance: AutoMovieMotionHumanPerformance = result.value;
       assert.ok(Math.abs(performance.end - 1) <= 1e-9 &&
-          Math.abs(requireHumanValidation(performance.time({ of: "turning", event: "turn" })) - time) <= 1e-9, `the event at ${time} s is placed on the film clock`);
+          Math.abs(requireMotionValue(performance.time({ of: "turning", event: "turn" })) - time) <= 1e-9, `the event at ${time} s is placed on the film clock`);
     }
 
     // 2. Outside it.
@@ -3702,18 +3701,18 @@ describe("perform implicit cut cue", () => {
 
     const early = stage(0.75, "first");
     assert.equal(early.segments("actor")[0]?.end, 0.75);
-    assert.equal(requireHumanValidation(early.time({ of: "replacement", event: "start" })), 0.75);
-    assert.equal(requireHumanValidation(early.time({ of: "carrier", event: "first" })), 0.75);
-    assert.equal(requireHumanValidation(early.time({ of: "response", event: "start" })), 0.75);
-    assert.equal(requireHumanValidation(early.time({ of: "tape", event: "stop" })), 0.75);
+    assert.equal(requireMotionValue(early.time({ of: "replacement", event: "start" })), 0.75);
+    assert.equal(requireMotionValue(early.time({ of: "carrier", event: "first" })), 0.75);
+    assert.equal(requireMotionValue(early.time({ of: "response", event: "start" })), 0.75);
+    assert.equal(requireMotionValue(early.time({ of: "tape", event: "stop" })), 0.75);
     const abandoned = early.time({ of: "carrier", event: "second" });
     assert.ok(!abandoned.success && abandoned.value === null);
     assert.equal(abandoned.errors[0]?.axis, "event");
 
     const late = stage(2, "second");
     assert.equal(late.segments("actor")[0]?.end, 2);
-    assert.equal(requireHumanValidation(late.time({ of: "carrier", event: "second" })), 1.75);
-    assert.equal(requireHumanValidation(late.time({ of: "response", event: "start" })), 1.75);
+    assert.equal(requireMotionValue(late.time({ of: "carrier", event: "second" })), 1.75);
+    assert.equal(requireMotionValue(late.time({ of: "response", event: "start" })), 1.75);
     const refused: AutoMovieMotionHumanPerformance = stage(0.75, "second");
     assert.deepEqual(refused.errors.map(({ axis }) => axis), ["event"]);
     assert.deepEqual(refused.segments("partner"), []);
@@ -4353,11 +4352,11 @@ describe("perform played cue", () => {
     const full = stage(1, played);
     const exact = stage(1 / 3, played);
     const early = stage(0.25);
-    assert.deepEqual([requireHumanValidation(full.time({ ...played, index: 1 })), requireHumanValidation(full.time(played))], [5, 4], "contacts remain on their film clock through reverse reads");
+    assert.deepEqual([requireMotionValue(full.time({ ...played, index: 1 })), requireMotionValue(full.time(played))], [5, 4], "contacts remain on their film clock through reverse reads");
     const earlyReach = full.time({ of: "seat", event: "reach" });
     assert.ok(!earlyReach.success && earlyReach.errors[0]?.axis === "event", "the reach precedes the phased entry");
     assert.deepEqual(
-      [requireHumanValidation(exact.time(played)), requireHumanValidation(exact.time({ of: "response", event: "onset" }))],
+      [requireMotionValue(exact.time(played)), requireMotionValue(exact.time({ of: "response", event: "onset" }))],
       [4, 4],
       "an exact cut retains the contact and its layer onset",
     );
@@ -4377,12 +4376,12 @@ describe("perform played cue", () => {
     ]);
     const second = { ...authored, index: 1, offset: -0.25 };
     assert.deepEqual([
-        requireHumanValidation(replacement.time(second)),
-        requireHumanValidation(early.time({ ...authored, offset: 0.125 })),
-        requireHumanValidation(replacement.time({ ...authored, offset: 0.25 })),
-        requireHumanValidation(full.time({ ...played, index: 1 })),
-        requireHumanValidation(replacement.time(second)),
-        requireHumanValidation(early.time({ of: "response", event: "onset" })),
+        requireMotionValue(replacement.time(second)),
+        requireMotionValue(early.time({ ...authored, offset: 0.125 })),
+        requireMotionValue(replacement.time({ ...authored, offset: 0.25 })),
+        requireMotionValue(full.time({ ...played, index: 1 })),
+        requireMotionValue(replacement.time(second)),
+        requireMotionValue(early.time({ of: "response", event: "onset" })),
       ], [4.75, 4.125, 4.5, 5, 4.75, 4], "authored cues keep their own indexes across takes and seeks");
   });
 });
@@ -7540,7 +7539,7 @@ describe("perform schedule refusal identity", () => {
       performers: [performer],
       composition: lead.node,
     });
-    assert.equal(requireHumanValidation(accepted.time({ of: "lead", event: "end" })), 1);
+    assert.equal(requireMotionValue(accepted.time({ of: "lead", event: "end" })), 1);
 
     const composition = lead.play({
       name: "stand",

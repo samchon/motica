@@ -141,7 +141,6 @@ import { AutoMovieMotionHumanClearance } from "./AutoMovieMotionHumanClearance";
 import { AutoMovieMotionHumanLimits } from "./AutoMovieMotionHumanLimits";
 import { AutoMovieMotionHumanTrunk } from "./AutoMovieMotionHumanTrunk";
 import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 test("a reach reports a missing target at the measured second", async (): Promise<void> => {
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(
@@ -3324,8 +3323,8 @@ describe("reach remove closed collar", () => {
     });
     const history: IAutoMovieMotionHumanPropReader | undefined = observation.reader;
     assert.ok(history);
-    const captured: number = requireHumanValidation(film.time({ of: "remove", event: "grip" }));
-    const cleared: number = requireHumanValidation(film.time({ of: "remove", event: "collarClear" }));
+    const captured: number = requireMotionValue(film.time({ of: "remove", event: "grip" }));
+    const cleared: number = requireMotionValue(film.time({ of: "remove", event: "collarClear" }));
     const read = film.prop(COLLAR);
     const wrist = film.preparePerformer(ACTOR).prepareBones(["rightHand"]);
     assert.deepEqual(history.wearerAt?.(captured - 1e-5), {
@@ -3646,9 +3645,9 @@ describe("reach remove helmet", () => {
 
     const film: AutoMovieMotionHumanPerformance = place(helmet);
     const action: string = "remove-helmet";
-    const capture: number = requireHumanValidation(film.time({ of: action, event: "capture" }));
-    const clear: number = requireHumanValidation(film.time({ of: action, event: "lifted" }));
-    const carried: number = requireHumanValidation(film.time({ of: action, event: "carried" }));
+    const capture: number = requireMotionValue(film.time({ of: action, event: "capture" }));
+    const clear: number = requireMotionValue(film.time({ of: action, event: "lifted" }));
+    const carried: number = requireMotionValue(film.time({ of: action, event: "carried" }));
     assert.equal(capture, 1);
     assert.equal(clear, 2);
     assert.equal(carried, 2.5);

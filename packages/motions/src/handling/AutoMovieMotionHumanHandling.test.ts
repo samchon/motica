@@ -87,7 +87,6 @@ import {
   prepareFrame as humanHandPrepareFrame,
 } from "../internal/hand-placement/human-hand/prepareFrame";
 import { pickUpBottle } from "../internal/test/motions/authoring/pickUpBottle";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * The harp row stages an open-string passage on the author's score clock.
@@ -651,7 +650,7 @@ describe("perform carried grasp", () => {
     const emptyPose = empty.pose(performer.subject);
     const start: number = walk!.entryTime;
     const still: number = empty.segments("a")[0]!.entryTime;
-    const closed: number = requireHumanValidation(carrying.time({
+    const closed: number = requireMotionValue(carrying.time({
       of: "pickup",
       event: "gripClosed",
     }));
@@ -809,7 +808,7 @@ describe("handling pick up round rail reach", () => {
             params: { hold: 0.2 },
           }).node,
       });
-    const closed: number = requireHumanValidation(film.time({ of: "take", event: "gripClosed" }));
+    const closed: number = requireMotionValue(film.time({ of: "take", event: "gripClosed" }));
     const palm = humanHandPrepareFrame(
       body,
       "left",
@@ -1845,7 +1844,7 @@ describe("handling side handle rails", () => {
             params: { hold: 0.2 },
           }).node,
       });
-      const closed: number = requireHumanValidation(film.time({ of: "grasp", event: "gripClosed" }));
+      const closed: number = requireMotionValue(film.time({ of: "grasp", event: "gripClosed" }));
       const centre: IAutoMovieVector3 = requireMotionValue(film.site("carton", site)(closed)).position;
       const gapOf = (point: IAutoMovieVector3): number =>
         Math.hypot(

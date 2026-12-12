@@ -69,7 +69,6 @@ import {
 import {
   stockCourtBall,
 } from "../internal/test/motions/stockCourtBall";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 const RADIUS: number = 0.085;
 
@@ -863,7 +862,7 @@ describe("throwing release drop", () => {
           contact.support.kind === "prop" &&
           contact.support.subject === "ball",
       );
-    const cue: number = requireHumanValidation(take.time({ of: "drop", event: "dropped" }));
+    const cue: number = requireMotionValue(take.time({ of: "drop", event: "dropped" }));
     assert.ok(grips.some(({ start }): boolean => start < drop.entryTime) &&
         grips.some(
           ({ start, end }): boolean =>

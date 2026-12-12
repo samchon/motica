@@ -56,7 +56,6 @@ import {
 import {
   prepareHumanFlightFeetFirstWaterEntry,
 } from "../internal/airborne-motion/prepareHumanFlightFeetFirstWaterEntry";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 import { toHumanMotionError } from "../internal/human-refusal-diagnostics/toHumanMotionError";
 import { JUMP_PUSH_DESCENT } from "../internal/jump/JUMP_PUSH_DESCENT";
 import { jumpLandingHeading } from "../internal/jump/jumpLandingHeading";
@@ -99,10 +98,10 @@ describe("fall", () => {
       {},
       { at: { x: 3, y: 2400, z: -2 } },
     );
-    const near: IAutoMovieMotionHumanFlightFallen = requireHumanValidation(
+    const near: IAutoMovieMotionHumanFlightFallen = requireMotionValue(
       AutoMovieMotionHumanFlight.measureFall(short, { drag }),
     );
-    const far: IAutoMovieMotionHumanFlightFallen = requireHumanValidation(
+    const far: IAutoMovieMotionHumanFlightFallen = requireMotionValue(
       AutoMovieMotionHumanFlight.measureFall(high, { drag }),
     );
     const shortDrop: number = short.entry.posture.root.y;
@@ -119,7 +118,7 @@ describe("fall", () => {
       drag: areaPerAcceleration / canopyTerminal ** 2,
       inflation,
     };
-    const measured: IAutoMovieMotionHumanFlightFallen = requireHumanValidation(
+    const measured: IAutoMovieMotionHumanFlightFallen = requireMotionValue(
       AutoMovieMotionHumanFlight.measureFall(high, { drag, canopy }),
     );
     const expectedOpen: number = (terminal / g) * Math.acosh(Math.exp((g * (highDrop - height)) / terminal ** 2));
@@ -1512,7 +1511,7 @@ describe("flight neutral", () => {
       stiffness: body.massModel.mass * omega ** 2,
       damping: 0,
     };
-    const measure = requireHumanValidation(AutoMovieMotionHumanFlight.measureTether(
+    const measure: NonNullable<IAutoMovieMotionHumanFlight.ITetherMeasure["value"]> = requireMotionValue(AutoMovieMotionHumanFlight.measureTether(
       context,
       props,
     ));
@@ -1804,7 +1803,7 @@ describe("flight neutral", () => {
     );
     assert.ok(!unavailable.success && unavailable.value === null);
     assert.equal(unavailable.errors[0], detached);
-    const measured = requireHumanValidation(AutoMovieMotionHumanFlight.measureLeap(
+    const measured: NonNullable<IAutoMovieMotionHumanFlight.ILeapMeasure["value"]> = requireMotionValue(AutoMovieMotionHumanFlight.measureLeap(
       context,
       { seat, push, time: start },
     ));
@@ -2769,7 +2768,7 @@ describe("flight transitions", () => {
       somersaults: -1,
       velocity,
     };
-    const measured: IAutoMovieMotionHumanFlightRotated = requireHumanValidation(
+    const measured: IAutoMovieMotionHumanFlightRotated = requireMotionValue(
       AutoMovieMotionHumanFlight.measureRotate(context, props),
     );
     const turn: IAutoMovieMotionHumanFlight.IPreparedRotate = requireMotionValue(
@@ -2891,7 +2890,7 @@ describe("flight transitions", () => {
         depth: 90,
       }));
     }
-    const still: IAutoMovieMotionHumanFlightRotated = requireHumanValidation(
+    const still: IAutoMovieMotionHumanFlightRotated = requireMotionValue(
       AutoMovieMotionHumanFlight.measureRotate(context, turning),
     );
     const initial: ReturnType<typeof clock> = clock(still.duration);
@@ -2901,7 +2900,7 @@ describe("flight transitions", () => {
       AutoMovieMotionHumanFlight.rotate(pushed, {
         ...turning, phases: initial, start: "flight", end: "end",
       });
-    const released: IAutoMovieMotionHumanFlightRotated = requireHumanValidation(
+    const released: IAutoMovieMotionHumanFlightRotated = requireMotionValue(
       AutoMovieMotionHumanFlight.measureRotate(
         pushed,
         { ...turning, release: initial.time("flight") },

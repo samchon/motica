@@ -23,7 +23,7 @@ import { motionActionContext } from "../internal/test/motions/motionActionContex
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import { testAffordance } from "../internal/test/motions/testAffordance";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 const IDENTITY: IAutoMovieRigidTransform = {
   position: { x: 0, y: 0, z: 0 },
@@ -113,8 +113,8 @@ describe("AutoMovieMotionHumanHostage", () => {
     assert.equal(holderSeg.motion.decisive, "held");
     assert.equal(victimSeg.motion.decisive, "held");
 
-    const tHeld: number = requireHumanValidation(performance.time({ of: "hold1", event: "held" }));
-    const tLoosed: number = requireHumanValidation(performance.time({ of: "hold1", event: "loosed" }));
+    const tHeld: number = requireMotionValue(performance.time({ of: "hold1", event: "held" }));
+    const tLoosed: number = requireMotionValue(performance.time({ of: "hold1", event: "loosed" }));
     const victimHeld = victimSeg.offset + victimSeg.motion.events.find((e) => e.name === "held")!.time;
     const victimLoosed = victimSeg.offset + victimSeg.motion.events.find((e) => e.name === "loosed")!.time;
 
@@ -184,8 +184,8 @@ describe("AutoMovieMotionHumanHostage", () => {
     assert.equal(disarmSeg.motion.decisive, "taken");
     assert.equal(yieldSeg.motion.decisive, "released");
 
-    const tGripped: number = requireHumanValidation(performance.time({ of: "disarm1", event: "gripped" }));
-    const tTaken: number = requireHumanValidation(performance.time({ of: "disarm1", event: "taken" }));
+    const tGripped: number = requireMotionValue(performance.time({ of: "disarm1", event: "gripped" }));
+    const tTaken: number = requireMotionValue(performance.time({ of: "disarm1", event: "taken" }));
     const yieldGripped = yieldSeg.offset + yieldSeg.motion.events.find((e) => e.name === "gripped")!.time;
     const yieldReleased = yieldSeg.offset + yieldSeg.motion.events.find((e) => e.name === "released")!.time;
 

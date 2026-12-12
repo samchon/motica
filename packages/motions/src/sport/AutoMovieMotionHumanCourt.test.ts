@@ -63,7 +63,6 @@ import {
 } from "../internal/test/motions/fixtures/stockCourtPassFixture";
 import { assertDeepClose } from "../internal/test/motions/assertDeepClose";
 import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * @evidence contracts/development/testing.md#behavioral-verification Reads projected poses and plants of an authored attacker and defender on their shared film clock.
@@ -487,7 +486,7 @@ describe("sport court chest pass template plan", () => {
           params,
         }).node,
       });
-    const releaseTime: number = requireHumanValidation(take.time({ of: "pass", event: "stroke" }));
+    const releaseTime: number = requireMotionValue(take.time({ of: "pass", event: "stroke" }));
     const arrivalTime: number = releaseTime + 0.42;
     const flight: IAutoMovieMotionHumanPropFlight.IFlight | undefined =
       take.flights(ball.subject)[0];
@@ -919,7 +918,7 @@ describe("sport defender facing placement", () => {
           .sync({ of: "clock", event: "receipt", align: "arrive" }).node,
       });
       const slide: IAutoMovieMotionHumanSegment = placed.segments(SUBJECT)[1]!;
-      assert.ok(nclose(requireHumanValidation(placed.time({ of: "slide", event: "arrive" })), arrival, 1e-6) &&
+      assert.ok(nclose(requireMotionValue(placed.time({ of: "slide", event: "arrive" })), arrival, 1e-6) &&
           nclose(slide.end, arrival, 1e-6), "the fitted walk arrives on the cue");
       checkJoin(placed, slide.entryTime);
       starts.push(slide.entryTime);
@@ -996,7 +995,7 @@ describe("sport defender facing placement", () => {
     );
     const [, set, recovery] = legal.segments(SUBJECT);
     assert.ok(set && recovery, "standing and recovery both play");
-    const plant: number = requireHumanValidation(legal.time({ of: "approach", event: "lastFootfall" }));
+    const plant: number = requireMotionValue(legal.time({ of: "approach", event: "lastFootfall" }));
     const feet = set.context.entry.feet;
     assert.ok(nclose(set.entryTime, plant, 1e-9) && (feet.left.planted || feet.right.planted), "the named cut happens at the real plant");
     checkJoin(legal, plant);

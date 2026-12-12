@@ -26,7 +26,7 @@ import {
 } from "../index";
 import { pickUpBottle } from "../internal/test/motions/authoring/pickUpBottle";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /** A placed successor and its public chain operation. */
 interface ISuccessor {
@@ -110,7 +110,7 @@ test.each(["walk", "run"] as const)("%s hands off to seated, expressive and hand
     const segments: readonly IAutoMovieMotionHumanSegment[] = take.segments(subject);
     assert.deepEqual(segments.map(({ id }) => id), ["travel", "after"]);
     const successor: IAutoMovieMotionHumanSegment = segments[1]!;
-    assert.equal(successor.entryTime, requireHumanValidation(take.time({ of: "travel", event: "lastFootfall" })));
+    assert.equal(successor.entryTime, requireMotionValue(take.time({ of: "travel", event: "lastFootfall" })));
     assert.ok(successor.context.entry.feet.left.planted);
     assert.ok(successor.context.entry.feet.right.planted);
     const findings = AutoMovieMotionHumanVerdicts.read(take).findings;

@@ -50,7 +50,6 @@ import {
 import { assertDeepClose } from "../internal/test/motions/assertDeepClose";
 import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 test("crouch prepares its requested balance at the named hold", async () => {
@@ -660,8 +659,8 @@ describe("perform mutual gaze", () => {
 
     // 2. Both gazes land.
     const settled: number = Math.max(
-      requireHumanValidation(performance.time({ of: "seeA", event: "settled" })),
-      requireHumanValidation(performance.time({ of: "seeB", event: "settled" })),
+      requireMotionValue(performance.time({ of: "seeA", event: "settled" })),
+      requireMotionValue(performance.time({ of: "seeB", event: "settled" })),
     );
     const [aBones, bBones] = readers.map(({ bones }) => bones(settled));
     const miss = (bones: IAutoMovieResolvedBones, partner: IAutoMovieResolvedBones): number => {

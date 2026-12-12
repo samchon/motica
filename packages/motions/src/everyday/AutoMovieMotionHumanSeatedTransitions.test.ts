@@ -34,7 +34,6 @@ import {
 import {
   ankleCrossFixture,
 } from "../internal/test/motions/fixtures/ankleCrossFixture";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * Verify the seating rows' clocks, support transfers and cuts.
@@ -162,7 +161,7 @@ describe("everyday seated transitions plan", () => {
       assert.deepEqual(result.value.overlays(performer.subject).map(({ name }) => name), ["look", "headTilt"]);
       const display = result.value.frame({ people: [{ subject: performer.subject, contacts: true }] });
       assert.ok(display.success && display.value !== null);
-      const time: number = requireHumanValidation(result.value.time({ of: "base", event: settled }));
+      const time: number = requireMotionValue(result.value.time({ of: "base", event: settled }));
       for (const offset of [0.4, 1.2, 1.95]) {
         const active = display.value(time + offset).people[0]!.contacts!.active;
         assert.ok(active.some(({ window }) => window.contact.part === bearing));
@@ -216,7 +215,7 @@ describe("everyday seated transitions plan", () => {
       });
       if (!staged.success) assert.fail(JSON.stringify(staged.errors));
       const take: AutoMovieMotionHumanPerformance = staged.value;
-      const cutAt: number = requireHumanValidation(take.time({ of: anchor, event }));
+      const cutAt: number = requireMotionValue(take.time({ of: anchor, event }));
       const last = take.segments(subject).at(-1)!;
       assert.equal(last.entryTime, cutAt);
       assert.equal(last.context.entry.base.kind, "seated");

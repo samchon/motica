@@ -31,7 +31,6 @@ import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
@@ -107,7 +106,7 @@ describe("sport swim supine clearance", () => {
         const segment = take.segments(ACTOR)[0]!;
         assert.ok((() =>
             Math.abs(period - nominal) < 4 * spread &&
-            Math.abs(requireHumanValidation(take.time({ of: "bout", event: "stroke2" })) - period) < 1e-9 &&
+            Math.abs(requireMotionValue(take.time({ of: "bout", event: "stroke2" })) - period) < 1e-9 &&
             segment.motion.contacts.length === 0)(), `${id} ${kind} clock and open water`);
 
         const frames = take.bones(ACTOR);

@@ -94,7 +94,6 @@ import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import { stockCourtBall } from "../internal/test/motions/stockCourtBall";
 import { testAffordance } from "../internal/test/motions/testAffordance";
 import type { HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
-import { requireHumanValidation } from "../internal/human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * A hinged pole bends without changing the length of its links.
@@ -4220,8 +4219,8 @@ describe("custody toss", () => {
     const rounding: number = 1e-9;
     const positionError: number = AutoMovieEngineFilmTolerance.REFINEMENT;
     assert.deepEqual(segment.motion.events.map(({ name }) => name), ["release", "recover"], "release and recovery cues");
-    assert.ok(nclose(requireHumanValidation(take.time({ of: "underhand", event: "release" })), release, rounding) &&
-        nclose(requireHumanValidation(take.time({ of: "underhand", event: "recover" })), recover, rounding) &&
+    assert.ok(nclose(requireMotionValue(take.time({ of: "underhand", event: "release" })), release, rounding) &&
+        nclose(requireMotionValue(take.time({ of: "underhand", event: "recover" })), recover, rounding) &&
         nclose(take.end, end, rounding) &&
         nclose(segment.motion.end, end, rounding), "release and recovery keep their seconds and the settled tail keeps its duration");
     const grips = segment.motion.contacts.filter(({ kind }) => kind === "grip");
@@ -4684,7 +4683,7 @@ describe("sport defender possession playback", () => {
         flight && otherFlight && launch && bounce,
         "one flight and its impact play",
       );
-      assert.ok(nclose(requireHumanValidation(take.time({ of: "release", event: "released" })), RELEASE, 1e-10) &&
+      assert.ok(nclose(requireMotionValue(take.time({ of: "release", event: "released" })), RELEASE, 1e-10) &&
           nclose(launch.time, RELEASE, 1e-10) &&
           launch.subject === "defender" &&
           launch.velocity.y < 0, "release occurs on the authored cue with airborne custody");

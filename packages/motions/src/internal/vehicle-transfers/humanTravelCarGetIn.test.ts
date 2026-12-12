@@ -26,7 +26,6 @@ import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { assertDeepClose } from "../test/motions/assertDeepClose";
 import { requireArchetypeFixture } from "../test/requireArchetypeFixture";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 
 /** Prepare the car-entry plan for playback on the plan's own clock. */
@@ -115,7 +114,7 @@ describe("humanTravelCarGetIn", () => {
         feasible.minimum < door.height, "an opening below the full duck is refused with the height it needs");
 
     const performance: AutoMovieMotionHumanPerformance = enter(1.12);
-    const key: number = requireHumanValidation(performance.time({ of: "in", event: "leadIn" }));
+    const key: number = requireMotionValue(performance.time({ of: "in", event: "leadIn" }));
     const bonesAt = performance.preparePerformer("drv").prepareBones([
       "rightHand",
     ]);
