@@ -276,7 +276,9 @@ export function planLeggedPose<
       length,
       reach: LEGGED_POSE_SOFTEN * length,
       exact,
-      side: exact ? readLeggedArticulationSide(chain) : null,
+      // The rest bend also disambiguates the two branches of a three-link
+      // leg with a locked axis. Its projected tip still needs verification.
+      side: exact || chain.length === 3 ? readLeggedArticulationSide(chain) : null,
       effector,
       pair: limb.pair,
       chain,
@@ -619,7 +621,7 @@ export function planLeggedPose<
   // only the joints asked for.
   const verifyPath: boolean[] = limbs.map(
     (limb: ILeggedPoseLimb<Link>): boolean => limb.chain.length > 1 &&
-      (limb.side === null || limb.chain.some(({ limit }) => limit.type !== "free")),
+      (!limb.exact || limb.side === null || limb.chain.some(({ limit }) => limit.type !== "free")),
   );
   const carriedLinks: readonly Link[] = [...new Set<Link>([
     ...limbs.flatMap((limb: ILeggedPoseLimb<Link>): Link[] => [

@@ -60,7 +60,7 @@ describe("HumanMountOnPlan", () => {
       performance.state("horse");
     const atStart: Record<string, number> = stateAt(0);
     const atEnd: Record<string, number> = stateAt(performance.end);
-    assert.ok(performance.end > 0);
+    assert.ok(performance.end > 0, performance.errors.map(({ reason }) => reason).join(", "));
     assert.ok(atStart["leftStirrupLeather"] !== undefined);
     assert.ok(atStart["rightStirrupLeather"] !== undefined);
     assert.equal(atStart["leftStirrupLeather"], atEnd["leftStirrupLeather"]);

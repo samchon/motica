@@ -78,7 +78,12 @@ export function bearingCompress<Instant extends string>(
       ...contact,
       errors: contact.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
         error.kind === "participant" || error.kind === "affordance"
-          ? { ...error, axis: "by", path: "by", source: error }
+          ? {
+              ...error,
+              kind: error.axis === "prop" ? "participant" : error.kind,
+              axis: "by",
+              source: error,
+            }
           : error,
       ),
     }, window);

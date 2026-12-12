@@ -93,7 +93,7 @@ import {
 } from "../internal/test/motions/motionActionContext";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import { AutoMovieMotionHumanBase } from "./AutoMovieMotionHumanBase";
-import { createHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMissing } from "../internal/human-performance-reading/refuseHumanMissing";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
@@ -1163,14 +1163,8 @@ describe("bearing couple", () => {
     // 9. Refusals.
     const absent: IAutoMovieMotionHumanActionContext = {
       ...a,
-      performer: (subject: string) => {
-        throw createHumanMotionAbort({
-          kind: "participant",
-          axis: "subject",
-          value: subject,
-          reason: `no performer "${subject}" is in the scene`,
-          fix: "place the performer",
-        });
+      performer: (subject: string): never => {
+        throw refuseHumanMissing("performer", subject, [a.subject]);
       },
     };
     for (const [title, kind, axis, run] of [
@@ -1400,12 +1394,8 @@ describe("support bear", () => {
       { x: 0, y: 0, z: 0 },
       0,
     );
-    const context: IAutoMovieMotionHumanActionContext<object> = {
-      ...motionActionContext(body, {}, { subject: "a", posture: rest }),
-      performer: (): never => {
-        throw new Error("no performer");
-      },
-    };
+    const context: IAutoMovieMotionHumanActionContext<object> =
+      motionActionContext(body, {}, { subject: "a", posture: rest });
     const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "opening" | "contact" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "opening", length: 1, fixed: true },
