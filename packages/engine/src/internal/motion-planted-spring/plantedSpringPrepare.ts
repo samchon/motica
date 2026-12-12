@@ -1,16 +1,16 @@
 import type { IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieEngineKeyframeSearch } from "../../math/AutoMovieEngineKeyframeSearch";
 import type { AutoMovieEngineMotionPlantedSpring } from "../../motion/AutoMovieEngineMotionPlantedSpring";
 import { PLANTED_SPRING_STEP } from "./PLANTED_SPRING_STEP";
 import { advance } from "./advance";
+import { preparePlantedSpringSwing } from "./preparePlantedSpringSwing";
 import { release } from "./release";
 
 /**
  * Prepare Linthorne's flexible-pole model once, from plant through recoil.
  */
 export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.IProps): AutoMovieEngineMotionPlantedSpring.Outcome {
-  const { radius, velocity, mass, buckling, stiffness, gravity, upright } = props;
+  const { radius, velocity, mass, buckling, stiffness, gravity, upright }: AutoMovieEngineMotionPlantedSpring.IProps = props;
   const length: number = Math.hypot(radius.forward, radius.up);
   const samples: AutoMovieEngineMotionPlantedSpring.ISample[] = [];
   if (radius.up <= 0 || mass <= 0 || buckling <= 0 || stiffness <= 0 || gravity < 0)
@@ -70,7 +70,7 @@ export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.I
       samples.push(released);
       return {
         success: true,
-        value: prepareSwing(length, samples),
+        value: preparePlantedSpringSwing(length, samples),
       };
     }
     if (next.position.up <= 0)
@@ -96,7 +96,7 @@ export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.I
   > {
     return {
       success: false,
-      value: samples.length >= 2 ? prepareSwing(length, samples) : null,
+      value: samples.length >= 2 ? preparePlantedSpringSwing(length, samples) : null,
       errors: [{
         domain: "constraint",
         kind: cause === "parameter" ? "range" : "physics",
@@ -110,24 +110,4 @@ export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.I
       }],
     };
   }
-}
-
-/** Read the piecewise-constant acceleration through the last admitted sample. */
-function prepareSwing(
-  length: number,
-  samples: readonly AutoMovieEngineMotionPlantedSpring.ISample[],
-): AutoMovieEngineMotionPlantedSpring.ISwing {
-  const last: AutoMovieEngineMotionPlantedSpring.ISample = samples[samples.length - 1]!;
-  const segment: (t: number) => number = AutoMovieEngineKeyframeSearch.prepareSegment(
-    samples.length,
-    (i: number): number => samples[i]!.time,
-    "next",
-  );
-  return {
-    length,
-    samples,
-    end: last.time,
-    at: (t: number): AutoMovieEngineMotionPlantedSpring.ISample =>
-      t <= 0 ? samples[0]! : t >= last.time ? last : advance(samples[segment(t)]!, t),
-  };
 }

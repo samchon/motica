@@ -24,5 +24,10 @@ export function solidMeshPlanCentroid(
       orientSolidChart(corner, points[(index + 1) % 3]!, point) > 0,
   )
     ? { success: true, value: point }
-    : refuseGeometry("mesh", "visibility triangle has no represented strict centroid");
+    : refuseGeometry("mesh", "visibility triangle has no represented strict centroid", {
+        path: "$input.points",
+        value: points,
+        expected: "A counterclockwise triangle with a strictly interior represented centroid.",
+        fix: "Correct the winding or remove the collapsed triangle.",
+      });
 }

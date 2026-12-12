@@ -1,3 +1,4 @@
+import { prepareConstructionWarnings } from "../solid-construction/prepareConstructionWarnings";
 import type {
   IAutoMovieResult,
   AutoMovieVector3Tuple,
@@ -56,7 +57,7 @@ export function constructionSplitRealize(
   body: IAutoMovieSolidBody.IBody,
   state: IAutoMovieConstructionState.IState,
   walk: (node: IAutoMovieConstructionNode) => void,
-  report: (node: string, contract: string, detail: string) => void,
+  report: (node: string, contract: string, detail: string, findings?: readonly IAutoMovieGeometryError[]) => void,
 ): void {
   if ((node.outer ?? []).length > 0)
     return constructionSplitRealizeFan(node, body, state, walk, report);
@@ -93,12 +94,15 @@ export function constructionSplitRealize(
   /*
    * Keep the diagnostic while discarding every post-checkpoint effect.
    */
+  const observe: ReturnType<typeof prepareConstructionWarnings> =
+    prepareConstructionWarnings(node.name, "split", report);
   function fail(
     detail: string | IAutoMovieResult.IFailure<unknown, IAutoMovieGeometryError>,
     prefix: string = "",
   ): void {
     if (typeof detail === "string") report(node.name, "split", detail);
-    else for (const error of detail.errors) report(node.name, "split", prefix + error.reason);
+    else for (const error of detail.errors)
+      report(node.name, "split", prefix + error.reason, [error]);
     restoreConstructionState(body, state, snapshot);
   }
   try {
@@ -140,6 +144,7 @@ export function constructionSplitRealize(
             hostInto,
             n,
           );
+    observe(cutResult);
     if (cutResult !== undefined && !cutResult.success)
       return fail(cutResult, "host cut: ");
     const cut: IConstructionSplitBoundary | undefined = cutResult?.value;
@@ -157,16 +162,17 @@ export function constructionSplitRealize(
     let admitted: IConstructionSplitRealizeFace[] | undefined;
     let derived: IAutoMovieConstructionSplitCompose.IDerived | undefined;
     if (node.compose !== undefined) {
-      const made = constructionSplitRealizeAdmit(
+      const made: ReturnType<typeof constructionSplitRealizeAdmit> = constructionSplitRealizeAdmit(
         node,
         body,
         state,
         snapshot,
         walk,
       );
+      observe(made);
       if (!made.success) return fail(made);
       admitted = made.value;
-      const composed = constructionSplitRealizeCompose(
+      const composed: ReturnType<typeof constructionSplitRealizeCompose> = constructionSplitRealizeCompose(
         node,
         node.compose,
         host,
@@ -174,6 +180,7 @@ export function constructionSplitRealize(
         hostBasis,
         made.value,
       );
+      observe(composed);
       if (!composed.success) return fail(composed, "compose: ");
       derived = composed.value;
     }
@@ -219,6 +226,7 @@ export function constructionSplitRealize(
         },
         matchForks,
       );
+      observe(made);
       if (!made.success) return fail(made, "seam: ");
       seam = { curve: made.value, corner: node.profile?.corner ?? 0 };
     }
@@ -232,11 +240,12 @@ export function constructionSplitRealize(
           seam: { startPhaseRad: a, endPhaseRad: b },
           normal,
         });
+      observe(straight);
       if (!straight.success) return fail(straight, "seam: ");
       exactSeam = straight.value;
     }
 
-    const fork =
+    const fork: ReturnType<typeof prepareSplitForkSkin> | undefined =
       matchForks && exactSeam !== undefined
         ? prepareSplitForkSkin(
             host,
@@ -246,19 +255,21 @@ export function constructionSplitRealize(
             exactSeam,
           )
         : undefined;
+    observe(fork);
     if (fork?.success === false) return fail(fork, "host cut: ");
-    const forkSkin = fork?.value;
+    const forkSkin: NonNullable<typeof fork>["value"] | undefined = fork?.value;
 
     // The children, once the host's end and seam are admitted (a refused
     // seam lofts neither child).
     if (admitted === undefined) {
-      const made = constructionSplitRealizeAdmit(
+      const made: ReturnType<typeof constructionSplitRealizeAdmit> = constructionSplitRealizeAdmit(
         node,
         body,
         state,
         snapshot,
         walk,
       );
+      observe(made);
       if (!made.success) return fail(made);
       admitted = made.value;
     }
@@ -268,16 +279,17 @@ export function constructionSplitRealize(
     for (let i: number = 0; i < 2; ++i) {
       const child: IAutoMovieConstructionSplit.IChild = node.children[i]!;
       const { index, surface, into, kind }: IConstructionSplitRealizeFace = admitted[i]!;
-      const read = constructionSplitRealizeRailOf(
+      const read: ReturnType<typeof constructionSplitRealizeRailOf> = constructionSplitRealizeRailOf(
         child,
         admitted[i]!,
         derived?.cuts[i],
         hostBasis,
         n,
       );
+      observe(read);
       if (!read.success) return fail(read);
       const rail: IConstructionSplitRealizeRail = read.value;
-      const bandResult = createConstructionSplitBand({
+      const bandResult: ReturnType<typeof createConstructionSplitBand> = createConstructionSplitBand({
         name: child.band,
         host: { surface: host, station: hostStation, into: hostInto },
         arc: i === 0 ? [a, b] : [b, a + turn],
@@ -295,11 +307,12 @@ export function constructionSplitRealize(
           : { correspondence: child.correspondence }),
         ...(seam === undefined ? {} : { seam }),
       });
+      observe(bandResult);
       if (!bandResult.success)
         return fail(bandResult, `band ${child.band}: `);
-      const band = bandResult.value;
+      const band: typeof bandResult.value = bandResult.value;
       // A composed end's band reads its loop from its owners between columns too: the host's ring on the arc, the shared seam on the chord.
-      const exact =
+      const exact: ReturnType<typeof constructionSplitRealizeChordLoop> | undefined =
         (derived !== undefined || cut !== undefined) && exactSeam !== undefined
           ? constructionSplitRealizeChordLoop(
               host,
@@ -308,9 +321,10 @@ export function constructionSplitRealize(
               exactSeam,
             )
           : undefined;
+      observe(exact);
       if (exact?.success === false) return fail(exact, `band ${child.band}: `);
-      const exactLoop = exact?.value;
-      const edgeResult = rail.cut === undefined && cut === undefined
+      const exactLoop: NonNullable<typeof exact>["value"] | undefined = exact?.value;
+      const edgeResult: ReturnType<typeof carriedConstructionSplitEdge> | undefined = rail.cut === undefined && cut === undefined
         ? undefined
         : carriedConstructionSplitEdge(
             band.surface,
@@ -321,6 +335,7 @@ export function constructionSplitRealize(
             exactLoop?.at,
           );
       // Without a rail or host cut there is no exact edge to refuse.
+      observe(edgeResult);
       if (edgeResult !== undefined && !edgeResult.success)
         return fail(edgeResult, `band ${child.band}: `);
       const edge: IAutoMovieConstructionBandEdge | undefined =
@@ -353,11 +368,13 @@ export function constructionSplitRealize(
       const vertices: number[] = [];
       const chart: IAutoMovieSolidCycle.ICycle["chart"] = [];
       for (const [index, phase] of child.band.hostPhases.entries()) {
-        const station = hostAt(phase);
+        const station: ReturnType<typeof hostAt> = hostAt(phase);
+        observe(station);
         if (!station.success) return fail(station, "host cut: ");
         chart.push([station.value, phase]);
         if (index === m) break;
-        const point = nativeHost.jet(station.value, phase);
+        const point: ReturnType<typeof nativeHost.jet> = nativeHost.jet(station.value, phase);
+        observe(point);
         if (!point.success) return fail(point, "host skin: ");
         vertices.push(AutoMovieEngineSolidMeshWrite.vertex(mesh, point.value.p, hostOwner, station.value, phase));
       }
@@ -373,8 +390,9 @@ export function constructionSplitRealize(
     );
     const chord: Map<number, number> = new Map();
     for (let k: number = m + 1; k < n; ++k) {
-      const phase = clock(k);
-      const point = chordFace.jet(0, phase);
+      const phase: number = clock(k);
+      const point: ReturnType<typeof chordFace.jet> = chordFace.jet(0, phase);
+      observe(point);
       if (!point.success) return fail(point, "split chord: ");
       chord.set(k, AutoMovieEngineSolidMeshWrite.vertex(mesh, point.value.p, zeroOwner, 0, phase));
     }
@@ -393,7 +411,8 @@ export function constructionSplitRealize(
     );
     const rails: ISplitRailVertices[] = [];
     for (const child of children) {
-      const rail = prepareSplitRailVertices(mesh, child, child.surface, turn);
+      const rail: ReturnType<typeof prepareSplitRailVertices> = prepareSplitRailVertices(mesh, child, child.surface, turn);
+      observe(rail);
       if (!rail.success) return fail(rail, "child rail: ");
       rails.push(rail.value);
     }

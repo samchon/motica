@@ -1,7 +1,6 @@
 import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  IAutoMovieError,
   IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstruction,
@@ -173,10 +172,17 @@ export function realizeConstruction(
   ): void {
     for (let i: number = 0; i < list.length; ++i) {
       const d: IAutoMovieLoftContract.IDiagnostic = list[i]!;
-      report(node, d.contract, d.detail, i === 0 ? findings ?? d.findings : d.findings);
+      const own: readonly IAutoMovieGeometryError[] | undefined = d.findings;
+      const original: readonly IAutoMovieGeometryError[] | undefined =
+        i === 0 && findings !== undefined
+          ? own === undefined
+            ? findings
+            : [...own, ...findings.filter((item: IAutoMovieGeometryError): boolean => !own.includes(item))]
+          : own;
+      report(node, d.contract, d.detail, original);
     }
     if (list.length === 0 && findings !== undefined)
-      report(node, "construction", findings.map((finding: IAutoMovieError): string => finding.reason).join("\n"), findings);
+      report(node, "construction", findings.map((finding: IAutoMovieGeometryError): string => finding.reason).join("\n"), findings);
   }
 
   /**

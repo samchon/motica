@@ -1,4 +1,4 @@
-import type { IAutoMovieError } from "../errors/IAutoMovieError";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 
 /**
  * A premise a construction node could not keep, recorded instead of failing the
@@ -26,5 +26,5 @@ export interface IAutoMovieConstructionDiagnostic {
   detail: string;
 
   /** Original operation findings associated with this premise. */
-  findings?: readonly IAutoMovieError[];
+  findings?: readonly IAutoMovieGeometryError[];
 }
