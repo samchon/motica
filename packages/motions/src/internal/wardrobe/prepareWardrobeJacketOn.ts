@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -21,14 +22,15 @@ export function prepareWardrobeJacketOn(
   const admitted = prepareWardrobeJacketSeat(context, context.params);
   if (!admitted.success) return admitted;
   const seat = admitted.value;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "jacketWorn" | "end" | "relax"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "approach" | "jacketWorn" | "end" | "relax">, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: { type: "transport", reach: seat.reach }, event: false },
         { name: "jacketWorn", length: { type: "transport", reach: seat.reach } },
       ],
       names: { end: "relax" },
     });
+  if (!timing.success) return withContactWarnings(timing, admitted);
+  const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "jacketWorn" | "end" | "relax"> = timing.value;
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     ...METADATA,
     phases,
@@ -37,7 +39,5 @@ export function prepareWardrobeJacketOn(
     decisive: "jacketWorn",
     interrupts: WARDROBE_RECOVERY_CUTS,
   });
-  return admitted.warnings === undefined
-    ? prepared
-    : { ...prepared, warnings: [...admitted.warnings, ...(prepared.warnings ?? [])] };
+  return withContactWarnings(prepared, admitted, timing);
 }

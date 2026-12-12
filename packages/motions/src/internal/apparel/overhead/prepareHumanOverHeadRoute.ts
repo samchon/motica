@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
@@ -11,7 +12,6 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanColliders,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -43,7 +43,9 @@ function prepareRoute(
   context: IAutoMovieMotionHumanActionContext,
   props: RigidOverHeadInput,
 ): IAutoMovieResult<IOverHeadRoute, IAutoMovieMotionError, null> {
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
   const sites: readonly IAutoMovieAffordance[] = reader.prop.affordances ?? [];
   const wear: IAutoMovieAffordance | undefined =
     sites.find((site) => site.id === props.wear && site.kind === "socket");

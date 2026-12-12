@@ -17,7 +17,7 @@ import type {
 import { TRAVEL_STAND_AT_END } from "./TRAVEL_STAND_AT_END";
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { stepShuffleResult } from "../step/stepShuffleResult";
 
 /** Move the leading foot sideways and recover the other into stance. */
@@ -30,16 +30,16 @@ export function prepareHumanSideShuffle(
   if (!planted.success) return planted;
   const { travel, leadSeconds, followSeconds, hold }: AutoMovieMotionHumanLocomotion.ISideShuffle =
     context.params;
-  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "lead" | "follow" | "hold" | "end">, IAutoMovieMotionError, null> = readHumanValidation(context, () => AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "lead" | "follow" | "hold" | "end">, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "lead", length: leadSeconds, fixed: true, event: false },
       { name: "follow", length: followSeconds, fixed: true },
       { name: "hold", length: hold ?? 0, fixed: true, event: false },
     ],
-  }));
-  if (!clock.success) return clock;
+  });
+  if (!clock.success) return withContactWarnings(clock, based, planted);
   const phases: typeof clock.value = clock.value;
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: TRAVEL_STAND_AT_END,
     decisive: "step1",
     phases,
@@ -53,5 +53,5 @@ export function prepareHumanSideShuffle(
         follow: { type: "step", start: "follow", end: "hold" },
       }),
     ],
-  });
+  }), based, planted, clock);
 }

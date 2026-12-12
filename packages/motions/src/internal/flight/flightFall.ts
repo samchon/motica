@@ -6,6 +6,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanFallPart } from "../prepared-tracks/prepareHumanFallPart";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -26,25 +27,21 @@ export function flightFall<Instant extends string>(
   const start: number = release.value;
   const clock: ReturnType<typeof readFallClock<Instant>> =
     readFallClock(context, props, start);
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, release);
   const fall: ReturnType<typeof prepareFallAt> = prepareFallAt(context, props, start);
-  if (fall.value === null) return noHumanMotionValue(fall);
+  if (fall.value === null) return withContactWarnings(noHumanMotionValue(fall), release, clock);
   const { entry, path }: IPreparedFallAt = fall.value;
   const placed: ReturnType<typeof prepareHumanFallPart<Instant>> = prepareHumanFallPart(
-    context.body.measure.stature,
+    context,
     props,
     fall.success ? clock.value : { start, end: start + path.measure.land },
     entry,
     path,
   );
-  const warnings: readonly IAutoMovieMotionError[] | undefined =
-    fall.warnings === undefined ? placed.warnings : [...fall.warnings, ...(placed.warnings ?? [])];
-  return fall.success
-    ? { ...placed, ...(warnings === undefined ? {} : { warnings }) }
-    : {
-        ...fall,
-        value: placed.value,
-        errors: [...fall.errors, ...(placed.success ? [] : placed.errors)],
-        ...(warnings === undefined ? {} : { warnings }),
-      };
+  if (fall.success) return withContactWarnings(placed, release, clock, fall);
+  return withContactWarnings({
+    ...placed,
+    success: false,
+    errors: [...fall.errors, ...(placed.success ? [] : placed.errors)],
+  }, release, clock, fall);
 }

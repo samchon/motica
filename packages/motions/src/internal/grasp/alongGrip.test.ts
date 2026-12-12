@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -6,7 +7,7 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { testAffordance } from "../test/motions/testAffordance";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { alongGrip } from "./alongGrip";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
@@ -18,9 +19,9 @@ describe("alongGrip", () => {
   test("maps numeric shares in [0, 1] linearly across [-length/2, +length/2] and clamps nearest shoulder projection", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "grab"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "grab", length: 1, fixed: true, event: false }],
-    });
+    }));
     const bar = testAffordance("bar", "handle", { x: 0, y: 1.2, z: 0.3 }, ID, {
       length: 0.8,
     });
@@ -48,9 +49,9 @@ describe("alongGrip", () => {
   test("refuses a bar without positive length or a share outside [0, 1]", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "grab"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "grab", length: 1, fixed: true, event: false }],
-    });
+    }));
     const frame: Parameters<typeof alongGrip>[3] = (): ReturnType<Parameters<typeof alongGrip>[3]> => ({ success: true, value: {
       position: { x: 0, y: 1.2, z: 0.3 },
       rotation: ID,

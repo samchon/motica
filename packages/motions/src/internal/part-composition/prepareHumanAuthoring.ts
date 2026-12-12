@@ -9,19 +9,10 @@ import type {
 } from "@automovie/interface";
 
 import { releaseHumanContacts } from "../action-preparation/releaseHumanContacts";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { admitHumanParts } from "./admitHumanParts";
 import { joinHumanParts } from "./joinHumanParts";
 import { orderHumanTracks } from "./orderHumanTracks";
-
-/** Assemble an act's parts, phase events and contact releases. */
-export function prepareHumanAuthoring(
-  context: Context,
-  props: IPrepare,
-): IAutoMovieMotionHumanPrepared {
-  return requireHumanValidation(prepareHumanAuthoringResult(context, props));
-}
 
 /** Return a composed action or its independently admitted parts and findings. */
 export function prepareHumanAuthoringResult(
@@ -82,7 +73,7 @@ export function prepareHumanAuthoringResult(
   ] = admitted.value;
   const value: IAutoMovieMotionHumanPrepared = compose({
     ...retained,
-    phases: { end: props.phases.end, events: () => [] },
+    phases: { end: props.phases.end, events: (): [] => [] },
     base: keptBase,
     parts: keptParts,
   });

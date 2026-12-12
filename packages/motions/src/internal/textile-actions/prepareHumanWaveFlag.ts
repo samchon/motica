@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -43,7 +44,7 @@ export function prepareHumanWaveFlag(
     kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
   });
   if (!settled.success) return settled;
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"swing" | "extended" | "reversed", "settled">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "swing", length: out.value, fixed: true, event: false },
       { name: "extended", length: back.value, fixed: true },
@@ -51,7 +52,9 @@ export function prepareHumanWaveFlag(
     ],
     names: { end: "settled" },
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return withContactWarnings(timing, out, back, settled);
+  const phases: typeof timing.value = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [AutoMovieMotionHumanCustody.move(context, {
@@ -67,5 +70,5 @@ export function prepareHumanWaveFlag(
       recourse: [],
     })],
     decisive: "reversed",
-  });
+  }), out, back, settled, timing);
 }

@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -16,16 +18,20 @@ export function prepareAuthoredJuggling(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanJuggling.IParams>,
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { prepare, perform, ...pattern }: AutoMovieMotionHumanJuggling.IParams = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "prepare" | "juggling" | "end" | "relax"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "prepare", length: prepare, fixed: true, event: false },
       { name: "juggling", length: perform, fixed: true, event: false },
     ],
     names: { end: "relax" },
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "prepare" | "juggling" | "end" | "relax"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "juggle",
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -38,7 +44,7 @@ export function prepareAuthoredJuggling(
     ],
     decisive: "relax",
     interrupts: CUTS,
-  });
+  }), timing);
 }
 
 const CUTS: IAutoMovieMotionHumanPreparedCuts = defineHumanCuts({

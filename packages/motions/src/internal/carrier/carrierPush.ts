@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionError,
@@ -46,24 +47,28 @@ export function carrierPush(
         ? { facing: { type: "yaw", yaw: context.entry.posture.yaw } }
         : {}),
     });
-  const warnings: IAutoMovieMotionError[] = [...(measured.warnings ?? []), ...(walk.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(entered.warnings ?? []), ...(planted.warnings ?? []), ...(measured.warnings ?? []), ...(walk.warnings ?? [])];
   if (walk.value === null) return { ...noHumanMotionValue(walk), warnings };
   const path: typeof walk.value = walk.value;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "roll" | "stop" | "release" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "roll", length: path.end, fixed: true },
       { name: "stop", length: params.settle ?? 0, fixed: true },
     ],
     names: params.retain ? {} : { end: "release" },
   });
+  if (!timing.success) return withContactWarnings({ ...timing, errors: walk.success ? timing.errors : [...walk.errors, ...timing.errors] }, { warnings });
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "roll" | "stop" | "release" | "end"
+  > = timing.value;
   const placed: ReturnType<typeof path.place> = path.place({
     phases,
     start: "roll",
     end: "stop",
   });
-  warnings.push(...(placed.warnings ?? []));
+  warnings.push(...(timing.warnings ?? []), ...(placed.warnings ?? []));
   const support: typeof placed = walk.success
     ? { ...placed, warnings }
     : { ...walk, warnings, value: placed.value, errors: [

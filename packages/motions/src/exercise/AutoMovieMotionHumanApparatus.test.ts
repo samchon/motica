@@ -522,11 +522,11 @@ describe("rope monkey traverse", () => {
     const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 0.35, fixed: true, event: false }],
     }));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [],
-    });
+    }));
   }
 
   /** The climber, the fixed rope and the crawl requests, staged once. */

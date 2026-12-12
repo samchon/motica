@@ -9,6 +9,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareSeatTransitionPart } from "../action-preparation/prepareSeatTransitionPart";
 import { admitSeatTransitionTimes } from "../assisted-transitions/seat/admitSeatTransitionTimes";
 import { admitStationarySeat } from "../assisted-transitions/seat/admitStationarySeat";
@@ -85,7 +86,7 @@ export function baseStandUp<Instant extends string>(
       : context;
   const planned: ReturnType<typeof risePlan> = risePlan({ ...rising, params: {} });
   if (!planned.success) return planned;
-  const value = prepareSeatTransitionPart(
+  const transition: ReturnType<typeof prepareSeatTransitionPart> = prepareSeatTransitionPart(
     rising,
     planned.value,
     [
@@ -94,5 +95,5 @@ export function baseStandUp<Instant extends string>(
     ],
     phases.end,
   );
-  return { ...planned, value };
+  return withContactWarnings(transition, planned);
 }

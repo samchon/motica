@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -23,11 +24,12 @@ export function everydaySit(
   const admitted = AutoMovieMotionHumanBase.prepareSeating(context, context.params);
   if (admitted.value === null) return noHumanMotionValue(admitted);
   const seating = admitted.value;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "sit", length: seating.end, fixed: true, event: false }],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return withContactWarnings({ ...timing, errors: admitted.success ? timing.errors : [...admitted.errors, ...timing.errors] }, admitted);
+  const phases: IAutoMovieMotionHumanPhases<string> = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases: { ...phases, events: () => [] },
     base: { ...admitted, value: seating.part },
     parts: [],
@@ -36,5 +38,5 @@ export function everydaySit(
       interrupts: sitInterrupts,
       ...(admitted.value.decisive === undefined ? {} : { decisive: admitted.value.decisive }),
     } : {}),
-  });
+  }), timing);
 }

@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -23,7 +24,6 @@ import type {
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPropReader,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
   IAutoMovieResult,
@@ -55,7 +55,7 @@ import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareArm as autoMovieMotionHumanAuditTanglePrepareArm } from "../collider-audit/auto-movie-motion-human-audit-tangle/prepareArm";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { prepareCloseHumanGrip } from "../grasp-target/prepareCloseHumanGrip";
 import { prepareHumanHandFingers } from "../hand-kinematics/prepareHumanHandFingers";
 import { prepareFrameRead } from "../hand-placement/human-hand/prepareFrameRead";
@@ -151,7 +151,9 @@ export function prepareWardrobeFoot(
   // its motion over time. OMPL PathSimplifier::reduceVertices likewise asks
   // checkMotion before accepting a path between selected states
   // (src/ompl/geometric/src/PathSimplifier.cpp, 8aac764d, BSD-3-Clause).
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(params.prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, params.prop);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
   const apertureSite = readWardrobeAffordance(
     reader.prop,
     "opening",
@@ -188,17 +190,10 @@ export function prepareWardrobeFoot(
   );
   if (!pullSite.success) return pullSite;
   const pull = pullSite.value;
-  let picked: IAutoMovieMotionHumanHeld.IHeld | undefined;
-  if (!remove) {
-    try {
-      picked = motionHumanHeld(context, hand, params.prop);
-    } catch (error: unknown) {
-      if (!isHumanMotionAbort(error) || error.structural) throw error;
-      const errors: IAutoMovieMotionError[] = [];
-      recordHumanRefusal({ diagnostics: errors }, error, context.entry.time);
-      return { success: false, value: null, errors };
-    }
-  }
+  const custody: ReturnType<typeof readMotionHumanHeld> | undefined =
+    remove ? undefined : readMotionHumanHeld(context, hand, params.prop);
+  if (custody?.success === false) return custody;
+  const picked: IAutoMovieMotionHumanHeld.IHeld | undefined = custody?.value;
   // The rear pull stays in the shell's clearance geometry. A round grip
   // permits turning at the selected site. Static entries without a recorded
   // hand attachment use the historical rear-pull default.

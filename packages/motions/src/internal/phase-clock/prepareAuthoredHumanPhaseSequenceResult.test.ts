@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
   IAutoMovieMotionHumanPhasesScaled,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareAuthoredHumanPhaseSequence } from "./prepareAuthoredHumanPhaseSequence";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { prepareAuthoredHumanPhaseSequenceResult } from "./prepareAuthoredHumanPhaseSequenceResult";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const HIP_SCALED: IAutoMovieMotionHumanPhasesScaled = {
   type: "scaled",
@@ -21,36 +25,40 @@ async function baseContext(): Promise<IAutoMovieMotionHumanActionContext> {
   return motionActionContext(await humanFixtureBody("m-average"), {});
 }
 
-function refuses(axis: string, value: unknown): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    isHumanMotionAbort(error) &&
-    error.kind === "parameter" &&
-    error.axis === axis &&
-    error.value === value;
+function refuses(
+  result: ReturnType<typeof prepareAuthoredHumanPhaseSequenceResult<string>>,
+  axis: string,
+  value: unknown,
+): void {
+  assert.equal(result.value, null);
+  const error: IAutoMovieMotionError = readMotionFinding(result);
+  assert.equal(error.kind, "parameter");
+  assert.equal(error.axis, axis);
+  assert.equal(error.value, value);
 }
 
-describe("prepareAuthoredHumanPhaseSequence", () => {
-  test("opens each phase where the earlier phases' seconds end, at a neutral manner", async () => {
-    const context = await baseContext();
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+describe("prepareAuthoredHumanPhaseSequenceResult", (): void => {
+  test("opens each phase where the earlier phases' seconds end, at a neutral manner", async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext = await baseContext();
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [
         { name: "reach", length: 1 },
         { name: "hold", length: 0.5, still: true },
         { name: "quiet", length: 0.25, event: false },
       ],
-    });
+    }));
     assert.equal(phases.time("reach"), 0);
     assert.equal(phases.time("hold"), 1);
     assert.equal(phases.time("quiet"), 1.5);
     assert.equal(phases.end, 1.75);
     assert.deepEqual(
-      phases.events().map(({ name }): string => name),
+      phases.events().map(({ name }: IAutoMovieMotionEvent): string => name),
       ["reach", "hold"],
     );
   });
 
-  test("applies pace to moving and still scaled spans while keeping fixed spans unscaled by pace", async () => {
-    const context = await baseContext();
+  test("applies pace to moving and still scaled spans while keeping fixed spans unscaled by pace", async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext = await baseContext();
     const taller: IAutoMovieMotionHumanActionContext = {
       ...context,
       body: {
@@ -64,7 +72,7 @@ describe("prepareAuthoredHumanPhaseSequence", () => {
         },
       },
     };
-    const phases = prepareAuthoredHumanPhaseSequence(taller, {
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(taller, {
       manner: { pace: 2 },
       phases: [
         { name: "move", length: HIP_SCALED },
@@ -83,7 +91,7 @@ describe("prepareAuthoredHumanPhaseSequence", () => {
           length: { ...HIP_SCALED, duration: 0, reference: Number.MIN_VALUE },
         },
       ],
-    });
+    }));
     assert.deepEqual(
       [phases.time("plant"), phases.time("hold"), phases.time("marker"), phases.end],
       [0.75, 1.75, 2.25, 2.25],
@@ -91,48 +99,44 @@ describe("prepareAuthoredHumanPhaseSequence", () => {
     assert.equal(phases.uses, undefined);
   });
 
-  test("refuses reserved or repeated names, collapsed sequences, and non-positive scaled references", async () => {
-    const context = await baseContext();
-    assert.throws(
-      (): unknown =>
-        prepareAuthoredHumanPhaseSequence(context, {
+  test("refuses reserved or repeated names, collapsed sequences, and non-positive scaled references", async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext = await baseContext();
+    refuses(
+      prepareAuthoredHumanPhaseSequenceResult(context, {
           phases: [
             { name: "a", length: 1 },
             { name: "end", length: 1 },
           ],
         }),
-      refuses("phases[1].name", "end"),
+      "phases[1].name", "end",
     );
-    assert.throws(
-      (): unknown =>
-        prepareAuthoredHumanPhaseSequence(context, {
+    refuses(
+      prepareAuthoredHumanPhaseSequenceResult(context, {
           phases: [
             { name: "a", length: 1 },
             { name: "b", length: 1 },
             { name: "a", length: -1 },
           ],
         }),
-      refuses("phases[2].name", "a"),
+      "phases[2].name", "a",
     );
-    assert.throws(
-      (): unknown =>
-        prepareAuthoredHumanPhaseSequence(context, {
+    refuses(
+      prepareAuthoredHumanPhaseSequenceResult(context, {
           phases: [
             { name: "a", length: 0 },
             { name: "b", length: 0 },
           ],
         }),
-      refuses("phases", 2),
+      "phases", 2,
     );
-    assert.throws(
-      (): unknown =>
-        prepareAuthoredHumanPhaseSequence(context, {
+    refuses(
+      prepareAuthoredHumanPhaseSequenceResult(context, {
           phases: [
             { name: "move", length: HIP_SCALED },
             { name: "marker", length: { ...HIP_SCALED, duration: 0, reference: 0 } },
           ],
         }),
-      refuses("phases[1].length.reference", 0),
+      "phases[1].length.reference", 0,
     );
   });
 });

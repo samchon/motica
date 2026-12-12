@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
@@ -6,7 +7,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanWardrobe,
   IAutoMovieResult,
 } from "@automovie/interface";
@@ -32,7 +32,9 @@ export function wardrobeZip(
   const free = requireWardrobeFreeHand(side, context.entry.holds[side]);
   if (!free.success) return free;
   const prop: string = context.params.prop;
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, prop);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
   const found = readWardrobeAffordance(
     reader.prop,
     "zip",

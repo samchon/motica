@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -60,12 +61,17 @@ export function planManipulateAction(
   const presses: ReturnType<typeof readManipulatePresses> = readManipulatePresses(context, span);
   const playable: typeof presses.value = presses.value;
   if (playable === null) return noHumanMotionValue(presses);
-  const value: IAutoMovieMotionHumanActionPlan = manipulatePlan(
+  const plan: ReturnType<typeof manipulatePlan> = manipulatePlan(
     context.body,
     context.entry.posture,
     playable,
     span,
     MANIPULATE_REACH_SHARE,
   );
-  return { ...presses, value };
+  if (!plan.success) return withContactWarnings({
+    ...plan, errors: [...(presses.success ? [] : presses.errors), ...plan.errors],
+  }, presses);
+  return withContactWarnings(presses.success ? plan : {
+    ...plan, success: false, errors: presses.errors,
+  }, presses);
 }

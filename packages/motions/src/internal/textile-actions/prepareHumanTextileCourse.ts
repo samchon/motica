@@ -1,3 +1,5 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTarget,
@@ -40,7 +42,9 @@ export function prepareHumanTextileCourse(
   const { prop, grasp, approach, hold, withdraw } = context.params;
   const final: ICourseKey | undefined = course.at(-1);
   if (final === undefined) throw new Error("A textile course must contain its final material key.");
-  const reader = context.prop(prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, prop);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
   const domain = reader.prop.soft;
   if (
     domain === undefined || !("lattice" in domain) ||
@@ -106,7 +110,7 @@ export function prepareHumanTextileCourse(
     kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
   });
   if (!withdrawn.success) return withdrawn;
-  const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: entered.value, fixed: true, event: false },
       ...strokes,
@@ -114,6 +118,8 @@ export function prepareHumanTextileCourse(
       { name: "released", length: withdrawn.value, fixed: true },
     ],
   });
+  if (!timing.success) return withContactWarnings(timing, entered, held, withdrawn);
+  const phases: IAutoMovieMotionHumanPhases<string> = timing.value;
   const base: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanBase.entered(context, { phases });
   type Part = IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>;
@@ -145,9 +151,9 @@ export function prepareHumanTextileCourse(
         )]
       : [...reaches.filter((reach: Part): boolean => reach.success),
           ...reaches.filter((reach: Part): boolean => !reach.success)];
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases, base, parts, ...(decisive === undefined ? {} : { decisive }),
-  });
+  }), entered, held, withdrawn, timing);
 }
 
 /** Meet the material with the exact same socket the soft-boundary reader uses. */

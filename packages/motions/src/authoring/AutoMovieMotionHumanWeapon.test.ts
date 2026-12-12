@@ -79,12 +79,12 @@ describe("weapon", () => {
     const context = motionActionContext(body, {}, { offset: 2 });
     const m = body.measure;
     const phases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "launch", length: LAUNCH, fixed: true },
           { name: "impact", length: DELIVERY, fixed: true },
         ],
-      });
+      }));
     function offer(limb: AutoMovieHumanLimb): IAutoMovieMotionHumanPreparedPart {
       return AutoMovieMotionHumanWeapon.offer(context, {
         phases,
@@ -167,19 +167,18 @@ describe("weapon", () => {
         !late.fix.includes(". "), "a window closing before it opens is refused on end");
 
     // 7. A feint.
-    const feint = AutoMovieMotionHumanWeapon.feint(context, {
+    const feint: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanWeapon.feint(context, {
       delivery: 0.5,
       share: 0.4,
-    });
+    }));
     assert.ok(feint.time("delivery") === 0 &&
         nclose(feint.time("shown"), 0.2, 1e-12) &&
         nclose(feint.time("end"), 0.4, 1e-12) &&
         nclose(feint.end, 0.4, 1e-12), "a feint shows its share and returns in the same time");
     for (const share of [0, 1]) {
-      const found: HumanMotionAbort | null = captureRefusal(
-        isHumanMotionAbort,
-        () => AutoMovieMotionHumanWeapon.feint(context, { delivery: 0.5, share }),
-      );
+      const result: ReturnType<typeof AutoMovieMotionHumanWeapon.feint> = AutoMovieMotionHumanWeapon.feint(context, { delivery: 0.5, share });
+      assert.equal(result.value, null);
+      const found: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
       assert.ok(found !== null &&
           found.kind === "parameter" &&
           found.axis === "share" &&
@@ -432,13 +431,13 @@ describe("weapon strike", () => {
       },
     );
     const phases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "windup", length: 0.1, fixed: true },
           { name: "delivery", length: 0.25, fixed: true },
           { name: "impact", length: 0.5, fixed: true },
         ],
-      });
+      }));
     const shoulder: IAutoMovieVector3 = body.poseResolution
       .prepareBones(["rightUpperArm"])
       .map(context.entry.pose)[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
@@ -476,11 +475,11 @@ describe("weapon strike", () => {
       more: Partial<IAutoMovieMotionHumanWeapon.IStrike<string>> = {},
     ): IAutoMovieMotionHumanPrepared {
       const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(strikePart(outcome, more));
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [part],
-      });
+      }));
     }
     const contactSecond: number = 0.1 + 0.25;
     function eventAtContact(
@@ -748,14 +747,14 @@ describe("weapon strike tracking", () => {
           ],
         },
       );
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "ready" | "delivery" | "contact"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "ready", length: start, fixed: true },
           { name: "delivery", length: 0.7, fixed: true },
           { name: "contact", length: 0.5, fixed: true },
         ],
-      });
-      const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+      }));
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
         context,
         {
           phases,
@@ -785,7 +784,7 @@ describe("weapon strike tracking", () => {
             })),
           ],
         },
-      );
+      ));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
       const hand = body.poseResolution.prepareBones(["rightHand"]);

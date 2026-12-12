@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
@@ -33,8 +35,7 @@ export function floorLieDown(
     lieDownRoutes[position].filter(
       ([posture]) => !(low && posture === "kneel"),
     );
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       ...(context.params.manner === undefined
         ? {}
         : { manner: context.params.manner }),
@@ -50,7 +51,9 @@ export function floorLieDown(
         { name: "settled", length: hold, still: true },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return withContactWarnings(timing, held);
+  const phases: IAutoMovieMotionHumanPhases<string> = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: defineHumanCuts({
       rows: [
         {
@@ -82,5 +85,5 @@ export function floorLieDown(
     }),
     decisive: "settled",
     parts: [],
-  });
+  }), held, timing);
 }

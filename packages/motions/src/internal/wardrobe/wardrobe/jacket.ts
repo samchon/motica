@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
@@ -8,7 +9,6 @@ import type {
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanWardrobe,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
@@ -25,7 +25,7 @@ import { readWardrobeAffordance } from "../../apparel/hands/readWardrobeAffordan
 import { wardrobeAffordanceFrame } from "../../apparel/hands/wardrobeAffordanceFrame";
 import { wardrobeContact } from "../../apparel/hands/wardrobeContact";
 import { wardrobeTransferDuration } from "../../apparel/hands/wardrobeTransferDuration";
-import { motionHumanHeld } from "../../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../../compose/motionHumanHeld";
 import { humanBaseUnder } from "../../partner-contact/humanBaseUnder";
 import { wardrobeCollar } from "../wardrobeCollar";
 import { wardrobeSleeve } from "../wardrobeSleeve";
@@ -43,33 +43,37 @@ export function jacket(
   hand: AutoMovieHumanSide,
 ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const { body, entry, params }: typeof context = context;
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(params.prop);
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, params.prop);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
+  const custody: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
     context,
     hand,
     params.prop,
   );
+  if (!custody.success) return custody;
+  const held: IAutoMovieMotionHumanHeld.IHeld = custody.value;
   const side: AutoMovieHumanSide = opposite(hand);
   if (heldIn(entry, side) !== undefined)
-    return refuseHumanMotion(wardrobeFinding(
+    return withContactWarnings(refuseHumanMotion(wardrobeFinding(
       "side",
       side,
       "the hand entering the sleeve must be free",
-    ));
+    )), custody);
   const wear = readWardrobeAffordance(
     reader.prop,
     "wear",
     "socket",
   );
-  if (!wear.success) return wear;
+  if (!wear.success) return withContactWarnings(wear, custody);
   const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context);
-  if (!collarAt.success) return withContactWarnings(collarAt, wear);
+  if (!collarAt.success) return withContactWarnings(collarAt, custody, wear);
   const target: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareParent(wardrobeAffordanceFrame(wear.value))(
       collarAt.value,
     );
   const fitted = wardrobeSleeve(context, reader, target, side);
-  if (!fitted.success) return withContactWarnings(fitted, wear, collarAt);
+  if (!fitted.success) return withContactWarnings(fitted, custody, wear, collarAt);
   const reach = fitted.value;
   const kept: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareParent(held.frame)(target);
@@ -126,7 +130,7 @@ export function jacket(
     threads(arrived, reach.before, context.offset + arrival) ??
     threads(posture(over), reach.after, context.offset + over) ??
     carries(posture(finish), kept, context.offset + finish);
-  if (failure !== undefined) return withContactWarnings(failure, wear, collarAt, fitted);
+  if (failure !== undefined) return withContactWarnings(failure, custody, wear, collarAt, fitted);
   const roll: ReturnType<typeof prepareWardrobeGripRoll> =
     prepareWardrobeGripRoll(body, hand);
   const worn: number = finish / end;
@@ -165,5 +169,5 @@ export function jacket(
     wears: [{ prop: params.prop, bone: "chest", start: worn }],
     posture,
   };
-  return withContactWarnings({ ...fitted, value }, wear, collarAt);
+  return withContactWarnings({ ...fitted, value }, custody, wear, collarAt);
 }

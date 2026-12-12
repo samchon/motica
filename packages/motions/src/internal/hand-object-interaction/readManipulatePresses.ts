@@ -9,6 +9,8 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareJitter as humanSkillPrepareJitter } from "../striking-timing/human-skill/prepareJitter";
 import { MANIPULATE_REACH_SHARE } from "./MANIPULATE_REACH_SHARE";
@@ -27,6 +29,10 @@ export function readManipulatePresses(
 > {
   const params: IAutoMovieMotionHumanManipulate.IParams = context.params;
   const side: AutoMovieHumanSide = params.hand === "left" ? "left" : "right";
+  const bound: ReturnType<typeof readHumanPropBinding> | undefined = params.text === undefined
+    ? readHumanPropBinding(context, params.prop)
+    : undefined;
+  if (bound?.success === false) return bound;
   const contacts: IAutoMovieResult<
     readonly IAutoMovieMotionHumanManipulate.IContactAt[],
     IAutoMovieMotionError,
@@ -34,31 +40,31 @@ export function readManipulatePresses(
   > =
     params.text !== undefined
       ? prepareManipulateTypedContacts(context, params.text)
-      : prepareManipulateSiteContacts(context, context.prop(params.prop));
+      : prepareManipulateSiteContacts(context, bound!.value);
   const given: typeof contacts.value = contacts.value;
   if (given === null || given.length === 0) {
     if (!contacts.success) return { ...contacts, value: null };
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "contacts",
       value: 0,
       reason: "a keyed sequence needs at least one contact",
       fix: "give contacts or a text",
-    }, context.offset);
+    }, context.offset), contacts);
   }
   const timed: number = given.filter(
     (c: IAutoMovieMotionHumanManipulate.IContactAt): boolean =>
       c.time !== undefined,
   ).length;
   if (timed !== 0 && timed !== given.length) {
-    if (!contacts.success) return { ...contacts, value: null };
-    return refuseHumanMotion({
+    const mixed: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
       kind: "parameter",
       axis: "contacts.at",
       value: timed,
       reason: `${timed} of ${given.length} contacts give a time`,
       fix: "give every contact a time, or none",
     }, context.offset);
+    return withContactWarnings({ ...mixed, errors: [...(contacts.success ? [] : contacts.errors), ...mixed.errors] }, contacts);
   }
 
   // Times from skill: typing's interval with its variability.
@@ -80,7 +86,7 @@ export function readManipulatePresses(
     (c: IAutoMovieMotionHumanManipulate.IContactAt): AutoMovieHumanSide =>
       c.hand ?? side,
   );
-  const digits: readonly IAutoMovieMotionHumanManipulate.Finger[] =
+  const assigned: ReturnType<typeof AutoMovieMotionHumanHand.fingering> =
     AutoMovieMotionHumanHand.fingering(context, {
       type: "sites",
       contacts: given.map(
@@ -103,7 +109,11 @@ export function readManipulatePresses(
           ...(c.digit === undefined ? {} : { digit: `${c.digit}Tip` }),
         }),
       ),
-    }).map(
+    });
+  if (!assigned.success) return withContactWarnings({
+    ...assigned, errors: [...(contacts.success ? [] : contacts.errors), ...assigned.errors],
+  }, contacts);
+  const digits: readonly IAutoMovieMotionHumanManipulate.Finger[] = assigned.value.map(
       (
         assigned: IAutoMovieMotionHumanHand.IAssignment,
       ): IAutoMovieMotionHumanManipulate.Finger =>
@@ -130,5 +140,5 @@ export function readManipulatePresses(
       depth: c.depth,
     }),
   );
-  return { ...contacts, value };
+  return withContactWarnings(contacts.success ? { ...assigned, value } : { ...assigned, success: false, value, errors: contacts.errors }, contacts);
 }

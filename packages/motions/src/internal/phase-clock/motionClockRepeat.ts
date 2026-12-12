@@ -1,5 +1,5 @@
-import type { IAutoMovieMotionClockPhase } from "@automovie/interface";
-import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
+import type { IAutoMovieMotionClockPhase, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 
 /**
@@ -14,9 +14,12 @@ import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound"
 export function motionClockRepeat(
   span: readonly IAutoMovieMotionClockPhase[],
   count: number,
-): IAutoMovieMotionClockPhase[] {
-  HumanMotionBound.integer("count", count);
-  return Array.from(
+): IAutoMovieResult<IAutoMovieMotionClockPhase[], IAutoMovieMotionError, null> {
+  const repeated: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("count", count, {
+    kind: "range", unit: "", minimum: 1, maximum: null, whole: true,
+  });
+  if (!repeated.success) return repeated;
+  const value: IAutoMovieMotionClockPhase[] = Array.from(
     { length: count },
     (_: unknown, i: number): IAutoMovieMotionClockPhase[] =>
       span.map(
@@ -26,4 +29,5 @@ export function motionClockRepeat(
         }),
       ),
   ).flat();
+  return { ...repeated, value };
 }

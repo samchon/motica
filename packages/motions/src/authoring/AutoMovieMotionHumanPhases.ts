@@ -13,9 +13,6 @@ import { prepareHumanBeatSequence } from "../internal/beat-clock/prepareHumanBea
 import { fitHumanPhaseDuration } from "../internal/phase-clock/fitHumanPhaseDuration";
 import { partitionHumanPhaseDuration } from "../internal/phase-clock/partitionHumanPhaseDuration";
 import { prepareAuthoredHumanPhase } from "../internal/phase-clock/prepareAuthoredHumanPhase";
-import {
-  prepareAuthoredHumanPhaseSequence,
-} from "../internal/phase-clock/prepareAuthoredHumanPhaseSequence";
 import { prepareAuthoredHumanPhaseSequenceResult } from "../internal/phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { prepareHumanPhaseProgress } from "../internal/phase-clock/prepareHumanPhaseProgress";
 import { readHumanPhasePause } from "../internal/phase-clock/readHumanPhasePause";
@@ -69,10 +66,12 @@ import { repeatHumanPhases } from "../internal/phase-clock/repeatHumanPhases";
  * the approach and the contact.
  *
  * @example
- *   const phases = AutoMovieMotionHumanPhases.of(context, {
+ *   const timing: ReturnType<typeof AutoMovieMotionHumanPhases.of> = AutoMovieMotionHumanPhases.of(context, {
  *     approach: { type: "transport", reach: 0.4 },
  *     hold: 0.5,
  *   });
+ *   if (!timing.success) return timing;
+ *   const phases: typeof timing.value = timing.value;
  *   const contact: number = phases.time("contact"); // seconds from the start
  *   const halfway: number = phases.ratio("approach", "contact")(
  *     contact / 2,
@@ -131,8 +130,8 @@ export namespace AutoMovieMotionHumanPhases {
    *   tempo time the moving phases.
    * @param props The phases in order.
    * @returns The phases, whose instants are the given names, `start`, `end`
-   *   and the added names.
-   * @throws {Error} `parameter`: on a repeated or
+   *   and the added names. Failure carries no clock. A `parameter` finding
+   *   identifies a repeated or
    *   reserved name (axis `phases[i].name`), a negative length (axis
    *   `phases[i].length`), a scaled `duration` below zero or `reference` at
    *   or below zero (axis `phases[i].length.<field>`), phases of no length
@@ -149,8 +148,8 @@ export namespace AutoMovieMotionHumanPhases {
   >(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPhases.ISequence<Name, Alias>,
-  ): IAutoMovieMotionHumanPhases<Name | "start" | "end" | Alias> {
-    return prepareAuthoredHumanPhaseSequence<Name, Alias>(context, props);
+  ): ReturnType<typeof prepareAuthoredHumanPhaseSequenceResult<Name, Alias>> {
+    return prepareAuthoredHumanPhaseSequenceResult<Name, Alias>(context, props);
   }
 
   /**

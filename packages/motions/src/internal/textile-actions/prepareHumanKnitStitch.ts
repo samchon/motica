@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanActionContext,
@@ -27,8 +29,7 @@ export function prepareHumanKnitStitch(
     needle, tip, restingNeedle, ready, inserted, wrapped, drawn, slipped,
     insertSeconds, wrapSeconds, drawSeconds, slipSeconds, side, digits,
   }: AutoMovieMotionHumanTasks.IKnitStitch = context.params;
-  const phases: IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.KnitInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.KnitInstant>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "insert", length: insertSeconds, fixed: true, event: false },
         { name: "inserted", length: wrapSeconds, fixed: true },
@@ -37,6 +38,8 @@ export function prepareHumanKnitStitch(
         { name: "slipped", length: 0, fixed: true },
       ],
     });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.KnitInstant> = timing.value;
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
   const working: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
     phases,
@@ -87,7 +90,7 @@ export function prepareHumanKnitStitch(
         1,
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [
@@ -105,5 +108,5 @@ export function prepareHumanKnitStitch(
           ]),
     ],
     decisive: "drawn",
-  });
+  }), timing);
 }

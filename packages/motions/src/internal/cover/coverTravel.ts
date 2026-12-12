@@ -1,5 +1,8 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPhases,
@@ -24,17 +27,18 @@ export function coverTravel(
   const measured: ReturnType<typeof AutoMovieMotionHumanBase.route> = AutoMovieMotionHumanBase.route(context, route);
   if (measured.value === null) return noHumanMotionValue(measured);
   const { duration: seconds }: typeof measured.value = measured.value;
-  const phases: IAutoMovieMotionHumanPhases<"move" | "start" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<"move" | "start" | "end">, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "move", length: seconds, fixed: true, event: false }],
     });
+  if (!timing.success) return withContactWarnings({ ...timing, errors: measured.success ? timing.errors : [...measured.errors, ...timing.errors] }, measured);
+  const phases: IAutoMovieMotionHumanPhases<"move" | "start" | "end"> = timing.value;
   const travelled: ReturnType<typeof AutoMovieMotionHumanBase.travel> = AutoMovieMotionHumanBase.travel(context, {
       ...route,
       phases,
       start: "start",
       end: "end",
   });
-  const warnings = [...(measured.warnings ?? []), ...(travelled.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(measured.warnings ?? []), ...(timing.warnings ?? []), ...(travelled.warnings ?? [])];
   const metadata = warnings.length === 0 ? {} : { warnings };
   const support = measured.success
     ? { ...travelled, ...metadata }
@@ -42,7 +46,7 @@ export function coverTravel(
         errors: [...measured.errors, ...(travelled.success ? [] : travelled.errors)],
         ...metadata,
       };
-  return prepareHumanSupportedAction(context, phases, support, (base) => AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return prepareHumanSupportedAction(context, phases, support, (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => AutoMovieMotionHumanAuthoring.prepareResult(context, {
     yields: [],
     phases,
     base,

@@ -28,7 +28,7 @@ export function prepareToolTraceElbow(
   goal: IToolTraceGoal,
   opening: IAutoMovieVector3 | undefined,
 ) => IAutoMovieResult<Pick<IAutoMovieHumanLimbGoal, "bend" | "elbow">, IAutoMovieMotionError, null> {
-  type ElbowResult = IAutoMovieResult<Pick<IAutoMovieHumanLimbGoal, "bend" | "elbow">, IAutoMovieMotionError, null>;
+  type IElbowResult = IAutoMovieResult<Pick<IAutoMovieHumanLimbGoal, "bend" | "elbow">, IAutoMovieMotionError, null>;
   if (elbow === undefined)
     return (
       _posture: IAutoMovieMotionHumanPosture,
@@ -36,7 +36,7 @@ export function prepareToolTraceElbow(
       _frame: IAutoMovieRigidTransform,
       _goal: IToolTraceGoal,
       opening: IAutoMovieVector3 | undefined,
-    ): ElbowResult => ({ success: true, value: { bend: opening! } });
+    ): IElbowResult => ({ success: true, value: { bend: opening! } });
   if (elbow.type === "preset") {
     const preset: ReturnType<typeof AutoMovieMotionHumanBend.prepareArm> =
       AutoMovieMotionHumanBend.prepareArm(context.body, side, elbow.preset);
@@ -44,7 +44,7 @@ export function prepareToolTraceElbow(
       posture: IAutoMovieMotionHumanPosture,
       _time: number,
       frame: IAutoMovieRigidTransform,
-    ): ElbowResult => ({
+    ): IElbowResult => ({
       success: true,
       value: { bend: AutoMovieEngineRigidTransform.prepareLocalPoint(frame)(preset(posture)) },
     });
@@ -55,7 +55,7 @@ export function prepareToolTraceElbow(
       posture: IAutoMovieMotionHumanPosture,
       time: number,
       frame: IAutoMovieRigidTransform,
-    ): ElbowResult => {
+    ): IElbowResult => {
       const target: ReturnType<typeof pole.at> =
         pole.at((): IAutoMovieMotionHumanPosture => posture, time);
       if (!target.success) return target;
@@ -87,7 +87,7 @@ export function prepareToolTraceElbow(
       time: number,
       frame: IAutoMovieRigidTransform,
       goal: IToolTraceGoal,
-    ): ElbowResult => {
+    ): IElbowResult => {
     const world: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareCompose(frame)({
         position: goal.point,

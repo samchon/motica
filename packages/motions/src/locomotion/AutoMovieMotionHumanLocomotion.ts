@@ -60,9 +60,7 @@ export namespace AutoMovieMotionHumanLocomotion {
   export function aidWalk(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanAidWalk>,
   ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
-    const plan = HumanAidWalk.plan(context);
-    if (!plan.success && plan.value === null) return { ...plan, value: null };
-    return { ...plan, value: prepareMobilityPlan(context, HumanAidWalk, plan.value!) };
+    return prepareMobilityPlan(context, HumanAidWalk, HumanAidWalk.plan(context));
   }
 
   /**

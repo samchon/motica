@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -10,7 +11,7 @@ import type {
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { admitHumanShuffle } from "./admitHumanShuffle";
 
 function refused(
@@ -28,9 +29,9 @@ const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
 async function makePhases(): Promise<IAutoMovieMotionHumanPhases<Instant>> {
   const body: IAutoMovieMotionHumanBody = await BODY;
-  return prepareAuthoredHumanPhaseSequence(motionActionContext(body, {}), {
+  return requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(motionActionContext(body, {}), {
     phases: [{ name: "move", length: 1, fixed: true, event: false }],
-  });
+  }));
 }
 
 function props(

@@ -6,6 +6,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareSeatTransitionPart } from "../action-preparation/prepareSeatTransitionPart";
 import { admitSeatTransitionTimes } from "../assisted-transitions/seat/admitSeatTransitionTimes";
 import { admitStationarySeat } from "../assisted-transitions/seat/admitStationarySeat";
@@ -38,7 +39,7 @@ export function baseScoot<Instant extends string>(
     const extended = admitStationarySeat(context, shifted.end);
     if (!extended.success) return extended;
   }
-  const value = prepareSeatTransitionPart(
+  const transition: ReturnType<typeof prepareSeatTransitionPart> = prepareSeatTransitionPart(
     context,
     shifted,
     [
@@ -47,5 +48,5 @@ export function baseScoot<Instant extends string>(
     ],
     phases.end,
   );
-  return { ...planned, value };
+  return withContactWarnings(transition, planned);
 }

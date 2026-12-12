@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -12,7 +13,6 @@ import {
 import type {
   AutoMovieMotionHumanUtensilTasks,
 } from "../../tasks/AutoMovieMotionHumanUtensilTasks";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /** Guide a held lid or cap while maintaining the container's support. */
 export function prepareHumanHeldClosure(
@@ -24,17 +24,17 @@ export function prepareHumanHeldClosure(
   const { frame, side, steady, loosened, lifted, turnSeconds, liftSeconds } =
     context.params;
   type Clock = IAutoMovieMotionHumanPhases<"start" | "turn" | "loosened" | "opened" | "end">;
-  const timed: ReturnType<typeof readHumanValidation<Clock>> =
-    readHumanValidation(context, () => AutoMovieMotionHumanPhases.sequence(context, {
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"turn" | "loosened" | "opened">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "turn", length: turnSeconds, fixed: true, event: false },
         { name: "loosened", length: liftSeconds, fixed: true },
         { name: "opened", length: 0, fixed: true },
       ],
-    }));
+    });
   if (!timed.success) return timed;
   const phases: Clock = timed.value;
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -58,5 +58,5 @@ export function prepareHumanHeldClosure(
     ],
     decisive: "opened",
     family,
-  });
+  }), timed);
 }

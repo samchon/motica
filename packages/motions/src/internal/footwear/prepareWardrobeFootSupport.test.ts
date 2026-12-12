@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { qclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -25,7 +27,7 @@ import {
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPhases,
 } from "../../index";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { planHumanAction } from "../action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareWardrobeFootBend } from "./prepareWardrobeFootBend";
@@ -80,14 +82,14 @@ describe("prepareWardrobeFootSupport", () => {
   test("reproduces the placed footwear support apart from its hand trajectory", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const standing = motionActionContext(body, {});
-    const down = AutoMovieMotionHumanPhases.sequence(standing, {
+    const down: IAutoMovieMotionHumanPhases<"start" | "end" | "lower" | "touch" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
       phases: [
         { name: "lower", length: 3.2, fixed: true, event: false },
         { name: "touch", length: 2.5, fixed: true, event: false },
         { name: "settle", length: 1, fixed: true, event: false },
       ],
-    });
-    const sit = AutoMovieMotionHumanAuthoring.prepare(standing, {
+    }));
+    const sit: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(standing, {
       phases: down,
       base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(standing, {
         phases: down,
@@ -103,7 +105,7 @@ describe("prepareWardrobeFootSupport", () => {
         },
       })),
       parts: [],
-    });
+    }));
     assert.ok(sit.ends);
     const seated: IAutoMovieMotionHumanPosture =
       AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(
@@ -123,7 +125,9 @@ describe("prepareWardrobeFootSupport", () => {
       }),
       settled: true as const,
     };
-    const grip = motionHumanHeld(context, "left", shoe.subject);
+    const grip: NonNullable<ReturnType<typeof readMotionHumanHeld>["value"]> = requireMotionValue(
+      readMotionHumanHeld(context, "left", shoe.subject),
+    );
     const frame = AutoMovieEngineRigidTransform.prepareParent(grip.frame);
     const wrist = humanHandPreparePlace(body, "left", "grip");
     const wristOf = (shoe: IAutoMovieRigidTransform): IAutoMovieMotionHumanHand.IWrist => {
@@ -166,7 +170,7 @@ describe("prepareWardrobeFootSupport", () => {
     const placedOpening: number = 1.2 * opening;
     const placedClear: number = placedOpening + 1.4 * (clear - opening);
     const end: number = placedClear + natural.end - clear;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "insert" | "seated"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: placedOpening, fixed: true, event: false },
         {
@@ -177,7 +181,7 @@ describe("prepareWardrobeFootSupport", () => {
         },
         { name: "seated", length: natural.end - clear, fixed: true, event: false },
       ],
-    });
+    }));
     const placed: IAutoMovieMotionHumanActionPlan = {
       ...natural,
       end,
@@ -202,7 +206,7 @@ describe("prepareWardrobeFootSupport", () => {
         };
       },
     };
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: prepareHumanPlan(planHumanAction(placed, context), {
         name: "thread.rightLeg",
@@ -211,7 +215,7 @@ describe("prepareWardrobeFootSupport", () => {
         end,
       }),
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = motionActionContext.prepareDisplay(body);
     const entry: IAutoMovieResolvedBones = body.poseResolution.resolveMap(

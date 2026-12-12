@@ -15,9 +15,11 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
-const turn = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 });
+const turn: ReturnType<typeof AutoMovieEngineQuaternion.prepareAxisAngle> = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 });
 const faceCosine: number = Math.cos(
   (AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180,
 );
@@ -27,13 +29,17 @@ export function handPalmSupport(
   context: IAutoMovieMotionHumanActionContext,
   { target, normal }: IAutoMovieMotionHumanHand.IPalmSupport,
 ): IAutoMovieResult<IAutoMovieMotionHumanHand.IPalmSupportFace, IAutoMovieMotionError, null> {
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(target.entity);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, target.entity);
+  if (!bound.success) return bound;
+  const reader: IAutoMovieMotionHumanPropReader = bound.value;
   const site: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(
-    ({ id }): boolean => id === target.site,
+    ({ id }: IAutoMovieAffordance): boolean => id === target.site,
   );
   if (site === undefined) return refuse("the prop declares no such material site");
-  const placed: IAutoMovieRigidTransform =
-    reader.prepareSite?.(target.site)(context.offset) ??
+  const sampled: ReturnType<ReturnType<NonNullable<typeof reader.prepareSite>>> | undefined =
+    reader.prepareSite?.(target.site)(context.offset);
+  if (sampled?.success === false) return { ...sampled, value: null };
+  const placed: IAutoMovieRigidTransform = sampled?.value ??
     AutoMovieEngineRigidTransform.prepareCompose(reader.frame(context.offset))({
       position: site.frame.translation,
       rotation: site.frame.rotation,
@@ -42,33 +48,33 @@ export function handPalmSupport(
     .prepareLocalDirection(placed)(AutoMovieEngineVector3.normalize(normal));
   if (site.kind === "surface") {
     const width: number = Math.min(site.width ?? 0, site.depth ?? 0);
-    if (!Number.isFinite(width) || width <= 0)
-      return refuse("the face has no positive material width and depth", placed.position);
+    if (width <= 0)
+      return withContactWarnings(refuse("the face has no positive material width and depth", placed.position), sampled);
     if (!(outward.y >= faceCosine))
-      return refuse("the face's outward normal does not oppose the pressure", placed.position);
-    return { success: true, value: { target, width } };
+      return withContactWarnings(refuse("the face's outward normal does not oppose the pressure", placed.position), sampled);
+    return withContactWarnings({ success: true, value: { target, width } }, sampled);
   }
   if (
     (site.kind !== "handle" && site.kind !== "bar") ||
     site.symmetry !== "round"
   )
-    return refuse("the site declares no flat surface or round handle wall", placed.position);
+    return withContactWarnings(refuse("the site declares no flat surface or round handle wall", placed.position), sampled);
   const radius: number =
     site.aperture !== undefined
       ? site.aperture / 2
       : site.kind === "bar"
         ? (site.radius ?? 0)
         : 0;
-  if (!Number.isFinite(radius) || radius <= 0)
-    return refuse("the round site has no positive authored cross-section", placed.position);
+  if (radius <= 0)
+    return withContactWarnings(refuse("the round site has no positive authored cross-section", placed.position), sampled);
   const radial: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
     x: 0,
     y: outward.y,
     z: outward.z,
   });
   if (!(AutoMovieEngineVector3.dot(radial, outward) >= faceCosine))
-    return refuse("the round wall cannot oppose pressure along the handle axis", placed.position);
-  return {
+    return withContactWarnings(refuse("the round wall cannot oppose pressure along the handle axis", placed.position), sampled);
+  return withContactWarnings<ReturnType<typeof handPalmSupport>>({
     success: true,
     value: {
       target: {
@@ -81,7 +87,7 @@ export function handPalmSupport(
       },
       width: Math.min(2 * radius, site.length ?? Infinity),
     },
-  };
+  }, sampled);
 
   function refuse(
     reason: string,

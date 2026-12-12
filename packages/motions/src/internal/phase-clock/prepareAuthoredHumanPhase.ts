@@ -10,6 +10,7 @@ import type {
 import { motionClockPhrase } from "../staged-motion/partner-sequences/motionClockPhrase";
 import { HUMAN_REACH_PHASE_ALIASES } from "./HUMAN_REACH_PHASE_ALIASES";
 import type { IPhaseTiming } from "./IPhaseTiming";
+import type { IPhaseTimingLayout } from "./IPhaseTimingLayout";
 import type { IPhaseTimingAxis } from "./IPhaseTimingAxis";
 import { MOTION_CLOCK_START } from "./MOTION_CLOCK_START";
 import { admitPhaseDuration } from "./admitPhaseDuration";
@@ -123,7 +124,7 @@ export function prepareAuthoredHumanPhase<Alias extends string = never>(
         spans,
       ) };
     },
-    () => ({
+    (): IPhaseTimingLayout => ({
       modifiers,
       manner: spans,
       spans: [

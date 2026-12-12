@@ -1,13 +1,11 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAuthoring,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { extendHumanAuthoringContext } from "../internal/part-composition/extendHumanAuthoringContext";
 import {
-  prepareHumanAuthoring,
   prepareHumanAuthoringResult,
 } from "../internal/part-composition/prepareHumanAuthoring";
 
@@ -30,14 +28,21 @@ import {
  * @example
  *   export function pressBell(
  *     context: IAutoMovieMotionHumanActionContext<{ bell: IAutoMovieMotionTarget }>,
- *   ): IAutoMovieMotionHumanPrepared {
- *     const phases = AutoMovieMotionHumanPhases.sequence(context, {
+ *   ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepare> {
+ *     const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"reach" | "press" | "release">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
  *       phases: [
  *         { name: "reach", length: { type: "transport", reach: 0.5 }, event: false },
  *         { name: "press", length: 0.3, still: true },
  *         { name: "release", length: { type: "transport", reach: 0.5 } },
  *       ],
  *     });
+ *     if (!timing.success) return timing;
+ *     const phases: typeof timing.value = timing.value;
+ *     const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> = AutoMovieMotionHumanFrame.of(context, {
+ *       target: context.params.bell,
+ *       facing: "entry",
+ *     });
+ *     if (!target.success) return target;
  *     return AutoMovieMotionHumanAuthoring.prepare(context, {
  *       phases,
  *       base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -50,10 +55,7 @@ import {
  *               type: "goal",
  *               goal: {
  *                 effector: { type: "hand", side: "right", surface: "indexTip" },
- *                 target: AutoMovieMotionHumanFrame.of(context, {
- *                   target: context.params.bell,
- *                   facing: "entry",
- *                 }),
+ *                 target: target.value,
  *               },
  *               start: "press",
  *               end: "release",
@@ -95,8 +97,9 @@ export namespace AutoMovieMotionHumanAuthoring {
    *
    * @param context The template's context.
    * @param props The phases, the base and the parts.
-   * @returns The prepared motion.
-   * @throws {Error} `parameter`: axis
+   * @returns The prepared motion and its findings. The result retains playable
+   *   parts through the first failed command. A missing base leaves no motion.
+   *   A `parameter` finding names axis
    *   `parts[i].modifiers[j].name` for a modifier named as an earlier one (give
    *   each its own name), axis `parts[i].weapons[j].rides` for a weapon that
    *   rides a modifier the motion lacks (name one a part adds), axis
@@ -109,16 +112,16 @@ export namespace AutoMovieMotionHumanAuthoring {
    *   `limits[i].joints.<bone>.<axis>` for two narrowings that leave a joint no
    *   range (narrow to ranges that overlap, or at other times); axis `decisive`
    *   for no event of the motion (name one in `feasible`).
-   * @throws {Error} `affordance` (axis
-   *   `parts[i].claims[j]`) for a slot two parts claim at once: claim it in one
+   *   An `affordance` finding names axis
+   *   `parts[i].claims[j]` for a slot two parts claim at once: claim it in one
    *   part, or at times that do not overlap; (axis `weapons`) for two weapons
    *   that each carry a strike record: record the strike on one.
    */
   export function prepare(
     context: IAutoMovieMotionHumanActionContext,
-    props: IAutoMovieMotionHumanAuthoring.IPrepare,
-  ): IAutoMovieMotionHumanPrepared {
-    return prepareHumanAuthoring(context, props);
+    props: IAutoMovieMotionHumanAuthoring.IPrepareResult,
+  ): ReturnType<typeof prepareHumanAuthoringResult> {
+    return prepareHumanAuthoringResult(context, props);
   }
 
   /**

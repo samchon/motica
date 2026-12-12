@@ -1,5 +1,7 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanHandSites,
@@ -17,7 +19,7 @@ import type { IStraightDigit } from "./IStraightDigit";
 import { TIPS } from "./TIPS";
 import { pressWristReader } from "./pressWristReader";
 import { straightDigits } from "./straightDigits";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The digit of each contact, finger by finger and hand by hand, with the hand
@@ -26,24 +28,29 @@ import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotion
 export function fingerContacts(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanHandSites,
-): readonly IAutoMovieMotionHumanHand.IAssignment[] {
-  if (props.contacts.length === 0) return [];
+): IAutoMovieResult<readonly IAutoMovieMotionHumanHand.IAssignment[], IAutoMovieMotionError, null> {
+  if (props.contacts.length === 0) return { success: true, value: [] };
   const hover: number = AutoMovieMotionHumanDefaults.number(context, {
     key: "press.hover",
   }).value;
   const travel: number = AutoMovieMotionHumanDefaults.number(context, {
     key: "press.travel",
   }).value;
-  const presses: readonly IContactPress[] = props.contacts.map(
-    (
-      contact: IAutoMovieMotionHumanHand.ISiteContact,
-      note: number,
-    ): IContactPress => {
-      const frame: IAutoMovieRigidTransform =
+  const presses: IContactPress[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const [note, contact] of props.contacts.entries()) {
+    const sampled: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
         AutoMovieMotionHumanFrame.prepareAt(context, {
           target: contact.target,
         })(0);
-      return {
+    warnings.push(...(sampled.warnings ?? []));
+    if (!sampled.success) {
+      errors.push(...sampled.errors);
+      continue;
+    }
+    const frame: IAutoMovieRigidTransform = sampled.value;
+    presses.push({
         note,
         side: contact.side ?? props.side ?? "right",
         point: frame.position,
@@ -54,9 +61,9 @@ export function fingerContacts(
         }),
         travel: contact.travel ?? travel,
         ...(contact.digit === undefined ? {} : { digit: contact.digit }),
-      };
-    },
-  );
+    });
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
   const assigned: IAutoMovieMotionHumanHand.IAssignment[] = [];
   for (const side of SIDES) {
     const hand: readonly IContactPress[] = presses.filter(
@@ -84,18 +91,28 @@ export function fingerContacts(
     if (
       free.length === 0 &&
       hand.some(({ digit }: IContactPress): boolean => digit === undefined)
-    )
-      throw createHumanMotionAbort({
+    ) {
+      errors.push(...refuseHumanMotion({
         kind: "parameter",
         axis: "digit",
         value: side,
         reason: `the ${side} hand has no fingertip that can press a site`,
         fix: "choose a hand with a fingertip",
-      });
-    const digits: readonly IAutoMovieMotionHumanHand.DigitSurface[] =
+      }).errors);
+      continue;
+    }
+    const digits: ReturnType<typeof fingerSites> =
       fingerSites(hand, free, pressWristReader(straight, { side, hover }));
+    warnings.push(...(digits.warnings ?? []));
+    if (!digits.success) {
+      errors.push(...digits.errors);
+      continue;
+    }
     for (const [i, { note }] of hand.entries())
-      assigned[note] = { note, side, digit: digits[i]! };
+      assigned[note] = { note, side, digit: digits.value[i]! };
   }
-  return assigned;
+  const notes: Pick<ReturnType<typeof fingerContacts>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  return errors.length === 0
+    ? { success: true, value: assigned, ...notes }
+    : { success: false, value: null, errors, ...notes };
 }

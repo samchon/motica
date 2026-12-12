@@ -130,7 +130,7 @@ export function prepareBaseKneelDown<Instant extends string>(
   ];
   if (knees === "both") events.push({ name: "secondKnee", time: settled });
   events.push({ name: "settled", time: settled });
-  const descent: IAutoMovieMotionHumanPreparedPart = prepareBasePhasePlan(
+  const retimed: ReturnType<typeof prepareBasePhasePlan> = prepareBasePhasePlan(
     hands !== "thigh"
       ? source
       : {
@@ -140,20 +140,19 @@ export function prepareBaseKneelDown<Instant extends string>(
     keys,
     phases.end,
     events,
+    context,
   );
+  if (!retimed.success) return withContactWarnings(retimed, planned);
+  const descent: IAutoMovieMotionHumanPreparedPart = retimed.value;
   if (preparePalm !== undefined) {
     const palm: ReturnType<typeof preparePalm.value> = preparePalm.value(descent);
-    const warnings: readonly IAutoMovieMotionError[] = [
-      ...(planned.warnings ?? []),
-      ...(palm.warnings ?? []),
-    ];
-    return warnings.length === 0 ? palm : { ...palm, warnings };
+    return withContactWarnings(palm, planned, retimed);
   }
   if (knees !== "one" || hands !== "free" || context.carrier !== undefined)
-    return { ...planned, value: descent };
+    return withContactWarnings(retimed, planned);
   // Keep the descent identifiable when it becomes the next action's entry.
-  return {
-    ...planned,
+  return withContactWarnings({
+    ...retimed,
     value: {
       ...descent,
       tracks: descent.tracks.map((track) =>
@@ -164,5 +163,5 @@ export function prepareBaseKneelDown<Instant extends string>(
             : track,
       ),
     },
-  };
+  }, planned);
 }

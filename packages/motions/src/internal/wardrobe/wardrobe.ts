@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -37,7 +38,7 @@ import { wardrobeZip } from "./wardrobeZip";
  */
 export function wardrobe(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWardrobe>,
-): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const params: IAutoMovieMotionHumanWardrobe = context.params;
   const side: AutoMovieHumanSide =
     params.kind === "jacketOn" ? (params.hand ?? "right") : params.side;
@@ -57,13 +58,12 @@ export function wardrobe(
       break;
     case "closeZip":
     case "openZip": {
-      const zipped = wardrobeZip(context, side, params.kind === "openZip");
+      const zipped: ReturnType<typeof wardrobeZip> = wardrobeZip(context, side, params.kind === "openZip");
       if (!zipped.success) return zipped;
-      const value = AutoMovieMotionHumanAuthoring.prepare(context, {
+      return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         ...zipped.value,
         ...METADATA,
-      });
-      return { ...zipped, value };
+      }), zipped);
     }
     case "footwearOn":
     case "footwearOff": {
@@ -73,18 +73,19 @@ export function wardrobe(
     }
   }
   if (!planned.success) return planned;
-  const plan = planned.value;
-  const motion = planHumanAction(plan, context);
-  const value = AutoMovieMotionHumanAuthoring.prepare(context, {
-    ...METADATA,
-    phases: AutoMovieMotionHumanPhases.sequence(context, {
+  const plan: IAutoMovieMotionHumanActionPlan = planned.value;
+  const motion: ReturnType<typeof planHumanAction> = planHumanAction(plan, context);
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"wardrobe">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wardrobe", length: motion.end, fixed: true, event: false },
       ],
-    }),
+    });
+  if (!timing.success) return withContactWarnings(timing, planned);
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    ...METADATA,
+    phases: timing.value,
     base: prepareHumanPlan(motion),
     parts: [],
     ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
-  });
-  return { ...planned, value };
+  }), planned, timing);
 }

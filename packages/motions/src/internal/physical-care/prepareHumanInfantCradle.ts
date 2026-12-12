@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
   AutoMovieHumanSide,
@@ -38,16 +40,20 @@ export function prepareHumanInfantCradle(
     kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
   });
   if (!approach.success) return approach;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "approach" | "held" | "relax" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approach.value, fixed: true, event: false },
       { name: "held", length: holdSeconds, fixed: true, event: false },
       { name: "relax", length: 0, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return withContactWarnings(timing, grasp, support, approach);
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "held" | "relax" | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -66,5 +72,5 @@ export function prepareHumanInfantCradle(
         { target: "any", window: { start: "relax", end: 1 }, keep: ["grip"] },
       ],
     }),
-  });
+  }), grasp, support, approach, timing);
 }

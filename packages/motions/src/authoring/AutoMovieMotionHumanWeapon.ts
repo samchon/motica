@@ -2,14 +2,12 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefenceOutcome,
   IAutoMovieMotionHumanLexiconBladeParams,
-  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSword,
   IAutoMovieMotionHumanSwordGuard,
   IAutoMovieMotionHumanWeapon,
 } from "@automovie/interface";
 
-import type { FeintInstant } from "../internal/weapon/FeintInstant";
 import { weaponDefend } from "../internal/weapon/weaponDefend";
 import { weaponFeint } from "../internal/weapon/weaponFeint";
 import { weaponOffer } from "../internal/weapon/weaponOffer";
@@ -105,13 +103,13 @@ export namespace AutoMovieMotionHumanWeapon {
    * @param context The occurrence's context.
    * @param props The full delivery's time and the share shown.
    * @returns The feint's phases: `start`, `delivery`, `shown` and `end`.
-   * @throws {Error} `parameter` (axis `share`) for a
+   * The result carries a `parameter` finding on `share` for a
    *   share outside (0, 1): give a share between 0 and 1, such as 0.4.
    */
   export function feint(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWeapon.IFeint,
-  ): IAutoMovieMotionHumanPhases<FeintInstant> {
+  ): ReturnType<typeof weaponFeint> {
     return weaponFeint(context, props);
   }
 

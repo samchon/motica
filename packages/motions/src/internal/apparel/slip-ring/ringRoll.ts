@@ -11,6 +11,8 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanCustody } from "../../../authoring/AutoMovieMotionHumanCustody";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -22,23 +24,27 @@ export function ringRoll(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSlipRing>,
   side: AutoMovieHumanSide,
 ): IAutoMovieResult<IAutoMovieMotionContactFreedomSlab | undefined, IAutoMovieMotionError, null> {
-  const held: IAutoMovieMotionHumanCustody.ICustody | null =
+  const custody: ReturnType<typeof AutoMovieMotionHumanCustody.held> =
     AutoMovieMotionHumanCustody.held(context, {
       prop: context.params.prop,
       time: 0,
     });
-  if (held?.side !== side) return { success: true, value: undefined };
-  const wear: IAutoMovieAffordance | undefined = context.prop(context.params.prop).prop
-    .affordances?.find((site) => site.id === "wear" && site.kind === "socket");
+  if (!custody.success) return custody;
+  const held: IAutoMovieMotionHumanCustody.ICustody | null = custody.value;
+  if (held?.side !== side) return { ...custody, value: undefined };
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, context.params.prop);
+  if (!binding.success) return withContactWarnings(binding, custody);
+  const wear: IAutoMovieAffordance | undefined = binding.value.prop
+    .affordances?.find((site: IAutoMovieAffordance): boolean => site.id === "wear" && site.kind === "socket");
   if (wear === undefined)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "affordance",
       axis: "opening",
       value: "wear",
       reason: "the wearable does not declare a compatible contact",
       fix: "use a staged ring with a wear socket",
-    }, context.offset);
-  return { success: true, value: {
+    }, context.offset), custody);
+  return { ...custody, value: {
     type: "slab",
     normal: AutoMovieEngineQuaternion.rotateVector(
       AutoMovieEngineQuaternion.multiply(

@@ -4,16 +4,16 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import { prepareHumanLookTilt } from "./prepareHumanLookTilt";
 
 describe("prepareHumanLookTilt", (): void => {
   test("splits cervical lateral roll across neck and head with opposite signs for right vs left and records range variations", async (): Promise<void> => {
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(await humanFixtureBody("m-average"), {});
-    const phases: ReturnType<typeof prepareAuthoredHumanPhaseSequence> = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: NonNullable<ReturnType<typeof prepareAuthoredHumanPhaseSequenceResult>["value"]> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "hold", length: 1 }],
-    });
+    }));
 
     const rightTilt: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanLookTilt(context, {
       phases,

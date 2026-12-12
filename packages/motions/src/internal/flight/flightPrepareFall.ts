@@ -8,6 +8,7 @@ import type {
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanFallPart } from "../prepared-tracks/prepareHumanFallPart";
 import type { IPreparedFallAt } from "./IPreparedFallAt";
 import { prepareFallAt } from "./prepareFallAt";
@@ -25,7 +26,6 @@ export function flightPrepareFall(
     kind: "range", minimum: 0, maximum: null, unit: "s",
   });
   if (!admitted.success) return admitted;
-  const stature: number = context.body.measure.stature;
   const fall: ReturnType<typeof prepareFallAt> = prepareFallAt(context, props, start);
   if (!fall.success) {
     if (fall.value === null) return { ...fall, value: null };
@@ -34,9 +34,9 @@ export function flightPrepareFall(
       AutoMovieMotionHumanPhases.sequenceResult<"descent">(context, {
       phases: [{ name: "descent", length: start + path.measure.land, fixed: true, event: false }],
       });
-    if (!clock.success) return { ...fall, value: null, errors: [...fall.errors, ...clock.errors] };
+    if (!clock.success) return withContactWarnings({ ...clock, errors: [...fall.errors, ...clock.errors] }, fall);
     const prefix: ReturnType<typeof prepareHumanFallPart<"start" | "descent" | "end">> =
-      prepareHumanFallPart(stature, { phases: clock.value, end: "end" }, {
+      prepareHumanFallPart(context, { phases: clock.value, end: "end" }, {
       start, end: start + path.measure.land,
     }, entry, path);
     const warnings: IAutoMovieMotionError[] = [...(fall.warnings ?? []), ...(clock.warnings ?? []), ...(prefix.warnings ?? [])];
@@ -58,7 +58,9 @@ export function flightPrepareFall(
     ): ReturnType<typeof prepareHumanFallPart<Instant>> {
       const clock: ReturnType<typeof readFallClock<Instant>> =
         readFallClock(context, window, start);
-      return clock.success ? prepareHumanFallPart(stature, window, clock.value, entry, path) : clock;
+      return clock.success
+        ? withContactWarnings(prepareHumanFallPart(context, window, clock.value, entry, path), clock)
+        : clock;
     },
   };
   return { ...fall, value };

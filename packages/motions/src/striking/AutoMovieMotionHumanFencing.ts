@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -94,8 +95,8 @@ export namespace AutoMovieMotionHumanFencing {
 function stage(
   context: IAutoMovieMotionHumanActionContext,
   blade: AutoMovieMotionHumanWeapon.StagedBlade,
-): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, null> {
-  const staging = AutoMovieMotionHumanWeapon.stageBlade(context, blade);
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+  const staging: ReturnType<typeof AutoMovieMotionHumanWeapon.stageBlade> = AutoMovieMotionHumanWeapon.stageBlade(context, blade);
   if (!staging.success) return staging;
-  return { success: true, value: AutoMovieMotionHumanAuthoring.prepare(context, staging.value) };
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, staging.value), staging);
 }

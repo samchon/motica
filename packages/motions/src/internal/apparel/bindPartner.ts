@@ -1,6 +1,6 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanoidBone,
-  IAutoMovieMotionFrameTarget,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBindPartner,
@@ -57,22 +57,21 @@ export function bindPartner(
       reason: "the linked region lies on the bone the restraint is worn on",
       fix: "link a region of another limb, such as the other wrist",
     });
-  const to: IAutoMovieMotionFrameTarget =
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
     link.type === "region"
-      ? {
+      ? { success: true, value: {
           type: "link",
           entity: context.params.partner,
           link: regions[link.region].bone,
-        }
+        } }
       : AutoMovieMotionHumanFrame.of(context, { target: link.target });
-  const planned = planDressPartner(context, { to, length: link.slack });
-  if (!planned.success) return planned;
+  if (!target.success) return target;
+  const planned: ReturnType<typeof planDressPartner> = planDressPartner(context, { to: target.value, length: link.slack });
+  if (!planned.success) return withContactWarnings(planned, target);
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     ...planned.value,
     family: "bindPartner",
     interrupts: {},
   });
-  return planned.warnings === undefined
-    ? prepared
-    : { ...prepared, warnings: [...planned.warnings, ...(prepared.warnings ?? [])] };
+  return withContactWarnings(prepared, target, planned);
 }

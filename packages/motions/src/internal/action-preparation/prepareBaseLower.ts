@@ -91,7 +91,7 @@ export function prepareBaseLower<Instant extends string>(
   const nativeDeepest: number = source.events.find(
     ({ name }): boolean => name === "deepest",
   )!.time;
-  const value: IAutoMovieMotionHumanPreparedPart = prepareBasePhasePlan(
+  const retimed: ReturnType<typeof prepareBasePhasePlan> = prepareBasePhasePlan(
     { ...source, hands: brace === undefined ? [hand] : [hand, brace] },
     [
       { time: start, source: 0 },
@@ -103,6 +103,7 @@ export function prepareBaseLower<Instant extends string>(
       { name: "deepest", time: deepest },
       { name: "upright", time: end },
     ],
+    context,
   );
-  return { success: true, value, ...notices };
+  return withContactWarnings(retimed, notices);
 }

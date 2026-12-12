@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineRigidTransform,
@@ -11,7 +12,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanWardrobe,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
@@ -52,7 +52,9 @@ export function thread(
       side,
       "clear the selected hand before threading the sleeve",
     ));
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(params.prop);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, params.prop);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
   const wear = readWardrobeAffordance(
     reader.prop,
     "wear",

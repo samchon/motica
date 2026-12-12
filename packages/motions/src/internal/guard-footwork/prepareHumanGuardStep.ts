@@ -128,7 +128,19 @@ export function prepareHumanGuardStep(
       ...(pivot === undefined ? {} : { pivot }),
       ...(p.lead === undefined ? {} : { lead: p.lead }),
     });
-  if (!step.success) return withContactWarnings(step, clock);
+  if (!step.success && step.value === null)
+    return withContactWarnings({ ...step, value: null }, clock);
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.entered> =
+    AutoMovieMotionHumanBase.entered(context, { phases });
+  const defaults: ReturnType<typeof prepareHumanPart> = prepareHumanPart({
+    defaults: [share.use, period.use],
+    ...(formed === undefined ? {} : { variations: formed.variations }),
+  });
+  if (!step.success)
+    return withContactWarnings({
+      ...step,
+      value: { phases, base, parts: [step.value!, defaults] },
+    }, clock);
   const held: ReturnType<typeof prepareHumanGuardHold> = prepareHumanGuardHold(
     AutoMovieMotionHumanAuthoring.over(context, [step.value]),
     {
@@ -138,14 +150,11 @@ export function prepareHumanGuardStep(
   );
   const value: IAutoMovieMotionHumanAuthoring.IPrepare = {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    base,
     parts: [
       step.value,
       ...(held.success ? [held.value] : []),
-      prepareHumanPart({
-        defaults: [share.use, period.use],
-        ...(formed === undefined ? {} : { variations: formed.variations }),
-      }),
+      defaults,
     ],
   };
   return withContactWarnings({ ...held, value }, clock, step);

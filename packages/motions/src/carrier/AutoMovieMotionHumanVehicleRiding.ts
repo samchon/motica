@@ -36,13 +36,7 @@ export namespace AutoMovieMotionHumanVehicleRiding {
   export function bikeTransfer(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBikeTransfer>,
   ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
-    const result = HumanBikeTransfer.plan(context);
-    if (!result.success)
-      return {
-        ...result,
-        value: result.value === null ? null : prepareMobilityPlan(context, HumanBikeTransfer, result.value),
-      };
-    return { ...result, value: prepareMobilityPlan(context, HumanBikeTransfer, result.value) };
+    return prepareMobilityPlan(context, HumanBikeTransfer, HumanBikeTransfer.plan(context));
   }
 
   /** Timed travel on two worn skate runners. */

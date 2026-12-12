@@ -12,7 +12,6 @@ import type { IOfWork } from "./prepare-human-tool-work/IOfWork";
 import type { OfContext } from "./prepare-human-tool-work/OfContext";
 import { prepareHumanToolStir } from "./prepareHumanToolStir";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 
 /**
@@ -30,7 +29,7 @@ export function prepareHumanToolWork(
   work: IOfWork,
 ): IAutoMovieResult<IHumanToolWork, IAutoMovieMotionError, null> {
   if (work.kind !== "stir") {
-    const aim: IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMovieMotionHumanPerformanceAim.IResult => context.prepareAim(work.on)(context.offset));
+    const aim: IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null> = context.prepareAim(work.on)(context.offset);
     if (!aim.success) return aim;
     const aimed: IAutoMovieMotionHumanPerformanceAim.IResult = aim.value;
     const directsWork: boolean = work.on.kind === "prop" || (work.on.kind === "point" && work.on.normal !== undefined);

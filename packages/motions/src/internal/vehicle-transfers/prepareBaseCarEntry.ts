@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionEvent,
   IAutoMovieMotionError,
@@ -36,8 +37,7 @@ export function prepareBaseCarEntry(
     motion.events.find(
       (event: IAutoMovieMotionEvent): boolean => event.name === name,
     )!.time;
-  return { ...result, value: {
-    phases: AutoMovieMotionHumanPhases.sequence<
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"stand" | "pivot" | "leadIn" | "seated", "swung">> = AutoMovieMotionHumanPhases.sequenceResult<
       "stand" | "pivot" | "leadIn" | "seated",
       "swung"
     >(context, {
@@ -52,9 +52,10 @@ export function prepareBaseCarEntry(
         { name: "seated", length: { type: "at", time: motion.end } },
       ],
       names: { end: "swung" },
-    }),
-    base,
-  } };
+    });
+  return withContactWarnings(timing.success
+    ? { ...timing, value: { phases: timing.value, base } }
+    : { ...timing, value: { base, end: motion.end } }, result);
 }
 
 interface ICarEntryFallback {

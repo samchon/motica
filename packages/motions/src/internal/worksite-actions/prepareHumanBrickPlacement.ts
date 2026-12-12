@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -23,16 +25,20 @@ export function prepareHumanBrickPlacement(
     brick, side, beddingSite, course, approachSeconds, bedSeconds,
     withdrawSeconds,
   }: AutoMovieMotionHumanTasks.ISetBrick = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "approach" | "bedded" | "released" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approachSeconds, fixed: true, event: false },
       { name: "bedded", length: bedSeconds, fixed: true },
       { name: "released", length: withdrawSeconds, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "bedded" | "released" | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -50,5 +56,5 @@ export function prepareHumanBrickPlacement(
       }),
     ],
     decisive: "bedded",
-  });
+  }), timing);
 }

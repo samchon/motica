@@ -1,4 +1,7 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
@@ -14,6 +17,9 @@ export function prepareBasePhasePlan(
   keys: readonly IBasePhaseKey[],
   end: number,
   events: readonly IAutoMovieMotionEvent[],
-): IAutoMovieMotionHumanPreparedPart {
-  return prepareHumanPlan(retimeBasePhasePlan(plan, keys, end, events));
+  context: Pick<IAutoMovieMotionHumanActionContext, "subject" | "offset">,
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const retimed: ReturnType<typeof retimeBasePhasePlan> = retimeBasePhasePlan(plan, keys, end, events, context);
+  if (!retimed.success) return retimed;
+  return { ...retimed, value: prepareHumanPlan(retimed.value) };
 }

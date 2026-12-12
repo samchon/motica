@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
@@ -13,7 +14,6 @@ import type {
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanWardrobeSide,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
@@ -21,7 +21,7 @@ import type {
 
 import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
 import { trajectoryArmGoal } from "../../arm-placement/trajectoryArmGoal";
-import { motionHumanHeld } from "../../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../../compose/motionHumanHeld";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { humanBaseUnder } from "../../partner-contact/humanBaseUnder";
 import { wardrobeCollar } from "../../wardrobe/wardrobeCollar";
@@ -69,7 +69,9 @@ function prepareSleeve(
     return refuseHumanMotion(wardrobeFinding(
       "opening", props.opening, `use the staged garment's ${side}SleeveOpening aperture`,
     ));
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.garment);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.garment);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
   if (reader.prop.soft !== undefined)
     return refuseHumanMotion(wardrobeFinding(
       "opening",
@@ -82,17 +84,19 @@ function prepareSleeve(
   const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context);
   if (!collarAt.success) return withContactWarnings(collarAt, worn);
   const collar: IAutoMovieRigidTransform = collarAt.value;
-  const held: IAutoMovieMotionHumanHeld.IHeld | undefined =
+  const custody: ReturnType<typeof readMotionHumanHeld> | undefined =
     holder === undefined
       ? undefined
-      : motionHumanHeld(context, holder, props.garment);
+      : readMotionHumanHeld(context, holder, props.garment);
+  if (custody?.success === false) return withContactWarnings(custody, worn, collarAt);
+  const held: IAutoMovieMotionHumanHeld.IHeld | undefined = custody?.value;
   if (props.held !== undefined) {
     const handle = readWardrobeAffordance(
       reader.prop,
       props.held.site,
       "handle",
     );
-    if (!handle.success) return withContactWarnings(handle, worn, collarAt);
+    if (!handle.success) return withContactWarnings(handle, worn, collarAt, custody);
     const gripInProp: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareParent(held!.frame)({
         position: { x: 0, y: 0, z: 0 },
@@ -100,7 +104,7 @@ function prepareSleeve(
       });
     if (AutoMovieEngineVector3.distance(gripInProp.position, handle.value.frame.translation) >
       AutoMovieEngineFilmTolerance.SITE)
-      return refuseHumanMotion(wardrobeFinding("opening", props.held.site, "the named grip site must be held at entry"), context.entry.time);
+      return withContactWarnings(refuseHumanMotion(wardrobeFinding("opening", props.held.site, "the named grip site must be held at entry"), context.entry.time), worn, collarAt, custody, handle);
   }
   const model: IAutoMovieRigidTransform = held === undefined
     ? reader.frame(context.entry.time)
@@ -113,7 +117,7 @@ function prepareSleeve(
         collar.position,
       ),
     );
-    if (!mounted.success) return withContactWarnings(mounted, worn, collarAt);
+    if (!mounted.success) return withContactWarnings(mounted, worn, collarAt, custody);
   }
   const row: IAutoMovieMotionHumanWardrobeSide = {
     kind: reverse ? "sleeveOut" : "sleeveIn",
@@ -127,7 +131,7 @@ function prepareSleeve(
     side,
     prepareHumanThreadRoll(context, side),
   );
-  if (!fitted.success) return withContactWarnings(fitted, worn, collarAt);
+  if (!fitted.success) return withContactWarnings(fitted, worn, collarAt, custody);
   const sleeve = fitted.value;
   const first: IAutoMovieRigidTransform = reverse
     ? sleeve.after
@@ -227,7 +231,7 @@ function prepareSleeve(
       return { success: true, value };
     },
   };
-  return withContactWarnings({ ...fitted, value }, worn, collarAt);
+  return withContactWarnings({ ...fitted, value }, worn, collarAt, custody);
 }
 
 export { prepareSleeve as prepareHumanThreadSleeve };

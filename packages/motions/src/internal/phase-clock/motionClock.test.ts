@@ -1,8 +1,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { motionClock } from "./motionClock";
 import { motionClockResult } from "./motionClockResult";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { motionClock } from "./motionClock";
 
 test("queries ordered instants with ordinary or prototype-like names", () => {
   const clock = motionClock(4, [
@@ -38,15 +39,13 @@ test("reads the same owned record after a legitimate rename or time change", () 
   assert.deepEqual(clock.events(), [{ name: "release", time: 2 }]);
 });
 
-test("reports the first invalid instant and still reserves the clock boundaries", () => {
-  assert.throws(
-    () => motionClock(1, [{ name: "end", time: -1 }]),
-    /^Error: A clock names "end" once$/,
-  );
-  assert.throws(
-    () => motionClock(1, [{ name: "early", time: -1 }, { name: "end", time: 0 }]),
-    /^Error: The instant "early" lies outside the clock's duration$/,
-  );
+test("reports the first invalid instant and still reserves the clock boundaries", (): void => {
+  const reserved: ReturnType<typeof motionClockResult> = motionClockResult(1, [{ name: "end", time: -1 }]);
+  assert.equal(reserved.value, null);
+  assert.equal(readMotionFinding(reserved).reason, 'A clock names "end" once');
+  const early: ReturnType<typeof motionClockResult> = motionClockResult(1, [{ name: "early", time: -1 }, { name: "end", time: 0 }]);
+  assert.equal(early.value, null);
+  assert.equal(readMotionFinding(early).reason, 'The instant "early" lies outside the clock\'s duration');
 });
 
 test("clamps uniform and minimum-jerk progress outside a window and eases inside", () => {

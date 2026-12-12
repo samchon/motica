@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanActionContext,
@@ -26,10 +28,11 @@ export function prepareHumanPaintStroke(
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { brush, tip, surface, path, seconds }: AutoMovieMotionHumanTasks.IPaintStroke =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "stroke" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "stroke" | "end">, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "stroke", length: seconds, fixed: true }],
     });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "stroke" | "end"> = timing.value;
   const effector: IAutoMovieMotionHumanEffectorHeld = {
     type: "held",
     prop: brush,
@@ -52,7 +55,7 @@ export function prepareHumanPaintStroke(
       base,
       parts: [held],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [
@@ -70,5 +73,5 @@ export function prepareHumanPaintStroke(
     decisive: "stroke",
     family: "paintStroke",
     interrupts: prepareRepeatGripCut("paintStroke"),
-  });
+  }), timing);
 }

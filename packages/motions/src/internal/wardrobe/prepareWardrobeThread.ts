@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -46,7 +47,7 @@ export function prepareWardrobeThread(
     kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
   });
   if (!recovery.success) return recovery;
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "crossing" | "recovery", string>> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approach, fixed: true, event: false },
       { name: "crossing", length: passage, fixed: true, event: false },
@@ -63,12 +64,14 @@ export function prepareWardrobeThread(
       end: "relax",
     },
   });
+  if (!timing.success) return withContactWarnings(timing, natural, recovery);
+  const phases: typeof timing.value = timing.value;
   const written = AutoMovieMotionHumanReach.thread(context, {
       ...passing,
       phases,
       times: { opening: "crossing", clear: "recovery" },
   });
-  const warnings: readonly IAutoMovieMotionError[] = [...(natural?.warnings ?? []), ...(recovery.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(natural?.warnings ?? []), ...(recovery.warnings ?? []), ...(timing.warnings ?? [])];
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "wardrobe",
     phases,

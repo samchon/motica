@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTarget,
@@ -62,13 +63,15 @@ export function prepare(
     else errors.push(...span.errors);
   }
   if (errors.length !== 0) return { success: false, value: null, errors };
-  const phases = AutoMovieMotionHumanPhases.sequence(context, { phases: timings });
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> = AutoMovieMotionHumanPhases.sequenceResult(context, { phases: timings });
+  if (!timing.success) return withContactWarnings(timing, entered, primary, operating);
+  const phases: typeof timing.value = timing.value;
   const support: ReturnType<typeof AutoMovieMotionHumanBase.ride> = AutoMovieMotionHumanBase.ride(context, {
     ...seat,
     phases,
     posture: "seat",
   });
-  return prepareHumanSupportedAction(context, phases, support, place);
+  return withContactWarnings(prepareHumanSupportedAction(context, phases, support, place), entered, primary, operating, timing);
 
   function place(base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
     const riding: IAutoMovieMotionHumanActionContext = AutoMovieMotionHumanAuthoring.over(context, [base]);

@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -26,16 +28,20 @@ export function prepareHumanBoardChop(
     knife, side, board, raised, cut, clear, raiseSeconds, cutSeconds,
     liftSeconds,
   }: AutoMovieMotionHumanHousehold.IChopOnBoard = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "raise" | "raised" | "cut" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "raise", length: raiseSeconds, fixed: true, event: false },
       { name: "raised", length: cutSeconds, fixed: true },
       { name: "cut", length: liftSeconds, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "raise" | "raised" | "cut" | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -53,5 +59,5 @@ export function prepareHumanBoardChop(
     ],
     decisive: "cut",
     interrupts: HOUSEHOLD_END_CUT,
-  });
+  }), timing);
 }

@@ -21,6 +21,7 @@ import { prepareHumanMeetingClaspRotation } from "./prepareHumanMeetingClaspRota
 import { prepareHumanMeetingUpRotation } from "./prepareHumanMeetingUpRotation";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Resolve the shared meeting geometry independently of the asking role. */
 export function prepareHumanMeetingShare(
@@ -90,16 +91,16 @@ export function prepareHumanMeetingShare(
   if (!declared.success) return declared;
   const kind: IAutoMovieResult<IAutoMovieMotionMeetingKind, IAutoMovieMotionError, null> =
     props.kind === "armWrestle"
-      ? prepareHumanMeetingTabletop(context, props, declared.value)
+      ? withContactWarnings(prepareHumanMeetingTabletop(context, props, declared.value), declared)
       : declared;
   if (!kind.success) return kind;
   // A given second only starts the meeting. Its kind still chooses the dwell.
-  const met: IAutoMovieMotionMeeting.IResult = context.meeting(
+  const met: IAutoMovieMotionMeeting.IResult = withContactWarnings(context.meeting(
     kind.value,
     props.roles[own]!.name,
     partners,
     time === undefined ? undefined : { start: time },
-  );
+  ), kind);
   if (!met.success)
     return {
       ...met,
@@ -122,7 +123,7 @@ export function prepareHumanMeetingShare(
   // start; a contact that falls before this action starts cannot be met by
   // it.
   if (meeting.instants.stroke < context.offset)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "participant",
       axis: "roles",
       value: meeting.instants.stroke,
@@ -134,16 +135,16 @@ export function prepareHumanMeetingShare(
       },
       reason: `the ${props.kind}'s contact falls at ${meeting.instants.stroke.toFixed(3)} s, as its partner planned it, ${(context.offset - meeting.instants.stroke).toFixed(3)} s before ${context.subject}'s action starts at ${context.offset.toFixed(3)} s`,
       fix: "start this action earlier, or have the partner's action wait for it (sync it on this performer's preceding action)",
-    }, meeting.instants.stroke);
+    }, meeting.instants.stroke), met);
   if (props.kind === "armWrestle") {
     if (meeting.tabletop === undefined)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "participant",
         axis: "roles",
         value: props.roles,
         reason: "both seated performers must be included in the tabletop fit",
         fix: "play both roles in the same meeting",
-      }, meeting.instants.stroke);
+      }, meeting.instants.stroke), met);
     return {
       ...met,
       value: {

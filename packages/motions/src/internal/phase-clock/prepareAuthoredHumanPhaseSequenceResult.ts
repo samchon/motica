@@ -8,6 +8,8 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import type { IPhaseTimingLayout } from "./IPhaseTimingLayout";
+import type { IPinnedPhaseSpan } from "./IPinnedPhaseSpan";
 import type { IPhaseTimingAxis } from "./IPhaseTimingAxis";
 import { MOTION_CLOCK_END } from "./MOTION_CLOCK_END";
 import { MOTION_CLOCK_START } from "./MOTION_CLOCK_START";
@@ -99,12 +101,12 @@ export function prepareAuthoredHumanPhaseSequenceResult<
       if (!sequence.success) return sequence;
       return { ...sequence, value: motionMannerTime(sequence.value, modifiers, spans) };
     },
-    () => ({
+    (): IPhaseTimingLayout => ({
       modifiers,
       manner: spans,
       spans: [
         { opening: MOTION_CLOCK_START, duration: 0 },
-        ...lengths.map(({ opening }, index) => ({ opening, index })),
+        ...lengths.map(({ opening }: IPhaseTimingAxis, index: number): IPinnedPhaseSpan => ({ opening, index })),
       ],
     }),
   );

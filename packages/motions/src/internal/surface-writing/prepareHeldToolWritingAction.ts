@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type {
@@ -57,8 +58,7 @@ export function prepareHeldToolWritingAction(
       event: i === 0,
     }),
   );
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "approach",
@@ -74,6 +74,8 @@ export function prepareHeldToolWritingAction(
         },
       ],
     });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<string> = timing.value;
   const ratio: (seconds: number) => number = phases.linear("start", "end");
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
   const held: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
@@ -89,7 +91,7 @@ export function prepareHeldToolWritingAction(
       base,
       parts: [held],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [
@@ -130,5 +132,5 @@ export function prepareHeldToolWritingAction(
         { target: "write", window: { start: 1, end: 1 }, keep: ["grip"] },
       ],
     }),
-  });
+  }), timing);
 }

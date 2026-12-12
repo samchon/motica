@@ -20,6 +20,7 @@ import type { IHumanClimbPrefix } from "../climbing/IHumanClimbPrefix";
 import { readBaseClimbArrivals as arrivals } from "../climbing/readBaseClimbArrivals";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { retimeBasePhasePlan } from "../phase-clock/retimeBasePhasePlan";
 import type { IHumanPlan } from "./IHumanPlan";
 import { prepareBaseClimbCourse as prepareCourse } from "./prepareBaseClimbCourse";
@@ -63,7 +64,7 @@ export function prepareBaseClimb<Instant extends string>(
   ].filter(({ time }) => time <= sourceEnd)
     .map(({ name, time }): IAutoMovieMotionEvent => ({ name, time: placed(time) }));
   const { base: _base, ...prefix } = plan;
-  const retimed: IHumanPlan = retimeBasePhasePlan(
+  const mapped: ReturnType<typeof retimeBasePhasePlan> = retimeBasePhasePlan(
     complete ? plan : { ...prefix,
       contacts: plan.contacts.filter(({ start }) => start * plan.end <= sourceEnd) },
     [
@@ -72,19 +73,25 @@ export function prepareBaseClimb<Instant extends string>(
     ],
     complete ? props.phases.end : filmEnd,
     events,
+    context,
   );
+  if (!mapped.success)
+    return withContactWarnings({
+      ...mapped,
+      errors: [...(prepared.success ? [] : prepared.errors), ...(short?.errors ?? []), ...mapped.errors],
+    }, prepared);
+  const retimed: IHumanPlan = mapped.value;
   const part: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(
     plan.anchorVelocity === undefined
       ? retimed
       : carryCourse(retimed, plan.anchorVelocity),
   );
-  if (!complete) return {
+  if (!complete) return withContactWarnings({
     success: false,
     value: { ...part, end: filmEnd },
     errors: [...(prepared.success ? [] : prepared.errors), ...(short?.errors ?? [])],
-    ...(prepared.warnings === undefined ? {} : { warnings: prepared.warnings }),
-  };
-  if (props.route.type !== "hands") return { success: true, value: part, ...(prepared.warnings === undefined ? {} : { warnings: prepared.warnings }) };
+  }, prepared, mapped);
+  if (props.route.type !== "hands") return withContactWarnings({ ...mapped, value: part }, prepared);
   // The last transfer releases its outgoing grip at the course end. Only the
   // last grip continues through an authored tail after that transfer.
   const value: IAutoMovieMotionHumanPreparedPart = {
@@ -99,7 +106,7 @@ export function prepareBaseClimb<Instant extends string>(
       }),
     ),
   };
-  return { success: true, value, ...(prepared.warnings === undefined ? {} : { warnings: prepared.warnings }) };
+  return withContactWarnings({ ...mapped, value }, prepared);
 
   function placed(time: number): number {
     return time === sourceEnd ? filmEnd : start + time * scale;

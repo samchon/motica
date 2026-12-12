@@ -194,7 +194,7 @@ export function prepareBaseCrawlDescent<Instant extends string>(
     base: { kind: "crouched" },
   });
   if (!plan.success) return withContactWarnings(plan, opening);
-  const value: IAutoMovieMotionHumanPreparedPart = prepareBasePhasePlan(
+  const retimed: ReturnType<typeof prepareBasePhasePlan> = prepareBasePhasePlan(
     planHumanAction(plan.value, context),
     [
       { time: start, source: 0 },
@@ -206,6 +206,7 @@ export function prepareBaseCrawlDescent<Instant extends string>(
       { name: "palms", time: palms },
       { name: "down", time: end },
     ],
+    context,
   );
-  return withContactWarnings({ ...plan, value }, opening);
+  return withContactWarnings(retimed, opening, plan);
 }

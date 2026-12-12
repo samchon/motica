@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type {
@@ -46,8 +47,8 @@ const PLAN: IHumanPlan = {
   legsStill: { start: -1, end: 5 },
 };
 
-test("moves the plan onto the authored clock: its end, events and still windows", () => {
-  const retimed: IHumanPlan = retimeBasePhasePlan(PLAN, KEYS, 4, [{ name: "shown", time: 2 }]);
+test("moves the plan onto the authored clock: its end, events and still windows", (): void => {
+  const retimed: IHumanPlan = requireMotionValue(retimeBasePhasePlan(PLAN, KEYS, 4, [{ name: "shown", time: 2 }]));
   assert.equal(retimed.end, 4);
   assert.deepEqual(retimed.events, [{ name: "shown", time: 2 }]);
   // Source seconds on a key take the key's time; beyond the keys, the ends'.
@@ -56,8 +57,8 @@ test("moves the plan onto the authored clock: its end, events and still windows"
   assert.equal(retimed.preparePosture, undefined);
 });
 
-test("keeps whole-action contact ends and retimes the shares between them", () => {
-  const [whole, keyed, between] = retimeBasePhasePlan(PLAN, KEYS, 4, []).contacts;
+test("keeps whole-action contact ends and retimes the shares between them", (): void => {
+  const [whole, keyed, between]: IHumanPlan["contacts"] = requireMotionValue(retimeBasePhasePlan(PLAN, KEYS, 4, [])).contacts;
   assert.deepEqual([whole!.start, whole!.end], [0, 1]);
   // Source 0.5 s and 1.5 s sit on keys at 1 s and 3 s of 4 s.
   assert.deepEqual([keyed!.start, keyed!.end], [0.25, 0.75]);
@@ -66,13 +67,13 @@ test("keeps whole-action contact ends and retimes the shares between them", () =
   assert.ok(Math.abs(between!.end * 4 - 3.6) < 1e-8);
 });
 
-test("reads the source posture at the source second each authored second maps to", () => {
-  const retimed: IHumanPlan = retimeBasePhasePlan(
-    { ...PLAN, preparePosture: () => read },
+test("reads the source posture at the source second each authored second maps to", (): void => {
+  const retimed: IHumanPlan = requireMotionValue(retimeBasePhasePlan(
+    { ...PLAN, preparePosture: (): typeof read => read },
     KEYS,
     4,
     [],
-  );
+  ));
   assert.equal(retimed.posture(1).root.x, 0.5);
   assert.equal(retimed.posture(3).root.x, 1.5);
   assert.ok(Math.abs(retimed.posture(2).root.x - 1) < 1e-12);
@@ -80,4 +81,18 @@ test("reads the source posture at the source second each authored second maps to
   // The retimed contact times read back their source shares: a round trip.
   const between: IAutoMovieMotionHumanContactWindow = retimed.contacts[2]!;
   assert.ok(Math.abs(retimed.posture(between.start * 4).root.x - 0.2 * 2) < 1e-8);
+});
+
+test("rejects coincident phase keys at the performer before preparing contact windows", (): void => {
+  const failed: ReturnType<typeof retimeBasePhasePlan> = retimeBasePhasePlan(
+    PLAN,
+    [{ time: 0, source: 0 }, { time: 0, source: 1 }],
+    4,
+    [],
+    { subject: "performer", offset: 2 },
+  );
+  assert.ok(!failed.success);
+  assert.equal(failed.value, null);
+  assert.equal(failed.errors[0]!.performer, "performer");
+  assert.equal(failed.errors[0]!.location?.filmTime, 2);
 });

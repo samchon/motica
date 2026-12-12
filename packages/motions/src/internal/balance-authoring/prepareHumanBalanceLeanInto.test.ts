@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 import assert from "node:assert/strict";
@@ -6,7 +7,7 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { prepareHumanBalanceLeanInto } from "./prepareHumanBalanceLeanInto";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -16,9 +17,9 @@ describe("prepareHumanBalanceLeanInto", () => {
   test("refuses a force whose required lean exceeds the 0.4 m balance range and prepares tracks for admissible forces", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "hold", length: 1, fixed: true, event: false }],
-    });
+    }));
 
     // Huge 1000 N lateral force at y = 1.2 m needs > 1.5 m shift -> refused as base/force.
     const refused: ReturnType<typeof prepareHumanBalanceLeanInto> = prepareHumanBalanceLeanInto(context, {

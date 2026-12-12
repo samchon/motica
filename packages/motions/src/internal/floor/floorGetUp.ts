@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -32,8 +33,7 @@ export function floorGetUp(
   // lifting the seat. The entered leg placement can be long, crossed or folded.
   const route: readonly IRiseStageInternal[] =
     entry === "low" ? whole.slice(3) : entry === "prone" ? whole.slice(1) : whole;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       ...(context.params.manner === undefined
         ? {}
         : { manner: context.params.manner }),
@@ -48,6 +48,8 @@ export function floorGetUp(
         { name: route.at(-1)!.event, length: 0 },
       ],
     });
+  if (!timing.success) return withContactWarnings(timing, admitted);
+  const phases: IAutoMovieMotionHumanPhases<string> = timing.value;
   const base = AutoMovieMotionHumanBase.getUp(context, {
       phases,
       start: "rising",
@@ -60,15 +62,16 @@ export function floorGetUp(
       ...(context.params.lead === undefined ? {} : { lead: context.params.lead }),
   });
   if (!base.success) {
-    if (base.value === null) return { ...base, value: null };
-    const prepared = AutoMovieMotionHumanPhases.sequence(context, {
+    if (base.value === null) return withContactWarnings({ ...base, value: null }, admitted, timing);
+    const prepared: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"rise">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "rise", length: base.value.end, fixed: true, event: false }],
     });
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: prepared, base, parts: [],
-    });
+    if (!prepared.success) return withContactWarnings({ ...prepared, errors: [...base.errors, ...prepared.errors] }, admitted, timing, base);
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: prepared.value, base, parts: [],
+    }), admitted, timing, prepared);
   }
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {
       any: [{ window: { start: "standing", end: 1 }, kind: "inertialize", entry: 0 }],
     },
@@ -76,5 +79,5 @@ export function floorGetUp(
     base,
     decisive: "standing",
     parts: [],
-  });
+  }), admitted, timing);
 }

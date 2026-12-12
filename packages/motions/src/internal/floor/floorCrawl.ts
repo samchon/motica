@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -17,18 +18,22 @@ import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionVa
 export function floorCrawl(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrawl.IParams>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
-  const crawling = AutoMovieMotionHumanBase.crawl(context, context.params);
+  const crawling: ReturnType<typeof AutoMovieMotionHumanBase.crawl> = AutoMovieMotionHumanBase.crawl(context, context.params);
   if (crawling.value === null) return noHumanMotionValue(crawling);
   const base: typeof crawling.value = crawling.value;
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases: AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"crawling">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "crawling", length: base.end, fixed: true, event: false },
       ],
-    }),
+    });
+  if (!timing.success) return withContactWarnings({
+    ...timing, errors: crawling.success ? timing.errors : [...crawling.errors, ...timing.errors],
+  }, crawling);
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases: timing.value,
     base: crawling,
     parts: [],
     interrupts: {},
     ...(crawling.success && context.params.kind !== "inchworm" ? { decisive: "down" } : {}),
-  });
+  }), timing);
 }

@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanActionContext,
@@ -26,8 +28,7 @@ export function prepareHumanSewStitch(
     needle, tip, fabric, ready, pierced, underFabric, emerged, drawn,
     insertSeconds, passSeconds, emergeSeconds, drawSeconds, side, digits,
   }: AutoMovieMotionHumanTasks.ISewStitch = context.params;
-  const phases: IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.SewInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.SewInstant>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "insert", length: insertSeconds, fixed: true, event: false },
         { name: "pierced", length: passSeconds, fixed: true },
@@ -36,6 +37,8 @@ export function prepareHumanSewStitch(
         { name: "drawn", length: 0, fixed: true },
       ],
     });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.SewInstant> = timing.value;
   const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
   const working: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
     phases,
@@ -70,7 +73,7 @@ export function prepareHumanSewStitch(
         1,
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [
@@ -88,5 +91,5 @@ export function prepareHumanSewStitch(
           ]),
     ],
     decisive: "pierced",
-  });
+  }), timing);
 }

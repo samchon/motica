@@ -1,25 +1,27 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanHand,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IStraightDigit } from "./IStraightDigit";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Bind the wrist calculation to the digits present in the turned hand. */
 export function pressWristReader(
   digits: readonly IStraightDigit[],
   props: Pick<IAutoMovieMotionHumanHand.IPressWrist, "side" | "hover">,
-): (press: IAutoMovieMotionHumanHand.ISitePress) => IAutoMovieVector3 {
+): (press: IAutoMovieMotionHumanHand.ISitePress) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   return (
     press: IAutoMovieMotionHumanHand.ISitePress,
-  ): IAutoMovieVector3 => {
+  ): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> => {
     const digit: IStraightDigit | undefined = digits.find(
       (straight: IStraightDigit): boolean => straight.digit === press.digit,
     );
     if (digit === undefined)
-      throw createHumanMotionAbort({
+      return refuseHumanMotion({
         kind: "parameter",
         axis: "digit",
         value: press.digit,
@@ -40,7 +42,7 @@ export function pressWristReader(
       digit.length -
       drop * slope -
       Math.sqrt(Math.max(0, digit.length * digit.length - tangentSquared));
-    return AutoMovieEngineVector3.subtract(
+    return { success: true, value: AutoMovieEngineVector3.subtract(
       AutoMovieEngineVector3.addScaled(
         AutoMovieEngineVector3.addScaled(
           press.point,
@@ -51,6 +53,6 @@ export function pressWristReader(
         advance,
       ),
       digit.surface,
-    );
+    ) };
   };
 }

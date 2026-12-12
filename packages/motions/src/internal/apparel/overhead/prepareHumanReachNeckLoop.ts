@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -44,7 +45,7 @@ export function prepareHumanReachNeckLoop<Instant extends string>(
   const slide: number = releasedEarly
     ? 0
     : (duration * route.path.lengths[2]!) / route.lowering;
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"lift" | "lifted" | "cleared" | "nape" | "placed" | "release">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "lift", length: lifted, fixed: true, event: false },
       { name: "lifted", length: clearSeconds, fixed: true, event: false },
@@ -69,6 +70,8 @@ export function prepareHumanReachNeckLoop<Instant extends string>(
       },
     ],
   });
+  if (!timing.success) return withContactWarnings(timing, staged);
+  const phases: typeof timing.value = timing.value;
   const poses: readonly IAutoMovieRigidTransform[] = route.path.frames;
   const bearing: ReturnType<typeof AutoMovieMotionHumanCustody.share> = AutoMovieMotionHumanCustody.share(
     context,
@@ -95,7 +98,7 @@ export function prepareHumanReachNeckLoop<Instant extends string>(
       ],
     },
   );
-  const warnings: IAutoMovieMotionError[] = [...(staged.warnings ?? []), ...(bearing.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(staged.warnings ?? []), ...(timing.warnings ?? []), ...(bearing.warnings ?? [])];
   if (!bearing.success) return { ...bearing, warnings };
   const braced: ReturnType<typeof prepareHumanOverHeadBrace> | undefined = route.bothHeld
     ? undefined

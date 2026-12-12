@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -186,7 +187,7 @@ export function prepareHumanStrikeDefend(
   const recovery: number = AutoMovieMotionHumanVariation.quantity(context, {
     range: STRIKING_RANGES.punchRecovery,
   }).value;
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Instant, "recovered">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     ...(p.manner === undefined ? {} : { manner: p.manner }),
     phases: [
       { name: "wait" as Instant, length: read, still: true, event: false },
@@ -199,6 +200,8 @@ export function prepareHumanStrikeDefend(
     ],
     names: { end: "recovered" },
   });
+  if (!timing.success) return withContactWarnings(timing, placed);
+  const phases: typeof timing.value = timing.value;
 
   // The struck side: the region's own, or the side the attacking limb comes
   // in on, facing it (an attacker's right lands on the defender's left).
@@ -391,7 +394,7 @@ export function prepareHumanStrikeDefend(
       end: "release",
     }),
   );
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // Once the strike's contact has passed, the next defence of a combination
     // or a counter takes over from the hold or the return to the guard.
     interrupts: defineHumanCuts({
@@ -406,7 +409,7 @@ export function prepareHumanStrikeDefend(
     base,
     parts: [...parts, ...offers],
     decisive: "set",
-  });
+  }), placed, timing);
 }
 
 /** A region's own side; none for a central region. */

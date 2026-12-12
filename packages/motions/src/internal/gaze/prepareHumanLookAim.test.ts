@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -7,7 +8,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { prepareHumanLookAim } from "./prepareHumanLookAim";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -16,9 +17,9 @@ describe("prepareHumanLookAim", () => {
   test("refuses a root bone that is not an ancestor of the aimed effector", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "aim"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "aim", length: 1, fixed: true, event: false }],
-    });
+    }));
     const result = prepareHumanLookAim(context, {
           phases,
           start: "start",
@@ -41,9 +42,9 @@ describe("prepareHumanLookAim", () => {
   test("emits a live aim track with monotonically increasing weights for track='live' and static joint tracks for track='frozen'", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "aim"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "aim", length: 1, fixed: true, event: false }],
-    });
+    }));
     const common = {
       phases,
       start: "start" as const,

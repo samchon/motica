@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
   IAutoMovieMotionHumanActionContext,
@@ -40,7 +42,7 @@ export function playRockPaperScissors(
     };
   const beat: number = beatTime.value;
   const hold: number = held.value;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     | "start"
     | "prepare"
     | "pump1"
@@ -50,7 +52,7 @@ export function playRockPaperScissors(
     | "reveal"
     | "relax"
     | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "prepare", length: beat, fixed: true, event: false },
       { name: "pump1", length: beat, fixed: true },
@@ -61,7 +63,19 @@ export function playRockPaperScissors(
       { name: "relax", length: beat, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return withContactWarnings(timing, entered, hand, beatTime, held);
+  const phases: IAutoMovieMotionHumanPhases<
+    | "start"
+    | "prepare"
+    | "pump1"
+    | "pump2"
+    | "pump3"
+    | "present"
+    | "reveal"
+    | "relax"
+    | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -101,5 +115,5 @@ export function playRockPaperScissors(
     interrupts: defineHumanCuts({
       rows: [{ target: "gesture", window: "fromRelax", blend: "smooth" }],
     }),
-  });
+  }), entered, hand, beatTime, held, timing);
 }

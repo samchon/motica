@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
@@ -26,16 +28,20 @@ export function prepareHumanLaundryLoad(
     bundle, side, baseSite, receiving, approachSeconds, dwellSeconds,
     retractSeconds,
   }: AutoMovieMotionHumanHousehold.ILoadLaundry = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "approach" | "loaded" | "released" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approachSeconds, fixed: true, event: false },
       { name: "loaded", length: dwellSeconds, fixed: true },
       { name: "released", length: retractSeconds, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "loaded" | "released" | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -54,5 +60,5 @@ export function prepareHumanLaundryLoad(
     ],
     decisive: "loaded",
     interrupts: HOUSEHOLD_END_CUT,
-  });
+  }), timing);
 }

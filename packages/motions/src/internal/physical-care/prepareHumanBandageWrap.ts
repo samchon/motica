@@ -1,3 +1,5 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanActionContext,
@@ -25,13 +27,14 @@ export function prepareHumanBandageWrap(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanTasks.IWrapBandage>,
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { roll, site, limb, path, seconds }: AutoMovieMotionHumanTasks.IWrapBandage = context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "wrap" | "wrapped" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "wrap" | "wrapped" | "end">, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wrap", length: seconds, fixed: true },
         { name: "wrapped", length: 0, fixed: true },
       ],
     });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "wrap" | "wrapped" | "end"> = timing.value;
   const effector: IAutoMovieMotionHumanEffectorHeld = {
     type: "held",
     prop: roll,
@@ -54,7 +57,7 @@ export function prepareHumanBandageWrap(
       base,
       parts: [held],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [
@@ -72,5 +75,5 @@ export function prepareHumanBandageWrap(
     decisive: "wrapped",
     family: "wrapBandage",
     interrupts: prepareRepeatGripCut("wrapBandage"),
-  });
+  }), timing);
 }
