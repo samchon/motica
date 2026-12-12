@@ -17,7 +17,7 @@ import type {
   IAutoMovieHumanSkinWeightBinding,
   IAutoMovieMesh,
   IAutoMovieMeshMorphTarget,
-  IAutoMovieMeshPhysicalSource,
+  IAutoMovieMeshPhysicalVertices,
   IAutoMovieModel,
   IAutoMovieModelPart,
   IAutoMovieResolvedBone,
@@ -66,6 +66,7 @@ import { groupCoincidentHumanSkinVertices } from "./groupCoincidentHumanSkinVert
 import { humanVisemeJoints } from "./humanVisemeJoints";
 import { prepareHumanJawTargets } from "./prepareHumanJawTargets";
 import { prepareHumanLipContact } from "./prepareHumanLipContact";
+import { prepareHumanPhysicalVertices } from "./prepareHumanPhysicalVertices";
 import { prepareHumanSkinTargetShape } from "./prepareHumanSkinTargetShape";
 import { prepareHumanSkinWeightEvaluator } from "./prepareHumanSkinWeightEvaluator";
 import { readHumanMouthRimSides } from "./readHumanMouthRimSides";
@@ -455,18 +456,8 @@ export function prepareHumanSkin(
   });
   lap("lining");
 
-  // Physical sources in the order each nanometre group meets its second member.
-  const nanoGroups: Int32Array[] = chainCoincidentHumanSkinVertices(nano);
-  const physicalSources: IAutoMovieMeshPhysicalSource[] = new Array(
-    nanoGroups.length,
-  );
-  const physicalVertexMap: (number | null)[] = new Array<number | null>(
-    vertexCount,
-  ).fill(null);
-  nanoGroups.forEach((group: Int32Array, id: number): void => {
-    physicalSources[id] = { domain: "human.skin.seam", id };
-    for (const vi of group) physicalVertexMap[vi] = id;
-  });
+  const physicalVertices: IAutoMovieMeshPhysicalVertices | undefined =
+    prepareHumanPhysicalVertices(nano);
   const discardedWeightStats: Record<
     string,
     IAutoMovieHumanSkinDiscardSummary
@@ -674,14 +665,7 @@ export function prepareHumanSkin(
     uvs: null,
     ...(colors === null ? {} : { colors }),
     indices,
-    ...(physicalSources.length === 0
-      ? {}
-      : {
-          physicalVertices: {
-            sources: physicalSources,
-            vertices: physicalVertexMap,
-          },
-        }),
+    ...(physicalVertices === undefined ? {} : { physicalVertices }),
     skin: {
       joints: palette,
       rollHelpers: body === undefined ? rig.rollHelpers : [],
