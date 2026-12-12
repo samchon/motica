@@ -88,11 +88,27 @@ test("sinks the knees to a forehead below what the lean, spine and neck reach", 
   // contact; the kiss closes the miss on its knees.
   const { context, act: result } = await kiss(0.25);
   const act = requireMotionValue(result);
-  const miss: ReturnType<typeof readMotionFinding> = readMotionFinding(unaided(context, act));
+  const direct: ReturnType<typeof unaided> = unaided(context, act);
+  const { knee, ankle }: ReturnType<typeof legs> = legs(context, act);
+  assert.equal(direct.success, false, `quarter metre: knee ${knee}, ankle ${ankle}`);
+  const miss: ReturnType<typeof readMotionFinding> = readMotionFinding(direct);
   assert.equal(miss.axis, "goal.target");
   assert.ok(miss.reason.includes("the spine and the neck bring the head point no nearer"));
   // The knees sink; the heels stay down.
-  const { knee, ankle } = legs(context, act);
+  assert.ok(knee > 5 && ankle > 0, `knee ${knee}, ankle ${ankle}`);
+});
+
+test("closes the extra height of a knee sink below the admitted lean", async (): Promise<void> => {
+  // The 20 cm lean below is admitted without recourse. The lower command
+  // can add up to 12 cm to that drop with both feet planted.
+  const lower: Awaited<ReturnType<typeof kiss>> = await kiss(0.2 + 0.12);
+  const act: NonNullable<typeof lower.act.value> = requireMotionValue(lower.act);
+  const direct: ReturnType<typeof unaided> = unaided(lower.context, act);
+  const { knee, ankle }: ReturnType<typeof legs> = legs(lower.context, act);
+  assert.equal(direct.success, false, `knee ${knee}, ankle ${ankle}`);
+  const miss: ReturnType<typeof readMotionFinding> = readMotionFinding(direct);
+  assert.equal(miss.axis, "goal.target");
+  assert.ok(miss.reason.includes("the spine and the neck bring the head point no nearer"));
   assert.ok(knee > 5 && ankle > 0, `knee ${knee}, ankle ${ankle}`);
 });
 
