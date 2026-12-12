@@ -66,6 +66,9 @@ export function resolveHumanPerformanceSchedule(
     new Map();
   const additionalDisplay: (subject: string) => boolean =
     prepareAdditionalDisplay(composition, input.layers);
+  // Cut errors come from the timing callback too. Record them with the
+  // attempted placement before the next action at the same film second.
+  const recorded: Set<IAutoMovieMotionError | IAutoMovieError.Mapper["schedule"]> = new Set();
   const result = AutoMovieEngineSchedule.resolveResult(composition, {
     skipUnplaced(
       error: IAutoMovieScheduleError,
@@ -111,8 +114,10 @@ export function resolveHumanPerformanceSchedule(
         // A dependent alignment can refuse at this same second. Keep the
         // producer finding in the order the placements actually attempted.
         if (!placed.success)
-          for (const finding of placed.errors)
-            if (finding.domain === "motion") collect(finding, context.start);
+          for (const finding of placed.errors) {
+            collect(finding, context.start);
+            recorded.add(finding);
+          }
         return placed;
       } finally {
         self.demand = outer;
@@ -223,7 +228,8 @@ export function resolveHumanPerformanceSchedule(
   });
   for (const warning of result.warnings ?? []) collect(warning);
   if (result.success) return result.value;
-  for (const finding of result.errors) collect(finding);
+  for (const finding of result.errors)
+    if (!recorded.has(finding)) collect(finding);
   return result.value ?? { entries: [], end: 0 };
 
   function collect(
