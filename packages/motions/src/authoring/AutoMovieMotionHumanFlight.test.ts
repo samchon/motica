@@ -61,6 +61,7 @@ import { toHumanMotionError } from "../internal/human-refusal-diagnostics/toHuma
 import { JUMP_PUSH_DESCENT } from "../internal/jump/JUMP_PUSH_DESCENT";
 import { jumpLandingHeading } from "../internal/jump/jumpLandingHeading";
 import { ZERO } from "../internal/reference-frames/ZERO";
+import { prepareHumanBeneathObservation } from "../internal/reference-frames/prepareHumanBeneathObservation";
 import { makeRng } from "../internal/test/motions/authoring/makeRng";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
@@ -2752,10 +2753,9 @@ describe("flight transitions", () => {
    * 2. Early, middle and late samples keep the centre on its drag-free
    *    parabola and conserve the displayed angular momentum.
    * 3. Shortening the authored flight clock is refused before shooting.
-   * 4. Over a take-off part, landing level with the floor it leaves: the push
-   *    raises the heels, so the flight from its release falls further than
-   *    one from the still stance at second zero. `rotate` refuses the window
-   *    measured at second zero, and admits the one measured at the release.
+   * 4. Over a push, the lowest displayed foot contact at release determines
+   *    how far a full turn drops before landing. A level floor keeps the
+   *    planted ball's height. A lower landing needs a longer window.
    */
   async function checkRotation(): Promise<void> {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -2897,7 +2897,7 @@ describe("flight transitions", () => {
     const initial: ReturnType<typeof clock> = clock(still.duration);
     const pushed: IAutoMovieMotionHumanActionContext =
       AutoMovieMotionHumanAuthoring.over(context, [launch(initial)]);
-    const early: ReturnType<typeof AutoMovieMotionHumanFlight.rotate> =
+    const level: ReturnType<typeof AutoMovieMotionHumanFlight.rotate> =
       AutoMovieMotionHumanFlight.rotate(pushed, {
         ...turning, phases: initial, start: "flight", end: "end",
       });
@@ -2907,14 +2907,35 @@ describe("flight transitions", () => {
         { ...turning, release: initial.time("flight") },
       ),
     );
-    assert.ok(
-      released.duration > still.duration,
-      `the raised heels lengthen the flight to the floor: ${released.duration} s against ${still.duration} s`,
+    const releasePose: IAutoMovieMotionHumanPosture = requireMotionValue(
+      prepareHumanBeneathObservation(pushed)(initial.time("flight")),
     );
+    const releaseBones: IAutoMovieResolvedBones = body.poseResolution.resolveMap(display(releasePose));
+    function height(name: AutoMovieHumanoidSocket): number {
+      const socket: typeof body.surfaces.sockets[typeof name] = body.surfaces.sockets[name];
+      const bone: NonNullable<IAutoMovieResolvedBones[number]> = releaseBones[AutoMovieEngineBoneIndex[socket.bone]]!;
+      return bone.worldPosition.y + AutoMovieEngineQuaternion.rotateVector(bone.worldRotation, socket.point).y;
+    }
+    const lowest: number = Math.min(height("ballLeft"), height("ballRight"), height("heelLeft"), height("heelRight"));
+    const touchdown: number = lowest + turning.velocity.y * released.duration - g * released.duration ** 2 / 2;
+    assert.ok(nclose(touchdown, 0, 1e-12), `the lowest foot contact lands at ${touchdown} m from ${lowest} m`);
+    assert.ok(nclose(released.duration, still.duration, 1e-12), "the heel lift keeps the lowest bearing point in place");
+    assert.ok(level.success, "a full turn lands back on the planted balls at the level-flight time");
+    const lower: IAutoMovieMotionFrameTargetWorld = world({ x: root.x, y: -0.1, z: root.z });
+    const lowered: IAutoMovieMotionHumanFlightRotated = requireMotionValue(
+      AutoMovieMotionHumanFlight.measureRotate(
+        pushed, { ...turning, land: lower, release: initial.time("flight") },
+      ),
+    );
+    assert.ok(lowered.duration > released.duration, "the extra drop lengthens the flight");
+    const early: ReturnType<typeof AutoMovieMotionHumanFlight.rotate> =
+      AutoMovieMotionHumanFlight.rotate(pushed, {
+        ...turning, land: lower, phases: initial, start: "flight", end: "end",
+      });
     assert.deepEqual(
       readMotionFinding(early).path,
       "end",
-      "the still stance's flight is not the one the push releases",
+      "a level-flight window stops short of the lower floor",
     );
     const measuredClock: ReturnType<typeof clock> = clock(released.duration);
     const flown: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.rotate(

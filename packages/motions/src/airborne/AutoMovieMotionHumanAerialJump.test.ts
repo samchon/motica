@@ -175,6 +175,9 @@ describe("AutoMovieMotionHumanAerial jump, salto and land", () => {
     assert.ok(upright((flightStart + flightEnd) / 2) < 0, "upside down mid-flight");
     assert.ok(upright(landed!.offset + landed!.motion.end) > 0, "upright after landing");
 
+    // The world target locates the posture root. The rig can offset the
+    // displayed hip joint from that origin, even in a quiet stance.
+    const origin: IAutoMovieVector3 = motionActionContext(body, {}).entry.posture.root;
     const ahead: number = 1.2;
     const travel = perform(body, "salto", AutoMovieMotionHumanAerial.salto, {
       apex: 0.7,
@@ -185,7 +188,7 @@ describe("AutoMovieMotionHumanAerial jump, salto and land", () => {
       to: {
         type: "world",
         transform: {
-          position: { x: 0, y: 0, z: ahead },
+          position: { x: origin.x, y: 0, z: origin.z + ahead },
           rotation: { x: 0, y: 0, z: 0, w: 1 },
         },
       },
@@ -199,6 +202,7 @@ describe("AutoMovieMotionHumanAerial jump, salto and land", () => {
     const leaves: number = event(front!, "takeoff");
     const lands: number = front!.offset + front!.motion.end;
     assert.ok(floor(leaves).z > floor(0).z, "the planted push contributes forward travel before release");
+    assert.ok(nclose(travel.posture("j")(0).root.z, origin.z, 0.005), "the jump starts at the standing root");
     const advance: number = floor(lands).z - floor(0).z;
     assert.ok(
       nclose(advance, ahead, 0.005),
