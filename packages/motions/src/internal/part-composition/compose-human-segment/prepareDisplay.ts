@@ -251,6 +251,7 @@ export function prepareDisplay(
             ? { ...contacts }
             : {};
           let added: boolean = hasContacts;
+          let leaf: IAutoMovieMotionHumanComposed.IFits | undefined;
           for (let i: number = 0; i < carried.length; ++i) {
             const held: IAutoMovieMotionHumanSegment.IHeld = carried[i]!;
             if (held.carry === undefined) continue;
@@ -263,8 +264,10 @@ export function prepareDisplay(
               }
             }
             if (driven) continue;
-            let leaf: IAutoMovieMotionHumanComposed.IFits = built.fits;
-            while (leaf.over !== undefined) leaf = leaf.over;
+            if (leaf === undefined) {
+              leaf = built.fits;
+              while (leaf.over !== undefined) leaf = leaf.over;
+            }
             if (leaf.carried[ARM[held.side]] === undefined && leaf.admission?.success === false) continue;
             extra[ARM[held.side]] = humanCarriedGoal(held.carry);
             added = true;

@@ -19,7 +19,7 @@ import { prepareHumanCollidersReading } from "./prepareHumanCollidersReading";
  * is absent not tested, giving the reader of the hit, or `undefined` when the ray
  * misses within its reach or exhausts the trace step budget, from the ray's
  * start, world metres, where it runs, any non-zero vector, and how far, metres.
- * When no tested segment has a shape.
+ * A ray also misses when no tested segment has a shape.
  */
 export function prepareHumanCollidersCast(
   body: IAutoMovieMotionHumanBody,
