@@ -51,6 +51,7 @@ import { prepareHumanImplicitContact } from "../self-contact/prepareHumanImplici
 import { HUMAN_MOUTH_LINING_OWNERS } from "./HUMAN_MOUTH_LINING_OWNERS";
 import type { IHumanDerivedSkinRig } from "./IHumanDerivedSkinRig";
 import type { IHumanJawRig } from "./IHumanJawRig";
+import type { IHumanMouthLiningField } from "./IHumanMouthLiningField";
 import type { IHumanTongueBinding } from "./IHumanTongueBinding";
 import type { IHumanTongueRig } from "./IHumanTongueRig";
 import type { IPrepareHumanSkinOptions } from "./IPrepareHumanSkinOptions";
@@ -252,10 +253,10 @@ export function prepareHumanSkin(
   }
   lap("weights");
 
-  // Weld weights across seam duplicates (10-micrometre grid) and record
-  // `physicalVertices` aliases strictly on the engine's nanometre topology grid.
-  // The opened fissure keeps its rims apart, so no lip vertex shares a grid
-  // point with the other lip's.
+  // Smooth body weights on a 10-micrometre grid. Opposite lip rims can
+  // share one of those cells when the mouth closes. Use the engine's
+  // nanometre topology for physical aliases, jaw weights and facial motion
+  // to keep the two sides of the fissure independent.
   const micro: Int32Array = groupCoincidentHumanSkinVertices(
     mesh.positions,
     1e5,
@@ -370,10 +371,12 @@ export function prepareHumanSkin(
 
   // HM08's face bound to the skin, and its head and jaw weights carried onto
   // the face, as MPFB2 carries a proxy's weights from its base mesh.
+  const crease: Map<number, number> = new Map();
   const rimSides: Int8Array = readHumanMouthRimSides(
     mesh.indices,
     mesh.coordinates,
     mesh.owners,
+    crease,
   );
   const lipContact: (z: number) => number = prepareHumanLipContact(
     mesh.positions,
@@ -391,7 +394,7 @@ export function prepareHumanSkin(
     lipContact,
     landmarks: faceLandmarks,
   });
-  splitHumanFaceUnitJaw(region, palette, micro, boneIndices, weights);
+  splitHumanFaceUnitJaw(region, palette, nano, boneIndices, weights);
 
   // Each eye's lids turn about its globe, as MetaHuman's eyelid joints do,
   // and take MPFB2's orbicularis shares of the head weight.
@@ -437,14 +440,15 @@ export function prepareHumanSkin(
   };
   lap("faceBinding");
 
-  // The mouth's lining between the fornices: the harmonic field of the lips'
-  // rims and the bound mucosa.
-  fillHumanMouthLining({
+  // Jaw weights and posed displacements share one harmonic solve operator
+  // between the moving lip rims and the mucosa bound to each jaw.
+  const liningField: IHumanMouthLiningField | null = fillHumanMouthLining({
+    crease,
     positions: mesh.positions,
     indices: mesh.indices,
     coordinates: mesh.coordinates,
     owners: mesh.owners,
-    coincident: micro,
+    coincident: nano,
     mouth,
     boneIndices,
     weights,
@@ -493,7 +497,7 @@ export function prepareHumanSkin(
   const followers: IHumanFaceUnitsFollowers = followHumanMouthRims({
     positions,
     indices,
-    coincident: micro,
+    coincident: nano,
     lining: region.lining,
     rims: region.rims,
     mouth,
@@ -501,7 +505,7 @@ export function prepareHumanSkin(
   const carried: IAutoMovieMeshMorphTarget[] = prepareHumanFaceUnitTargets(
     region,
     followers,
-    micro,
+    nano,
     shape,
   );
   const jawPalette: number = paletteIndex.get("jaw")!;
@@ -585,6 +589,7 @@ export function prepareHumanSkin(
       jawWeights,
       carried,
       motions,
+      liningField,
       lining: region.lining,
       rimSides,
       lipContact,
