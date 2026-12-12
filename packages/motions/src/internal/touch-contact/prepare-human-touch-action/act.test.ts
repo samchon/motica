@@ -30,6 +30,25 @@ import {
 } from "../../test/motions/motionActionContext";
 import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
+import { act } from "./act";
+
+test("an absent handhold cannot publish a grip or a contact", async (): Promise<void> => {
+  const result: ReturnType<typeof act> = act(
+    motionActionContext<IAutoMovieMotionHumanTouch.IParams>(await humanFixtureBody("m-average"), {
+      kind: "hold",
+      hand: "right",
+      target: { kind: "prop", subject: "absent", point: "handle" },
+    }, { offset: 3 }),
+    undefined,
+  );
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0]!.kind, "affordance");
+  assert.equal(result.errors[0]!.value, "absent");
+  assert.equal(result.errors[0]!.location?.filmTime, 3);
+});
+
 describe("act", async () => {
   const body = await humanFixtureBody("m-average");
 

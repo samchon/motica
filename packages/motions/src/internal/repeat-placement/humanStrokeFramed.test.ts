@@ -10,6 +10,23 @@ import { humanStrokeFramed } from "./humanStrokeFramed";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 
+test("a missing held site reports the time at which the stroke needs it", async (): Promise<void> => {
+  const result: ReturnType<typeof humanStrokeFramed> = humanStrokeFramed(
+    motionActionContext(await humanFixtureBody("m-average"), {}, {
+      holds: { left: "absent" },
+      offset: 4,
+    }),
+    { type: "held", prop: "absent", site: "tip" },
+    0.25,
+  );
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0]!.kind, "affordance");
+  assert.equal(result.errors[0]!.value, "absent");
+  assert.equal(result.errors[0]!.location?.filmTime, 4.25);
+});
+
 describe("humanStrokeFramed", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
 
