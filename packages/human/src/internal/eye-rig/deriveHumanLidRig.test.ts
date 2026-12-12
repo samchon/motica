@@ -6,6 +6,7 @@ import type {
   AutoMovieQuaternionTuple,
   AutoMovieSkinHelperBone,
   AutoMovieSkinJoint,
+  AutoMovieVector3Tuple,
   IAutoMovieConstructionRealization,
   IAutoMovieBone,
   IAutoMovieExpressionJoint,
@@ -28,6 +29,7 @@ import type { prepareHumanSkinTargetShape } from "../skin-rig/prepareHumanSkinTa
 import { createHumanSkinTubeFace } from "../test/skin-rig/createHumanSkinTubeFace";
 import { createHumanSkinTubeFrames } from "../test/skin-rig/createHumanSkinTubeFrames";
 import { HUMAN_LID_LAW } from "./HUMAN_LID_LAW";
+import type { IHumanLidPoint } from "./IHumanLidPoint";
 import type { IHumanLidRig } from "./IHumanLidRig";
 import type { IHumanLidSample } from "./IHumanLidSample";
 import { blendHumanSkinMotions } from "./blendHumanSkinMotions";
@@ -35,6 +37,7 @@ import { closeHumanLidMargins } from "./closeHumanLidMargins";
 import { deriveHumanLidMargins } from "./deriveHumanLidMargins";
 import { deriveHumanLidRig } from "./deriveHumanLidRig";
 import { extendHumanLidShares } from "./extendHumanLidShares";
+import { prepareHumanLidChords } from "./prepareHumanLidChords";
 import { prepareHumanLidTargets } from "./prepareHumanLidTargets";
 import { projectHumanLidMargins } from "./projectHumanLidMargins";
 import { weighHumanLids } from "./weighHumanLids";
@@ -120,6 +123,136 @@ function syntheticLids(): {
 }
 
 describe("deriveHumanLidRig", (): void => {
+  /**
+   * A lining triangle has one movable corner and a fixed posterior edge.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation The two
+   * near corners start on a short safe arc. The third lies directly above the first.
+   * @evidence contracts/development/testing.md#behavioral-verification Turn the
+   * free endpoint through 18 or 90 degrees and project the actual triangle.
+   * @evidence contracts/development/testing.md#independent-expectations The
+   * fixed edge holds. Its vertical direction means the nearest point on the
+   * triangle to the origin is on the opposite horizontal chord.
+   */
+  test.each([false, true])("the lining clears the sphere with one free endpoint, unequal radii %s", (unequal: boolean): void => {
+    const r: number = unequal ? RADIUS * 1.002 : RADIUS + 0.00003;
+    // The second chord clears the sphere at rest by 0.02% of the radius.
+    const angle: number = unequal ? 2 * Math.acos(1.0002 / 1.002) : 0.04;
+    const turn: number = unequal ? Math.PI / 10 : Math.PI / 2;
+    const length: number = unequal ? RADIUS * 1.02 : r;
+    const rest: AutoMovieVector3Tuple[] = [
+      [r, 0, 0], [r * Math.cos(angle), r * Math.sin(angle), 0], [r, 0, 3 * r],
+    ];
+    const points: Map<number, IHumanLidPoint> = new Map();
+    const samples: Map<number, IHumanLidSample> = new Map();
+    rest.forEach((p: AutoMovieVector3Tuple, v: number): void => {
+      const point: AutoMovieVector3Tuple = v === 1
+        ? [length * Math.cos(turn), length * Math.sin(turn), 0]
+        : [...p];
+      const gap: number = Math.hypot(...p) - RADIUS;
+      points.set(v, {
+        rest: p, latitude: Math.atan2(p[2], Math.hypot(p[0], p[1])),
+        elevation: Math.atan2(p[1], p[0]), gap,
+        spread: 0, turn: 0, roll: 0, lift: 0,
+      });
+      samples.set(v, {
+        point, posed: [...point], gap,
+        upper: 0, lower: 0, conform: 1,
+      });
+    });
+    const project: ReturnType<typeof prepareHumanLidChords> =
+      prepareHumanLidChords(points, [0, 1, 2], new Map([[0, 0], [2, 0]]), (): number => RADIUS);
+    project(samples, (): number => RADIUS);
+    // The bound is the same picometre resolution as the depth projection.
+    for (const v of [0, 2])
+      for (let axis: number = 0; axis < 3; ++axis)
+        assert.ok(nclose(samples.get(v)!.point[axis]!, rest[v]![axis]!, 1e-12));
+    const [x, y, z]: AutoMovieVector3Tuple = samples.get(1)!.point;
+    const midpoint: number = Math.hypot(r + x, y, z) / 2;
+    assert.ok(midpoint >= RADIUS, `the midpoint entered the sphere by ${RADIUS - midpoint} m`);
+    // The perpendicular from the origin lands on the segment or its nearest endpoint.
+    const area: number = r * Math.hypot(y, z);
+    const distance: number = x >= r ? r : area / Math.hypot(x - r, y, z);
+    assert.ok(distance >= RADIUS, `the chord entered the sphere by ${RADIUS - distance} m`);
+  });
+
+  /**
+   * Check the first lining edge behind a closing margin on a spherical eye.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation The posterior
+   * edge moves to the equator while the lining starts outside the globe.
+   * @evidence contracts/development/testing.md#behavioral-verification Bind the
+   * pocket on its triangle mesh and project the posed aperture.
+   * @evidence contracts/development/testing.md#independent-expectations The distance
+   * to the sphere centre must reach the globe radius on the entire segment.
+   * Equal radial clearance at both ends makes its midpoint the closest point.
+   */
+  test("closing the aperture carries the orbital lining without driving an edge through the globe", (): void => {
+    const { lids }: ReturnType<typeof syntheticLids> = syntheticLids();
+    const gap: number = 0.00003;
+    const a: number = 0.3;
+    const end: number = 0.8;
+    const points: AutoMovieVector3Tuple[] = [];
+    function add(angle: number, lateral: number = 0): void {
+      const x: number = Math.sqrt((RADIUS + gap) ** 2 - lateral ** 2);
+      points.push([x * Math.cos(angle), x * Math.sin(angle), lateral]);
+    }
+    add(0, -end * RADIUS);
+    add(a);
+    add(0, end * RADIUS);
+    add(-a);
+    add(a + 0.04);
+    add(a + 0.08);
+    const side: IHumanLidRig.ISide = {
+      ...lids.sides[0]!,
+      centre: [0, 0, 0],
+      equator: RADIUS,
+      margins: [[0, 1, 2], [0, 3, 2]],
+      vertices: points.map((_: AutoMovieVector3Tuple, i: number): number => i),
+      gaps: new Float64Array(points.length).fill(gap),
+    };
+    const rig: IHumanLidRig = {
+      ...lids,
+      sides: [side],
+      upper: new Float64Array([0, 1, 0, 0, 0, 0]),
+      lower: new Float64Array([0, 0, 0, 1, 0, 0]),
+      influence: new Map(),
+    };
+    const weights: number[] = points.flatMap((): number[] => [1, 0, 0, 0]);
+    weighHumanLids(
+      rig, ["head", side.upper, side.lower],
+      new Array<number>(weights.length).fill(0), weights,
+      {
+        positions: points.flat(),
+        indices: [0, 1, 4, 1, 2, 4, 0, 4, 5, 2, 5, 4],
+        coordinates: new Array<number>(3 * points.length).fill(0),
+        owners: ["eye.pocket"],
+      },
+      Int32Array.from(side.vertices),
+    );
+    const samples: Map<number, IHumanLidSample> = new Map();
+    points.forEach((p: AutoMovieVector3Tuple, i: number): void => {
+      const point: AutoMovieVector3Tuple = i === 1 || i === 3 ? [RADIUS + gap, 0, 0] : [...p];
+      samples.set(i, {
+        point, posed: [...point], gap, upper: rig.upper[i]!, lower: rig.lower[i]!, conform: 1,
+      });
+    });
+    projectHumanLidMargins(side, 0.1, 0.1, samples, (): number => RADIUS, 1, 0);
+    const edge: AutoMovieVector3Tuple = samples.get(1)!.point;
+    const next: AutoMovieVector3Tuple = samples.get(4)!.point;
+    assert.ok(next[1] > edge[1], "the lining folded over the closed upper edge");
+    for (const point of [edge, next]) {
+      const clearance: number = Math.hypot(...point) - RADIUS;
+      assert.ok(clearance >= 0, "the vertex entered the globe");
+      // Only roundoff and the picometre depth solve affect this synthetic sphere.
+      assert.ok(nclose(clearance, gap, 1e-11));
+    }
+    const distance: number = Math.hypot(...edge.map(
+      (x: number, i: number): number => (x + next[i]!) / 2,
+    ));
+    assert.ok(distance >= RADIUS, `the chord entered the globe by ${RADIUS - distance} m`);
+  });
+
   test("the outer face carries a lid share continuously from its strip to the head", (): void => {
     const { lids } = syntheticLids();
     const side: IHumanLidRig.ISide = lids.sides[0]!;
@@ -254,7 +387,7 @@ describe("deriveHumanLidRig", (): void => {
     add(-0.0006, 0, 0.00003, 0, 1);
     add(0, 0, 0.0008, 1, 0);
     add(0, 0, 0.0008, 0, 1);
-    projectHumanLidMargins(side, 0.1, 0.1, samples, (): number => RADIUS, true);
+    projectHumanLidMargins(side, 0.1, 0.1, samples, (): number => RADIUS, 1, 0);
     for (const [v, sample] of samples) {
       assert.ok(Math.abs(sample.point[1]) < 1e-9, `posterior gap at vertex ${v}`);
       assert.ok(nclose(Math.hypot(...sample.point), RADIUS + sample.gap, 1e-9));

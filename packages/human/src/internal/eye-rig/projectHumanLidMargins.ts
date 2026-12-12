@@ -18,7 +18,8 @@ import { closeHumanLidMargins } from "./closeHumanLidMargins";
  * @param lower The minimum lower-lid weight on its margin.
  * @param samples Lid samples in head axes about the eye centre, changed in place.
  * @param radius The rotated globe's radius along a ray from its centre.
- * @param closed Whether the joint stop has brought the two margins together.
+ * @param closure Signed differential turn as a fraction of contact.
+ * @param pitch Common downward pitch of the two helpers in radians.
  */
 export function projectHumanLidMargins(
   side: IHumanLidRig.ISide,
@@ -26,8 +27,14 @@ export function projectHumanLidMargins(
   lower: number,
   samples: ReadonlyMap<number, IHumanLidSample>,
   radius: (x: number, y: number, z: number) => number,
-  closed: boolean,
+  closure: number,
+  pitch: number,
 ): void {
+  if (side.surface !== undefined) {
+    side.surface(samples, radius, closure, pitch);
+    return;
+  }
+  const closed: boolean = closure === 1;
   // The posed edges use the same globe-scaled sampling as the rest rig.
   const columns: Map<number, [number, number]> = new Map();
   for (const sample of samples.values()) {

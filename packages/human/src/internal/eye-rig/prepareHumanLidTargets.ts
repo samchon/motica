@@ -18,6 +18,7 @@ import type {
 
 import type { IHumanRigidMotion } from "../face-units/IHumanRigidMotion";
 import { HUMAN_EYE_TURN } from "./HUMAN_EYE_TURN";
+import { HUMAN_LID_OUTER } from "./HUMAN_LID_OUTER";
 import type { IHumanLidSample } from "./IHumanLidSample";
 import type { IHumanLidTargetInput } from "./IHumanLidTargetInput";
 import { blendHumanSkinMotions } from "./blendHumanSkinMotions";
@@ -35,7 +36,7 @@ import { projectHumanLidMargins } from "./projectHumanLidMargins";
  * clearance, and they keep it as they move: a vertex within the lid's
  * thickness of the globe moves along its ray from the centre to the globe's
  * surface there plus its own rest clearance, fully within `INNER` globe radii
- * and fading to its turned place at `OUTER`, where the brow and the cheek
+ * and fading to its turned place at `HUMAN_LID_OUTER`, where the brow and the cheek
  * stand off the globe. The gaze turns the globe under the lids, so the
  * surface is read in the turned eye's frame.
  *
@@ -100,7 +101,7 @@ export function prepareHumanLidTargets(
     let peakLower: number = 0;
     side.vertices.forEach((v: number, i: number): void => {
       const gap: number = side.gaps[i]!;
-      const conform: number = 1 - smoothstep(INNER * equator, OUTER * equator, gap);
+      const conform: number = 1 - smoothstep(INNER * equator, HUMAN_LID_OUTER * equator, gap);
       if (conform > 0) near.set(v, [gap, conform]);
       const pair: [number, number] = [0, 0];
       for (let s: number = 4 * v; s < 4 * v + 4; ++s) {
@@ -194,7 +195,9 @@ export function prepareHumanLidTargets(
 
       // The stop uses every point on both paths, including a canthus
       // beyond the radial band and without a surviving helper influence.
-      const closing: number = angle(placed, side.upper) - angle(placed, side.lower);
+      const upperAngle: number = angle(placed, side.upper);
+      const lowerAngle: number = angle(placed, side.lower);
+      const closing: number = upperAngle - lowerAngle;
       // The joint stop's signed sum can differ by roundoff in degrees.
       const closed: boolean = closing >= side.contact - 1e-10;
       const candidates: Set<number> = new Set(near.keys());
@@ -226,7 +229,8 @@ export function prepareHumanLidTargets(
         });
       }
       projectHumanLidMargins(
-        side, upperThreshold, lowerThreshold, samples, radius, closed,
+        side, upperThreshold, lowerThreshold, samples, radius,
+        closed ? 1 : closing / side.contact, (upperAngle + lowerAngle) * Math.PI / 360,
       );
 
       const moved: number[] = [];
@@ -491,7 +495,6 @@ const EYE_KEYS: readonly number[] = [0.5, 1];
  * and beyond which none (5 mm), where the brow and cheek stand off.
  */
 const INNER: number = 1 / 6;
-const OUTER: number = 1 / 3;
 
 /**
  * MPFB2 drops shifts below `SIGNIFICANT_SHIFT_MINIMUM`, 0.0001 HM08 units,

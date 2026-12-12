@@ -1,6 +1,8 @@
 import type { AutoMovieVector3Tuple } from "@automovie/interface";
 
 import type { IHumanLidSample } from "./IHumanLidSample";
+import { matchHumanLidArcs } from "./matchHumanLidArcs";
+import { measureHumanLidArc } from "./measureHumanLidArc";
 
 /**
  * Find a common polyline for the posterior edges at a blink stop. A column's
@@ -25,7 +27,7 @@ export function closeHumanLidMargins(
   margins: readonly [readonly number[], readonly number[]],
   samples: ReadonlyMap<number, IHumanLidSample>,
 ): Map<number, [number, number]> {
-  const [a, b] = margins;
+  const [a, b]: typeof margins = margins;
   const result: Map<number, [number, number]> = new Map();
   function z(v: number): number {
     return samples.get(v)!.point[2];
@@ -33,19 +35,11 @@ export function closeHumanLidMargins(
   function y(v: number): number {
     return samples.get(v)!.point[1];
   }
-  function lengths(arc: readonly number[]): Float64Array {
-    const cumulative: Float64Array = new Float64Array(arc.length);
-    for (let i: number = 1; i < arc.length; ++i) {
-      const p: AutoMovieVector3Tuple = samples.get(arc[i - 1]!)!.point;
-      const q: AutoMovieVector3Tuple = samples.get(arc[i]!)!.point;
-      cumulative[i] = cumulative[i - 1]! + Math.hypot(
-        q[0] - p[0], q[1] - p[1], q[2] - p[2],
-      );
-    }
-    return cumulative;
+  function point(v: number): AutoMovieVector3Tuple {
+    return samples.get(v)!.point;
   }
-  const lengthA: Float64Array = lengths(a);
-  const lengthB: Float64Array = lengths(b);
+  const lengthA: Float64Array = measureHumanLidArc(a, point);
+  const lengthB: Float64Array = measureHumanLidArc(b, point);
   let lastZ: number = z(a[0]!);
   let lastY: number = y(a[0]!);
   const end: number = z(a[a.length - 1]!);
@@ -72,27 +66,10 @@ export function closeHumanLidMargins(
     lastY = height;
   }
   result.set(a[0]!, [lastY, lastZ]);
-  const nearestA: Int32Array = new Int32Array(b.length);
-  const nearestB: Int32Array = new Int32Array(a.length);
-  const gapA: Float64Array = new Float64Array(a.length).fill(Infinity);
-  const gapB: Float64Array = new Float64Array(b.length).fill(Infinity);
   const lateralA: number[] = a.map(z);
   const lateralB: number[] = b.map(z);
-  for (let i: number = 0; i < a.length; ++i)
-    for (let j: number = 0; j < b.length; ++j) {
-      const distance: number = Math.abs(lateralA[i]! - lateralB[j]!);
-      if (distance < gapA[i]!) {
-        gapA[i] = distance;
-        nearestB[i] = j;
-      }
-      if (distance < gapB[j]!) {
-        gapB[j] = distance;
-        nearestA[j] = i;
-      }
-    }
-  for (let i: number = 1; i + 1 < a.length; ++i) {
-    const j: number = nearestB[i]!;
-    if (j <= previousB || j + 1 >= b.length || nearestA[j] !== i) continue;
+  for (const [i, j] of matchHumanLidArcs(lateralA, lateralB)) {
+    if (j <= previousB) continue;
     const lateral: number = (lateralA[i]! + lateralB[j]!) / 2;
     if (lastZ < lateral && lateral < end) join(i, j, lateral);
   }

@@ -7,6 +7,7 @@ import type {
 import { truncateAndNormalizeWeights } from "../skin-rig/truncateAndNormalizeWeights";
 import type { IHumanLidRig } from "./IHumanLidRig";
 import { extendHumanLidShares } from "./extendHumanLidShares";
+import { prepareHumanLidSurface } from "./prepareHumanLidSurface";
 
 /**
  * Give each eye's lid helpers their shares of the skin's head weight.
@@ -35,6 +36,12 @@ export function weighHumanLids(
   >,
   coincident: Int32Array,
 ): void {
+  // The influence map still contains exactly the strip and its two rims.
+  for (const side of rig.sides) {
+    const surface: IHumanLidRig.ISide["surface"] =
+      prepareHumanLidSurface(side, mesh, rig.influence, coincident);
+    if (surface !== undefined) side.surface = surface;
+  }
   extendHumanLidShares(rig, mesh, coincident);
   const head: number = palette.indexOf("head");
   const index: Map<AutoMovieSkinJoint, number> = new Map(
