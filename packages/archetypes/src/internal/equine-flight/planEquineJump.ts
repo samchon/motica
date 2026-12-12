@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
 import { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
@@ -32,6 +34,7 @@ export function planEquineJump(
 ): AutoMovieArchetype.IAdmission<IEquineJumpFlight> {
   const prepared: AutoMovieArchetype.IAdmission<IEquineJumpTrial> = trial([], undefined);
   if (!prepared.success) return prepared;
+  const warnings: IAutoMovieArchetypeError[] = [...(prepared.warnings ?? [])];
   const first: IEquineJumpTrial = prepared.value;
   let best: IEquineJumpSpot | undefined;
   for (
@@ -69,7 +72,8 @@ export function planEquineJump(
       candidate,
       stride.gait,
     );
-    if (!placed.success) return placed;
+    warnings.push(...(placed.warnings ?? []));
+    if (!placed.success) return { ...placed, warnings };
     const spot: IEquineJumpSpot | undefined = placed.value;
     if (
       spot !== undefined &&
@@ -77,8 +81,8 @@ export function planEquineJump(
     )
       best = spot;
   }
-  if (best === undefined || best.flight.hold.duration <= 0)
-    return refuseArchetypeOperation({
+  if (best === undefined || best.flight.hold.duration <= 0) {
+    const refusal: ReturnType<typeof refuseArchetypeOperation> = refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: `legs[${request.index}].equineFootwork`,
@@ -88,5 +92,7 @@ export function planEquineJump(
         "no canter stride on the leg takes off clear of the obstacle and lands within the leg at constant speed",
       fix: "Lengthen the approach at a constant canter and leave room to land.",
     });
-  return { success: true, value: best.flight };
+    return { ...refusal, warnings };
+  }
+  return { success: true, value: best.flight, ...(warnings.length === 0 ? {} : { warnings }) };
 }

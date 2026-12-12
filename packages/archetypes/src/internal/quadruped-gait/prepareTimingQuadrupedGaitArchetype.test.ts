@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
-import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import { prepareTimingQuadrupedGaitArchetype } from "./prepareTimingQuadrupedGaitArchetype";
 
 /**
@@ -48,11 +49,10 @@ function source(
   };
 }
 
-function refusesOn(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    isArchetypeError(error) &&
-    error.archetype === "analytic gait" &&
-    error.axis === axis;
+function prepared(
+  ...args: Parameters<typeof prepareTimingQuadrupedGaitArchetype>
+): AutoMovieArchetypeQuadrupedGait.TimingReader {
+  return requireArchetypeFixture(prepareTimingQuadrupedGaitArchetype(...args));
 }
 
 describe("prepareTimingQuadrupedGaitArchetype", (): void => {
@@ -90,23 +90,23 @@ describe("prepareTimingQuadrupedGaitArchetype", (): void => {
     // the rows: period 2 s, spread 1/2 s, fore stance 5/8 s, hind stance 7/8 s.
     // Tempo 1/2 adds half the spread before scaling: (2 + 1/4) * 2 = 9/2.
     assert.deepEqual(
-      prepareTimingQuadrupedGaitArchetype(source(), "canter", 1 / 2, 4)(8),
+      requireArchetypeFixture(prepared(source(), "canter", 1 / 2, 4)(8)),
       { stride: 9 / 2, deviation: 1, duty: 5 / 16, hindDuty: 7 / 16 },
     );
   });
 
   test("keeps declared speed and time for an absolute table", (): void => {
     assert.deepEqual(
-      prepareTimingQuadrupedGaitArchetype(source("absolute"), "canter", 1 / 2, 4)(4),
+      requireArchetypeFixture(prepared(source("absolute"), "canter", 1 / 2, 4)(4)),
       { stride: 9 / 4, deviation: 1 / 2, duty: 5 / 16, hindDuty: 7 / 16 },
     );
   });
 
   test("changes the period by tempo while both duty fractions stay", (): void => {
     const slow: AutoMovieArchetypeQuadrupedGait.ITiming =
-      prepareTimingQuadrupedGaitArchetype(source(), "canter", -1)(4);
+      requireArchetypeFixture(prepared(source(), "canter", -1)(4));
     const fast: AutoMovieArchetypeQuadrupedGait.ITiming =
-      prepareTimingQuadrupedGaitArchetype(source(), "canter", 1)(4);
+      requireArchetypeFixture(prepared(source(), "canter", 1)(4));
     assert.equal(slow.stride, 2 - 1 / 2);
     assert.equal(fast.stride, 2 + 1 / 2);
     assert.equal(slow.duty, fast.duty);
@@ -133,18 +133,18 @@ describe("prepareTimingQuadrupedGaitArchetype", (): void => {
       },
     };
     assert.deepEqual(
-      prepareTimingQuadrupedGaitArchetype(shared, "canter")(4),
+      requireArchetypeFixture(prepared(shared, "canter")(4)),
       { stride: 1, deviation: 1 / 4, duty: 1 / 2 },
     );
   });
 
   test("admits both ends of the scaled speed range and refuses beyond them", (): void => {
-    const timing: (speed: number) => AutoMovieArchetypeQuadrupedGait.ITiming =
-      prepareTimingQuadrupedGaitArchetype(source(), "canter", 0, 4);
-    assert.equal(timing(4).stride, 2);
-    assert.equal(timing(12).stride, 6);
+    const timing: AutoMovieArchetypeQuadrupedGait.TimingReader =
+      prepared(source(), "canter", 0, 4);
+    assert.equal(requireArchetypeFixture(timing(4)).stride, 2);
+    assert.equal(requireArchetypeFixture(timing(12)).stride, 6);
     for (const speed of [4 - 2 ** -48, 12 + 2 ** -48, 1])
-      assert.throws((): unknown => timing(speed), refusesOn("speed"));
+      assertArchetypeRefused(timing(speed), { archetype: "analytic gait", axis: "speed", value: speed });
   });
 
   test("reads a single observed row as a point, never an invented band", (): void => {
@@ -161,29 +161,29 @@ describe("prepareTimingQuadrupedGaitArchetype", (): void => {
         },
       },
     };
-    const timing: (speed: number) => AutoMovieArchetypeQuadrupedGait.ITiming =
-      prepareTimingQuadrupedGaitArchetype(point, "canter", 1);
-    const value: AutoMovieArchetypeQuadrupedGait.ITiming = timing(2.5);
+    const timing: AutoMovieArchetypeQuadrupedGait.TimingReader =
+      prepared(point, "canter", 1);
+    const value: AutoMovieArchetypeQuadrupedGait.ITiming = requireArchetypeFixture(timing(2.5));
     assert.equal(value.stride, 0.6);
     assert.equal(value.deviation, 0);
     assert.ok(Math.abs(value.duty - 1 / 2) <= 1e-15 && Math.abs(value.hindDuty! - 2 / 5) <= 1e-15, JSON.stringify(value));
     for (const speed of [2.5 - 1e-8, 2.5 + 1e-8])
-      assert.throws((): unknown => timing(speed), refusesOn("speed"));
+      assertArchetypeRefused(timing(speed), { archetype: "analytic gait", axis: "speed", value: speed });
   });
 
   test("refuses tempo, height and gait outside the table before any sampling", (): void => {
     for (const tempo of [-1 - 2 ** -52, 2])
-      assert.throws(
-        (): unknown => prepareTimingQuadrupedGaitArchetype(source(), "canter", tempo),
-        refusesOn("tempo"),
+      assertArchetypeRefused(
+        prepareTimingQuadrupedGaitArchetype(source(), "canter", tempo),
+        { archetype: "analytic gait", axis: "tempo", value: tempo },
       );
-    assert.throws(
-      (): unknown => prepareTimingQuadrupedGaitArchetype(source(), "canter", 0, 0),
-      refusesOn("withers"),
+    assertArchetypeRefused(
+      prepareTimingQuadrupedGaitArchetype(source(), "canter", 0, 0),
+      { archetype: "analytic gait", axis: "withers", value: 0 },
     );
-    assert.throws(
-      (): unknown => prepareTimingQuadrupedGaitArchetype(source(), "walk"),
-      refusesOn("gait"),
+    assertArchetypeRefused(
+      prepareTimingQuadrupedGaitArchetype(source(), "walk"),
+      { archetype: "analytic gait", axis: "gait", value: "walk" },
     );
   });
 
@@ -216,11 +216,10 @@ describe("prepareTimingQuadrupedGaitArchetype", (): void => {
         },
       },
     };
-    const timing: (speed: number) => AutoMovieArchetypeQuadrupedGait.ITiming =
-      prepareTimingQuadrupedGaitArchetype(counted, "canter");
+    const timing: AutoMovieArchetypeQuadrupedGait.TimingReader = prepared(counted, "canter");
     assert.equal(lookups, 1);
     const speeds: number[] = [2, 6, 4, 3, 5, 2.5];
-    for (const speed of [...speeds, ...speeds.reverse()]) timing(speed);
+    for (const speed of [...speeds, ...speeds.reverse()]) requireArchetypeFixture(timing(speed));
     assert.equal(lookups, 1);
   });
 });

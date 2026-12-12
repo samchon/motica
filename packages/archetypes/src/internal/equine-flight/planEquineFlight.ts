@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
@@ -36,10 +38,12 @@ export function planEquineFlight(
     trial,
   );
   if (!proposed.success) return proposed;
+  const warnings: IAutoMovieArchetypeError[] = [...(proposed.warnings ?? [])];
   let flight: IEquineJumpFlight = proposed.value;
   for (let round: number = 0; ; round++) {
     const flown: AutoMovieArchetype.IAdmission<IEquineJumpTrial> = trial(flight.moved, flight);
-    if (!flown.success) return flown;
+    warnings.push(...(flown.warnings ?? []));
+    if (!flown.success) return { ...flown, warnings };
     const { strides, sample }: IEquineJumpTrial = flown.value;
     const extra: number = shortfallEquineObstacle(
       plan,
@@ -50,10 +54,10 @@ export function planEquineFlight(
       strides.secondsAt(flight.landing),
       sample,
     );
-    if (extra <= 0 && extra > -EQUINE_JUMP_SETTLE) return { success: true, value: flight };
+    if (extra <= 0 && extra > -EQUINE_JUMP_SETTLE) break;
     if (round === EQUINE_JUMP_ROUNDS) {
-      if (extra <= 0) return { success: true, value: flight };
-      return refuseArchetypeOperation({
+      if (extra <= 0) break;
+      const refusal: ReturnType<typeof refuseArchetypeOperation> = refuseArchetypeOperation({
         kind: "parameter",
         archetype,
         axis: `legs[${request.index}].equineFootwork`,
@@ -61,12 +65,14 @@ export function planEquineFlight(
         reason: `The jump's flight still misses its clearance by ${extra} s after ${round} rounds`,
         fix: "Lower the obstacle or leave more room for the takeoff and landing.",
       });
+      return { ...refusal, warnings };
     }
 
     // A shortfall extends the hold by its whole request; a surplus shortens it by half, so the flight approaches the least clearing one from the clear side.
     const duration: number =
       flight.hold.duration + (extra > 0 ? extra : extra / 2);
-    if (duration <= 0) return { success: true, value: flight };
+    if (duration <= 0) break;
     flight = { ...flight, hold: { ...flight.hold, duration } };
   }
+  return { success: true, value: flight, ...(warnings.length === 0 ? {} : { warnings }) };
 }

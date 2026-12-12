@@ -72,9 +72,12 @@ describe("createQuadrupedRideClock", (): void => {
 
   test("walks a standing departure and a halting arrival on the walk's slowest clock", (): void => {
     const free = clock();
-    const slowest = prepareTimingQuadrupedGaitArchetype(species, "walk", tempo, withers)(
+    const slowest: ReturnType<typeof free.timing.walk> = requireArchetypeFixture(
+      prepareTimingQuadrupedGaitArchetype(species, "walk", tempo, withers),
+    )(
       rangeQuadrupedGaitArchetype(species, "walk", withers).minimum,
     );
+    assert.ok(slowest.success);
     assert.equal(free.at(free.start).speed, 0);
     assert.deepEqual(free.timing.walk(free.start), slowest);
     assert.equal(free.at(free.end).speed, 0);

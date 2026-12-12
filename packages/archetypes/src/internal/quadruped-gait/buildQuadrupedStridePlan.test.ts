@@ -9,6 +9,7 @@ import type { IQuadrupedRideClockClock } from "../quadruped-placement/IQuadruped
 import type { QuadrupedRideClockTimingReader } from "../quadruped-placement/QuadrupedRideClockTimingReader";
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
 import { buildQuadrupedStridePlan } from "./buildQuadrupedStridePlan";
+import { createQuadrupedRideClock } from "../quadruped-placement/createQuadrupedRideClock";
 import type { IQuadrupedStridePlanPlan } from "./IQuadrupedStridePlanPlan";
 import type { IQuadrupedStridePlanStride } from "./IQuadrupedStridePlanStride";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
@@ -54,7 +55,8 @@ const PLAN: AutoMovieArchetypeTrajectory.IPlan = requireArchetypeFixture(planArc
 
 /** A clock with no holds whose every gait strides each `period` seconds at duty one half. */
 function clock(period: number): IQuadrupedRideClockClock {
-  const timing: QuadrupedRideClockTimingReader = (): AutoMovieArchetypeQuadrupedGait.ITiming => ({ stride: period, deviation: 0, duty: 0.5 });
+  const timing: QuadrupedRideClockTimingReader = (): ReturnType<QuadrupedRideClockTimingReader> =>
+    ({ success: true, value: { stride: period, deviation: 0, duty: 0.5 } });
   return {
     start: 0,
     end: 4,
@@ -92,6 +94,26 @@ function near(actual: number, expected: number, label: string): void {
 }
 
 describe("buildQuadrupedStridePlan", (): void => {
+  test("keeps every finding from the selected clock and ignores unavailable unused gaits", (): void => {
+    const ride: IQuadrupedRideClockClock = createQuadrupedRideClock(
+      SPECIES,
+      { start: { x: 0, z: 0, heading: 0 }, legs: [{ kind: "straight", length: 12 }], cruise: 3 },
+      PLAN,
+      2,
+      1,
+    );
+    const choice: IQuadrupedStridePlanStride = { gait: "canter", lead: "left" };
+    const plan: ReturnType<typeof buildQuadrupedStridePlan> = buildQuadrupedStridePlan(
+      SPECIES, ride, (): IQuadrupedStridePlanStride => choice, choice,
+    );
+    assert.ok(!plan.success);
+    assert.equal(plan.value, null);
+    assert.deepEqual(plan.errors.map(({ path, value }) => [path, value]), [
+      ["$input.tempo", 2],
+      ["$input.gait", "canter"],
+    ]);
+  });
+
   const steady: IQuadrupedStridePlanPlan = requireArchetypeFixture(buildQuadrupedStridePlan(SPECIES, clock(0.5), walking, WALK));
 
   test("advances one stride each period and maps phase and film second both ways", (): void => {

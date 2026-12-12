@@ -1,4 +1,4 @@
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 
-/** Read one committed gait's clock at a film second. */
-export type QuadrupedRideClockTimingReader = (t: number) => AutoMovieArchetypeQuadrupedGait.ITiming;
+/** Check the selected gait and its speed at a film second. */
+export type QuadrupedRideClockTimingReader = (t: number) => ReturnType<AutoMovieArchetypeQuadrupedGait.TimingReader>;

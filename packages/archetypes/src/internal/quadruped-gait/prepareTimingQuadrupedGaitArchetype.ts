@@ -1,22 +1,22 @@
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
-import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { admitTimingQuadrupedGaitArchetype } from "./admitTimingQuadrupedGaitArchetype";
 
-/** Read a prepared gait clock whose callers already constrain its domain. */
+/** Admit the gait once and check each speed against its prepared domain. */
 export function prepareTimingQuadrupedGaitArchetype(
   species: AutoMovieArchetypeQuadrupedGait.ClockSource,
   gait: AutoMovieArchetypeQuadrupedGait.Gait,
   tempo: number = 0,
   withers: number = species.table.reference,
-): (speed: number) => AutoMovieArchetypeQuadrupedGait.ITiming {
-  const prepared = admitTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
-  if (!prepared.success) throw { ...prepared.errors[0]!, path: prepared.errors[0]!.axis };
-  const clock = prepared.value;
-  return (speed: number): AutoMovieArchetypeQuadrupedGait.ITiming => {
-    if (!clock.contains(speed)) {
-      const finding: IAutoMovieArchetypeError = clock.finding(speed);
-      throw { ...finding, path: finding.axis };
-    }
-    return clock.sample(speed);
-  };
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.TimingReader> {
+  const prepared: ReturnType<typeof admitTimingQuadrupedGaitArchetype> =
+    admitTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
+  if (!prepared.success) return prepared;
+  const read: AutoMovieArchetypeQuadrupedGait.TimingReader = (
+    speed: number,
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITiming> =>
+    prepared.value.contains(speed)
+      ? { success: true, value: prepared.value.sample(speed) }
+      : { success: false, value: null, errors: [prepared.value.finding(speed)] };
+  return { ...prepared, value: read };
 }

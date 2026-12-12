@@ -5,7 +5,7 @@ import { admitPhaseQuadrupedGaitArchetype } from "../internal/quadruped-gait/adm
 import { admitRangeQuadrupedGaitArchetype } from "../internal/quadruped-gait/admitRangeQuadrupedGaitArchetype";
 import { QUADRUPED_GAIT_LIMBS } from "../internal/quadruped-gait/QUADRUPED_GAIT_LIMBS";
 import { QUADRUPED_LEADED_GAITS } from "../internal/quadruped-gait/QUADRUPED_LEADED_GAITS";
-import { admitTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/admitTimingQuadrupedGaitArchetype";
+import { prepareTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/prepareTimingQuadrupedGaitArchetype";
 import { scaleQuadrupedGaitArchetype } from "../internal/quadruped-gait/scaleQuadrupedGaitArchetype";
 import { readTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/readTimingQuadrupedGaitArchetype";
 import type { AutoMovieArchetypeQuadruped } from "./AutoMovieArchetypeQuadruped";
@@ -205,14 +205,7 @@ export namespace AutoMovieArchetypeQuadrupedGait {
     tempo: number | undefined = undefined,
     withers: number | undefined = undefined,
   ): AutoMovieArchetype.IAdmission<TimingReader> {
-    const prepared: ReturnType<typeof admitTimingQuadrupedGaitArchetype> =
-      admitTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
-    if (!prepared.success) return prepared;
-    const read: TimingReader = (speed: number): AutoMovieArchetype.IAdmission<ITiming> =>
-      prepared.value.contains(speed)
-        ? { success: true, value: prepared.value.sample(speed) }
-        : { success: false, value: null, errors: [prepared.value.finding(speed)] };
-    return { ...prepared, value: read };
+    return prepareTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
   }
 
   /**

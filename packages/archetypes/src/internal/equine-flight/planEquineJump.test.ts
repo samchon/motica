@@ -28,7 +28,8 @@ const PLAN: AutoMovieArchetypeTrajectory.IPlan = archetypeTrajectoryPlan(
 );
 
 const TIMING: AutoMovieArchetypeQuadrupedGait.ITiming = { stride: 0.6, deviation: 0.05, duty: 0.4, hindDuty: 0.35 };
-const READ: QuadrupedRideClockTimingReader = () => TIMING;
+const READ: QuadrupedRideClockTimingReader = (): ReturnType<QuadrupedRideClockTimingReader> =>
+  ({ success: true, value: TIMING });
 const CLOCK: IQuadrupedRideClockClock = {
   start: 0,
   end: 10,
@@ -69,7 +70,7 @@ function strides(strideOf: (index: number) => IQuadrupedStridePlanPreparedStride
   };
 }
 
-const CANTER: IQuadrupedStridePlanPlan = strides(() => ({ gait: "canter", lead: "left", timing: READ }));
+const CANTER: IQuadrupedStridePlanPlan = strides(() => ({ gait: "canter", lead: "left", timing: () => TIMING }));
 
 /** One 0.1 m ball carried 1 m up on the root: its lowest point is 0.9 m. */
 const BALL: IAutoMovieModelPart = {
@@ -110,12 +111,12 @@ describe("planEquineJump", (): void => {
   });
 
   test("refuses a leg with no leaded stride to take off from", (): void => {
-    const walk: IQuadrupedStridePlanPlan = strides(() => ({ gait: "walk", lead: "left", timing: READ }));
+    const walk: IQuadrupedStridePlanPlan = strides(() => ({ gait: "walk", lead: "left", timing: () => TIMING }));
     assertArchetypeRefused(planEquineJump("Horse", REQUEST, PLAN, trial(walk)), { axis: "legs[2].equineFootwork" });
   });
 
   test("refuses a leg whose lead changes every stride", (): void => {
-    const changing: IQuadrupedStridePlanPlan = strides((index: number) => ({ gait: "canter", lead: index % 2 === 0 ? "left" : "right", timing: READ }));
+    const changing: IQuadrupedStridePlanPlan = strides((index: number) => ({ gait: "canter", lead: index % 2 === 0 ? "left" : "right", timing: () => TIMING }));
     assertArchetypeRefused(planEquineJump("Horse", REQUEST, PLAN, trial(changing)), { axis: "legs[2].equineFootwork" });
   });
 

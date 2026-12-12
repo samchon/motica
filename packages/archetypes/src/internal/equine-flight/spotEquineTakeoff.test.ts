@@ -41,7 +41,8 @@ const STRIDES: IQuadrupedStridePlanPlan = {
   latest: () => 0,
 };
 
-const TIMING: QuadrupedRideClockTimingReader = () => ({ stride: 0.6, deviation: 0.05, duty: 0.4 });
+const TIMING: QuadrupedRideClockTimingReader = (): ReturnType<QuadrupedRideClockTimingReader> =>
+  ({ success: true, value: { stride: 0.6, deviation: 0.05, duty: 0.4 } });
 const CLOCK: IQuadrupedRideClockClock = {
   start: 0,
   end: 10,

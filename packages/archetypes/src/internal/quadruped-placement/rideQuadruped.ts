@@ -835,7 +835,7 @@ export function rideQuadruped<Affordance extends string, D extends string>(
           return result;
       }
     };
-    return { success: true, value: { clock, strides, posed, instants } };
+    return { ...preparedStrides, value: { clock, strides, posed, instants } };
   }
 
   function prepareJump(jump: IEquineJumpRequest): AutoMovieArchetype.IAdmission<IEquineJumpFlight> {
@@ -851,7 +851,7 @@ export function rideQuadruped<Affordance extends string, D extends string>(
         if (!trial.success) return trial;
         const { strides, clock, posed }: IAssembly = trial.value;
         return {
-          success: true,
+          ...trial,
           value: trialEquineFlight(strides, clock, posed, plan, animal.properties.centerOfMass),
         };
       },
