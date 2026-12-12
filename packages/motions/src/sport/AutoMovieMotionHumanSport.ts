@@ -18,7 +18,8 @@ import type {
   IAutoMovieMotionHumanHeader,
   IAutoMovieMotionHumanInterruptRow,
   IAutoMovieMotionHumanKickBall,
-  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanRacket,
   IAutoMovieMotionHumanReach,
@@ -50,6 +51,7 @@ import { prepareImplementHit } from "../internal/racket-stroke/prepareImplementH
 import { prepareRacketSplitStep } from "../internal/racket-stroke/prepareRacketSplitStep";
 import { prepareRelayPass } from "../internal/relay-pass/prepareRelayPass";
 import { prepareSprintStart } from "../internal/sprint-start/prepareSprintStart";
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import { noHumanMotionValue } from "../internal/human-refusal-diagnostics/noHumanMotionValue";
 import { readHumanValidation } from "../internal/human-refusal-diagnostics/readHumanValidation";
 
@@ -224,20 +226,11 @@ export namespace AutoMovieMotionHumanSport {
   export function parkourVault(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrossingVault>,
   ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-    const crossing = AutoMovieMotionHumanCrossing.prepareVault(context);
+    const crossing: ReturnType<typeof AutoMovieMotionHumanCrossing.prepareVault> =
+      AutoMovieMotionHumanCrossing.prepareVault(context);
     const vault: typeof crossing.value = crossing.value;
     if (vault === null) return noHumanMotionValue(crossing);
-    const phases: IAutoMovieMotionHumanPhases<"crossing" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
-        phases: [{ name: "crossing", length: vault.end, fixed: true, event: false }],
-      });
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { ...phases, events: () => [] },
-      base: { ...crossing, value: vault.base },
-      parts: [],
-      family: "parkourVault",
-      ...(crossing.success ? { decisive: "vaultStood" } : {}),
-    });
+    return prepareSportPhase(context, { ...crossing, value: vault.base }, vault.end, "parkourVault", "vaultStood");
   }
 
   /**
@@ -652,53 +645,62 @@ export namespace AutoMovieMotionHumanSport {
     source: IAutoMovieResult<unknown, IAutoMovieMotionError>,
   ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
     const read: ReturnType<typeof readHumanValidation<ReturnType<typeof planHumanAction>>> =
-      readHumanValidation(context, () => planHumanAction(plan, context));
-    if (!read.success) return withPlanFindings(read);
-    const motion: ReturnType<typeof planHumanAction> = read.value;
-    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"act">> =
+      readHumanValidation(context, (): ReturnType<typeof planHumanAction> => planHumanAction(plan, context));
+    if (!read.success)
+      return withContactWarnings({
+        ...read,
+        errors: source.success ? read.errors : [...source.errors, ...read.errors],
+      }, source);
+    const motion: typeof read.value = read.value;
+    return prepareSportPhase(context, {
+      ...source,
+      value: prepareHumanPlan(motion),
+    }, motion.end, family, motion.decisive);
+  }
+
+  /** Keep a refused plan's playable base without a completion cue or cuts. */
+  function prepareSportPhase(
+    context: IAutoMovieMotionHumanActionContext,
+    base: IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError>,
+    end: number,
+    family: string,
+    decisive?: string,
+  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    const name: "crossing" | "act" = family === "parkourVault" ? "crossing" : "act";
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<typeof name>> =
       AutoMovieMotionHumanPhases.sequenceResult(context, {
-        phases: [{ name: "act", length: motion.end, fixed: true, event: false }],
+        phases: [{ name, length: end, fixed: true, event: false }],
       });
-    if (!clock.success) return withPlanFindings(clock);
-    const phases: IAutoMovieMotionHumanPhases<"act" | "start" | "end"> = clock.value;
-    const cuts: readonly string[] = source.success ? ["stand", "walk", family] : [];
-    const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    if (!clock.success)
+      return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        family,
+        phases: { end, events: (): IAutoMovieMotionEvent[] => [] },
+        base,
+        parts: [clock],
+      });
+    const cuts: readonly string[] = base.success && name === "act" ? ["stand", "walk", family] : [];
+    const warnings: IAutoMovieMotionError[] = [...(base.warnings ?? []), ...(clock.warnings ?? [])];
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       family,
-      phases: { ...phases, events: () => [] },
-      base: prepareHumanPlan(motion),
+      phases: { ...clock.value, events: (): IAutoMovieMotionEvent[] => [] },
+      base: warnings.length === 0 ? base : { ...base, warnings },
       parts: [],
-      ...(motion.decisive === undefined ? {} : { decisive: motion.decisive }),
-      interrupts: Object.fromEntries(
-        cuts.map(
-          (name: string): [string, IAutoMovieMotionHumanInterruptRow[]] => [
-            name,
-            [
-              {
+      ...(base.success && decisive !== undefined ? { decisive } : {}),
+      ...(cuts.length === 0 ? {} : {
+        interrupts: Object.fromEntries(
+          cuts.map(
+            (cut: string): [string, IAutoMovieMotionHumanInterruptRow[]] => [
+              cut,
+              [{
                 window: { start: "relax", end: 1 },
                 kind: "inertialize",
                 entry: 0,
                 blend: AutoMovieMotionHumanCut.blend("deliberate"),
-              },
+              }],
             ],
-          ],
+          ),
         ),
-      ),
+      }),
     });
-    return withPlanFindings(prepared, clock.warnings);
-
-    function withPlanFindings(
-      result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult>,
-      timing: readonly IAutoMovieMotionError[] = [],
-    ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-      const warnings: IAutoMovieMotionError[] = [...(source.warnings ?? []), ...timing, ...(result.warnings ?? [])];
-      const notices: Pick<typeof result, "warnings"> = warnings.length === 0 ? {} : { warnings };
-      if (source.success) return { ...result, ...notices };
-      return {
-        success: false,
-        value: result.value,
-        errors: result.success ? source.errors : [...source.errors, ...result.errors],
-        ...notices,
-      };
-    }
   }
 }
