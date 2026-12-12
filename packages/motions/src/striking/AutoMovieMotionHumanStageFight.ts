@@ -78,8 +78,7 @@ export namespace AutoMovieMotionHumanStageFight {
    * `ready`.
    *
    * @param context The occurrence, with the struck region as `target`.
-   * @returns The prepared slap.
-   * @throws {Error} Each refusal of
+   * @returns The prepared slap or the findings from
    *   `AutoMovieMotionHumanTouch.touch`, such as a region out of the arm's
    *   reach.
    * @mechanics delegated
@@ -105,8 +104,7 @@ export namespace AutoMovieMotionHumanStageFight {
    * Events: as `slap`.
    *
    * @param context The occurrence, with the struck region as `target`.
-   * @returns The prepared backhand.
-   * @throws {Error} Each refusal of
+   * @returns The prepared backhand or the findings from
    *   `AutoMovieMotionHumanTouch.touch`.
    * @mechanics delegated
    */
@@ -132,8 +130,7 @@ export namespace AutoMovieMotionHumanStageFight {
    * `strokeEnd`.
    *
    * @param context The occurrence, with the poked region as `target`.
-   * @returns The prepared poke.
-   * @throws {Error} Each refusal of
+   * @returns The prepared poke or the findings from
    *   `AutoMovieMotionHumanTouch.touch`.
    * @mechanics delegated
    */
@@ -159,8 +156,7 @@ export namespace AutoMovieMotionHumanStageFight {
    *
    * @param context The occurrence, with the pushed region as `target` and the
    *   other hand's as `other`.
-   * @returns The prepared shove.
-   * @throws {Error} Each refusal of
+   * @returns The prepared shove or the findings from
    *   `AutoMovieMotionHumanTouch.touch`.
    * @mechanics delegated
    */
@@ -187,8 +183,7 @@ export namespace AutoMovieMotionHumanStageFight {
    * Events: as `slap`, `ready` the palm passing the region.
    *
    * @param context The occurrence, with the region passed as `target`.
-   * @returns The prepared stage slap.
-   * @throws {Error} Each refusal of
+   * @returns The prepared stage slap or the findings from
    *   `AutoMovieMotionHumanTouch.touch`.
    * @mechanics delegated
    */
@@ -217,8 +212,7 @@ export namespace AutoMovieMotionHumanStageFight {
    *
    * @param context The occurrence, with the target `at` and the punch's
    *   options.
-   * @returns The prepared stage palm strike.
-   * @throws {Error} Each refusal of
+   * @returns The prepared stage palm strike or the findings from
    *   `AutoMovieMotionHumanStrike.punch`.
    * @mechanics delegated
    */
@@ -243,8 +237,7 @@ export namespace AutoMovieMotionHumanStageFight {
    *
    * @param context The occurrence, with the target `at` and the close
    *   strike's options.
-   * @returns The prepared stage headbutt.
-   * @throws {Error} Each refusal of
+   * @returns The prepared stage headbutt or the findings from
    *   `AutoMovieMotionHumanStrike.closeStrike`.
    * @mechanics delegated
    */
