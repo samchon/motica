@@ -4,7 +4,9 @@ import type {
 } from "@automovie/interface";
 
 /**
- * Prepare the locating of material coordinates on a skin's triangles.
+ * Locate material coordinates on the skin. Prepare the immutable index
+ * on the first query, as Three.js r180 Mesh.raycast prepares its bounding
+ * sphere. Rendering and posing alone need neither a chart scan nor a sort.
  *
  * Each surface owner's chart lays its vertices out by station and phase.
  * A triangle across a port contributes only its edge or corner in that chart.
@@ -26,6 +28,17 @@ export function prepareLocateHumanSkinPoint(mesh: {
   owners: readonly string[];
   indices: ArrayLike<number>;
 }): (coord: IAutoMovieHumanMaterialCoordinate) => IAutoMovieHumanSkinPoint {
+  let locate: ReturnType<typeof prepareLocateHumanSkinPoint> | undefined;
+  return (coord: IAutoMovieHumanMaterialCoordinate): IAutoMovieHumanSkinPoint => {
+    locate ??= indexMaterialTriangles(mesh);
+    return locate(coord);
+  };
+}
+
+/** Share one incident-corner index among all attachments on the skin. */
+function indexMaterialTriangles(
+  mesh: Parameters<typeof prepareLocateHumanSkinPoint>[0],
+): ReturnType<typeof prepareLocateHumanSkinPoint> {
   const { coordinates, indices } = mesh;
   const triangles: number[][] = mesh.owners.map((): number[] => []);
   const incident: Int32Array = new Int32Array(coordinates.length / 3).fill(-1);

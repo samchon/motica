@@ -7,6 +7,36 @@ import type { IAutoMovieHumanSkinPoint } from "@automovie/interface";
 import { prepareLocateHumanSkinPoint } from "./prepareLocateHumanSkinPoint";
 
 describe("prepareLocateHumanSkinPoint", (): void => {
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification Count triangle range reads before and across two material queries.
+   * @evidence contracts/development/testing.md#independent-expectations Rendering needs no chart. The immutable triangle range is shared by both attachment points.
+   */
+  test("builds the chart once on the first attachment query", (): void => {
+    let scans: number = 0;
+    const indices: ArrayLike<number> = {
+      get length(): number {
+        ++scans;
+        return 3;
+      },
+      0: 0,
+      1: 1,
+      2: 2,
+    };
+    const locate: ReturnType<typeof prepareLocateHumanSkinPoint> = prepareLocateHumanSkinPoint({
+      owners: ["skin"],
+      coordinates: [0, 0, 0, 0, 1, 0, 0, 0, 1],
+      indices,
+    });
+    assert.equal(scans, 0);
+    const a: IAutoMovieHumanSkinPoint = locate({ owner: "skin", station: 0, phase: 0 });
+    const first: number = scans;
+    assert.ok(first > 0);
+    assert.deepEqual(a.weights, [1, 0, 0]);
+    const b: IAutoMovieHumanSkinPoint = locate({ owner: "skin", station: 0.5, phase: 0.25 });
+    assert.deepEqual(b.weights, [0.25, 0.5, 0.25]);
+    assert.equal(scans, first);
+  });
+
   test("a port keeps its boundary corners and interpolates only within the requested chart", (): void => {
     // The pocket owns both ends of the lid strip's last edge, across
     // the phase seam. Its third corner belongs to the strip itself.
