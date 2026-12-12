@@ -2,6 +2,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -14,6 +15,7 @@ import type {
 } from "../../locomotion/AutoMovieMotionHumanLocomotion";
 import { TRAVEL_STAND_AT_END } from "./TRAVEL_STAND_AT_END";
 import { prepareHumanTravelClock } from "./prepareHumanTravelClock";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 
 /** Plan the stepping turn and its final planted hold. */
@@ -34,7 +36,11 @@ export function prepareHumanTurnInPlace(
     facing: context.params.facing,
     turn: "step",
   });
-  return prepareHumanSupportedAction(context, phases, turn, (base) =>
+  return prepareHumanSupportedAction(
+    context,
+    phases,
+    withContactWarnings(turn, clock),
+    (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       interrupts: TRAVEL_STAND_AT_END,
       phases,

@@ -75,7 +75,10 @@ export function prepareHumanNavigatedTravel(
       source: error,
     };
   }
-  const warnings: IAutoMovieMotionError[] = read.warnings?.map(report) ?? [];
+  const warnings: IAutoMovieMotionError[] = [
+    ...(clock.warnings ?? []),
+    ...(read.warnings?.map(report) ?? []),
+  ];
   const errors: IAutoMovieMotionError[] = read.success ? [] : read.errors.map(report);
   if (path === undefined) return failed(holdEntry());
   if (AutoMovieEngineVector3.distance(floor, path.origin) > AutoMovieEngineFilmTolerance.SITE) {

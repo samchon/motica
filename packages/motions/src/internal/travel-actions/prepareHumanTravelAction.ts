@@ -2,6 +2,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -14,6 +15,7 @@ import type {
 } from "../../locomotion/AutoMovieMotionHumanLocomotion";
 import { TRAVEL_STAND_AT_END } from "./TRAVEL_STAND_AT_END";
 import { prepareHumanTravelClock } from "./prepareHumanTravelClock";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 
 /** Plan the gait within a fixed travel and terminal stance window. */
@@ -31,7 +33,11 @@ export function prepareHumanTravelAction(
     start: "move",
     end: "hold",
   });
-  return prepareHumanSupportedAction(context, phases, travel, (base) =>
+  return prepareHumanSupportedAction(
+    context,
+    phases,
+    withContactWarnings(travel, clock),
+    (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       interrupts: TRAVEL_STAND_AT_END,
       phases,
