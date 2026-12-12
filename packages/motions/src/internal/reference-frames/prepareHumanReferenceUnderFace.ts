@@ -10,6 +10,7 @@ import type {
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanPerformerReader,
   IAutoMovieRigidTransform,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { HUMAN_UNDER_FACES } from "./HUMAN_UNDER_FACES";
@@ -40,13 +41,17 @@ export function prepareHumanReferenceUnderFace(
       partner?.body ?? context.body;
     const link: AutoMovieHumanoidBone = props.link as AutoMovieHumanoidBone;
     const point: ReturnType<typeof preparePointHumanLink> = preparePointHumanLink(body, link);
-    const faces = HUMAN_UNDER_FACES.map((face) => ({
-      face,
-      normal: AutoMovieEngineQuaternion.rotateVector(
-        point(props.share, face).rotation,
+    const faces: Map<NonNullable<IAutoMovieMotionFrameTargetSegment["face"]>, IAutoMovieVector3> = new Map();
+    for (const face of HUMAN_UNDER_FACES) {
+      const placed: ReturnType<typeof point> = point(props.share, face);
+      if (!placed.success)
+        return (t: number): ReturnType<Read> =>
+          locateHumanFrameFailure(placed, context.subject, context.offset + t);
+      faces.set(face, AutoMovieEngineQuaternion.rotateVector(
+        placed.value.rotation,
         { x: 0, y: 1, z: 0 },
-      ),
-    }));
+      ));
+    }
     let frame: (t: number) => IAutoMovieRigidTransform;
     if (partner === undefined) {
       const posture: ReturnType<typeof prepareHumanFramePosture> = prepareHumanFramePosture(context, undefined);
@@ -60,7 +65,7 @@ export function prepareHumanReferenceUnderFace(
       const { rotation }: IAutoMovieRigidTransform = frame(t);
       let lowest: NonNullable<IAutoMovieMotionFrameTargetSegment["face"]> = "front";
       let least: number = Infinity;
-      for (const { face, normal } of faces) {
+      for (const [face, normal] of faces) {
         const y: number = AutoMovieEngineQuaternion.rotateVector(rotation, normal).y;
         if (y < least) {
           least = y;

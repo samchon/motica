@@ -7,8 +7,10 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieBodyMeasure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -29,7 +31,11 @@ export function prepareHumanFrameAboveKnee(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
   normal: "surface" | "up",
-): (posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform {
+): IAutoMovieResult<
+  (posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
+  null
+> {
   const m: IAutoMovieBodyMeasure = context.body.measure;
   const thigh: AutoMovieHumanoidBone =
     side === "left" ? "leftUpperLeg" : "rightUpperLeg";
@@ -39,18 +45,20 @@ export function prepareHumanFrameAboveKnee(
     context.body,
     thigh,
   );
-  const point: IAutoMovieRigidTransform = preparePointHumanLink(
+  const point: ReturnType<ReturnType<typeof preparePointHumanLink>> = preparePointHumanLink(
     context.body,
     thigh,
   )(1 - m.hand / (2 * m.thigh), "front");
+  if (!point.success) return point;
+  const placed: IAutoMovieRigidTransform = point.value;
   function skin(
     posture: IAutoMovieMotionHumanPosture,
   ): IAutoMovieRigidTransform {
-    return AutoMovieEngineRigidTransform.prepareCompose(link(posture))(point);
+    return AutoMovieEngineRigidTransform.prepareCompose(link(posture))(placed);
   }
-  if (normal === "surface") return skin;
+  if (normal === "surface") return { ...point, value: skin };
   const up: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
-  return (posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform => {
+  function upright(posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform {
     const surface: IAutoMovieRigidTransform = skin(posture);
     const along: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       surface.rotation,
@@ -61,5 +69,6 @@ export function prepareHumanFrameAboveKnee(
       up,
       AutoMovieEngineVector3.normalize(squareHumanFrameVector(along, up)),
     );
-  };
+  }
+  return { ...point, value: upright };
 }

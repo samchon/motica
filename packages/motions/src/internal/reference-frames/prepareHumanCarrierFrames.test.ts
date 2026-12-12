@@ -159,7 +159,7 @@ test("composes a carried offset and expresses it back in its root coordinates", 
       y: p.y + 0.4,
       z: p.z - 0.1 * s + 0.3 * c,
     });
-    const shown = relative(t);
+    const shown: IAutoMovieRigidTransform = requireMotionValue(relative(t));
     close(shown.position, local.position);
     close(rotate(shown.rotation, forward), rotate(local.rotation, forward));
     close(rotate(shown.rotation, up), rotate(local.rotation, up));

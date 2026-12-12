@@ -5,7 +5,7 @@ import type {
 } from "@automovie/interface";
 
 import type { HumanFrameAtResult } from "./HumanFrameAtResult";
-import type { IHumanFrameEntityReader } from "./IHumanFrameEntityReader";
+import { bindHumanFrameSelector } from "./bindHumanFrameSelector";
 import type { HumanPostureAt } from "./HumanPostureAt";
 import { prepareFirstHumanBinding } from "./prepareFirstHumanBinding";
 import { readWorldFrameTarget } from "./readWorldFrameTarget";
@@ -41,28 +41,15 @@ export function prepareHumanFrameEntity(
   switch (target.type) {
     case "world":
     case "root":
+      return prepareStillFrameTarget(target);
     case "link":
     case "segment":
-      return prepareStillFrameTarget(target);
     case "site": {
-      const entity: string | undefined = target.entity;
-      if (entity === undefined || entity === context.subject)
-        return prepareStillFrameTarget(target);
+      const entity: string = target.entity ?? context.subject;
       return (binding: IEntityBinding): IEntityReader => {
-        const bind: () => HumanFrameAtResult = prepareFirstHumanBinding((): HumanFrameAtResult => {
-          const provider: IHumanFrameEntityReader = binding.scope.reader(entity);
-          const checked: ReturnType<NonNullable<typeof provider.prepareSite>> | undefined =
-            provider.prepareSite?.(target.site);
-          if (checked !== undefined)
-            return (film: number): ReturnType<HumanFrameAtResult> => {
-              const result: ReturnType<typeof checked> = checked(film);
-              return result.success ? result : { ...result, value: null };
-            };
-          const raw: ReturnType<typeof provider.site> = provider.site(target.site);
-          return (film: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> => ({
-            success: true, value: raw(film, input),
-          });
-        });
+        const bind: () => HumanFrameAtResult = prepareFirstHumanBinding((): HumanFrameAtResult =>
+          bindHumanFrameSelector(context.subject, binding.scope.reader(entity), target),
+        );
         return readWorldFrameTarget((film: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> => bind()(film, input));
       };
     }

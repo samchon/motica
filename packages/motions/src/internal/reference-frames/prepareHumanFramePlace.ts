@@ -21,6 +21,7 @@ import type { IEntityReader } from "./IEntityReader";
 import type { EntityStage } from "./EntityStage";
 import type { IHumanFrameSolves } from "./IHumanFrameSolves";
 import { ORIGIN } from "./ORIGIN";
+import { locateHumanFrameFailure } from "./locateHumanFrameFailure";
 import { prepareHumanFrameAboveKnee } from "./prepareHumanFrameAboveKnee";
 import { prepareHumanFrameBehindHead } from "./prepareHumanFrameBehindHead";
 import { prepareHumanFrameBoxCarry } from "./prepareHumanFrameBoxCarry";
@@ -119,31 +120,36 @@ export function prepareHumanFramePlace(
     if (refusal !== undefined)
       return prepareRefusedFrameTarget(context.subject, refuseHumanMotion(refusal));
     const side: AutoMovieHumanSide = target.side!;
-    const frame: (
-      posture: IAutoMovieMotionHumanPosture,
-    ) => IAutoMovieRigidTransform =
+    if (target.name === "behindHead") {
+      const behind: ReturnType<typeof prepareHumanFrameBehindHead> =
+        prepareHumanFrameBehindHead(context, side, solves.behindHead!);
+      return (binding: IEntityBinding): IEntityReader => {
+        const read: ReturnType<typeof prepareHumanFramePosture> =
+          prepareHumanFramePosture(context, binding.before);
+        return readWorldFrameTarget((film: number, input?: HumanPostureAt): ReturnType<typeof behind> => {
+          const placed: ReturnType<typeof behind> = behind(read(film - context.offset, input));
+          return placed.success ? placed : locateHumanFrameFailure(placed, context.subject, film);
+        });
+      };
+    }
+    if (target.name === "aboveKnee") {
+      const above: ReturnType<typeof prepareHumanFrameAboveKnee> =
+        prepareHumanFrameAboveKnee(context, side, target.normal ?? "surface");
+      return above.success
+        ? prepareHumanFramePosedPlace(context, above.value)
+        : prepareRefusedFrameTarget(context.subject, above);
+    }
+    const frame: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform =
       target.name === "clasp"
         ? prepareHumanFrameClasp(context, side)
-        : target.name === "behindHead"
-          ? prepareHumanFrameBehindHead(context, side, solves.behindHead!)
-          : target.name === "chinOnFists"
-            ? prepareHumanFrameChinOnFists(context, side)
-            : target.name === "aboveKnee"
-              ? prepareHumanFrameAboveKnee(
-                  context,
-                  side,
-                  target.normal ?? "surface",
-                )
-              : prepareHumanFrameLimbPlace(
-                  context,
-                  target.name,
-                  side,
-                  target.limb ?? "arm",
-                  solves.carry ?? 0,
-                );
+        : target.name === "chinOnFists"
+          ? prepareHumanFrameChinOnFists(context, side)
+          : prepareHumanFrameLimbPlace(
+              context, target.name, side, target.limb ?? "arm", solves.carry ?? 0,
+            );
     const offset: number = context.offset;
     return (binding: IEntityBinding): IEntityReader => {
-      const read = prepareHumanFramePosture(context, binding.before);
+      const read: ReturnType<typeof prepareHumanFramePosture> = prepareHumanFramePosture(context, binding.before);
       return {
         shape: { type: "offset", of: { type: "root" }, transform: ORIGIN },
         at: (

@@ -14,6 +14,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareExternalHumanFrame } from "./prepareExternalHumanFrame";
+import { prepareHumanWeaponStrikeTracking } from "./prepareHumanWeaponStrikeTracking";
 import { prepareHumanReferenceFace } from "./prepareHumanReferenceFace";
 import { prepareHumanReferenceDistance } from "./prepareHumanReferenceDistance";
 import { prepareHumanReferenceLevel } from "./prepareHumanReferenceLevel";
@@ -84,6 +85,62 @@ for (const [target, kind, time] of [
     assert.equal(result.errors[0]!.value, "absent");
     assert.equal(result.errors[0]!.location?.filmTime, time);
   });
+
+for (const [target, axisName, selector] of [
+  [{ type: "site", site: "tail" }, "target.site", "tail"],
+  [{ type: "link", link: "tail" }, "target.link", "tail"],
+  [{ type: "segment", link: "tail", share: 0.5 }, "target.link", "tail"],
+  [{ type: "link", entity: "moving", link: "hinge" }, "target.link", "hinge"],
+  [{ type: "segment", entity: "moving", link: "hinge", share: 0.5 }, "target.link", "hinge"],
+] as const)
+  test(`reports an unavailable ${target.type} on ${selector} at each read`, async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext = await fixture;
+    const frame: ReturnType<typeof prepareExternalHumanFrame> =
+      prepareExternalHumanFrame(context, target);
+    for (const time of [0.5, 0.25]) {
+      const result: ReturnType<typeof frame.at> = frame.at(time);
+      assert.equal(result.success, false);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]!.axis, axisName);
+      assert.equal(result.errors[0]!.value, selector);
+      assert.equal(result.errors[0]!.location?.filmTime, offset + time);
+      assert.equal(result.errors[0]!.performer, context.subject);
+    }
+  });
+
+for (const [target, axisName, selector] of [
+  [{ type: "segment", link: "leftUpperLeg", share: 0.5, face: "front" }, "target.face", "front"],
+  [{ type: "place", name: "aboveKnee", side: "left" }, "target.face", "front"],
+  [{ type: "place", name: "behindHead", side: "left" }, "target.name", "behindHead"],
+] as const)
+  test(`reports absent collider geometry for ${target.type} ${selector}`, async (): Promise<void> => {
+    const context: IAutoMovieMotionHumanActionContext = await fixture;
+    const frame: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame({
+      ...context,
+      body: {
+        ...context.body,
+        colliders: { ...context.body.colliders, segments: [], bones: [] },
+      },
+    }, target);
+    const result: ReturnType<typeof frame.sample> = frame.sample(0.25);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]!.axis, axisName);
+    assert.equal(result.errors[0]!.value, selector);
+    assert.equal(result.errors[0]!.location?.filmTime, offset + 0.25);
+  });
+
+test("a refused launch frame retains its named site and film time", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = await fixture;
+  const result: ReturnType<typeof prepareHumanWeaponStrikeTracking> =
+    prepareHumanWeaponStrikeTracking(context, {
+      type: "site", entity: "moving", site: "absent",
+    }, "launch", 0.5, 1);
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.value, "absent");
+  assert.equal(result.errors[0]!.location?.filmTime, offset + 0.5);
+});
 
 test("a missing surface provider reports the prop at the observation second", async (): Promise<void> => {
   const context: IAutoMovieMotionHumanActionContext = motionActionContext((await fixture).body, {}, { offset: 2 });
