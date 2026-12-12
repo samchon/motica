@@ -37,10 +37,7 @@ export function sceneResponseLook(
   const { phases, timing }: AutoMovieMotionHumanLook.IOriented = oriented.value;
   const action: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, {
-      phases,
-      standing: true,
-    }),
+    base: AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
     parts: [
       AutoMovieMotionHumanLook.at(context, {
         phases,

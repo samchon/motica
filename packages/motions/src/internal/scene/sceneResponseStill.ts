@@ -36,10 +36,7 @@ export function sceneResponseStill(
   const phases: IAutoMovieMotionHumanPhases<"start" | "settling" | "settled" | "end"> = clock.value;
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, {
-      phases,
-      standing: true,
-    }),
+    base: AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
     parts: [],
     interrupts: {
       any: [{ window: { start: 0, end: 1 }, kind: "inertialize", entry: 0 }],

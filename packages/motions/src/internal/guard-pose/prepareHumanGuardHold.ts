@@ -11,7 +11,6 @@ import type {
   IAutoMovieResult,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMoviePose,
-  IAutoMovieSeededChainFit,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPose";
@@ -29,7 +28,6 @@ import { readHumanGuardFitTimes } from "./readHumanGuardFitTimes";
 import { readHumanGuardStance } from "./readHumanGuardStance";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /** Keep the hands at their authored guard targets through the window. */
 export function prepareHumanGuardHold<Instant extends string>(
@@ -111,15 +109,23 @@ export function prepareHumanGuardHold<Instant extends string>(
     const shown: IHumanShownGoalKey[] = [];
     for (const [index, key] of keys.entries()) {
       context.work?.({ kind: "fit", operation: "fitHumanLimb", command: "AutoMovieMotionHumanGuard.hold" });
-      const fitted: ReturnType<typeof readHumanValidation<IAutoMovieSeededChainFit>> = readHumanValidation(
-        context, (): IAutoMovieSeededChainFit => fit(key.pose, key.goals[limb], []), key.time,
+      const fitted: ReturnType<typeof fit> = fit(
+        key.pose, key.goals[limb], [], undefined, undefined, context.offset + key.time,
       );
-      warnings.push(...(fitted.warnings ?? []));
+      function locate(error: IAutoMovieMotionError): IAutoMovieMotionError {
+        const axis: string = `keys[${index}].${error.axis}`;
+        const performer: string = error.performer || context.subject;
+        return {
+          ...error,
+          axis,
+          path: axis,
+          performer,
+          location: { ...error.location, subject: performer },
+        };
+      }
+      warnings.push(...(fitted.warnings?.map(locate) ?? []));
       if (!fitted.success)
-        return { ...fitted, warnings, errors: fitted.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => {
-          const axis: string = `keys[${index}].${error.axis}`;
-          return { ...error, axis, path: axis };
-        }) };
+        return { ...fitted, warnings, errors: fitted.errors.map(locate) };
       if (fitted.value.seed === null)
         return withContactWarnings(humanValidationFailure(context, [{
           kind: "reach",
