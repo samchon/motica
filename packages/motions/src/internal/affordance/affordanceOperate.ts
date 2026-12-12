@@ -5,6 +5,7 @@ import type {
   IAutoMovieMotionHumanOperate,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -31,12 +32,19 @@ export function affordanceOperate(
     prepareGripOperate(context, context.params);
   const motion: IAutoMovieMotionHumanGrip.IOperation | null = operated.value;
   if (motion === null) return noHumanMotionValue(operated);
-  const phases: IAutoMovieMotionHumanPhases<"operate"> = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"operate">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "operate", length: motion.end, fixed: true, event: false },
     ],
   });
-  return prepareHumanSupportedAction(context, phases, operated, (base) =>
+  const warnings: readonly IAutoMovieMotionError[] = [...(operated.warnings ?? []), ...(clock.warnings ?? [])];
+  if (!clock.success) return {
+    ...clock,
+    errors: [...(operated.success ? [] : operated.errors), ...clock.errors],
+    warnings,
+  };
+  const phases: IAutoMovieMotionHumanPhases<"operate"> = clock.value;
+  return prepareHumanSupportedAction(context, phases, { ...operated, warnings }, (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
