@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanActionUnitActivation } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * One facial action code and anatomical side selection, with a normalized
@@ -10,6 +9,9 @@ export type IAutoMovieHumanActionUnitActivationSchema =
   IAutoMovieHumanActionUnitActivation & {
     /**
      * Normalized intensity from rest (0) to maximum (1).
+     *
+     * @minimum 0
+     * @maximum 1
      */
-    intensity: number & tags.Minimum<0> & tags.Maximum<1>;
+    intensity: number;
   };

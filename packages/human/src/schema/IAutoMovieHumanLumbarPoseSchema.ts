@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanLumbarPose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Lumbar flexion, side bend and axial rotation in degrees from anatomical
@@ -7,12 +6,27 @@ import type { tags } from "typia";
  * move toward the person's left.
  */
 export type IAutoMovieHumanLumbarPoseSchema = IAutoMovieHumanLumbarPose & {
-  /** Forward bend 50, backward bend 15. */
-  flexion?: number & tags.Minimum<-15> & tags.Maximum<50>;
+  /**
+   * Forward bend 50, backward bend 15.
+   *
+   * @minimum -15
+   * @maximum 50
+   */
+  flexion?: number;
 
-  /** Side bend, 20 each way; positive toward the person's left. */
-  lateralFlexion?: number & tags.Minimum<-20> & tags.Maximum<20>;
+  /**
+   * Side bend, 20 each way; positive toward the person's left.
+   *
+   * @minimum -20
+   * @maximum 20
+   */
+  lateralFlexion?: number;
 
-  /** Axial rotation, 5 each way; positive turns the front toward the left. */
-  rotation?: number & tags.Minimum<-5> & tags.Maximum<5>;
+  /**
+   * Axial rotation, 5 each way; positive turns the front toward the left.
+   *
+   * @minimum -5
+   * @maximum 5
+   */
+  rotation?: number;
 };

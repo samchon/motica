@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanCervicalPose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Lower cervical flexion, side bend and rotation in degrees from neutral.
@@ -7,12 +6,27 @@ import type { tags } from "typia";
  * the person's left.
  */
 export type IAutoMovieHumanCervicalPoseSchema = IAutoMovieHumanCervicalPose & {
-  /** Forward bend 35, backward bend 30. */
-  flexion?: number & tags.Minimum<-30> & tags.Maximum<35>;
+  /**
+   * Forward bend 35, backward bend 30.
+   *
+   * @minimum -30
+   * @maximum 35
+   */
+  flexion?: number;
 
-  /** Side bend, 40 each way; positive toward the person's left. */
-  lateralFlexion?: number & tags.Minimum<-40> & tags.Maximum<40>;
+  /**
+   * Side bend, 40 each way; positive toward the person's left.
+   *
+   * @minimum -40
+   * @maximum 40
+   */
+  lateralFlexion?: number;
 
-  /** Axial rotation, 20 each way; positive turns the face toward the left. */
-  rotation?: number & tags.Minimum<-20> & tags.Maximum<20>;
+  /**
+   * Axial rotation, 20 each way; positive turns the face toward the left.
+   *
+   * @minimum -20
+   * @maximum 20
+   */
+  rotation?: number;
 };

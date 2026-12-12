@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanMouth } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Closed-mouth measurements for typia validation, in millimetres. Supply the
@@ -7,12 +6,27 @@ import type { tags } from "typia";
  * measured from the closed lip seam.
  */
 export type IAutoMovieHumanMouthSchema = IAutoMovieHumanMouth & {
-  /** Cheilion to cheilion. */
-  width: number & tags.Minimum<15> & tags.Maximum<90>;
+  /**
+   * Cheilion to cheilion.
+   *
+   * @minimum 15
+   * @maximum 90
+   */
+  width: number;
 
-  /** Labiale superius to stomion. */
-  upperVermilionHeight: number & tags.Minimum<1> & tags.Maximum<25>;
+  /**
+   * Labiale superius to stomion.
+   *
+   * @minimum 1
+   * @maximum 25
+   */
+  upperVermilionHeight: number;
 
-  /** Stomion to labiale inferius. */
-  lowerVermilionHeight: number & tags.Minimum<1> & tags.Maximum<25>;
+  /**
+   * Stomion to labiale inferius.
+   *
+   * @minimum 1
+   * @maximum 25
+   */
+  lowerVermilionHeight: number;
 };

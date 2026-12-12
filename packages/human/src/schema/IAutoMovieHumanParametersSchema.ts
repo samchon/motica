@@ -13,7 +13,8 @@ import type { IAutoMovieHumanPoseSchema } from "./IAutoMovieHumanPoseSchema";
  * head measurements are required. Extremities, appearance, pigmentation, pose
  * and expression carry their own units and constraints when supplied.
  */
-export type IAutoMovieHumanParametersSchema = IAutoMovieHumanParameters & {
+export interface IAutoMovieHumanParametersSchema
+  extends IAutoMovieHumanParameters {
   /** Body tapes, lengths, skeletal breadths, landmark heights and composition. */
   body: IAutoMovieHumanBodyParametersSchema;
 
@@ -34,4 +35,4 @@ export type IAutoMovieHumanParametersSchema = IAutoMovieHumanParameters & {
 
   /** Facial action-unit intensities. */
   expression?: IAutoMovieHumanExpressionSchema;
-};
+}
