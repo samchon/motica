@@ -23,6 +23,9 @@ export function place(
 ): IAutoMovieMotionHumanPreparedPart {
   const first: IPlaceStepLocomotionStepLocomotionStage = stages[0]!;
   const last: IPlaceStepLocomotionStepLocomotionStage = stages.at(-1)!;
+  // A refused continuation has no settling hold. Its contact shares still
+  // refer to the enclosing phase clock, even when the last track ends early.
+  const finish: number = arrives ? end : arrival;
   const stageAt: (t: number) => number =
     AutoMovieEngineKeyframeSearch.prepareFirstAfter(
       stages.length,
@@ -46,16 +49,16 @@ export function place(
     };
   }
   return prepareHumanPlan({
-    end,
+    end: finish,
     posture: prepareRead(),
     preparePosture: prepareRead,
     hands: (["left", "right"] as const).filter((side) =>
       stages.some(({ plan }) => plan.hands?.includes(side)),
     ),
     events: placeStepLocomotionPlaceEvents(stages, last, arrives),
-    contacts: stages.flatMap((stage, index): IAutoMovieMotionHumanContactWindow[] => {
+    contacts: stages.flatMap((stage: IPlaceStepLocomotionStepLocomotionStage, index: number): IAutoMovieMotionHumanContactWindow[] => {
       const { start, plan }: IPlaceStepLocomotionStepLocomotionStage = stage;
-      const boundary: number = stages[index + 1]?.start ?? end;
+      const boundary: number = stages[index + 1]?.start ?? finish;
       function share(ratio: number): number {
         return (start + plan.end * ratio) / end;
       }
@@ -68,8 +71,8 @@ export function place(
         }),
       );
     }),
-    base: { kind: "standing" },
-    ...(first.plan.holds === undefined
+    ...(arrives ? { base: { kind: "standing" as const } } : {}),
+    ...(!arrives || first.plan.holds === undefined
       ? {}
       : {
           holds: first.plan.holds.map(
