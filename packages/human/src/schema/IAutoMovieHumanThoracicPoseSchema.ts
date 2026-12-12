@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanThoracicPose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Thoracic flexion, side bend and axial rotation in degrees from anatomical
@@ -7,12 +6,27 @@ import type { tags } from "typia";
  * move toward the person's left.
  */
 export type IAutoMovieHumanThoracicPoseSchema = IAutoMovieHumanThoracicPose & {
-  /** Forward bend 30, backward bend 10. */
-  flexion?: number & tags.Minimum<-10> & tags.Maximum<30>;
+  /**
+   * Forward bend 30, backward bend 10.
+   *
+   * @minimum -10
+   * @maximum 30
+   */
+  flexion?: number;
 
-  /** Side bend, 15 each way; positive toward the person's left. */
-  lateralFlexion?: number & tags.Minimum<-15> & tags.Maximum<15>;
+  /**
+   * Side bend, 15 each way; positive toward the person's left.
+   *
+   * @minimum -15
+   * @maximum 15
+   */
+  lateralFlexion?: number;
 
-  /** Axial rotation, 40 each way; positive turns the front toward the left. */
-  rotation?: number & tags.Minimum<-40> & tags.Maximum<40>;
+  /**
+   * Axial rotation, 40 each way; positive turns the front toward the left.
+   *
+   * @minimum -40
+   * @maximum 40
+   */
+  rotation?: number;
 };

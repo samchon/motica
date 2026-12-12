@@ -37,6 +37,7 @@ export type * from "./IAutoMovieHumanKneePoseSchema";
 export type * from "./IAutoMovieHumanLegIdentitySchema";
 export type * from "./IAutoMovieHumanLegPoseSchema";
 export type * from "./IAutoMovieHumanLipExpressionSchema";
+export type * from "./IAutoMovieHumanLipIntensityPairSchema";
 export type * from "./IAutoMovieHumanLumbarPoseSchema";
 export type * from "./IAutoMovieHumanMolesSchema";
 export type * from "./IAutoMovieHumanMouthExpressionSchema";

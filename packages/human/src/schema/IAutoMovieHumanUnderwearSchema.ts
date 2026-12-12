@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanUnderwear } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Upper and lower underwear choices with one shared sRGB hexadecimal color.
@@ -7,6 +6,10 @@ import type { tags } from "typia";
  * description.
  */
 export type IAutoMovieHumanUnderwearSchema = IAutoMovieHumanUnderwear & {
-  /** Garment colour as an sRGB hex `#RRGGBB`. */
-  color: string & tags.Pattern<"^#[0-9A-Fa-f]{6}$">;
+  /**
+   * Garment colour as an sRGB hex `#RRGGBB`.
+   *
+   * @pattern ^#[0-9A-Fa-f]{6}$
+   */
+  color: string;
 };
