@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionError, IAutoMovieMotionHumanPosture, IAutoMovieResult } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanPosture, IAutoMovieQuaternion, IAutoMovieResult } from "@automovie/interface";
 
 import type { IHumanReachSample } from "./IHumanReachSample";
 
@@ -7,6 +7,7 @@ export function observeHumanReach<T>(
   read: IHumanReachSample<T>,
   posture: IAutoMovieMotionHumanPosture,
   time: number,
+  target?: (rotation: IAutoMovieQuaternion) => void,
 ): IAutoMovieResult<T, IAutoMovieMotionError, null> {
-  return read.observe?.(posture, time) ?? { success: true, value: read(posture, time) };
+  return read.observe?.(posture, time, target) ?? { success: true, value: read(posture, time) };
 }

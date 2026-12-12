@@ -59,19 +59,19 @@ export function prepareFixedHumanReachLower(
   baseTime: number,
   reach: number,
   read: HumanReachTrajectoryRead,
-) => IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> | undefined {
+) => IAutoMovieResult<IAutoMovieMotionHumanPreparedPart | undefined, IAutoMovieMotionError, null> {
   const { body, entry } = context;
   const assemble = prepareAssembleHumanPosture(body);
   const check = prepareCheckHumanReach(body, `${side}Arm`);
   return (window, time, baseTime, reach, read) => {
-    if (entry.base.kind !== "standing") return undefined;
+    if (entry.base.kind !== "standing") return { success: true, value: undefined };
     const shown = body.poseResolution.resolveMap(entry.pose);
     const support = new Map<"leftLeg" | "rightLeg", IPlant>();
     for (const foot of ["left", "right"] as const) {
       const contact = entry.supports.find(
         ({ part, kind }) => part === `${foot}Foot` && kind === "plant",
       );
-      if (contact?.support.kind !== "ground") return undefined;
+      if (contact?.support.kind !== "ground") return { success: true, value: undefined };
       const local = AutoMovieEngineRigidTransform.prepareLocalPoint(
         prepareHumanGroundFrame(contact.support),
       );
@@ -138,15 +138,15 @@ export function prepareFixedHumanReachLower(
     );
     if (pitches.at(-1) !== pitchLimit) pitches.push(pitchLimit);
     type Leg = "leftLeg" | "rightLeg";
-    type Check = IAutoMovieResult<ReadonlySet<Leg> | undefined, IAutoMovieMotionError, null>;
-    const warnings: IAutoMovieMotionError[] = [];
+    type ICheck = IAutoMovieResult<ReadonlySet<Leg> | undefined, IAutoMovieMotionError, null>;
+    const warnings: IAutoMovieMotionError[] = [...(neutral.warnings ?? [])];
     function beneath(part: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof prepareHumanBeneathObservation> {
       return prepareHumanBeneathObservation({
         ...context,
         beneath: [...(context.beneath ?? []), part],
       });
     }
-    function evaluate(part: IAutoMovieMotionHumanPreparedPart): Check {
+    function evaluate(part: IAutoMovieMotionHumanPreparedPart): ICheck {
       const posed: ReturnType<typeof beneath> = beneath(part);
       const carried: ReturnType<typeof posed> = posed(baseTime);
       if (!carried.success) return carried;
@@ -194,10 +194,10 @@ export function prepareFixedHumanReachLower(
           depth: { type: "knee", degrees: knee, heels: "flat" },
           pitch,
         });
+        warnings.push(...(fitted.warnings ?? []));
         if (!fitted.success) continue;
         const part: IAutoMovieMotionHumanPreparedPart = fitted.value;
-        warnings.push(...(fitted.warnings ?? []));
-        const inspected: Check = evaluate(part);
+        const inspected: ICheck = evaluate(part);
         if (!inspected.success) return withContactWarnings(inspected, { warnings });
         if (inspected.value === undefined) continue;
         if (inspected.value.size === 0)
@@ -221,11 +221,11 @@ export function prepareFixedHumanReachLower(
           tracks.push(replanted.value);
         }
         const corrected: IAutoMovieMotionHumanPreparedPart = { ...part, tracks };
-        const verified: Check = evaluate(corrected);
+        const verified: ICheck = evaluate(corrected);
         if (!verified.success) return withContactWarnings(verified, { warnings });
         if (verified.value?.size === 0)
           return withContactWarnings({ success: true, value: corrected }, { warnings });
       }
-    return undefined;
+    return withContactWarnings({ success: true, value: undefined }, { warnings });
   };
 }

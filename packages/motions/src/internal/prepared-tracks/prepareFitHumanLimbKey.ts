@@ -52,7 +52,7 @@ export function prepareFitHumanLimbKey(
     IHumanLimbTrackKeys,
     "input" | "limb" | "body" | "work" | "command" | "wristAngles"
   >,
-  serves: readonly Pick<IHumanLimbKey, "fixedWrist" | "retainFittedWrist">[],
+  serves: readonly Pick<IHumanLimbKey, "fixedWrist" | "retainFittedWrist" | "freeAnkle">[],
   continueStraight: boolean = false,
 ): (key: IHumanLimbKey, index: number) => IAutoMovieResult<FittedHumanLimbKey, IAutoMovieMotionError, null> {
   const { input, limb, body, command }: typeof props = props;
@@ -62,8 +62,8 @@ export function prepareFitHumanLimbKey(
     (kind: Pick<IHumanLimbKey, "fixedWrist">): boolean => kind.fixedWrist === true,
   );
   const retaining: boolean = serves.some(
-    (kind: Pick<IHumanLimbKey, "retainFittedWrist">): boolean =>
-      kind.retainFittedWrist === true,
+    (kind: Pick<IHumanLimbKey, "retainFittedWrist" | "freeAnkle">): boolean =>
+      kind.retainFittedWrist === true || kind.freeAnkle === true,
   );
   // A fixed wrist is fitted by its own kernel on an arm; every other key by
   // the limb's.
@@ -96,10 +96,15 @@ export function prepareFitHumanLimbKey(
         fix: "give each key the input's world frame at its second",
       });
     if (key.fitted !== undefined) return { success: true, value: key.fitted };
-    const goal: IAutoMovieHumanLimbGoal =
+    const requested: IAutoMovieHumanLimbGoal =
       key.frame === undefined
         ? key.goal
         : worldHumanLimbGoal(key.frame, key.goal);
+    // The entry rotation fills the playback curve, but imposing it on a
+    // free ankle can move a prescribed knee off its target. Keep the end
+    // frame actually reached by the free fit for playback instead.
+    const goal: IAutoMovieHumanLimbGoal = key.freeAnkle === true
+      ? { ...requested, rotation: undefined } : requested;
     props.work?.({ kind: "fit", operation: "fitHumanLimb", command });
     let tried: IAutoMovieSeededChainFit | undefined;
     try {
@@ -154,7 +159,7 @@ export function prepareFitHumanLimbKey(
       );
       tried = fitted;
       if (fitted.seed !== null) {
-        if (key.retainFittedWrist !== true) {
+        if (key.retainFittedWrist !== true && key.freeAnkle !== true) {
           const seed: FittedHumanLimbKey = readSeed(fitted);
           const continued: ReturnType<NonNullable<typeof straight>> = straight?.(fitted, goal);
           if (continued === undefined) return { success: true, value: seed };

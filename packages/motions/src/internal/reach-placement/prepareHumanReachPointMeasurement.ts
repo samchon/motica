@@ -6,6 +6,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanReachMeasuring as IMeasuring } from "./IHumanReachMeasuring";
 import {
   prepareHumanReachMeasuredPoint as prepareMeasuredPoint,
@@ -19,10 +20,13 @@ export function prepareHumanReachPointMeasurement(
   context: IAutoMovieMotionHumanActionContext,
   props: Omit<IMeasuring, "align">,
 ): (point: IAutoMovieVector3) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> {
-  type Measured = IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null>;
+  type IMeasuredResult = IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null>;
   const measure: ReturnType<typeof prepareMeasuredPoint> = prepareMeasuredPoint(context, props);
-  if (!measure.success) return (): Measured => measure;
-  return (point: IAutoMovieVector3): Measured => ({
-    ...measure, value: measure.value(point).measured,
-  });
+  if (!measure.success) return (): IMeasuredResult => measure;
+  return (point: IAutoMovieVector3): IMeasuredResult => {
+    const result: ReturnType<typeof measure.value> = measure.value(point);
+    return withContactWarnings(result.success
+      ? { ...result, value: result.value.measured }
+      : result, measure);
+  };
 }

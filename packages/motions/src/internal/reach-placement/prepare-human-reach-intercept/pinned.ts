@@ -5,7 +5,8 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import type { IArm } from "./IArm";
+import type { prepareCandidates } from "./prepareCandidates";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { ICandidate } from "./ICandidate";
 import type { IFlight } from "./IFlight";
 import { meeting } from "./meeting";
@@ -16,7 +17,7 @@ import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMo
 export function pinned(
   t: number,
   flight: IFlight,
-  arms: readonly IArm[],
+  observe: ReturnType<typeof prepareCandidates>,
   defaults: readonly IAutoMovieMotionHumanDefault.IUse[],
   partner: string | undefined,
   offset: number,
@@ -35,14 +36,9 @@ export function pinned(
       reason: `the prop is not on this flight at ${t.toFixed(3)} s`,
       fix: "pin the meeting to a second while the prop is in flight",
     }, offset + t);
-  const candidates: ICandidate[] = [];
-  const warnings: IAutoMovieMotionError[] = [];
-  for (const hand of arms) {
-    const sampled: ReturnType<IArm["read"]> = hand.read(t);
-    warnings.push(...(sampled.warnings ?? []));
-    if (!sampled.success) return { ...sampled, ...(warnings.length === 0 ? {} : { warnings }) };
-    candidates.push({ arm: hand, time: t, reading: sampled.value });
-  }
+  const sampled: ReturnType<typeof observe> = observe(t);
+  if (!sampled.success) return sampled;
+  const candidates: readonly ICandidate[] = sampled.value;
   const able: ICandidate[] = candidates.filter(
     (candidate: ICandidate): boolean => meets(candidate.reading, t),
   );
@@ -60,8 +56,8 @@ export function pinned(
     );
     const short: number = -nearest.reading.slack;
     const anchoredMiss: boolean = short > 0 && partner !== undefined;
-    const window: ReturnType<typeof span> = span(flight, arms);
-    if (!window.success) return window;
+    const window: ReturnType<typeof span> = span(flight, observe, t);
+    if (!window.success) return withContactWarnings(window, sampled);
     const declined: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
       kind: "reach",
       axis: anchoredMiss ? "partner" : "at",
@@ -73,8 +69,8 @@ export function pinned(
           ? `at ${t.toFixed(3)} s the prop passes ${short.toFixed(3)} m beyond the ${nearest.arm.side} hand's reach`
           : `at ${t.toFixed(3)} s a reach to the prop needs ${nearest.reading.needed.toFixed(3)} s from the entry pose`,
       fix: "pin the meeting to a second the reach can make, or stand closer to the prop's path",
-    }, offset + t, flight.point(t));
-    return { ...declined, ...(warnings.length === 0 ? {} : { warnings }) };
+    }, offset + t, nearest.point);
+    return withContactWarnings(declined, sampled, window);
   }
-  return { success: true, value: meeting(flight, chosen, defaults), ...(warnings.length === 0 ? {} : { warnings }) };
+  return { ...sampled, value: meeting(flight, chosen, defaults) };
 }

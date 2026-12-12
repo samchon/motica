@@ -14,6 +14,7 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieHingedChainGeometry,
+  IAutoMovieHingedArmSwivel,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieVector3,
@@ -294,22 +295,22 @@ export function fitSeatedAnkleCross(
     AutoMovieEngineHumanoidRestFrame[lower],
     chain.lowerDomain,
   );
-  function prepareAt(target: IAutoMovieVector3) {
-    const aimed = swivelOf.target(target, geometry.range);
-    const branches = aimed.branches();
-    const branch = branches?.find(({ shortfall }) => shortfall <= fitGap);
+  function prepareAt(target: IAutoMovieVector3): IAutoMovieHingedArmSwivel.IPoseResult | undefined {
+    const aimed: IAutoMovieHingedArmSwivel.IPreparedTarget = swivelOf.target(target, geometry.range);
+    const branches: readonly IAutoMovieHingedArmSwivel.IStop[] | null = aimed.branches();
+    const branch: IAutoMovieHingedArmSwivel.IStop | undefined = branches?.find(({ shortfall }: IAutoMovieHingedArmSwivel.IStop): boolean => shortfall <= fitGap);
     if (branch === undefined && report !== undefined && furthest < 1)
       record(1, `the knee hinge cannot reach ${JSON.stringify(target)} (shortfall ${
-        branches?.length ? Math.min(...branches.map(({ shortfall }) => shortfall)) : "unavailable"
+        branches?.length ? Math.min(...branches.map(({ shortfall }: IAutoMovieHingedArmSwivel.IStop): number => shortfall)) : "unavailable"
       } m, limit ${fitGap} m)`);
     return branch === undefined ? undefined : aimed.pose(branch.theta);
   }
   function at(
     close: NonNullable<ReturnType<typeof prepareAt>>,
     swivel: number,
-  ): ISeatedAnkleCrossLegPose | undefined {
-    const fit = close(swivel);
-    const leg = {
+  ): ISeatedAnkleCrossLegPose {
+    const fit: ReturnType<typeof close> = close(swivel);
+    return {
       hip: {
         bone: upper,
         ...hipOf(fit.upper),
@@ -319,10 +320,6 @@ export function fitSeatedAnkleCross(
         ...kneeOf(fit.lower),
       },
     };
-    if (admits(leg)) return leg;
-    if (report !== undefined && furthest < 2)
-      record(2, `the fitted hip or knee exceeds its range at swivel ${swivel} degrees (${JSON.stringify(leg)})`);
-    return undefined;
   }
   // Read the exact displacement bound from the pose's shape extents. The
   // radii remain valid in all the subsequent rigid rotations about the bone.
@@ -433,8 +430,8 @@ export function fitSeatedAnkleCross(
       const sample: number = AutoMovieEngineHingedArmSwivel.STEP;
       for (let step = 0; step < 360 / sample; ++step) {
         const turn: number = swivel + Math.ceil(step / 2) * (step % 2 === 0 ? -sample : sample);
-        const over: ISeatedAnkleCrossLegPose | undefined = at(close, turn);
-        if (over === undefined) continue;
+        const over: ISeatedAnkleCrossLegPose = at(close, turn);
+        if (!admits(over)) continue;
         const placed: IReading = read(over);
         if (placed.order > 0 && AutoMovieEngineVector3.distance(placed.ankle, target) <= fitGap)
           yield over;
@@ -454,9 +451,11 @@ export function fitSeatedAnkleCross(
     let target = geometry.target;
     let close: ReturnType<typeof prepareAt> = initial;
     for (let correction = 0; correction < 12 && close !== undefined; ++correction) {
-      const end = at(close, swivel);
-      if (!end) break;
-      const positioned = read(end);
+      // The first height only estimates the turned foot’s bearing from its
+      // standing outline. Correct the actual material gap before admitting
+      // a joint pose. No intermediate estimate is part of the sweep.
+      const end: ISeatedAnkleCrossLegPose = at(close, swivel);
+      const positioned: IReading = read(end);
       const gap = AutoMovieEngineVector3.distance(target, positioned.ankle);
       if (gap > fitGap || positioned.order <= 0) {
         if (report !== undefined && furthest < 3)
@@ -477,7 +476,12 @@ export function fitSeatedAnkleCross(
         contact >= SEATED_ANKLE_CROSS_SURFACE_PRECISION / 2 &&
         contact <= SEATED_ANKLE_CROSS_SURFACE_PRECISION
       ) {
-        let lifted = false;
+        if (!admits(end)) {
+          if (report !== undefined && furthest < 5)
+            record(5, "the settled hip or knee exceeds its range at swivel " + swivel + " degrees (" + JSON.stringify(end) + ")");
+          break;
+        }
+        let lifted: boolean = false;
         const hipLifts: Iterable<ISeatedAnkleCrossLegPose> = liftedAbove(
           end,
           positioned.ankle.y,

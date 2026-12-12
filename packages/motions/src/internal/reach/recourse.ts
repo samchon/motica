@@ -32,6 +32,7 @@ import { admitHumanMeasuredReach as admittedReach } from "../reach-placement/adm
 import { humanReachTrajectoryLive } from "../reach-placement/humanReachTrajectoryLive";
 import { humanReachTrajectoryPartner } from "../reach-placement/humanReachTrajectoryPartner";
 import { prepareCheckHumanReach } from "../reach-placement/prepareCheckHumanReach";
+import { observeHumanReach } from "../reach-placement/observeHumanReach";
 import { prepareFixedHumanReachLower } from "../reach-placement/prepareFixedHumanReachLower";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
@@ -77,6 +78,29 @@ export function recourse(
   trajectory: ITrajectory,
   uses: IAutoMovieMotionHumanDefault.IUse[],
 ): IAutoMovieResult<readonly IAutoMovieMotionHumanPreparedPart[], IAutoMovieMotionError, null> {
+  /** One endpoint of a between-stroke stage. */
+  interface IStrokeEndpoint {
+    /** Which endpoint of the stroke the goal names. */
+    axis: "from" | "to";
+
+    /** The endpoint's effector goal. */
+    goal: IAutoMovieMotionHumanEffectorGoal;
+  }
+
+  /** A between-stroke endpoint that lies beyond the arm's standing reach. */
+  interface IStrokeMiss {
+    /** Which endpoint of the stroke missed reach. */
+    axis: "from" | "to";
+
+    /** The reach gap at the stroke's arrival. */
+    gap: IGap;
+
+    /** The endpoint's distance from the shoulder, metres. */
+    distance: number;
+
+    /** Whether the endpoint targets the performer's own body. */
+    own: boolean;
+  }
   const arm: IAutoMovieMotionHumanReach.Limb =
     props.side === "left" ? "leftArm" : "rightArm";
   const upright: number =
@@ -498,9 +522,12 @@ export function recourse(
       if (!observed.success) return observed;
       warnings.push(...(observed.warnings ?? []));
       const posture: IAutoMovieMotionHumanPosture = observed.value;
-      const fixed: IAutoMovieHumanLimbGoal | undefined = fixedWrist
-        ? trajectory.read(posture, reachTime)
+      const wrist: ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>> | undefined = fixedWrist
+        ? observeHumanReach(trajectory.read, posture, reachTime)
         : undefined;
+      if (wrist !== undefined && !wrist.success) return wrist;
+      warnings.push(...(wrist?.warnings ?? []));
+      const fixed: IAutoMovieHumanLimbGoal | undefined = wrist?.value;
       let target: IAutoMovieVector3;
       if (fixed !== undefined) target = fixed.point;
       else {
@@ -570,11 +597,10 @@ export function recourse(
               reach,
               trajectory.read,
             );
-            if (part !== undefined) {
-              if (!part.success) return part;
-              warnings.push(...(part.warnings ?? []));
+            if (!part.success) return part;
+            warnings.push(...(part.warnings ?? []));
+            if (part.value !== undefined)
               return { ...on, lower: undefined, fixedLower: part.value };
-            }
             continue;
           }
           const drop: number | null = above
@@ -733,28 +759,4 @@ export function recourse(
   if (climb.climbed && valued !== undefined && first !== undefined)
     parts[0] = { ...first, defaults: [...first.defaults, valued.use] };
   return { success: true, value: parts, ...(warnings.length === 0 ? {} : { warnings }) };
-}
-
-/** One endpoint of a between-stroke stage. */
-interface IStrokeEndpoint {
-  /** Which endpoint of the stroke the goal names. */
-  axis: "from" | "to";
-
-  /** The endpoint's effector goal. */
-  goal: IAutoMovieMotionHumanEffectorGoal;
-}
-
-/** A between-stroke endpoint that lies beyond the arm's standing reach. */
-interface IStrokeMiss {
-  /** Which endpoint of the stroke missed reach. */
-  axis: "from" | "to";
-
-  /** The reach gap at the stroke's arrival. */
-  gap: IGap;
-
-  /** The endpoint's distance from the shoulder, metres. */
-  distance: number;
-
-  /** Whether the endpoint targets the performer's own body. */
-  own: boolean;
 }

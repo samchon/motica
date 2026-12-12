@@ -97,11 +97,17 @@ export function prepareHumanReachEffectorFrame(
   function read(posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieRigidTransform {
     return locate(target.pose((): IAutoMovieMotionHumanPosture => posture, live ? t : props.opening));
   }
-  function observe(posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
+  function observe(
+    posture: IAutoMovieMotionHumanPosture,
+    t: number,
+    axes?: (rotation: IAutoMovieQuaternion) => void,
+  ): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     const frame: ReturnType<typeof target.at> = target.at(
       (): IAutoMovieMotionHumanPosture => posture, live ? t : props.opening,
     );
-    return frame.success ? { ...frame, value: locate(frame.value) } : frame;
+    if (!frame.success) return frame;
+    axes?.(frame.value.rotation);
+    return { ...frame, value: locate(frame.value) };
   }
   return Object.assign(read, { observe });
 }

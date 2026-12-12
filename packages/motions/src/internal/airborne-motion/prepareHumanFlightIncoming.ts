@@ -18,15 +18,18 @@ import { flightIncomingUnsupported } from "./flightIncomingUnsupported";
 export function prepareHumanFlightIncoming(
   context: IAutoMovieMotionHumanActionContext,
   time: number,
+  displayed?: IAutoMovieMotionHumanPosture,
 ): IAutoMovieResult<IFlightIncoming, IAutoMovieMotionError, null> {
   let latest: number = 0;
   let active: boolean = false;
+  let boundary: boolean = false;
   const opened: number = time + Number.EPSILON * Math.max(1, Math.abs(time));
   const beneath: IAutoMovieMotionHumanPreparedPart[] = (context.beneath ?? []).map(
     (part: IAutoMovieMotionHumanPreparedPart): IAutoMovieMotionHumanPreparedPart => ({
       ...part,
       tracks: part.tracks.flatMap(
         (track: IAutoMovieMotionHumanPreparedTrack): IAutoMovieMotionHumanPreparedTrack[] => {
+          if (track.start === time || track.end === time) boundary = true;
           if (track.start >= time || track.end < time || track.start >= track.end) return [];
           latest = Math.max(latest, track.start);
           active = true;
@@ -38,7 +41,11 @@ export function prepareHumanFlightIncoming(
   const read: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(
     { ...context, beneath },
   );
-  const entered: ReturnType<typeof read> = read(time);
+  // At an internal splice the entering tracks, unlike the outgoing display,
+  // include the tracks that end exactly here. Away from a splice the contact
+  // search has already measured the same pose and delayed frames.
+  const entered: ReturnType<typeof read> = displayed === undefined || boundary
+    ? read(time) : { success: true, value: displayed };
   if (!entered.success) return entered;
   const posture: IAutoMovieMotionHumanPosture = entered.value;
   if (!active) {

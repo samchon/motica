@@ -24,15 +24,13 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-type ISpinResult = IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>;
-
 /** Rotate a fixed shape about an exterior point already bearing on level ground. */
 export function prepareBaseTumble<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ITumble<Instant>,
-): ISpinResult {
-  const { body, entry } = context;
-  const { phases, axis, turns } = props;
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const { body, entry }: typeof context = context;
+  const { phases, axis, turns }: typeof props = props;
   const start: number = phases.time(props.start);
   const end: number = phases.time(props.end);
   if (turns === 0)
@@ -60,7 +58,7 @@ export function prepareBaseTumble<Instant extends string>(
       fix: "enter lying on the named pivot",
     }, context.offset, entry.posture.root);
   const bearing: IAutoMovieMotionHumanEntryState.ISupport | undefined =
-    entry.supports.find((contact): boolean =>
+    entry.supports.find((contact: IAutoMovieMotionHumanEntryState.ISupport): boolean =>
       contact.support.kind === "ground" &&
       (props.on === undefined ? contact.part === "back" : contact.region === props.on),
     );
@@ -82,7 +80,7 @@ export function prepareBaseTumble<Instant extends string>(
   const about: IAutoMovieVector3 = { ...material.point, y: height };
   const progress: (time: number) => number =
     prepareScalarProgress({ from: start, to: end });
-  const rotation = AutoMovieEngineQuaternion.prepareAxisAngle({
+  const rotation: ReturnType<typeof AutoMovieEngineQuaternion.prepareAxisAngle> = AutoMovieEngineQuaternion.prepareAxisAngle({
     x: 0,
     y: 1,
     z: 0,
@@ -94,7 +92,7 @@ export function prepareBaseTumble<Instant extends string>(
     const time: number = share === 1
       ? end
       : AutoMovieEngineMath.bracketedRoot(
-          (time): number => progress(time) - share,
+          (time: number): number => progress(time) - share,
           start,
           end,
           1e-9,
@@ -108,7 +106,7 @@ export function prepareBaseTumble<Instant extends string>(
     contacts: [{ ...bearing, kind: "bear", material, start: 0, end: 1 }],
     base: entry.base,
     hands: ["left", "right"],
-    posture: (time): IAutoMovieMotionHumanPosture =>
+    posture: (time: number): IAutoMovieMotionHumanPosture =>
       time <= start
         ? pose
         : time >= end
@@ -120,7 +118,7 @@ export function prepareBaseTumble<Instant extends string>(
   function turned(angle: number): IAutoMovieMotionHumanPosture {
     return { ...pose, rotation: { about, turn: rotation(angle) } };
   }
-  function refusePivot(): ISpinResult {
+  function refusePivot(): ReturnType<typeof refuseHumanMotion> {
     return refuseHumanMotion({
       kind: "reach",
       axis: "on",

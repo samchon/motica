@@ -10,7 +10,6 @@ import type {
   IAutoMovieMotionHumanRepeat,
   IAutoMovieMotionHumanVariation,
   IAutoMoviePose,
-  IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieMotionError,
   IAutoMovieResult,
@@ -20,11 +19,8 @@ import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPo
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
-import { prepareHumanPathDeviation } from "../action-preparation/prepareHumanPathDeviation";
-import type { IHumanPathKey } from "../prepared-tracks/IHumanPathKey";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import type { HumanFittedKeyProbe } from "../prepared-tracks/HumanFittedKeyProbe";
-import { placeHumanFittedKeys } from "../prepared-tracks/placeHumanFittedKeys";
+import { placeHumanPathSamples } from "../prepared-tracks/placeHumanPathSamples";
 import { observeStrokeGoal } from "./observeStrokeGoal";
 import { prepareHumanReachTrajectoryArmResult } from "../reach-placement/prepareHumanReachTrajectoryArmResult";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
@@ -79,51 +75,35 @@ export function prepareHumanRepeatedArm<Instant extends string>(
   const stroked: IHumanStrokeStroked = prepared.value;
   const under: ReturnType<typeof prepareHumanBeneathObservation> =
     prepareHumanBeneathObservation(context);
-  const rotation: IAutoMovieQuaternion = held(context.entry.posture).rotation!;
-  interface Sample {
+  interface ISample {
     posture: IAutoMovieMotionHumanPosture;
     goal: IAutoMovieHumanLimbGoal;
     frame: IAutoMovieRigidTransform;
   }
   const stopped: ReadonlySet<number> = new Set(stroked.stops);
-  function observe(time: number): IAutoMovieResult<Sample, IAutoMovieMotionError, null> {
+  function observe(time: number): IAutoMovieResult<ISample, IAutoMovieMotionError, null> {
     const observed: ReturnType<typeof under> = under(time);
     if (!observed.success) return observed;
     const placed: ReturnType<typeof observeStrokeGoal> =
       observeStrokeGoal(stroked.hold.read, observed.value, time);
     if (!placed.success) return withContactWarnings(placed, observed);
     const goal: IAutoMovieHumanLimbGoal = placed.value;
-    const value: Sample = {
+    const value: ISample = {
       posture: observed.value,
       goal,
-      frame: { position: goal.point, rotation: goal.rotation ?? rotation },
+      frame: { position: goal.point, rotation: goal.rotation ?? held(observed.value).rotation! },
     };
     return withContactWarnings({ ...placed, value }, observed);
   }
-  const keyed: ReturnType<typeof placeHumanFittedKeys<Sample>> = placeHumanFittedKeys({
-    type: "checked",
-    times: stroked.stops,
-    fitResult: observe,
-    error(keys: readonly Sample[], times: readonly number[]): HumanFittedKeyProbe {
-      const probe: ReturnType<typeof prepareHumanPathDeviation> = prepareHumanPathDeviation(
-        keys.map(({ frame }: Sample, index: number): IHumanPathKey => ({
-          time: times[index]!,
-          type: index === 0 || index === times.length - 1 || stopped.has(times[index]!) ? "stop" : "pass",
-          point: frame.position,
-          rotation: frame.rotation,
-        })),
-      );
-      return (time: number): ReturnType<HumanFittedKeyProbe> => {
-        const read: ReturnType<typeof observe> = observe(time);
-        if (!read.success) return read;
-        const error: number = probe(time, read.value.frame);
-        return read.warnings === undefined ? error : { ...read, value: error };
-      };
-    },
-  });
-  if (keyed.value === null)
+  const keyed: ReturnType<typeof placeHumanPathSamples<ISample>> = placeHumanPathSamples(
+    observe,
+    (sample: ISample): IAutoMovieRigidTransform => sample.frame,
+    stopped,
+    stroked.stops,
+  );
+  if (!keyed.success && keyed.value === null)
     return withContactWarnings({ ...keyed, value: null }, prepared);
-  const { times, keys }: NonNullable<typeof keyed.value> = keyed.value;
+  const { times, keys }: NonNullable<typeof keyed.value> = keyed.value!;
   const admittedEnd: number = keyed.success ? end : times.at(-1)!;
   const resolve: (posture: IAutoMovieMotionHumanPosture) => IAutoMoviePose =
     AutoMovieMotionHumanPose.prepareResolve(context);
@@ -135,13 +115,13 @@ export function prepareHumanRepeatedArm<Instant extends string>(
         command: "AutoMovieMotionHumanRepeat.of",
         ...(context.work === undefined ? {} : { work: context.work }),
         keys: times.map((time: number, index: number): IHumanLimbKey => {
-          const { posture: beneath, goal }: Sample = keys[index]!;
+          const { posture: beneath, goal, frame }: ISample = keys[index]!;
           return {
             type: index === 0 || index === times.length - 1 || stopped.has(time) ? "stop" : "pass",
             time,
             goal: {
               ...goal,
-              rotation: (goal.rotation ?? held(beneath).rotation)!,
+              rotation: frame.rotation,
             },
             pose: resolve(beneath),
           };

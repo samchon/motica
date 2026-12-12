@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanJump,
-  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieResult,
 } from "@automovie/interface";
@@ -12,6 +11,7 @@ import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPha
 import { planHumanAction } from "../internal/action-preparation/planHumanAction";
 import { prepareHumanPlan } from "../internal/action-preparation/prepareHumanPlan";
 import { planJump } from "../internal/jump/planJump";
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 
 /**
  * Jumps from the feet: a ballistic flight from one take-off to a landing.
@@ -56,17 +56,18 @@ export namespace AutoMovieMotionHumanJumping {
     if (!planned.success) return planned;
     const motion: ReturnType<typeof planHumanAction> =
       planHumanAction(planned.value, context);
-    const phases: IAutoMovieMotionHumanPhases<"jump" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"jump">> =
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "jump", length: motion.end, fixed: true, event: false },
         ],
       });
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { ...phases, events: () => [] },
-      base: { ...planned, value: prepareHumanPlan(motion) },
+    if (!clock.success) return withContactWarnings(clock, planned);
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: { ...clock.value, events: (): never[] => [] },
+      base: { success: true, value: prepareHumanPlan(motion) },
       parts: [],
       ...(motion.decisive === undefined ? {} : { decisive: motion.decisive }),
-    });
+    }), planned, clock);
   }
 }

@@ -3,6 +3,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
 } from "@automovie/interface";
 
+import { isHumanMissing } from "../../human-performance-reading/refuseHumanMissing";
 import { humanReachEntityOf } from "../humanReachEntityOf";
 
 /**
@@ -20,7 +21,8 @@ export function moving(
   if (entity === undefined) return false;
   try {
     return context.prop(entity).prop.motion !== undefined;
-  } catch {
-    return false;
+  } catch (error: unknown) {
+    if (isHumanMissing(error, "prop", entity)) return false;
+    throw error;
   }
 }

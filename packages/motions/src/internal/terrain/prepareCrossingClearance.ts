@@ -131,13 +131,14 @@ export function prepareCrossingClearance(
   return { success: true, value: check };
 
   function check(plan: ICrossingPlan): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
-    const barriers: readonly {
+    interface IBarrier {
       fixture: IFixture;
       bearing: ReturnType<typeof prepareBearing>;
-    }[] = fixtures.map(
+    }
+    const barriers: readonly IBarrier[] = fixtures.map(
       (
         fixture: IFixture,
-      ): { fixture: IFixture; bearing: ReturnType<typeof prepareBearing> } => ({
+      ): IBarrier => ({
         fixture,
         bearing: prepareBearing(plan.contacts, fixture.subject),
       }),
@@ -179,6 +180,7 @@ export function prepareCrossingClearance(
     }
     const warnings: IAutoMovieMotionError[] = [];
     let collision: ICollision | undefined;
+    let refusal: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined;
     for (const t of [
       ...AutoMovieMotionHumanSignature.times(0, plan.end, options.rate),
       ...(options.marks ?? []),
@@ -186,13 +188,16 @@ export function prepareCrossingClearance(
     ].filter(first)) {
       const observed: ReturnType<ICrossingPlan["posture"]> = plan.posture(t);
       if ("success" in observed) {
-        if (!observed.success) return withContactWarnings(observed, { warnings });
+        if (!observed.success) {
+          refusal = observed;
+          break;
+        }
         warnings.push(...(observed.warnings ?? []));
         collision = deepest(t, observed.value, collision);
       } else collision = deepest(t, observed, collision);
     }
-    if (collision !== undefined)
-      return withContactWarnings(humanValidationFailure(context, [{
+    if (collision !== undefined) {
+      const blocked: ReturnType<typeof humanValidationFailure> = humanValidationFailure(context, [{
         kind: "reach",
         axis: "obstacle",
         value: collision.subject,
@@ -206,7 +211,13 @@ export function prepareCrossingClearance(
           collision.time.toFixed(3) +
           " s",
         fix: "change the approach, crossing clearance or staging of the supports",
-      }], collision.time), { warnings });
+      }], collision.time);
+      return withContactWarnings(refusal === undefined ? blocked : {
+        ...refusal,
+        errors: [...blocked.errors, ...refusal.errors],
+      }, { warnings });
+    }
+    if (refusal !== undefined) return withContactWarnings(refusal, { warnings });
     return { success: true, value: undefined, ...(warnings.length ? { warnings } : {}) };
   }
 }

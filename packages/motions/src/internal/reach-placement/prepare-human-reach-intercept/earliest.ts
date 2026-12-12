@@ -10,53 +10,32 @@ import type { ICandidate } from "./ICandidate";
 import type { IFlight } from "./IFlight";
 import { first } from "./first";
 import { meeting } from "./meeting";
-import { span } from "./span";
+import type { prepareCandidates } from "./prepareCandidates";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 export function earliest(
   props: IAutoMovieMotionHumanIntercept.ISolve,
   flight: IFlight,
   arms: readonly IArm[],
+  candidates: ReturnType<typeof prepareCandidates>,
   defaults: readonly IAutoMovieMotionHumanDefault.IUse[],
 ): IAutoMovieResult<IAutoMovieMotionHumanIntercept.IIntercept, IAutoMovieMotionError, null> {
-  const lo: number = Math.max(props.start, flight.start);
-  const hi: number = Math.min(props.end, flight.end);
-  const candidates: (ICandidate | undefined)[] = [];
-  const warnings: IAutoMovieMotionError[] = [];
-  if (lo <= hi)
-    for (const hand of arms) {
-      const candidate: ReturnType<typeof first> = first(hand, lo, hi);
-      warnings.push(...(candidate.warnings ?? []));
-      if (!candidate.success) return { ...candidate, ...(warnings.length === 0 ? {} : { warnings }) };
-      candidates.push(candidate.value);
-    }
-  const chosen: ICandidate | undefined = candidates.reduce<
-    ICandidate | undefined
-  >(
-    (
-      best: ICandidate | undefined,
-      next: ICandidate | undefined,
-    ): ICandidate | undefined =>
-      next !== undefined &&
-      (best === undefined ||
-        next.time < best.time ||
-        (next.time === best.time && next.reading.slack > best.reading.slack))
-        ? next
-        : best,
-    undefined,
-  );
+  // The unpinned flight was already clipped to this window. No hit on
+  // its complete grid also means that the feasible grid span is empty.
+  const result: ReturnType<typeof first> = first(candidates, flight.start, flight.end);
+  if (!result.success) return result;
+  const chosen: ICandidate | undefined = result.value;
   if (chosen === undefined) {
-    const window: ReturnType<typeof span> = span(flight, arms);
-    if (!window.success) return window;
     const declined: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
       kind: "reach",
       axis: "from",
       value: props.start,
-      feasible: window.value,
+      feasible: null,
       reason: `${props.prop}'s path never comes within reach of ${arms.map((hand: IArm): string => `the ${hand.side} hand`).join(" or ")} in time between ${props.start.toFixed(3)} and ${props.end.toFixed(3)} s`,
       fix: "widen the window to the seconds a reach could meet it, or stand on the prop's path",
     });
-    return { ...declined, ...(warnings.length === 0 ? {} : { warnings }) };
+    return withContactWarnings(declined, result);
   }
-  return { success: true, value: meeting(flight, chosen, defaults), ...(warnings.length === 0 ? {} : { warnings }) };
+  return { ...result, value: meeting(flight, chosen, defaults) };
 }

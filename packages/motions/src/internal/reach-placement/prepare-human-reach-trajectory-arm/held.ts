@@ -16,7 +16,7 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
+import { readHumanEffectorProp } from "../readHumanEffectorProp";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { wears } from "./wears";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
@@ -35,6 +35,7 @@ export function held(
   effector:
     | IAutoMovieMotionHumanEffectorHeld
     | IAutoMovieMotionHumanEffectorWorn,
+  carried?: IAutoMovieRigidTransform,
 ): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
   const { left, right } = context.entry.holds;
   if (
@@ -70,12 +71,7 @@ export function held(
     rotation: shown.worldRotation,
   };
   const located: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-    AutoMovieMotionHumanFrame.prepareAt(context, {
-      target:
-        effector.site === undefined
-          ? { type: "root", entity: effector.prop }
-          : { type: "site", entity: effector.prop, site: effector.site },
-    })(0);
+    carried === undefined ? readHumanEffectorProp(context, effector) : { success: true, value: carried };
   if (!located.success) return located;
   const point: IAutoMovieRigidTransform = located.value;
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(

@@ -25,10 +25,6 @@ import { prepareSurfaceStroke } from "./prepareSurfaceStroke";
 import { readSurfaceSwimPeriod } from "./readSurfaceSwimPeriod";
 import { readSurfaceSwimStrokeLength } from "./readSurfaceSwimStrokeLength";
 
-type IPathResult = IAutoMovieResult<
-  IPreparedSwimPath, IAutoMovieMotionError, Pick<IPreparedSwimPath, "motion"> | null
->;
-
 /**
  * Bind authored waypoints to the native straight crawl or butterfly stroke.
  *
@@ -41,8 +37,11 @@ export function prepareBaseSwimPath(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IMeasureSwim,
   path: readonly IAutoMovieVector3[],
-): IPathResult {
-  const { body, entry } = context;
+): IAutoMovieResult<
+  IPreparedSwimPath, IAutoMovieMotionError, Pick<IPreparedSwimPath, "motion"> | null
+> {
+  type IPathResult = ReturnType<typeof prepareBaseSwimPath>;
+  const { body, entry }: typeof context = context;
   const { water: declaredWater, stroke } = props;
   const plane: ReturnType<typeof admitSurfaceSwimWater> = admitSurfaceSwimWater(declaredWater);
   if (!plane.success) return plane;

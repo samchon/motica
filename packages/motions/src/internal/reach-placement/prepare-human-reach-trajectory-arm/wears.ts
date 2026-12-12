@@ -4,6 +4,8 @@ import type {
   IAutoMovieMotionHumanProp,
 } from "@automovie/interface";
 
+import { isHumanMissing } from "../../human-performance-reading/refuseHumanMissing";
+
 /**
  * Whether the performer wears a prop on an arm's hand or forearm.
  */
@@ -15,8 +17,9 @@ export function wears(
   let worn: IAutoMovieMotionHumanProp.IWorn | undefined;
   try {
     worn = context.prop(prop).prop.worn;
-  } catch {
-    return false;
+  } catch (error: unknown) {
+    if (isHumanMissing(error, "prop", prop)) return false;
+    throw error;
   }
   return (
     worn !== undefined &&

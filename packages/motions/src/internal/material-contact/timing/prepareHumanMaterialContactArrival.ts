@@ -14,37 +14,39 @@ import type { IHumanMaterialContactArrivalResult } from "./IHumanMaterialContact
  * bracket free of a brief contact. A caller can still read a face proven at
  * rest once (`still`).
  */
-export function prepareHumanMaterialContactArrival(
+export function prepareHumanMaterialContactArrival<
+  Sample extends Pick<IAutoMovieMotionHumanContactWindow.IMaterial, "clearance"> = IAutoMovieMotionHumanContactWindow.IMaterial,
+>(
   duration: number,
 ): (
-  read: (t: number) => IAutoMovieResult<IAutoMovieMotionHumanContactWindow.IMaterial | undefined, IAutoMovieMotionError, null>,
-) => IAutoMovieResult<IHumanMaterialContactArrivalResult | undefined, IAutoMovieMotionError, null> {
-  type Reading = IAutoMovieResult<IAutoMovieMotionHumanContactWindow.IMaterial | undefined, IAutoMovieMotionError, null>;
-  type Arrival = IAutoMovieResult<IHumanMaterialContactArrivalResult | undefined, IAutoMovieMotionError, null>;
+  read: (t: number) => IAutoMovieResult<Sample | undefined, IAutoMovieMotionError, null>,
+) => IAutoMovieResult<IHumanMaterialContactArrivalResult<Sample> | undefined, IAutoMovieMotionError, null> {
+  type IReading = IAutoMovieResult<Sample | undefined, IAutoMovieMotionError, null>;
+  type IArrival = IAutoMovieResult<IHumanMaterialContactArrivalResult<Sample> | undefined, IAutoMovieMotionError, null>;
   const count: number = Math.max(1, Math.ceil(duration * 120));
-  return (read: (t: number) => Reading): Arrival => {
+  return (read: (t: number) => IReading): IArrival => {
     const warnings: IAutoMovieMotionError[] = [];
-    function finish(result: Arrival): Arrival {
+    function finish(result: IArrival): IArrival {
       return warnings.length ? { ...result, warnings } : result;
     }
     let low: number = 0;
-    const first: Reading = read(low);
+    const first: IReading = read(low);
     warnings.push(...(first.warnings ?? []));
     if (!first.success) return finish(first);
     let before: number = first.value?.clearance ?? 1;
     if (before <= 0) return finish({ success: true, value: undefined });
     for (let i: number = 1; i <= count; ++i) {
       const high: number = duration * (i / count);
-      const sampled: Reading = read(high);
+      const sampled: IReading = read(high);
       warnings.push(...(sampled.warnings ?? []));
       if (!sampled.success) return finish(sampled);
       const after: number = sampled.value?.clearance ?? 1;
       if (before > 0 && after <= 0) {
-        let material: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = sampled.value;
+        let material: Sample | undefined = sampled.value;
         const bracket: ReturnType<typeof AutoMovieEngineMath.checkedCrossing<IAutoMovieMotionError>> =
           AutoMovieEngineMath.checkedCrossing({
             f: (time: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
-              const observed: Reading = read(time);
+              const observed: IReading = read(time);
               if (!observed.success) return observed;
               const value: number = observed.value?.clearance ?? 1;
               if (value <= 0) material = observed.value;

@@ -81,7 +81,7 @@ export function prepareHumanReachTrajectoryLeg(
     pole,
   );
   if (effector.type === "knee" || effector.type === "shin") {
-    const folded = prepareFoldHumanReach(
+    const folded: ReturnType<typeof prepareFoldHumanReach> = prepareFoldHumanReach(
       context,
       props,
       "leg",
@@ -106,18 +106,20 @@ export function prepareHumanReachTrajectoryLeg(
   });
   const frame: ReturnType<typeof prepareHumanReachEffectorFrame> =
     prepareHumanReachEffectorFrame(context, props);
-  const free = prepareFreeHumanReach(context, props);
-  const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, knee, (
-    posture: IAutoMovieMotionHumanPosture,
+  const free: ReturnType<typeof prepareFreeHumanReach> = prepareFreeHumanReach(context, props);
+  const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, knee, props.trace, (
+    _posture: IAutoMovieMotionHumanPosture,
     t: number,
     at: IAutoMovieRigidTransform,
     bend: IAutoMovieVector3,
-    ): IAutoMovieHumanLimbGoal => {
+  ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> => {
     const rotation: IAutoMovieQuaternion = align({
       normal: AutoMovieEngineQuaternion.rotateVector(at.rotation, UP),
       forward: AutoMovieEngineQuaternion.rotateVector(at.rotation, FORWARD),
     });
-    return {
+    const freedom: ReturnType<typeof free> = free(t, at.position, rotation);
+    if (!freedom.success) return freedom;
+    const value: IAutoMovieHumanLimbGoal = {
       point: AutoMovieEngineVector3.subtract(
         at.position,
         AutoMovieEngineQuaternion.rotateVector(rotation, contact),
@@ -125,8 +127,9 @@ export function prepareHumanReachTrajectoryLeg(
       rotation,
       bend,
       contact,
-      ...free(t, at.position, rotation),
+      ...freedom.value,
     };
+    return { ...freedom, value };
   });
   return { success: true, value: read };
 }

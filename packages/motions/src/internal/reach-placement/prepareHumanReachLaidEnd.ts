@@ -1,14 +1,16 @@
 import type {
+  IAutoMovieHumanLimbGoal,
+  IAutoMovieRigidTransform,
   IAutoMovieMotionError,
   IAutoMovieResult,
-  IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-
+import { observeHumanReach } from "./observeHumanReach";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { ORIGIN } from "../reference-frames/ORIGIN";
 import type { IHumanReachMeasuring as IMeasuring } from "./IHumanReachMeasuring";
 import { prepareHumanReachTrajectoryArmResult } from "./prepareHumanReachTrajectoryArmResult";
 import { prepareHumanReachTrajectoryLeg } from "./prepareHumanReachTrajectoryLeg";
@@ -16,28 +18,16 @@ import { prepareHumanReachTrajectoryLeg } from "./prepareHumanReachTrajectoryLeg
 import { readHumanReachDistalShare as distalShare } from "./readHumanReachDistalShare";
 
 /**
- * Where an aligned goal on a target lays the limb's end joint, by the target
- * and then the posture and second: the wrist or the ankle behind the
- * effector's surface on the target, the end segment turned as the target's
- * frame turns it, read as the reach's own goal reads it
- * (`prepareHumanReachTrajectoryArmResult`, `prepareHumanReachTrajectoryLeg`) with
- * the target live at the second and no reaction delay. None with no alignment,
- * or for a middle-joint effector (an elbow, a forearm, a knee or a shin),
- * whose goal reads the target's position alone.
+ * Prepare the wrist or ankle position in the target's coordinates. A rigid
+ * target frame carries the same local point through every lean and every
+ * second. Use the reach's own surface alignment on the identity frame so the
+ * hand, held line or foot keeps its actual offset. A middle joint has none.
  */
 export function prepareHumanReachLaidEnd(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
-): ((target: IAutoMovieMotionFrameTarget) => IAutoMovieResult<
-  (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3,
-  IAutoMovieMotionError,
-  null
->) | undefined {
-  type ILaid = IAutoMovieResult<
-  (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3,
-  IAutoMovieMotionError,
-  null
->;
+  held?: IAutoMovieRigidTransform,
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> | undefined {
   if (props.align === undefined || distalShare(props.effector) !== undefined)
     return undefined;
   const align: "contact" | "frame" = props.align;
@@ -50,19 +40,18 @@ export function prepareHumanReachLaidEnd(
   const trajectory: typeof prepareHumanReachTrajectoryArmResult = arm
     ? prepareHumanReachTrajectoryArmResult
     : prepareHumanReachTrajectoryLeg;
-  return (target: IAutoMovieMotionFrameTarget): ILaid => {
-    const read: ReturnType<typeof trajectory> = trajectory(context, {
-      side: props.side,
-      goal: { effector, target, align, track: "live", delay: 0 },
-      shape: "relaxed",
-      opening: 0,
-      contact: 0,
-      back: 0,
-      uses: [],
-      variations: [],
-    });
-    if (!read.success) return read;
-    return { ...read, value: (posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieVector3 =>
-      read.value(posture, t).point };
-  };
+  const read: ReturnType<typeof trajectory> = trajectory(context, {
+    side: props.side,
+    goal: { effector, target: { type: "world", transform: ORIGIN }, align },
+    shape: "relaxed",
+    opening: 0,
+    contact: 0,
+    back: 0,
+    uses: [],
+    variations: [],
+  }, held);
+  if (!read.success) return read;
+  const goal: ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>> =
+    observeHumanReach(read.value, context.entry.posture, 0);
+  return withContactWarnings(goal.success ? { ...goal, value: goal.value.point } : goal, read);
 }

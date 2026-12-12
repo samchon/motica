@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -9,5 +11,5 @@ export interface IObservedReachFit {
   delta(
     posture: IAutoMovieMotionHumanPosture,
     time: number,
-  ): IAutoMovieRigidTransform | undefined;
+  ): IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null>;
 }

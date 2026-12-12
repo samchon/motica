@@ -6,6 +6,8 @@ import {
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPosture,
@@ -111,11 +113,13 @@ export function prepareFoldHumanReach(
     t: number,
     target: IAutoMovieRigidTransform,
     pole: IAutoMovieVector3 | undefined,
-  ): IAutoMovieHumanLimbGoal {
+  ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> {
     const at: IAutoMovieVector3 = target.position;
-    const shoulder: IAutoMovieVector3 = linked(
+    const observed: ReturnType<ReturnType<typeof linked>["at"]> = linked(
       (): IAutoMovieMotionHumanPosture => posture,
-    ).pose(t).position;
+    ).at(t);
+    if (!observed.success) return observed;
+    const shoulder: IAutoMovieVector3 = observed.value.position;
     const front: IAutoMovieVector3 | undefined =
       pole === undefined
         ? prepareHumanFramePoint({ origin: ZERO, yaw: posture.yaw })(FORWARD)
@@ -166,7 +170,7 @@ export function prepareFoldHumanReach(
       );
       direction = distal(joint);
     }
-    return {
+    const value: IAutoMovieHumanLimbGoal = {
       point: AutoMovieEngineVector3.add(
         joint,
         AutoMovieEngineVector3.scale(direction, lower),
@@ -174,9 +178,10 @@ export function prepareFoldHumanReach(
       bend: joint,
       ...placement,
     };
+    return { ...observed, value };
   }
   const read: ReturnType<typeof prepareHumanReachGoalSample> = prepareHumanReachGoalSample<IAutoMovieVector3 | undefined>(
-    frame, toward ?? ((): undefined => undefined), place,
+    frame, toward ?? ((): undefined => undefined), props.trace, place,
   );
   return { read, uses: least === undefined ? [] : [least.use] };
 }

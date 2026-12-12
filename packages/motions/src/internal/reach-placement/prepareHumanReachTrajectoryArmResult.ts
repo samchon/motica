@@ -1,6 +1,5 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
-  IAutoMovieHumanLimbGoal,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
@@ -62,6 +61,7 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
 export function prepareHumanReachTrajectoryArmResult(
   context: IAutoMovieMotionHumanActionContext,
   props: IHumanReachTrajectoryGoal,
+  carried?: IAutoMovieRigidTransform,
 ): IAutoMovieResult<HumanReachTrajectoryRead, IAutoMovieMotionError, null> {
   const effector: IAutoMovieMotionHumanEffector = props.goal.effector;
   const frame: ReturnType<typeof prepareHumanReachEffectorFrame> =
@@ -88,12 +88,12 @@ export function prepareHumanReachTrajectoryArmResult(
     const offset: Readonly<IAutoMovieVector3> = Object.freeze({
       ...rest.point,
     });
-    const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, hint, (
+    const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, hint, props.trace, (
       posture: IAutoMovieMotionHumanPosture,
       t: number,
       at: IAutoMovieRigidTransform,
       bend: IAutoMovieVector3,
-      ): IAutoMovieHumanLimbGoal => {
+    ): ReturnType<typeof armGoal> => {
       const rotation: IAutoMovieQuaternion = align({
         normal: AutoMovieEngineQuaternion.rotateVector(at.rotation, UP),
         forward: AutoMovieEngineQuaternion.rotateVector(at.rotation, FORWARD),
@@ -114,6 +114,7 @@ export function prepareHumanReachTrajectoryArmResult(
       context,
       props.side,
       effector,
+      carried,
     );
     if (!carrying.success) return carrying;
     const offset: IAutoMovieRigidTransform = carrying.value;
@@ -135,12 +136,12 @@ export function prepareHumanReachTrajectoryArmResult(
       context,
       props,
     );
-    const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, hint, (
+    const read: HumanReachTrajectoryRead = prepareHumanReachGoalSample(frame, hint, props.trace, (
       posture: IAutoMovieMotionHumanPosture,
       t: number,
       at: IAutoMovieRigidTransform,
       bend: IAutoMovieVector3,
-      ): IAutoMovieHumanLimbGoal => {
+    ): ReturnType<typeof armGoal> => {
       // The hand's world turn that lays the held point's frame on the
       // effector frame: the frame less the point's turn in the hand.
       const whole: IAutoMovieQuaternion = AutoMovieEngineQuaternion.normalize(
@@ -174,7 +175,7 @@ export function prepareHumanReachTrajectoryArmResult(
     return { success: true, value: read, ...(warnings.length === 0 ? {} : { warnings }) };
   }
   if (effector.type === "elbow" || effector.type === "forearm") {
-    const folded = prepareFoldHumanReach(
+    const folded: ReturnType<typeof prepareFoldHumanReach> = prepareFoldHumanReach(
       context,
       props,
       "arm",

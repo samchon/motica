@@ -171,8 +171,8 @@ export function wallRunHumanWallRun(
   const arrivals: readonly WallInstant[] = run
     ? ["set", "approach", "wallStep", "catch", "catHang"]
     : ["set", "approach", "wallStep"];
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "opening", length: timed("opening", set), event: false },
         ...arrivals.slice(0, -1).map(
@@ -186,6 +186,9 @@ export function wallRunHumanWallRun(
       ],
       names: { end: arrivals.at(-1)! },
     });
+  if (!clock.success) return withContactWarnings(clock, { warnings: located });
+  located.push(...(clock.warnings ?? []));
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
   function at(arrival: WallInstant): WallInstant | "end" {
     return arrival === arrivals.at(-1) ? "end" : arrival;
   }
@@ -212,7 +215,8 @@ export function wallRunHumanWallRun(
     const top: IAutoMovieVector3 = crest.value;
     const admitted: ReturnType<typeof admitWallTop> =
       admitWallTop(top.y, wall.floor, measure, first / measure.hipHeight, p.top);
-    if (!admitted.success) return { ...admitted, warnings: located };
+    if (!admitted.success) return withContactWarnings(admitted, { warnings: located });
+    located.push(...(admitted.warnings ?? []));
     // Each hand takes the top on its own side, the climber's left read off
     // the feet as they enter, whichever way the face's axis runs: a hand sent
     // to the other side crosses the forearms.

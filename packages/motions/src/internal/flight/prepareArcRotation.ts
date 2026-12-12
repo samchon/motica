@@ -15,6 +15,7 @@ import type {
 
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareReadPreparedRotation } from "../prepared-track-sampling/prepareReadPreparedRotation";
+import type { HumanFittedKeyProbe } from "../prepared-tracks/HumanFittedKeyProbe";
 import { placeHumanFittedKeys } from "../prepared-tracks/placeHumanFittedKeys";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 
@@ -68,7 +69,7 @@ export function prepareArcRotation(
     times: instants.filter(
       (time: number, i: number): boolean => time !== instants[i - 1],
     ),
-    error: (keys: readonly IAutoMovieQuaternion[], times: readonly number[]): ((t: number) => IAutoMovieResult<number, IAutoMovieMotionError, null>) => {
+    error: (keys: readonly IAutoMovieQuaternion[], times: readonly number[]): HumanFittedKeyProbe<IAutoMovieQuaternion> => {
       rotation = prepareHumanCurve({
         type: "rotation",
         keys: times.map(
@@ -78,11 +79,15 @@ export function prepareArcRotation(
       });
       const read: (t: number) => IAutoMovieQuaternion =
         prepareReadPreparedRotation(rotation);
-      return (t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+      return (t: number): ReturnType<HumanFittedKeyProbe<IAutoMovieQuaternion>> => {
         const actual: ReturnType<typeof at> = at(t);
-        return actual.success
-          ? { ...actual, value: AutoMovieEngineQuaternion.angle(read(t), actual.value) / bound }
-          : actual;
+        if (!actual.success) return actual;
+        const key: IAutoMovieQuaternion = actual.value;
+        const error: number = AutoMovieEngineQuaternion.angle(read(t), key) / bound;
+        return { ...actual, value: error <= 1 ? error : {
+          error,
+          fit: (): ReturnType<typeof at> => ({ success: true, value: key }),
+        } };
       };
     },
   });

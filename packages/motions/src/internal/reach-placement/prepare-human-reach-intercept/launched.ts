@@ -6,6 +6,8 @@ import type {
   IAutoMovieMotionPropLaunch,
   IAutoMovieResult,
 } from "@automovie/interface";
+
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 
@@ -16,9 +18,7 @@ export function launched(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanIntercept.ISolve,
 ): IAutoMovieResult<IAutoMovieMotionPropLaunch, IAutoMovieMotionError, null> {
-  const anchor = context.action(
-    props.anchor,
-  );
+  const anchor: ReturnType<typeof context.action> = context.action(props.anchor);
   if (!anchor.success) return anchor;
   const source: IAutoMovieMotionHumanPlacedAction = anchor.value;
   const launches: readonly IAutoMovieMotionPropLaunch[] =
@@ -27,12 +27,12 @@ export function launched(
         launch.prop === props.prop,
     );
   if (launches.length !== 1)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "participant",
       axis: "anchor",
       value: props.anchor,
       reason: `the throwing action publishes ${launches.length} launches of ${props.prop}, not one`,
       fix: "name, in anchor, the action that releases the prop",
-    });
+    }), anchor);
   return { ...anchor, value: launches[0]! };
 }

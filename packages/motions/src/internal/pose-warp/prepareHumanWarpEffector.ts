@@ -11,6 +11,7 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionError,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedInput,
@@ -39,6 +40,7 @@ import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionVa
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import { prepareReadPosedLimb } from "../prepared-track-sampling/prepareReadPosedLimb";
+import type { HumanFittedKeyProbe } from "../prepared-tracks/HumanFittedKeyProbe";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { placeHumanFittedKeys } from "../prepared-tracks/placeHumanFittedKeys";
 import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
@@ -46,7 +48,7 @@ import type { IHumanLimbBeneath } from "../reach-placement/IHumanLimbBeneath";
 import { prepareHumanLimbBeneath } from "../reach-placement/prepareHumanLimbBeneath";
 import type { IHumanFrameReader } from "../reference-frames/IHumanFrameReader";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { prepareHumanBeneathProjection } from "../reference-frames/prepareHumanBeneathProjection";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { prepareHumanWarpSkew } from "./prepareHumanWarpSkew";
 import type { IHumanWarpOffset } from "./IHumanWarpOffset";
@@ -60,33 +62,21 @@ import { admitHumanWarpWindow } from "./admitHumanWarpWindow";
 import { prepareHumanWarpEffectorTurn as prepareTurn } from "./prepareHumanWarpEffectorTurn";
 import { prepareHumanWarpMovement } from "./prepareHumanWarpMovement";
 
-type IWarpEffectorResult = IAutoMovieResult<
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionError,
-  IHumanWarpPrefix | null
->;
-type IKeyFit = NonNullable<IHumanLimbKey["fitted"]>;
-
 /** Warp the effector along the target frame while preserving its bound channels. */
 export function prepareHumanWarpEffector<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanWarp.IEffector<Instant>,
-): IWarpEffectorResult {
-  const planned: IAutoMovieResult<IWarpEffectorResult, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IWarpEffectorResult => plan(context, props));
-  return planned.success ? planned.value : planned;
-}
-
-function plan<Instant extends string>(
-  context: IAutoMovieMotionHumanActionContext,
-  props: IAutoMovieMotionHumanWarp.IEffector<Instant>,
-): IWarpEffectorResult {
-  const start: number = props.phases.time(props.start);
-  const window: ReturnType<typeof admitHumanWarpWindow> = admitHumanWarpWindow(
-    props.phases.time(props.time),
-    start,
-    context,
-  );
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IHumanWarpPrefix | null> {
+  type IKeyFit = NonNullable<IHumanLimbKey["fitted"]>;
+  const clock: IAutoMovieResult<readonly [number, number], IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): readonly [number, number] => [
+      props.phases.time(props.start),
+      props.phases.time(props.time),
+    ]);
+  if (!clock.success) return clock;
+  const [start, requested]: readonly [number, number] = clock.value;
+  const window: ReturnType<typeof admitHumanWarpWindow> =
+    admitHumanWarpWindow(requested, start, context);
   if (!window.success) return window;
   const landTime: number = window.value;
   const end: number = props.phases.end;
@@ -129,17 +119,10 @@ function plan<Instant extends string>(
     limb,
   )(landTime);
   const input: IAutoMovieMotionHumanPreparedInput | undefined = beneath?.input;
-  const readInput: IHumanFrameReader["sample"] | undefined =
-    input === undefined
-      ? undefined
-      : prepareHumanFrame(context, input.target)().sample;
-  const delay: number = input?.delay ?? 0;
   const { chain, parent } = body.chains[limb]!;
   const effectorIndex: number = AutoMovieEngineBoneIndex[chain.effector];
   const lowerIndex: number = AutoMovieEngineBoneIndex[chain.lower];
   const parentIndex: number = AutoMovieEngineBoneIndex[parent!];
-  const under: ReturnType<typeof prepareHumanBeneathObservation> =
-    prepareHumanBeneathObservation(context, end);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
   const posed: ReturnType<typeof preparePoseBones> = preparePoseBones(body, [
@@ -148,21 +131,36 @@ function plan<Instant extends string>(
     parent!,
   ]);
   const warnings: IAutoMovieMotionError[] = [];
-  function source(t: number): IAutoMovieResult<IEffectorWarpSample, IAutoMovieMotionError, null> {
+  type Project = (
+    posture: IAutoMovieMotionHumanPosture,
+    frames: readonly IAutoMovieMotionFrameSample[],
+  ) => IEffectorWarpSample;
+  function bind(inputs: readonly IAutoMovieMotionHumanPreparedInput[]): Project {
+    const index: number = input === undefined ? -1 : inputs.indexOf(input);
+    if (input !== undefined && index === -1)
+      throw new Error("The lower limb must use a joined input.");
+    return (
+      posture: IAutoMovieMotionHumanPosture,
+      frames: readonly IAutoMovieMotionFrameSample[],
+    ): IEffectorWarpSample => {
+      const pose: IAutoMoviePose = assemble(posture).pose;
+      const bones: IAutoMovieResolvedBones = posed(pose);
+      return {
+        posture,
+        pose,
+        bones,
+        frame: index === -1 ? undefined : frames[index]!,
+        point: pointOf(bones[effectorIndex]!),
+      };
+    };
+  }
+  const under: ReturnType<typeof prepareHumanBeneathProjection<IEffectorWarpSample>> =
+    prepareHumanBeneathProjection(context, bind, end);
+  function source(t: number): ReturnType<typeof under> {
     const observed: ReturnType<typeof under> = under(t);
     if (!observed.success) return observed;
     warnings.push(...(observed.warnings ?? []));
-    const posture: IAutoMovieMotionHumanPosture = observed.value;
-    const pose: IAutoMoviePose = assemble(posture).pose;
-    const bones: IAutoMovieResolvedBones = posed(pose);
-
-    const sample: IEffectorWarpSample = {
-      posture,
-      pose,
-      bones,
-      point: pointOf(bones[effectorIndex]!),
-    };
-    return { success: true, value: sample };
+    return { success: true, value: observed.value };
   }
   function pointOf(bone: IAutoMovieResolvedBone): IAutoMovieVector3 {
     return AutoMovieEngineVector3.add(
@@ -243,22 +241,26 @@ function plan<Instant extends string>(
     const aim: ReturnType<typeof target> = t >= landTime ? targetAtLanding : target(t);
     if (!aim.success) return aim;
     if (t < landTime) warnings.push(...(aim.warnings ?? []));
-    const frame: ReturnType<NonNullable<typeof readInput>> | undefined = readInput?.(t - delay);
-    if (frame?.success === false) return frame;
-    warnings.push(...(frame?.warnings ?? []));
     return { success: true, value: {
       offset: shift(t, sample.posture, sample.point, aim.value),
-      frame: frame?.value,
+      frame: sample.frame,
     } };
   }
   function key(t: number): IAutoMovieResult<IHumanLimbKey, IAutoMovieMotionError, null> {
     const observed: ReturnType<typeof source> = t === start ? opened : t === landTime ? landed : source(t);
     if (!observed.success) return observed;
-    const { pose, bones, point: now }: IEffectorWarpSample = observed.value;
-    const origin: IAutoMovieResolvedBone = bones[effectorIndex]!;
     const movedBy: ReturnType<typeof offsetAt> = offsetAt(t, observed.value);
     if (!movedBy.success) return movedBy;
-    const { frame, offset }: IHumanWarpOffset = movedBy.value;
+    return fitKey(t, observed.value, movedBy.value);
+  }
+  function fitKey(
+    t: number,
+    sample: IEffectorWarpSample,
+    movement: IHumanWarpOffset,
+  ): ReturnType<typeof key> {
+    const { pose, bones, point: now }: IEffectorWarpSample = sample;
+    const origin: IAutoMovieResolvedBone = bones[effectorIndex]!;
+    const { frame, offset }: IHumanWarpOffset = movement;
     const desired: IAutoMovieVector3 = AutoMovieEngineVector3.add(now, offset);
     const relative: (
       world: IAutoMovieRigidTransform,
@@ -385,13 +387,9 @@ function plan<Instant extends string>(
     times: [...new Set([start, landTime, end, ...(beneath?.track?.position.times ?? [])])]
       .filter((t: number): boolean => start <= t && t <= end)
       .sort((a: number, b: number): number => a - b),
-    fitResult(t: number): ReturnType<typeof key> {
-      const fitted: IAutoMovieResult<ReturnType<typeof key>, IAutoMovieMotionError, null> =
-        readHumanValidation(context, (): ReturnType<typeof key> => key(t), t);
-      return fitted.success ? fitted.value : fitted;
-    },
+    fitResult: key,
     error(keys: readonly IHumanLimbKey[], times: readonly number[]): IAutoMovieResult<
-      (t: number) => IAutoMovieResult<number, IAutoMovieMotionError, null>,
+      HumanFittedKeyProbe<IHumanLimbKey>,
       IAutoMovieMotionError,
       null
     > {
@@ -409,27 +407,33 @@ function plan<Instant extends string>(
       certified = track.value;
       const lay: ReturnType<typeof prepareLayPreparedLimb> =
         prepareLayPreparedLimb(body, input === undefined ? track.value : { ...track.value, source: 0 });
-      function deviation(t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+      function deviation(t: number): ReturnType<HumanFittedKeyProbe<IHumanLimbKey>> {
         const sampled: IAutoMovieResult<IEffectorWarpSample, IAutoMovieMotionError, null> =
           source(t);
         if (!sampled.success) return sampled;
         const { posture, point: now }: IEffectorWarpSample = sampled.value;
         const offset: ReturnType<typeof offsetAt> = offsetAt(t, sampled.value);
         if (!offset.success) return offset;
-        return readHumanValidation(context, (): number => {
-          const { frame }: IHumanWarpOffset = offset.value;
-          const desired: IAutoMovieVector3 = AutoMovieEngineVector3.add(now, offset.value.offset);
-          const read: IAutoMovieMotionHumanPosture = lay(
-            t,
-            frame === undefined ? [] : [frame],
-            posture,
-          );
-          const displayed: IAutoMovieVector3 = pointOf(
-            posed(assemble(read).pose)[effectorIndex]!,
-          );
-          return AutoMovieEngineVector3.distance(desired, displayed) /
-            AutoMovieEngineFilmTolerance.REFINEMENT;
-        }, t);
+        const sample: IEffectorWarpSample = sampled.value;
+        const movement: IHumanWarpOffset = offset.value;
+        const desired: IAutoMovieVector3 = AutoMovieEngineVector3.add(now, movement.offset);
+        const read: IAutoMovieMotionHumanPosture = lay(
+          t,
+          movement.frame === undefined ? [] : [movement.frame],
+          posture,
+        );
+        const displayed: IAutoMovieVector3 = pointOf(
+          posed(assemble(read).pose)[effectorIndex]!,
+        );
+        const error: number = AutoMovieEngineVector3.distance(desired, displayed) /
+          AutoMovieEngineFilmTolerance.REFINEMENT;
+        return error <= 1 ? error : {
+          success: true,
+          value: {
+            error,
+            fit: (): ReturnType<typeof key> => fitKey(t, sample, movement),
+          },
+        };
       }
       return { ...track, value: deviation };
     },

@@ -95,7 +95,8 @@ export function prepareHumanWarpRootRootAt(
         );
   }
   return {
-    at: (t: number): IAutoMovieRigidTransform => last(t)?.read(t) ?? entered,
+    at: (t: number, posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform =>
+      last(t)?.read(t, posture) ?? entered,
     times: (t: number): readonly number[] => {
       const track: IRootTrack["track"] | undefined = last(t)?.track;
       return track?.type === "root" ? track.position.times : [];

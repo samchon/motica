@@ -17,7 +17,9 @@ import { prepareHumanFootPedalTransfer } from "../instrument-performance/prepare
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import { preparePlacePreparedBone } from "../prepared-track-sampling/preparePlacePreparedBone";
 import { prepareReadPreparedScalar } from "../prepared-track-sampling/prepareReadPreparedScalar";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { humanBeneathPosed } from "../reference-frames/humanBeneathPosed";
+import type { IHumanFootPedalStroke } from "../instrument-performance/IHumanFootPedalStroke";
+import { groupHumanKeyIndices } from "./groupHumanKeyIndices";
 import type { IPlacement } from "./prepare-human-foot-pedal/IPlacement";
 import type { IPlate } from "./prepare-human-foot-pedal/IPlate";
 import type { IPlateFrame } from "./prepare-human-foot-pedal/IPlateFrame";
@@ -38,7 +40,7 @@ export function prepareHumanFootPedal<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFoot.IPedal<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const { side, staging, phases } = props;
+  const { side, staging, phases }: typeof props = props;
   const end: number = phases.end;
   const warnings: IAutoMovieMotionError[] = [];
   const timed: ReturnType<typeof prepareHumanFootPedalTiming> = read(prepareHumanFootPedalTiming(props.presses, end, staging, context));
@@ -80,23 +82,31 @@ export function prepareHumanFootPedal<Instant extends string>(
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const times: ITimeTravel[] = [];
   const stops: IStop[] = [];
+  const peaks: ReadonlyMap<number, readonly number[]> = groupHumanKeyIndices(
+    timing.strokes.map((press: IHumanFootPedalStroke): number => plate.travel * press.share),
+  );
   const positions: Map<number, IPlacement> = new Map([[0, rocker.rest]]);
   const strokes: Map<number, readonly ITravelStation[]> = new Map();
   function position(travel: number, time: number): ReturnType<IRocker["at"]> {
-    const previous: IPlacement | undefined = positions.get(travel);
-    if (previous !== undefined) return { success: true, value: previous };
     const frame: ReturnType<IPlate["at"]> = read(plate.at(travel, context.offset + time));
     if (!frame.success) return frame;
-    const solved: ReturnType<IRocker["at"]> = read(rocker.at(frame.value, time));
-    if (solved.success) positions.set(travel, solved.value);
-    return solved;
+    return read(rocker.at(frame.value, time));
+  }
+  // The peak pitch determines how finely to divide each distinct stroke.
+  for (const [motion, indices] of peaks) {
+    if (motion === 0) {
+      strokes.set(motion, []);
+      continue;
+    }
+    const peak: ReturnType<typeof position> = position(motion, timing.strokes[indices[0]!]!.peak);
+    if (!peak.success) return declined(peak);
+    positions.set(motion, peak.value);
+    strokes.set(motion, prepareStroke(motion, peak.value.pitch));
   }
   stop(timing.contactStart, 0);
   for (const press of timing.strokes) {
     const motion: number = plate.travel * press.share;
-    const stroke: ReturnType<typeof prepareStroke> = prepareStroke(motion, press.peak);
-    if (!stroke.success) return declined(stroke);
-    const stations: readonly ITravelStation[] = stroke.value;
+    const stations: readonly ITravelStation[] = strokes.get(motion)!;
     stop(press.start, 0);
     for (const { ratio, travel } of stations)
       times.push({ type: "pass", time: press.start + (press.peak - press.start) * ratio, value: travel });
@@ -114,12 +124,23 @@ export function prepareHumanFootPedal<Instant extends string>(
   }
   stop(timing.contactEnd, 0);
 
-  const keys: ITimePlacement[] = [];
-  for (const { type, time, value } of times) {
-    const placed: ReturnType<typeof position> = position(value, time);
+  // A partial stroke can peak at an interior station of another stroke.
+  const interior: number[] = [];
+  for (const [index, key] of times.entries())
+    if (key.type === "pass" && key.value !== 0 && !peaks.has(key.value)) interior.push(index);
+  const stations: ReadonlyMap<number, readonly number[]> = groupHumanKeyIndices(
+    interior.map((index: number): number => times[index]!.value),
+  );
+  for (const [travel, indices] of stations) {
+    const placed: ReturnType<typeof position> = position(travel, times[interior[indices[0]!]!]!.time);
     if (!placed.success) return declined(placed);
-    keys.push({ type, time, placement: placed.value });
+    positions.set(travel, placed.value);
   }
+  const keys: ITimePlacement[] = times.map(
+    ({ type, time, value }: ITimeTravel): ITimePlacement => ({
+      type, time, placement: positions.get(value)!,
+    }),
+  );
   if (staging !== undefined && transfer !== undefined && transfer !== null) {
     keys.unshift(
       { type: "stop", time: staging.start, placement: transfer.entry },
@@ -156,14 +177,12 @@ export function prepareHumanFootPedal<Instant extends string>(
   const foot: ReturnType<typeof preparePlacePreparedBone> =
     preparePlacePreparedBone(context.body, `${props.side}Foot`);
   const neutral: IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath({ ...context, beneath: [] })(0);
+    humanBeneathPosed(context.entry.pose, context.entry.posture);
   const travelAt: (t: number) => number = prepareReadPreparedScalar(travel);
   // Check the displayed rocker after the evaluator clamps its joints.
   // Check between neighboring keys as well as at the keys.
   for (const { time, value } of times) {
-    const placed: ReturnType<typeof position> = position(value, time);
-    if (!placed.success) return declined(placed);
-    const admitted: ReturnType<typeof admit> = admit(time, placed.value.plate);
+    const admitted: ReturnType<typeof admit> = admit(time, positions.get(value)!.plate);
     if (!admitted.success) return declined(admitted);
   }
   for (let i: number = 1; i < times.length; ++i) {
@@ -246,22 +265,15 @@ export function prepareHumanFootPedal<Instant extends string>(
     times.push(key);
   }
 
-  function prepareStroke(motion: number, time: number): IAutoMovieResult<readonly ITravelStation[], IAutoMovieMotionError, null> {
-    const previous: readonly ITravelStation[] | undefined = strokes.get(motion);
-    if (previous !== undefined) return { success: true, value: previous };
-    const peak: ReturnType<typeof position> = position(motion, time);
-    if (!peak.success) return peak;
+  function prepareStroke(motion: number, pitch: number): readonly ITravelStation[] {
     // A circular chord's sagitta is r * (1 - cos(angle / 2)).
     // The maximum slope of the minimum-jerk share is 15/8.
-    const segments: number = motion === 0
-      ? 1
-      : Math.max(4, Math.ceil((15 / 8) * Math.abs(peak.value.pitch) / rocker.step));
+    const segments: number = Math.max(4, Math.ceil((15 / 8) * Math.abs(pitch) / rocker.step));
     const stations: ITravelStation[] = [];
     for (let i: number = 1; i < segments; ++i) {
       const ratio: number = i / segments;
       stations.push({ ratio, travel: motion * share(ratio) });
     }
-    strokes.set(motion, stations);
-    return { ...peak, value: stations };
+    return stations;
   }
 }

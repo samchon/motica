@@ -6,6 +6,7 @@ import {
 import type { AutoMovieHumanoidBone, IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
+import type { HumanFittedKeyProbe } from "../prepared-tracks/HumanFittedKeyProbe";
 import type { IHumanFittedKeys } from "../prepared-tracks/IHumanFittedKeys";
 import { placeHumanFittedKeys } from "../prepared-tracks/placeHumanFittedKeys";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
@@ -33,7 +34,7 @@ export function prepareHumanLiveGazeKeys<Key extends Pick<IHumanGazeFittedTrack,
     times,
     fitResult: fit,
     ...(opening === undefined ? {} : { opening: [opening] }),
-    error(keys: readonly Key[]): (t: number) => IAutoMovieResult<number, IAutoMovieMotionError, null> {
+    error(keys: readonly Key[]): HumanFittedKeyProbe<Key> {
       const reads: readonly ((t: number) => IAutoMovieVector3)[] = bones.map(
         (bone: AutoMovieHumanoidBone): (t: number) => IAutoMovieVector3 =>
           prepareReadPreparedVector(prepareHumanCurve({
@@ -45,7 +46,7 @@ export function prepareHumanLiveGazeKeys<Key extends Pick<IHumanGazeFittedTrack,
             })),
           })),
       );
-      return (t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+      return (t: number): ReturnType<HumanFittedKeyProbe<Key>> => {
         const sampled: ReturnType<typeof fit> = fit(t);
         if (!sampled.success) return sampled;
         const wanted: Key = sampled.value;
@@ -55,7 +56,10 @@ export function prepareHumanLiveGazeKeys<Key extends Pick<IHumanGazeFittedTrack,
             reads[i]!(t),
             value(bone, wanted),
           ));
-        return { ...sampled, value: error / bound };
+        return { ...sampled, value: error <= bound ? error / bound : {
+          error: error / bound,
+          fit: (): ReturnType<typeof fit> => ({ success: true, value: wanted }),
+        } };
       };
     },
   });

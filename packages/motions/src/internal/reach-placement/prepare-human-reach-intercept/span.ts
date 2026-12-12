@@ -1,6 +1,8 @@
 import type { IAutoMovieErrorRange, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import type { IArm } from "./IArm";
+import type { ICandidate } from "./ICandidate";
+import type { prepareCandidates } from "./prepareCandidates";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { IFlight } from "./IFlight";
 import { STEP } from "./STEP";
 import { meets } from "./meets";
@@ -11,24 +13,25 @@ import { meets } from "./meets";
  */
 export function span(
   flight: IFlight,
-  arms: readonly IArm[],
+  candidates: ReturnType<typeof prepareCandidates>,
+  missed: number,
 ): IAutoMovieResult<IAutoMovieErrorRange | null, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
   let opening: number | null = null;
   let closing: number | null = null;
   const count: number = Math.ceil((flight.end - flight.start) / STEP);
   for (let i: number = 0; i <= count; ++i) {
     const t: number = Math.min(flight.end, flight.start + i * STEP);
-    for (const hand of arms) {
-      const sample: ReturnType<IArm["read"]> = hand.read(t);
-      if (!sample.success) return sample;
-      if (meets(sample.value, t)) {
-        if (opening === null) opening = t;
-        closing = t;
-        break;
-      }
+    if (t === missed) continue;
+    const sample: ReturnType<typeof candidates> = candidates(t);
+    if (!sample.success) return withContactWarnings(sample, { warnings });
+    warnings.push(...(sample.warnings ?? []));
+    if (sample.value.some((hand: ICandidate): boolean => meets(hand.reading, t))) {
+      if (opening === null) opening = t;
+      closing = t;
     }
   }
-  return { success: true, value: opening === null
+  return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: opening === null
     ? null
     : { kind: "range", minimum: opening, maximum: closing, unit: "s" } };
 }

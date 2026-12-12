@@ -12,10 +12,10 @@ export function prepareHumanReachMeasurement(
   context: IAutoMovieMotionHumanActionContext,
   props: Omit<IAutoMovieMotionHumanReach.IMeasure, "time">,
 ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> {
-  type Measured = IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null>;
+  type IMeasuredResult = IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null>;
   const read: ReturnType<typeof prepareHumanReachMeasurementFrame> =
     prepareHumanReachMeasurementFrame(context, props);
-  return (t: number): Measured => {
+  return (t: number): IMeasuredResult => {
     const result: ReturnType<typeof read> = read(t);
     return result.success ? { ...result, value: result.value.measured } : result;
   };

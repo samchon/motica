@@ -5,6 +5,7 @@ import type {
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanReach,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 /**
@@ -20,6 +21,8 @@ export interface IHumanReachTrajectoryGoal {
   goal: IAutoMovieMotionHumanEffectorGoal;
   bend?: IAutoMovieMotionHumanReach.IElbow;
   fold?: number;
+  /** Displacement from the first trace point, in the aligned effector frame. */
+  trace?: (t: number) => IAutoMovieVector3;
   shape: IAutoMovieMotionHumanHand.Shape;
   opening: number;
   contact: number;

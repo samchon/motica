@@ -44,6 +44,7 @@ import { SIDES as HUMAN_HAND_SIDES } from "../reference-frames/SIDES";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { groupHumanKeyIndices } from "./groupHumanKeyIndices";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
 import { keyHumanLimbPoint } from "./keyHumanLimbPoint";
 import { CONTACT_TURNS } from "./prepare-human-reach-meet/CONTACT_TURNS";
@@ -73,8 +74,8 @@ export function prepareHumanReachMeet<Instant extends string>(
   maximum: number,
   margin: IAutoMovieMotionHumanDefault.IUse,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const { body, subject } = context;
-  const { phases, times, contact } = props;
+  const { body, subject }: typeof context = context;
+  const { phases, times, contact }: typeof props = props;
   const ready: number = phases.time(times.contact);
   const release: number =
     times.release === undefined ? phases.end : phases.time(times.release);
@@ -131,21 +132,31 @@ export function prepareHumanReachMeet<Instant extends string>(
     type: "scalar",
     keys: weights,
   });
-  const poses: Map<IAutoMovieMotionHumanPosture, IMeetPose> = new Map();
-  const keys: IMeetKey[] = [];
+  const postures: IAutoMovieMotionHumanPosture[] = [];
   const warnings: IAutoMovieMotionError[] = [];
-  for (const { time, value } of weights) {
+  for (const { time } of weights) {
     const observed: ReturnType<typeof beneath> = beneath(time);
     if (!observed.success) return withContactWarnings(observed, { warnings });
     warnings.push(...(observed.warnings ?? []));
-    const posture: IAutoMovieMotionHumanPosture = observed.value;
-    let base: IMeetPose | undefined = poses.get(posture);
-    if (base === undefined) {
-      const pose: IAutoMoviePose = assemble(posture).pose;
-      base = { posture, pose, bones: readBones(pose) };
-      poses.set(posture, base);
+    postures.push(observed.value);
+  }
+  // Equal lower postures share bones. Their resting wrists are independent of
+  // the contact roll, while a meeting wrist is shared only within one roll.
+  const keys: IMeetKey[] = [];
+  const rests: number[][] = [];
+  const meetings: number[][] = [];
+  for (const [posture, indices] of groupHumanKeyIndices(postures)) {
+    const pose: IAutoMoviePose = assemble(posture).pose;
+    const base: IMeetPose = { posture, pose, bones: readBones(pose) };
+    const rest: number[] = [];
+    const meeting: number[] = [];
+    for (const index of indices) {
+      const { time, value }: AutoMovieEngineMotionKeyCurve.IKey = weights[index]!;
+      keys[index] = { ...base, time, resting: value === 0 };
+      (value === 0 ? rest : meeting).push(index);
     }
-    keys.push({ ...base, time, resting: value === 0 });
+    if (rest.length) rests.push(rest);
+    if (meeting.length) meetings.push(meeting);
   }
   const arrival: IMeetKey = keys[ready === 0 ? 0 : 1]!;
   const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = prepareHumanFrame(context, props.site)(
@@ -261,8 +272,29 @@ export function prepareHumanReachMeet<Instant extends string>(
       },
       [{}],
     );
-    type FittedKey = IAutoMovieResult.ISuccess<FittedHumanLimbKey, IAutoMovieMotionError>;
-    const settled: Map<IAutoMoviePose, FittedKey> = new Map();
+    const stops: IHumanLimbKey[] = [];
+    const seeds: FittedHumanLimbKey[] = [];
+    const fixed: IAutoMovieMotionError[] = [];
+    for (const indices of rests) {
+      const index: number = indices[0]!;
+      const { time, bones, pose }: IMeetKey = keys[index]!;
+      const hand: IAutoMovieResolvedBone = bones[handSlot]!;
+      const key: IHumanLimbKey = {
+        type: "stop", time, pose,
+        goal: {
+          point: hand.worldPosition,
+          rotation: hand.worldRotation,
+          bend: bones[elbowSlot]!.worldPosition,
+        },
+      };
+      const fitted: ReturnType<typeof fit> = fit(key, index);
+      if (!fitted.success) return withContactWarnings(fitted, { warnings: fixed });
+      fixed.push(...(fitted.warnings ?? []));
+      for (const i of indices) {
+        stops[i] = { ...key, time: keys[i]!.time };
+        seeds[i] = fitted.value;
+      }
+    }
     let refusal: IAutoMovieMotionError | undefined;
     candidate: for (const turn of CONTACT_TURNS) {
       const wrist: IAutoMovieMotionHumanHand.IWrist = place(
@@ -271,34 +303,26 @@ export function prepareHumanReachMeet<Instant extends string>(
           ? preferred
           : AutoMovieEngineQuaternion.multiply(preferred, roll(turn)),
       );
-      const stops: IHumanLimbKey[] = [];
-      for (const key of keys) {
-        const prepared: ReturnType<typeof stop> = stop(key, wrist);
+      const notices: IAutoMovieMotionError[] = [...fixed];
+      for (const indices of meetings) {
+        const index: number = indices[0]!;
+        const prepared: ReturnType<typeof stop> = stop(keys[index]!, wrist);
         if (!prepared.success) {
           refusal ??= prepared.errors[0]!;
           continue candidate;
         }
-        stops.push(prepared.value);
-      }
-      const meeting: Map<IAutoMoviePose, FittedKey> = new Map();
-      const seeds: FittedHumanLimbKey[] = [];
-      const notices: IAutoMovieMotionError[] = [];
-      for (const [index, key] of stops.entries()) {
-        const cache: Map<IAutoMoviePose, FittedKey> = keys[index]!.resting ? settled : meeting;
-        let seed: FittedKey | undefined = cache.get(key.pose);
-        if (seed === undefined) {
-          const attempted: ReturnType<typeof fit> = fit(key, index);
-          if (!attempted.success) {
-            const finding: IAutoMovieMotionError = attempted.errors[0]!;
-            if (finding.kind !== "reach") return attempted;
-            refusal ??= finding;
-            continue candidate;
-          }
-          seed = attempted;
-          cache.set(key.pose, seed);
+        const attempted: ReturnType<typeof fit> = fit(prepared.value, index);
+        if (!attempted.success) {
+          const finding: IAutoMovieMotionError = attempted.errors[0]!;
+          if (finding.kind !== "reach") return withContactWarnings(attempted, { warnings: notices });
+          refusal ??= finding;
+          continue candidate;
         }
-        notices.push(...(seed.warnings ?? []));
-        seeds.push(seed.value);
+        notices.push(...(attempted.warnings ?? []));
+        for (const i of indices) {
+          stops[i] = { ...prepared.value, time: keys[i]!.time };
+          seeds[i] = attempted.value;
+        }
       }
         const arm: IAutoMovieMotionHumanPreparedLimb = {
           type: "limb",
@@ -366,7 +390,7 @@ export function prepareHumanReachMeet<Instant extends string>(
         }
         return { success: true, value: arm, ...(notices.length === 0 ? {} : { warnings: notices }) };
     }
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       performer: subject,
       kind: "reach",
       axis: "site",
@@ -375,24 +399,11 @@ export function prepareHumanReachMeet<Instant extends string>(
       reason: `${subject}'s ${side} arm cannot meet the site: ${refusal!.reason}`,
       fix: "move or turn the site to where both hands can reach it",
       source: refusal!,
-    }, refusal?.location?.filmTime ?? context.offset + ready, site.position);
+    }, refusal?.location?.filmTime ?? context.offset + ready, site.position), { warnings: fixed });
 
     function stop(key: IMeetKey, wrist: IAutoMovieMotionHumanHand.IWrist): IAutoMovieResult<IHumanLimbKey, IAutoMovieMotionError, null> {
-      const { pose, time, bones } = key;
+      const { pose, time, bones }: IMeetKey = key;
       const elbow: IAutoMovieVector3 = bones[elbowSlot]!.worldPosition;
-      if (key.resting) {
-        const hand: IAutoMovieResolvedBone = bones[handSlot]!;
-        return { success: true, value: {
-          type: "stop",
-          time,
-          pose,
-          goal: {
-            point: hand.worldPosition,
-            rotation: hand.worldRotation,
-            bend: elbow,
-          },
-        } };
-      }
       const shoulder: IAutoMovieVector3 = bones[shoulderSlot]!.worldPosition;
       const distance: number = AutoMovieEngineVector3.distance(
         shoulder,

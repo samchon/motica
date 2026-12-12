@@ -1,3 +1,5 @@
+import type { IAutoMovieVector3 } from "@automovie/interface";
+
 import type { IArm } from "./IArm";
 import type { IReading } from "./IReading";
 
@@ -7,5 +9,6 @@ import type { IReading } from "./IReading";
 export interface ICandidate {
   arm: IArm;
   time: number;
+  point: IAutoMovieVector3;
   reading: IReading;
 }

@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanPosture,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
@@ -8,6 +9,7 @@ import type {
 /** The authored body at one second of the warp. */
 export interface IPrepareHumanWarpEffectorSample {
   posture: IAutoMovieMotionHumanPosture;
+  frame: IAutoMovieMotionFrameSample | undefined;
   pose: IAutoMoviePose;
   bones: IAutoMovieResolvedBones;
   point: IAutoMovieVector3;

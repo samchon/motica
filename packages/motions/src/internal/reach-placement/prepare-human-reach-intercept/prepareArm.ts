@@ -1,8 +1,5 @@
-import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionError,
-  IAutoMovieResult,
   IAutoMovieMotionGoal,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
@@ -14,7 +11,6 @@ import type {
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanReach } from "../../../authoring/AutoMovieMotionHumanReach";
 import { AutoMovieMotionHumanVariation } from "../../../authoring/AutoMovieMotionHumanVariation";
-import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { prepareCheckHumanReach } from "../prepareCheckHumanReach";
 import type { IArm } from "./IArm";
 import type { IFlight } from "./IFlight";
@@ -32,7 +28,6 @@ export function prepareArm(
   side: AutoMovieHumanSide,
   flight: IFlight,
   margin: IAutoMovieMotionGoal.IMargin,
-  posture: (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPosture | undefined, IAutoMovieMotionError, null>,
 ): IArm {
   const half: number = flight.width / 2;
   const limb: IAutoMovieMotionHumanReach.Limb =
@@ -44,29 +39,15 @@ export function prepareArm(
     margin,
   });
   const shoulder: ReturnType<typeof prepareCheckHumanReach> = prepareCheckHumanReach(context.body, limb);
-  const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const toEntry: (point: IAutoMovieVector3) => IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint({
-    position: entry.root,
-    rotation: humanPostureHeading(entry),
-  });
   return {
     side,
-    read: (t: number): ReturnType<IArm["read"]> => {
-      const point: IAutoMovieVector3 = flight.point(t);
-      const observed: ReturnType<typeof posture> = posture(t);
-      if (!observed.success) return observed;
-      const carried: IAutoMovieMotionHumanPosture | undefined = observed.value;
-      const judged: ReturnType<typeof measure> = measure(
-        carried === undefined
-          ? point
-          : toEntry(
-              AutoMovieEngineRigidTransform.prepareLocalPoint({
-                position: carried.root,
-                rotation: humanPostureHeading(carried),
-              })(point),
-            ),
-      );
-      if (!judged.success) return withContactWarnings(judged, observed);
+    read(
+      point: IAutoMovieVector3,
+      relative: IAutoMovieVector3,
+      carried: IAutoMovieMotionHumanPosture | undefined,
+    ): ReturnType<IArm["read"]> {
+      const judged: ReturnType<typeof measure> = measure(relative);
+      if (!judged.success) return judged;
       const measured: IAutoMovieMotionHumanReach.IMeasured = judged.value;
       const slack: number =
         carried === undefined
@@ -78,7 +59,7 @@ export function prepareArm(
           distance: travel,
           target: flight.width,
         });
-      if (!timing.success) return withContactWarnings(timing, observed, judged);
+      if (!timing.success) return withContactWarnings(timing, judged);
       const accurate: IAutoMovieMotionHumanVariation.IAccurate = timing.value;
       const reading: IReading = {
         slack: slack + half,
@@ -86,7 +67,7 @@ export function prepareArm(
         needed: accurate.duration,
         uses: accurate.uses,
       };
-      return withContactWarnings({ ...timing, value: reading }, observed, judged);
+      return withContactWarnings({ ...timing, value: reading }, judged);
     },
   };
 }

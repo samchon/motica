@@ -22,21 +22,20 @@ import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanN
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { UP } from "../reference-frames/UP";
 
-type Cue =
-  | "kick"
-  | "handsDown"
-  | "inverted"
-  | "firstHandUp"
-  | "release"
-  | "firstFootDown"
-  | "feetDown"
-  | "relax";
-type Phase = Cue | "approach";
-
 /** Lay each tumbling skill's contact order, flights and keyed poses on one clock. */
 export function prepareTumblingCourse(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanGymnastics.Tumble>,
 ): ReturnType<typeof prepareHumanSupportedAction> {
+  type Cue =
+    | "kick"
+    | "handsDown"
+    | "inverted"
+    | "firstHandUp"
+    | "release"
+    | "firstFootDown"
+    | "feetDown"
+    | "relax";
+  type Phase = Cue | "approach";
   const planted: IAutoMovieResult<readonly AutoMovieHumanSide[], IAutoMovieMotionError, null> =
     admitHumanEntryPlanted(context);
   if (!planted.success) return planted;

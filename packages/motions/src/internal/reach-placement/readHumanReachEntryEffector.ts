@@ -16,6 +16,7 @@ import type {
 
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { readHumanEffectorProp } from "./readHumanEffectorProp";
 import type { IHumanReachMeasuring as IMeasuring } from "./IHumanReachMeasuring";
 import { readHumanReachDistalShare as distalShare } from "./readHumanReachDistalShare";
 import { readHumanReachEntryHand as handAtEntry } from "./readHumanReachEntryHand";
@@ -42,12 +43,7 @@ export function readHumanReachEntryEffector(
     return segment.success ? { ...segment, value: segment.value.position } : segment;
   }
   if (arm && (effector?.type === "held" || effector?.type === "worn")) {
-    const held: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> = prepareHumanFrame(
-      context,
-      effector.site === undefined
-        ? { type: "root", entity: effector.prop }
-        : { type: "site", entity: effector.prop, site: effector.site },
-    )().at(0);
+    const held: ReturnType<typeof readHumanEffectorProp> = readHumanEffectorProp(context, effector);
     return held.success ? { ...held, value: held.value.position } : held;
   }
   if (arm) {

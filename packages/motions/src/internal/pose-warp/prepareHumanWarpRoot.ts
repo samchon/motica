@@ -59,21 +59,15 @@ export function prepareHumanWarpRoot<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanWarp.IRoot<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const planned: IAutoMovieResult<ReturnType<typeof plan<Instant>>, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): ReturnType<typeof plan<Instant>> => plan(context, props));
-  return planned.success ? planned.value : planned;
-}
-
-function plan<Instant extends string>(
-  context: IAutoMovieMotionHumanActionContext,
-  props: IAutoMovieMotionHumanWarp.IRoot<Instant>,
-): ReturnType<typeof prepareHumanWarpRoot<Instant>> {
-  const start: number = props.phases.time(props.start);
-  const window: ReturnType<typeof admitHumanWarpWindow> = admitHumanWarpWindow(
-    props.phases.time(props.time),
-    start,
-    context,
-  );
+  const clock: IAutoMovieResult<readonly [number, number], IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): readonly [number, number] => [
+      props.phases.time(props.start),
+      props.phases.time(props.time),
+    ]);
+  if (!clock.success) return clock;
+  const [start, requested]: readonly [number, number] = clock.value;
+  const window: ReturnType<typeof admitHumanWarpWindow> =
+    admitHumanWarpWindow(requested, start, context);
   if (!window.success) return window;
   const landTime: number = window.value;
   const end: number = props.phases.end;

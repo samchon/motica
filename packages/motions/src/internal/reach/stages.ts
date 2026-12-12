@@ -18,7 +18,6 @@ import type {
   IAutoMovieMotionHumanVariation,
   IAutoMovieQuaternion,
   IAutoMovieResult,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -27,10 +26,10 @@ import { observeHumanReach } from "../reach-placement/observeHumanReach";
 import type { HumanReachTrajectoryRead } from "../reach-placement/HumanReachTrajectoryRead";
 import type { IHumanReachTrajectoryGoal } from "../reach-placement/IHumanReachTrajectoryGoal";
 import type { IHumanReachTrajectoryHold } from "../reach-placement/IHumanReachTrajectoryHold";
-import { humanReachTrajectoryTracked } from "../reach-placement/humanReachTrajectoryTracked";
+import { HUMAN_REACH_OPPOSED } from "../reach-placement/HUMAN_REACH_OPPOSED";
 import { prepareHumanReachTrajectory } from "../reach-placement/prepareHumanReachTrajectory";
 import { readHumanReachEndBone as endBone } from "../reach-placement/readHumanReachEndBone";
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { IDENTITY } from "../reference-frames/IDENTITY";
 import { humanStrokeArm } from "../repeat-placement/humanStrokeArm";
 import { humanReachVariationScatter } from "../seeded-variation/reach/humanReachVariationScatter";
 import { prepareHumanReachVariationAimed } from "../seeded-variation/reach/prepareHumanReachVariationAimed";
@@ -228,7 +227,14 @@ export function stages(
         // it, then carried rigidly along the path in the frame: the path lies
         // in the frame, so every point of it turns the effector as the first
         // point does, and the goal's point and bend move by the path's step.
+        function traceStep(t: number): IAutoMovieVector3 {
+          const step: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(traced.local(t), first);
+          return align === "contact"
+            ? AutoMovieEngineQuaternion.rotateVector(HUMAN_REACH_OPPOSED, step)
+            : step;
+        }
         const opened: ReturnType<typeof prepareGoal> = prepareGoal({
+          trace: traceStep,
           side,
           goal: {
             effector: tracer,
@@ -251,44 +257,10 @@ export function stages(
           variations,
         });
         if (!opened.success) return opened;
-        const onset: HumanReachTrajectoryRead = opened.value;
-        // A path traced on a performer or on a prop that moves on its own
-        // rides that frame at every second, as the onset's goal does.
-        const live: boolean = humanReachTrajectoryTracked(
-          context,
-          stage.frame,
-        );
-        const framed: ReturnType<typeof prepareHumanFrame> = prepareHumanFrame(
-          context,
-          stage.frame,
-        );
-        const openedFrame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> | undefined = live
-          ? undefined
-          : framed().at(begins);
-        warnings.push(...(openedFrame?.warnings ?? []));
-        if (openedFrame !== undefined && !openedFrame.success) return openedFrame;
-        const frozen: IAutoMovieRigidTransform | undefined = openedFrame?.value;
         const hold: IHumanReachTrajectoryHold = {
           start: begins,
           end: ends,
-          read: (
-            now: IAutoMovieMotionHumanPosture,
-            t: number,
-          ): IAutoMovieHumanLimbGoal => {
-            const goal: IAutoMovieHumanLimbGoal = onset(now, t);
-            const frame: IAutoMovieRigidTransform =
-              frozen ?? framed((): IAutoMovieMotionHumanPosture => now).pose(t);
-            const shift: IAutoMovieVector3 =
-              AutoMovieEngineQuaternion.rotateVector(
-                frame.rotation,
-                AutoMovieEngineVector3.subtract(traced.local(t), first),
-              );
-            return {
-              ...goal,
-              point: AutoMovieEngineVector3.add(goal.point, shift),
-              bend: AutoMovieEngineVector3.add(goal.bend, shift),
-            };
-          },
+          read: opened.value,
         };
         return {
           ...left,
@@ -384,13 +356,22 @@ export function stages(
       if (!planned.success) return planned;
       const nominal: HumanReachTrajectoryRead = planned.value;
       const held: IHumanReachTrajectoryHold | undefined = approached.at(-1);
-      type Reading = ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>>;
-      const preceding: Reading | undefined = held === undefined
+      type IGoalRead = ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>>;
+      const preceding: IGoalRead | undefined = held === undefined
         ? undefined : observeHumanReach(held.read, posture, held.end);
       warnings.push(...(preceding?.warnings ?? []));
       if (preceding !== undefined && !preceding.success) return preceding;
       const before: IAutoMovieVector3 = preceding?.value.point ?? entry;
-      const reached: Reading = observeHumanReach(nominal, posture, reachTime);
+      // Only a box projects a direction onto the axes of the target.
+      const tolerance: typeof stage.goal.tolerance = stage.goal.tolerance;
+      let rotation: IAutoMovieQuaternion = IDENTITY;
+      function orient(axes: IAutoMovieQuaternion): void {
+        rotation = axes;
+      }
+      const reached: IGoalRead = observeHumanReach(
+        nominal, posture, reachTime,
+        tolerance?.position === undefined || tolerance.position.type === "ball" ? undefined : orient,
+      );
       warnings.push(...(reached.warnings ?? []));
       if (!reached.success) return reached;
       const reachedGoal: IAutoMovieHumanLimbGoal = reached.value;
@@ -410,11 +391,6 @@ export function stages(
             fix: "use the entered pose for this key or schedule time to reach it",
           });
       }
-      const located: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
-        prepareHumanFrame(context, stage.goal.target)().at(reachTime);
-      warnings.push(...(located.warnings ?? []));
-      if (!located.success) return located;
-      const rotation: IAutoMovieQuaternion = located.value.rotation;
       // A touch is met exactly at its instant: its endpoint draws no scatter,
       // and the arm planner meets the site there to the touch's precision
       // (`IAutoMovieHumanLimbGoal.touch`), so two hands meeting at one shared
@@ -482,8 +458,8 @@ export function stages(
       function read(now: IAutoMovieMotionHumanPosture, t: number): IAutoMovieHumanLimbGoal {
         return adjust(nominal(now, t), t);
       }
-      function observe(now: IAutoMovieMotionHumanPosture, t: number): Reading {
-        const result: Reading = observeHumanReach(nominal, now, t);
+      function observe(now: IAutoMovieMotionHumanPosture, t: number): IGoalRead {
+        const result: IGoalRead = observeHumanReach(nominal, now, t);
         return result.success ? { ...result, value: adjust(result.value, t) } : result;
       }
       const hold: IHumanReachTrajectoryHold = {

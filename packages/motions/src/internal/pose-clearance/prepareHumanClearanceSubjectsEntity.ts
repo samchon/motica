@@ -27,10 +27,10 @@ export function prepareHumanClearanceSubjectsEntity(
   const performer: IAutoMovieMotionHumanPerformerReader | undefined =
     humanClearanceSubjectsPerformerOf(context, id);
   if (performer !== undefined) {
-    const { bones, segments } = performer.body.colliders;
+    const { bones, segments }: typeof performer.body.colliders = performer.body.colliders;
     if (segments.length === 0) return undefined;
     const place: ReturnType<typeof prepareHumanColliderPlacementPlace> =
-      prepareHumanColliderPlacementPlace(segments, (_, index): number => index);
+      prepareHumanColliderPlacementPlace(segments, (_: IAutoMovieMotionHumanColliders.ISegment, index: number): number => index);
     const readBones: ReturnType<IAutoMovieMotionHumanPerformerReader["prepareBones"]> =
       performer.prepareBones(bones);
     return {

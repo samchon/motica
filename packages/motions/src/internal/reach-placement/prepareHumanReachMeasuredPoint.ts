@@ -11,12 +11,14 @@ import type {
 import {
   AutoMovieMotionHumanDefaults,
 } from "../../authoring/AutoMovieMotionHumanDefaults";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   prepareHumanTrunkPoseTip,
 } from "../trunk-pose/prepareHumanTrunkPoseTip";
 import type {
   IHumanReachMeasuredPoint as IMeasuredPoint,
 } from "./IHumanReachMeasuredPoint";
+import type { readHumanEffectorProp } from "./readHumanEffectorProp";
 import type { IHumanReachMeasuring as IMeasuring } from "./IHumanReachMeasuring";
 import { admitHumanMeasuredReach as admittedReach } from "./admitHumanMeasuredReach";
 import { prepareCheckHumanReach } from "./prepareCheckHumanReach";
@@ -24,8 +26,6 @@ import { readHumanDefaultNumber as numeric } from "./readHumanDefaultNumber";
 import {
   readHumanReachEntryEffector as effectorAtEntry,
 } from "./readHumanReachEntryEffector";
-
-import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * The measurement that both declared targets and sampled points use: from the
@@ -39,13 +39,17 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
 export function prepareHumanReachMeasuredPoint(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
+  held?: ReturnType<typeof readHumanEffectorProp>,
 ): IAutoMovieResult<
   (
     point: IAutoMovieVector3,
     under?: IAutoMovieMotionHumanPosture,
-    laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
-  ) => IMeasuredPoint,
-   IAutoMovieMotionError, null> {
+    end?: IAutoMovieVector3,
+    laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>,
+  ) => IAutoMovieResult<IMeasuredPoint, IAutoMovieMotionError, null>,
+  IAutoMovieMotionError,
+  null
+> {
   const arm: boolean = props.limb === "leftArm" || props.limb === "rightArm";
   const { limb }: IMeasuring = props;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
@@ -54,7 +58,9 @@ export function prepareHumanReachMeasuredPoint(
   const tip: ReturnType<typeof prepareHumanTrunkPoseTip> =
     prepareHumanTrunkPoseTip(body);
   const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const entry: ReturnType<typeof effectorAtEntry> = effectorAtEntry(context, props);
+  const entry: ReturnType<typeof effectorAtEntry> = held === undefined
+    ? effectorAtEntry(context, props)
+    : held.success ? { ...held, value: held.value.position } : held;
   if (!entry.success) return entry;
   const stood: IAutoMovieVector3 = entry.value;
   const read: IAutoMovieMotionHumanDefault.IUse[] = [];
@@ -70,10 +76,10 @@ export function prepareHumanReachMeasuredPoint(
   function value(
     point: IAutoMovieVector3,
     under?: IAutoMovieMotionHumanPosture,
-    laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3,
-  ): IMeasuredPoint {
+    end: IAutoMovieVector3 = point,
+    laid?: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>,
+  ): IAutoMovieResult<IMeasuredPoint, IAutoMovieMotionError, null> {
     const body: IAutoMovieMotionHumanPosture = under ?? posture;
-    const end: IAutoMovieVector3 = laid?.(body) ?? point;
     const root: IAutoMovieVector3 =
       under === undefined ? shoulder : check(under, end).root;
     const distance: number = AutoMovieEngineVector3.distance(root, end);
@@ -89,46 +95,42 @@ export function prepareHumanReachMeasuredPoint(
         ),
       ),
     );
-    if (slack >= 0 || leaned === undefined)
+    const warnings: IAutoMovieMotionError[] = [];
+    function measured(lean: number, step: number): ReturnType<typeof value> {
       return {
-        measured: {
-          distance,
-          reach,
-          slack,
-          lean: 0,
-          step: slack >= 0 ? 0 : -slack,
-          travel,
+        success: true,
+        value: {
+          measured: { distance, reach, slack, lean, step, travel },
+          root,
+          end,
+          uses: slack >= 0 || leaned === undefined ? read : uses,
         },
-        root,
-        end,
-        uses: read,
+        ...(warnings.length === 0 ? {} : { warnings }),
       };
-    const limit: number = numeric(leaned);
-    function short(pitch: number): number {
-      const tipped: IAutoMovieMotionHumanPosture = tip(body, pitch, 0);
-      return check(tipped, laid?.(tipped) ?? point).distance - reach;
     }
-    const left: number = short(limit);
-    if (left > 0)
-      return {
-        measured: { distance, reach, slack, lean: limit, step: left, travel },
-        root,
-        end,
-        uses,
-      };
+    if (slack >= 0 || leaned === undefined)
+      return measured(0, Math.max(0, -slack));
+    const limit: number = numeric(leaned);
+    function short(pitch: number): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+      const tipped: IAutoMovieMotionHumanPosture = tip(body, pitch, 0);
+      const pointAt: ReturnType<NonNullable<typeof laid>> | undefined = laid?.(tipped);
+      if (pointAt?.success === false) return withContactWarnings(pointAt, { warnings });
+      warnings.push(...(pointAt?.warnings ?? []));
+      return { success: true, value: check(tipped, pointAt?.value ?? end).distance - reach };
+    }
+    const left: ReturnType<typeof short> = short(limit);
+    if (!left.success) return left;
+    if (left.value > 0) return measured(limit, left.value);
     let low: number = 0;
     let high: number = limit;
     while (high - low > 0.01) {
       const middle: number = (low + high) / 2;
-      if (short(middle) <= 0) high = middle;
+      const gap: ReturnType<typeof short> = short(middle);
+      if (!gap.success) return gap;
+      if (gap.value <= 0) high = middle;
       else low = middle;
     }
-    return {
-      measured: { distance, reach, slack, lean: high, step: 0, travel },
-      root,
-      end,
-      uses,
-    };
+    return measured(high, 0);
   }
   return withContactWarnings({ success: true, value }, entry, extent);
 }

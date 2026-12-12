@@ -107,7 +107,7 @@ export function prepareGiven(
         times: landmarks,
         opening,
         fitResult: sample,
-        error: (keys: readonly IGiveSample[], seconds: readonly number[]): HumanFittedKeyProbe => {
+        error: (keys: readonly IGiveSample[], seconds: readonly number[]): HumanFittedKeyProbe<IGiveSample> => {
           curve = prepareHumanCurve({
             type: "vector",
             keys: keys.map(
@@ -120,14 +120,16 @@ export function prepareGiven(
           });
           const read: (t: number) => IAutoMovieVector3 =
             prepareReadPreparedVector(curve);
-          return (t: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+          return (t: number): ReturnType<HumanFittedKeyProbe<IGiveSample>> => {
             const measured: ReturnType<typeof sample> = sample(t);
             if (!measured.success) return measured;
-            return {
-              ...measured,
-              value: AutoMovieEngineVector3.distance(read(t), measured.value.point) /
-                AutoMovieEngineFilmTolerance.REFINEMENT,
-            };
+            const key: IGiveSample = measured.value;
+            const error: number = AutoMovieEngineVector3.distance(read(t), key.point) /
+              AutoMovieEngineFilmTolerance.REFINEMENT;
+            return { ...measured, value: error <= 1 ? error : {
+              error,
+              fit: (): ReturnType<typeof sample> => ({ success: true, value: key }),
+            } };
           };
         },
       });

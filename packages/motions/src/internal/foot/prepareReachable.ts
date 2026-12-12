@@ -13,8 +13,6 @@ import type {
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
-type IReach = IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
-
 /**
  * Refuses a planted ankle farther from the hip than the straight leg: the
  * hip's place on the entry pose against the leg's rest length from hip to
@@ -23,7 +21,7 @@ type IReach = IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 export function prepareReachable(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-): (ankle: IAutoMovieVector3, time?: number) => IReach {
+): (ankle: IAutoMovieVector3, time?: number) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const upper: number =
     side === "left"
       ? AutoMovieEngineBoneIndex.leftUpperLeg
@@ -39,7 +37,7 @@ export function prepareReachable(
     context.body.rest[upper]!,
     context.body.rest[foot]!,
   );
-  return (ankle: IAutoMovieVector3, time: number = 0): IReach => {
+  return (ankle: IAutoMovieVector3, time: number = 0): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
     const distance: number = AutoMovieEngineVector3.distance(hip, ankle);
     if (distance > length)
       return humanValidationFailure(context, [{

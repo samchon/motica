@@ -1,5 +1,7 @@
 import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
 
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+
 /**
  * Whether the context knows an id as a performer.
  */
@@ -10,7 +12,8 @@ export function humanReachPerforms(
   try {
     context.performer(id);
     return true;
-  } catch {
-    return false;
+  } catch (error: unknown) {
+    if (isHumanMissing(error, "performer", id)) return false;
+    throw error;
   }
 }

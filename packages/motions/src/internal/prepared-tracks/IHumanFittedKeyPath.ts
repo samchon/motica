@@ -11,5 +11,5 @@ export interface IHumanFittedKeyPath<K> {
   error(
     keys: readonly K[],
     times: readonly number[],
-  ): HumanFittedKeyProbe | IAutoMovieResult<HumanFittedKeyProbe, IAutoMovieMotionError, null>;
+  ): HumanFittedKeyProbe<K> | IAutoMovieResult<HumanFittedKeyProbe<K>, IAutoMovieMotionError, null>;
 }

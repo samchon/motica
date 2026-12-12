@@ -1,9 +1,8 @@
 import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieRigidTransform } from "@automovie/interface";
 
-import { prepareHumanPathDeviation } from "../action-preparation/prepareHumanPathDeviation";
 import type { IHumanPathKey } from "./IHumanPathKey";
 import type { IHumanFittedKeys } from "./IHumanFittedKeys";
-import { placeHumanFittedKeys } from "./placeHumanFittedKeys";
+import { placeHumanPathSamples } from "./placeHumanPathSamples";
 
 /**
  * Refine a rigid path from its sorted stop and required pass seconds.
@@ -15,9 +14,9 @@ export function prepareHumanPathKeys(
   stops: readonly number[],
   required: readonly number[] = stops,
 ): IAutoMovieResult<IHumanPathKey[], IAutoMovieMotionError, IHumanPathKey[] | null> {
-  type Sample = IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
+  type ISample = IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
   const stopped: ReadonlySet<number> = new Set(stops);
-  function sample(t: number): Sample {
+  function sample(t: number): ISample {
     const read: ReturnType<typeof path> = path(t);
     return "success" in read ? read : { success: true, value: read };
   }
@@ -29,20 +28,8 @@ export function prepareHumanPathKeys(
       rotation: frame.rotation,
     }));
   }
-  type Probe = IAutoMovieResult<number, IAutoMovieMotionError, null>;
-  const placed: ReturnType<typeof placeHumanFittedKeys<IAutoMovieRigidTransform>> =
-    placeHumanFittedKeys<IAutoMovieRigidTransform>({
-      type: "checked",
-      times: required,
-      fitResult: sample,
-      error(frames: readonly IAutoMovieRigidTransform[], times: readonly number[]): (t: number) => Probe {
-        const deviation: ReturnType<typeof prepareHumanPathDeviation> = prepareHumanPathDeviation(keys(frames, times));
-        return (t: number): Probe => {
-          const observed: Sample = sample(t);
-          return observed.success ? { ...observed, value: deviation(t, observed.value) } : observed;
-        };
-      },
-    });
+  const placed: ReturnType<typeof placeHumanPathSamples<IAutoMovieRigidTransform>> =
+    placeHumanPathSamples(sample, (frame: IAutoMovieRigidTransform): IAutoMovieRigidTransform => frame, stopped, required);
   if (!placed.success && placed.value === null) return { ...placed, value: null };
   const fitted: IHumanFittedKeys<IAutoMovieRigidTransform> = placed.value!;
   return { ...placed, value: keys(fitted.keys, fitted.times) };

@@ -11,6 +11,7 @@ import type {
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import type { IHumanLimbKey } from "../IHumanLimbKey";
 import type { FittedHumanLimbKey } from "../prepare-fit-human-limb-key/FittedHumanLimbKey";
+import { groupHumanKeyIndices } from "../groupHumanKeyIndices";
 import { prepareFitHumanLimbKey } from "../prepareFitHumanLimbKey";
 import { prepareHumanCurve } from "../prepareHumanCurve";
 import { radiansHumanCurve } from "../radiansHumanCurve";
@@ -42,35 +43,40 @@ export function preparePedalLeg(
     },
     [{}],
   );
-  const seeds: Map<IAutoMovieMotionHumanFoot.IPlacement, FittedHumanLimbKey> = new Map();
+  const placements: ReadonlyMap<IAutoMovieMotionHumanFoot.IPlacement, readonly number[]> =
+    groupHumanKeyIndices(times.map(
+      (key: ITimePlacement): IAutoMovieMotionHumanFoot.IPlacement => key.placement,
+    ));
   const warnings: IAutoMovieMotionError[] = [];
   const keys: IFittedKey[] = [];
-  for (const [index, { type, time, placement }] of times.entries()) {
-    const { ankle, rotation } = placement;
-    let seed: FittedHumanLimbKey | undefined = seeds.get(placement);
-    if (seed === undefined) {
-      const key: IHumanLimbKey = {
-        type, time, pose: entry.pose,
-        goal: { point: ankle, rotation, bend, reach: "exact" },
+  for (const [placement, indices] of placements) {
+    const index: number = indices[0]!;
+    const { type, time }: ITimePlacement = times[index]!;
+    const { ankle, rotation }: IAutoMovieMotionHumanFoot.IPlacement = placement;
+    const key: IHumanLimbKey = {
+      type, time, pose: entry.pose,
+      goal: { point: ankle, rotation, bend, reach: "exact" },
+    };
+    const tried: ReturnType<typeof fit> = fit(key, index);
+    warnings.push(...(tried.warnings ?? []));
+    if (!tried.success)
+      return {
+        ...tried,
+        errors: tried.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
+          error.kind === "reach" ? toHumanMotionError(
+            { ...pedalReach(site, error.reason), source: error },
+            context.offset + time,
+            error.location?.point ?? ankle,
+          ) : error,
+        ),
+        ...(warnings.length === 0 ? {} : { warnings }),
       };
-      const tried: ReturnType<typeof fit> = fit(key, index);
-      warnings.push(...(tried.warnings ?? []));
-      if (!tried.success)
-        return {
-          ...tried,
-          errors: tried.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
-            error.kind === "reach" ? toHumanMotionError(
-              { ...pedalReach(site, error.reason), source: error },
-              context.offset + time,
-              error.location?.point ?? ankle,
-            ) : error,
-          ),
-          ...(warnings.length === 0 ? {} : { warnings }),
-        };
-      seed = tried.value;
-      seeds.set(placement, seed);
-    }
-    keys.push({ type, time, ankle, rotation, swivel: seed.swivel, twist: seed.twist ?? 0 });
+    const seed: FittedHumanLimbKey = tried.value;
+    for (const i of indices)
+      keys[i] = {
+        type: times[i]!.type, time: times[i]!.time, ankle, rotation,
+        swivel: seed.swivel, twist: seed.twist ?? 0,
+      };
   }
   const value: IAutoMovieMotionHumanPreparedLimb = {
     type: "limb",

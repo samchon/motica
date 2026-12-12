@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPhases,
 } from "@automovie/interface";
 
 import {
@@ -10,6 +9,7 @@ import {
   AutoMovieMotionHumanPhases,
 } from "../../authoring/index";
 import type { AutoMovieMotionHumanSwimming } from "../../sport/AutoMovieMotionHumanSwimming";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { admitSurfaceSwimEntry } from "../surface-swim/admitSurfaceSwimEntry";
 import { SURFACE_SWIM_CUTS } from "../surface-swim/SURFACE_SWIM_CUTS";
 
@@ -25,26 +25,24 @@ export function swimmingButterfly(
     ...context.params,
     stroke: "butterfly",
   };
-  const measured = AutoMovieMotionHumanBase.measureSwim(context, request);
-  if (!measured.success) return measured;
+  const measured: ReturnType<typeof AutoMovieMotionHumanBase.measureSwim> = AutoMovieMotionHumanBase.measureSwim(context, request);
+  if (!measured.success) return withContactWarnings(measured, entered);
   const { duration }: typeof measured.value = measured.value;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "stroke" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"stroke">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "stroke", length: duration, fixed: true, event: false }],
     });
-  const stroke = AutoMovieMotionHumanBase.swim(context, {
+  if (!clock.success) return withContactWarnings(clock, entered, measured);
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases: clock.value,
+    base: AutoMovieMotionHumanBase.swim(context, {
       ...request,
-      phases,
+      phases: clock.value,
       start: "start",
       end: "end",
-  });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-    phases,
-    base: measured.warnings === undefined ? stroke : {
-      ...stroke, warnings: [...measured.warnings, ...(stroke.warnings ?? [])],
-    },
+    }),
     parts: [],
     family: "swim",
     interrupts: SURFACE_SWIM_CUTS,
-  });
+  }), entered, measured, clock);
 }

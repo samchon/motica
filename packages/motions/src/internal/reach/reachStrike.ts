@@ -389,13 +389,13 @@ export function reachStrike<Instant extends string>(
     variations,
   });
   return { success: true, value, ...notes };
-}
 
-function surfaceOf(goal: IAutoMovieHumanLimbGoal): IAutoMovieVector3 {
-  return goal.rotation === undefined || goal.contact === undefined
-    ? goal.point
-    : AutoMovieEngineVector3.add(
-      goal.point,
-      AutoMovieEngineQuaternion.rotateVector(goal.rotation, goal.contact),
-    );
+  function surfaceOf(goal: IAutoMovieHumanLimbGoal): IAutoMovieVector3 {
+    return goal.rotation === undefined || goal.contact === undefined
+      ? goal.point
+      : AutoMovieEngineVector3.add(
+        goal.point,
+        AutoMovieEngineQuaternion.rotateVector(goal.rotation, goal.contact),
+      );
+  }
 }

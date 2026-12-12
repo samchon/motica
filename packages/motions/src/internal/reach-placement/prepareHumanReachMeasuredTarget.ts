@@ -1,3 +1,4 @@
+import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   IAutoMovieMotionError,
   IAutoMovieResult,
@@ -7,10 +8,10 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanEffectorProp } from "./readHumanEffectorProp";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import type {
   IHumanReachMeasuredResult as IMeasuredReach,
 } from "./IHumanReachMeasuredResult";
@@ -32,35 +33,54 @@ export function prepareHumanReachMeasuredTarget(
   context: IAutoMovieMotionHumanActionContext,
   props: IMeasuring,
 ): (target: IAutoMovieMotionFrameTarget) => (t: number) => IAutoMovieResult<IMeasuredReach, IAutoMovieMotionError, null> {
-  type Measured = IAutoMovieResult<IMeasuredReach, IAutoMovieMotionError, null>;
-  const measure: ReturnType<typeof prepareMeasuredPoint> = prepareMeasuredPoint(context, props);
-  if (!measure.success) return (): ((t: number) => Measured) => (): Measured => measure;
+  type IMeasuredResult = IAutoMovieResult<IMeasuredReach, IAutoMovieMotionError, null>;
+  const held: ReturnType<typeof readHumanEffectorProp> | undefined =
+    props.align !== undefined && (props.limb === "leftArm" || props.limb === "rightArm") &&
+    (props.effector?.type === "held" || props.effector?.type === "worn")
+      ? readHumanEffectorProp(context, props.effector)
+      : undefined;
+  if (held?.success === false) return (): ((t: number) => IMeasuredResult) => (): IMeasuredResult => held;
+  const measure: ReturnType<typeof prepareMeasuredPoint> = prepareMeasuredPoint(context, props, held);
+  if (!measure.success) return (): ((t: number) => IMeasuredResult) => (): IMeasuredResult => measure;
   const beneath: ReturnType<typeof prepareHumanBeneathObservation> | undefined =
     context.beneath?.length ? prepareHumanBeneathObservation(context) : undefined;
-  const lay: ReturnType<typeof prepareHumanReachLaidEnd> = prepareHumanReachLaidEnd(context, props);
-  return (target: IAutoMovieMotionFrameTarget): ((t: number) => Measured) => {
-    const laid: ReturnType<NonNullable<typeof lay>> | undefined = lay?.(target);
-    if (laid?.success === false)
-      return (): Measured => withContactWarnings(laid, measure);
-    const frameAt: ReturnType<ReturnType<typeof prepareHumanFrame>>["at"] =
-      prepareHumanFrame(context, target)().at;
-    return (t: number): Measured => {
-      const frame: ReturnType<typeof frameAt> = frameAt(t);
-      if (!frame.success) return withContactWarnings(frame, measure, laid);
+  const laid: ReturnType<typeof prepareHumanReachLaidEnd> = prepareHumanReachLaidEnd(context, props, held?.value);
+  if (laid?.success === false)
+    return (): ((t: number) => IMeasuredResult) => (): IMeasuredResult => withContactWarnings(laid, measure);
+  const offset: IAutoMovieVector3 | undefined = laid?.value;
+  return (target: IAutoMovieMotionFrameTarget): ((t: number) => IMeasuredResult) => {
+    const live: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, target);
+    return (t: number): IMeasuredResult => {
+      // Only a target that actually reads the actor changes with a trial lean.
       const under: ReturnType<NonNullable<typeof beneath>> | undefined = beneath?.(t);
-      if (under?.success === false) return withContactWarnings(under, measure, laid, frame);
-      const measured: Measured = readHumanValidation(context, (): IMeasuredReach => ({
-        frame: frame.value,
-        ...measure.value(
-          frame.value.position,
-          under?.value,
-          laid === undefined
-            ? undefined
-            : (posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3 =>
-                laid.value(posture, t),
-        ),
-      }), t);
-      return withContactWarnings(measured, measure, laid, frame, under);
+      if (under?.success === false) return withContactWarnings(under, measure, laid);
+      let carried: boolean = false;
+      function carrier(): IAutoMovieMotionHumanPosture {
+        carried = true;
+        return under?.value ?? context.entry.posture;
+      }
+      const frame: ReturnType<typeof live.at> = live.at(carrier, t);
+      if (!frame.success) return withContactWarnings(frame, measure, laid, under);
+      type IEndRead = IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>;
+      function place(posture: IAutoMovieMotionHumanPosture): IEndRead {
+        const posed: ReturnType<typeof live.at> = live.at((): IAutoMovieMotionHumanPosture => posture, t);
+        return posed.success
+          ? { ...posed, value: AutoMovieEngineRigidTransform.preparePoint(posed.value)(offset!) }
+          : posed;
+      }
+      const opening: IAutoMovieVector3 | undefined = offset === undefined
+        ? undefined
+        : AutoMovieEngineRigidTransform.preparePoint(frame.value)(offset);
+      type IPointRead = ReturnType<typeof measure.value>;
+      const reading: IPointRead = measure.value(
+        frame.value.position,
+        under?.value,
+        opening,
+        carried && offset !== undefined ? place : undefined,
+      );
+      return withContactWarnings(reading.success
+        ? { ...reading, value: { ...reading.value, frame: frame.value } }
+        : reading, measure, laid, under, frame);
     };
   };
 }
