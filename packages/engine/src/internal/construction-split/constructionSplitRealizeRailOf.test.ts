@@ -1,68 +1,113 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
 import type {
   IAutoMovieConstructionSkinCut,
   IAutoMovieConstructionSplit,
   IAutoMovieLoftChain,
-  IAutoMovieSolidSurface,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
 
-
+import { AutoMovieEngineSolidChain } from "../../geometry/AutoMovieEngineSolidChain";
+import { ConstructionNativeContinuation } from "../test/engine/construction/ConstructionNativeContinuation";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type { IConstructionSplitRealizeFace } from "./IConstructionSplitRealizeFace";
 import { constructionSplitRealizeRailOf } from "./constructionSplitRealizeRailOf";
 
-describe("constructionSplitRealizeRailOf", () => {
-  // The child face spans stations 0..100 mm and its kept side lies upward.
+describe("constructionSplitRealizeRailOf", (): void => {
+  const chain: IAutoMovieLoftChain = ConstructionNativeContinuation.chain(
+    ConstructionNativeContinuation.source("arm", 64, 16, 0, 1, 100),
+  );
   const face: IConstructionSplitRealizeFace = {
     index: 3,
-    chain: { name: "child", layers: [{ y: 0 }, { y: 100 }] } as IAutoMovieLoftChain,
-    surface: { name: "child", orientation: 1 } as IAutoMovieSolidSurface,
+    chain,
+    surface: requireGeometryValue(AutoMovieEngineSolidChain.surface(chain)),
     into: 1,
     kind: "start",
     domain: [0, 100],
     read: null,
   };
-  const child = (rail: number, cut?: IAutoMovieConstructionSplit.ICut): IAutoMovieConstructionSplit.IChild =>
-    ({ partFace: "arm", partEnd: "bottom", rail, ...(cut === undefined ? {} : { cut }) }) as IAutoMovieConstructionSplit.IChild;
-  const derived = (reach: [number, number]): IAutoMovieConstructionSkinCut.ICut =>
-    ({ reach, at: (psi: number): [number, number] => [reach[0] + psi, psi] }) as unknown as IAutoMovieConstructionSkinCut.ICut;
+  function child(
+    rail: number,
+    cut?: IAutoMovieConstructionSplit.ICut,
+  ): IAutoMovieConstructionSplit.IChild {
+    return {
+      band: "arm-band",
+      part: { type: "source", name: "arm", source: "arm" },
+      partFace: "arm",
+      partEnd: "bottom",
+      rail,
+      ...(cut === undefined ? {} : { cut }),
+    };
+  }
+  function derived(minimum: number, maximum: number): IAutoMovieConstructionSkinCut.ICut {
+    return {
+      reach: { minimum, maximum },
+      at(psi: number): ReturnType<IAutoMovieConstructionSkinCut.ICut["at"]> {
+        return { success: true, value: { station: minimum + psi, first: 1, second: 0 } };
+      },
+    };
+  }
+  function refused(
+    result: ReturnType<typeof constructionSplitRealizeRailOf>,
+    path: string,
+    value: unknown,
+    reason: string,
+  ): void {
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.length, 1);
+    assert.equal(result.errors[0]!.domain, "geometry");
+    assert.equal(result.errors[0]!.kind, "construction");
+    assert.equal(result.errors[0]!.severity, "error");
+    assert.equal(result.errors[0]!.path, path);
+    assert.deepEqual(result.errors[0]!.value, value);
+    assert.equal(result.errors[0]!.reason, reason);
+  }
 
-  test("stands a rail without a cut at the end's station plus the rail, in mm", () => {
-    const made = constructionSplitRealizeRailOf(child(0.02), face, undefined, null, 8);
+  test("stands a rail without a cut at the end's station plus the rail, in mm", (): void => {
+    const made: ReturnType<typeof constructionSplitRealizeRailOf> =
+      constructionSplitRealizeRailOf(child(0.02), face, undefined, null, 8);
     assert.ok(made.success);
     assert.equal(made.value.station, 20);
-    assert.equal(made.value.at(1.5), 20);
+    assert.deepEqual(made.value.at(1.5), { success: true, value: 20 });
     assert.equal(made.value.cut, undefined);
   });
 
-  test("refuses a rail station outside the face's domain", () => {
-    assert.deepEqual(constructionSplitRealizeRailOf(child(0), face, undefined, null, 8), {
-      success: false,
-      reason: "the child face arm's rail at station 0 mm lies outside its domain [0, 100] mm",
-    });
+  test("refuses a rail station outside the face's domain", (): void => {
+    refused(
+      constructionSplitRealizeRailOf(child(0), face, undefined, null, 8),
+      "$input.child.rail", 0,
+      "the child face arm's rail at station 0 mm lies outside its domain [0, 100] mm",
+    );
   });
 
-  test("reads the composed end's cut at its middle station", () => {
-    const cut = derived([10, 30]);
-    const made = constructionSplitRealizeRailOf(child(0.02), face, cut, null, 8);
+  test("reads the composed end's cut at its middle station", (): void => {
+    const cut: IAutoMovieConstructionSkinCut.ICut = derived(10, 30);
+    const made: ReturnType<typeof constructionSplitRealizeRailOf> =
+      constructionSplitRealizeRailOf(child(0.02), face, cut, null, 8);
     assert.ok(made.success);
     assert.equal(made.value.station, 20);
-    assert.equal(made.value.at(2), 12);
+    assert.deepEqual(made.value.at(2), { success: true, value: 12 });
     assert.equal(made.value.cut, cut);
   });
 
-  test("refuses a cut that leaves the face's domain", () => {
-    assert.deepEqual(constructionSplitRealizeRailOf(child(0.02), face, derived([10, 100]), null, 8), {
-      success: false,
-      reason: "the child face arm's rail at stations 10 to 100 mm leaves its domain [0, 100] mm",
-    });
+  test("refuses a cut that leaves the face's domain", (): void => {
+    const cut: IAutoMovieConstructionSkinCut.ICut = derived(10, 100);
+    refused(
+      constructionSplitRealizeRailOf(child(0.02), face, cut, null, 8),
+      "$input.cut.reach", cut.reach,
+      "the child face arm's rail at stations 10 to 100 mm leaves its domain [0, 100] mm",
+    );
   });
 
-  test("refuses an own cut without a frame to stand in", () => {
-    const cut = { frame: "host", planes: [] } as unknown as IAutoMovieConstructionSplit.ICut;
-    assert.deepEqual(constructionSplitRealizeRailOf(child(0.02, cut), face, undefined, null, 8), {
-      success: false,
-      reason: "the child face arm's cut has no frame to stand in",
-    });
+  test("refuses an own cut without a frame to stand in", (): void => {
+    const cut: IAutoMovieConstructionSplit.ICut = {
+      frame: "host",
+      planes: [{ point: [0, 0, 0], normal: [0, 1, 0] }],
+    };
+    refused(
+      constructionSplitRealizeRailOf(child(0.02, cut), face, undefined, null, 8),
+      "$input.child.cut.frame", "host",
+      "the child face arm's cut has no frame to stand in",
+    );
   });
 });
