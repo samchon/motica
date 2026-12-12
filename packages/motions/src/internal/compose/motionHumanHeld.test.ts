@@ -13,8 +13,9 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { frameBones as humanHandFrameBones } from "../hand-placement/human-hand/frameBones";
 import { prepareFrame as humanHandPrepareFrame } from "../hand-placement/human-hand/prepareFrame";
-import { motionHumanHeld } from "./motionHumanHeld";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionHumanHeld } from "./motionHumanHeld";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
@@ -44,7 +45,8 @@ describe("motionHumanHeld", () => {
       }),
     };
 
-    const held = motionHumanHeld(context, "right", "bottle");
+    const held: NonNullable<ReturnType<typeof readMotionHumanHeld>["value"]> =
+      requireMotionValue(readMotionHumanHeld(context, "right", "bottle"));
     assert.equal(held.prop, "bottle");
     assert.equal(held.side, "right");
     assert.equal(held.site, "neck");
@@ -68,24 +70,19 @@ describe("motionHumanHeld", () => {
   test("refuses when the hand holds nothing or holds a different prop", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const empty = motionActionContext(body, {});
-    assert.throws(
-      () => motionHumanHeld(empty, "left", "cup"),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) &&
-        error.kind === "affordance" &&
-        error.axis === "prop" &&
-        error.value === "cup",
-    );
+    const absent: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(empty, "left", "cup");
+    assert.equal(absent.value, null);
+    const missing: ReturnType<typeof readMotionFinding> = readMotionFinding(absent);
+    assert.equal(missing.kind, "affordance");
+    assert.equal(missing.axis, "prop");
+    assert.equal(missing.value, "cup");
     const other = motionActionContext(body, {}, { holds: { left: "book" } });
-    assert.throws(
-      () => motionHumanHeld(other, "left", "cup"),
-      {
-        name: "HumanRefusal",
-        kind: "affordance",
-        axis: "prop",
-        value: "cup",
-        feasible: { kind: "alternatives", values: ["book"] },
-      },
-    );
+    const mismatch: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(other, "left", "cup");
+    assert.equal(mismatch.value, null);
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(mismatch);
+    assert.equal(finding.kind, "affordance");
+    assert.equal(finding.axis, "prop");
+    assert.equal(finding.value, "cup");
+    assert.deepEqual(finding.feasible, { kind: "alternatives", values: ["book"] });
   });
 });

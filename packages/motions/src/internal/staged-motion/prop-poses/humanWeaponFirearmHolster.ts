@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHandling } from "../../../handling/AutoMovieMotionHumanHandling";
@@ -14,6 +13,6 @@ export function humanWeaponFirearmHolster(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconParams["weaponFirearm"]["holster"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanHandling.putDown> {
   return AutoMovieMotionHumanHandling.putDown(context);
 }

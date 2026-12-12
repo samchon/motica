@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanEffectorHeld,
   IAutoMovieMotionHumanLexiconParams,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanReach,
   IAutoMovieMotionTarget,
   IAutoMovieRigidTransform,
@@ -100,16 +99,14 @@ export namespace AutoMovieMotionHumanFirearm {
    * @param context The entry with the firearm in hand, the firearm as `prop`
    *   and the holster's place: a world point (`to`), a bone's frame (`on`),
    *   such as the hips', or a prop's socket (`onto`).
-   * @returns The prepared holstering.
-   * @throws {Error} Each refusal of
-   *   `AutoMovieMotionHumanHandling.putDown`.
+   * @returns The placement result from `AutoMovieMotionHumanHandling.putDown`.
    * @mechanics delegated
    */
   export function holster(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconParams["weaponFirearm"]["holster"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof humanWeaponFirearmHolster> {
     return humanWeaponFirearmHolster(context);
   }
 

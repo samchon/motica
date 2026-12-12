@@ -284,8 +284,8 @@ describe("firearm draw and holster rows", () => {
       },
     });
     assert.deepStrictEqual(
-      outline(() => AutoMovieMotionHumanFirearm.holster(holstering)),
-      outline(() => AutoMovieMotionHumanHandling.putDown(holstering)),
+      outline((): IAutoMovieMotionHumanPrepared => requireMotionValue(AutoMovieMotionHumanFirearm.holster(holstering))),
+      outline((): IAutoMovieMotionHumanPrepared => requireMotionValue(AutoMovieMotionHumanHandling.putDown(holstering))),
       "holster",
     );
   });

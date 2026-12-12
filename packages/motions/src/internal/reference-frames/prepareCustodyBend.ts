@@ -37,7 +37,6 @@ import { readAdmittedHumanPosture } from "./readAdmittedHumanPosture";
 import { prepareLiveHumanFrame } from "./prepareLiveHumanFrame";
 import { prepareHumanPostureLinkFrame } from "./prepareHumanPostureLinkFrame";
 import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -294,8 +293,10 @@ export function prepareCustodyBend<Instant extends string>(
         const travel: readonly number[] = curves.map(({ travel }) =>
           travel.coefficients[2 * i]! + at * travel.coefficients[2 * i + 1]!,
         );
-        const [bottom, top]: IAutoMovieRigidTransform[] =
-          requireHumanValidation(moveMaterial(stateOf(travel), context.offset + time));
+        const moved: ReturnType<typeof moveMaterial> = moveMaterial(stateOf(travel), context.offset + time);
+        if (!moved.success)
+          throw new Error("Playback lost the admitted pole articulation.", { cause: moved });
+        const [bottom, top]: IAutoMovieRigidTransform[] = moved.value;
         const rest: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(hand.rotation, held.frame.rotation);
         const axis: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
           rest, AutoMovieEngineVector3.subtract(top!.position, bottom!.position),

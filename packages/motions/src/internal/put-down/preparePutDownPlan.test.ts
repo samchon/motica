@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
+import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHumanHandling";
 import { ORIGIN } from "../reference-frames/ORIGIN";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -21,6 +22,15 @@ test("reports an absent held prop before fitting the placement wrist", async ():
   assert.equal(result.value, null);
   assert.equal(result.errors[0]!.value, "mug");
   assert.equal(result.errors[0]!.location?.filmTime, 4);
+  const direct: ReturnType<typeof AutoMovieMotionHumanHandling.putDown> =
+    AutoMovieMotionHumanHandling.putDown(motionActionContext(body, params, { offset: 4 }));
+  assert.ok(!direct.success);
+  assert.equal(direct.errors[0]!.value, "mug");
+  assert.equal(direct.errors[0]!.location?.filmTime, 4);
+  const playing: ReturnType<typeof AutoMovieMotionHumanHandling.putDownPlaying> =
+    AutoMovieMotionHumanHandling.putDownPlaying(params);
+  assert.equal(playing.template, AutoMovieMotionHumanHandling.putDown);
+  assert.equal(playing.demands?.[0]?.prop, params.prop);
 });
 
 test("reports the missing parent before sampling a mounted receiver", async (): Promise<void> => {

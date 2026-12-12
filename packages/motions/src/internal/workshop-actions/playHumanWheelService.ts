@@ -20,13 +20,10 @@ export function playHumanWheelService(
     template: AutoMovieMotionHumanHandling.pickUp,
     params: { prop: wrench.site.entity, handle: wrench.grip, hand },
   };
-  const restWrench: IAutoMovieMotionHumanPlaying<
-    Parameters<typeof AutoMovieMotionHumanHandling.putDown>[0]["params"]
-  > = {
-    name: "putDown",
-    template: AutoMovieMotionHumanHandling.putDown,
-    params: { type: "world", ...wrench.rest, prop: wrench.site.entity, hand },
-  };
+  const restWrench: ReturnType<typeof AutoMovieMotionHumanHandling.putDownPlaying> =
+    AutoMovieMotionHumanHandling.putDownPlaying({
+      type: "world", ...wrench.rest, prop: wrench.site.entity, hand,
+    });
   const loosened: AutoMovieMotionHumanChain = chain
     .play({
       name: "kneel",

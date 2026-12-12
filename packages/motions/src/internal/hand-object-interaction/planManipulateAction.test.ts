@@ -13,6 +13,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { requireArchetypeFixture } from "../test/requireArchetypeFixture";
+import { humanManipulateType } from "./humanManipulateType";
 import { planManipulateAction } from "./planManipulateAction";
 
 test("retains playable presses and their times before an unavailable contact", async () => {
@@ -35,6 +36,16 @@ test("retains playable presses and their times before an unavailable contact", a
   assert.equal(finding.axis, "contacts.site");
   assert.equal(finding.value, "missing");
   assert.deepEqual(missing.value?.events, [{ name: "press1", time: 0.4 }]);
+
+  const registered: ReturnType<typeof humanManipulateType.plan> = humanManipulateType.plan({
+    ...context,
+    params: {
+      prop: keyboard.subject,
+      contacts: [{ site: "homeRow", digit: "index", time: 0.4 }, { site: "missing", time: 0.8 }],
+    },
+  });
+  assert.equal(readMotionFinding(registered).value, "missing");
+  assert.deepEqual(registered.value?.events, [{ name: "press1", time: 0.4 }]);
 
   const unavailable: ReturnType<typeof planManipulateAction> = planManipulateAction({
     ...context,

@@ -22,7 +22,6 @@ import { prepareFrame as humanHandPrepareFrame } from "../hand-placement/human-h
 import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * Read the prop a hand holds at an action's entry.
@@ -34,15 +33,6 @@ import { requireHumanValidation } from "../human-refusal-diagnostics/requireHuma
  * that prop at the entry, naming what it holds; a `participant` refusal on
  * `side` when the body has no bone for that hand, naming the hands it has.
  */
-export function motionHumanHeld(
-  context: Pick<IAutoMovieMotionHumanActionContext, "body" | "entry" | "prop">,
-  side: AutoMovieHumanSide,
-  prop: string,
-): IAutoMovieMotionHumanHeld.IHeld {
-  return requireHumanValidation(readMotionHumanHeld(context, side, prop));
-}
-
-/** Read the grip frame from the entered hand, with its custody and body findings. */
 export function readMotionHumanHeld(
   context: Pick<IAutoMovieMotionHumanActionContext, "body" | "entry" | "prop"> &
     Partial<Pick<IAutoMovieMotionHumanActionContext, "subject" | "handover">>,
