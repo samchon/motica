@@ -9,7 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanMassSourceSeed } from "../mass-source/humanMassSourceSeed";
-import { humanResultReason } from "../../result/humanResultReason";
+import { humanMassDiagnostics } from "../mass-part/humanMassDiagnostics";
 
 /**
  * Resolve a declared mass fold only when assembling its actual tree.
@@ -44,13 +44,17 @@ export function humanBodyTreeMassFold(
     else {
       const seed: IAutoMovieResult<IAutoMovieHumanMassSource.ISeed, IAutoMovieGeometryError, null> =
         humanMassSourceSeed(source.part, source.massConnection);
-      if (seed.success)
-        return {
-          ...fold,
-          hostFace: seed.value.owner,
-          sourceSeed: seed.value,
-        };
-      detail = humanResultReason(seed);
+      diagnostics.push(...humanMassDiagnostics(
+        `fold.${fold.partFace}`,
+        "parent source seed",
+        seed,
+      ));
+      if (!seed.success) return null;
+      return {
+        ...fold,
+        hostFace: seed.value.owner,
+        sourceSeed: seed.value,
+      };
     }
   } catch (error: unknown) {
     detail = error instanceof Error ? error.message : String(error);
