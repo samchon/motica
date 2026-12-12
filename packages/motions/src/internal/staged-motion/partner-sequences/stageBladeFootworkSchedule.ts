@@ -3,19 +3,21 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieBodyMeasure,
   IAutoMovieMotionClockInstant,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanStageBladeFootwork,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { motionClock } from "../../phase-clock/motionClock";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { motionClockResult } from "../../phase-clock/motionClockResult";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
 import type { IStageBladeFootworkScheduleProfile } from "./IStageBladeFootworkScheduleProfile";
 import type { IStageBladeFootworkScheduleSchedule } from "./IStageBladeFootworkScheduleSchedule";
 import type { Window } from "./Window";
-import { HumanMotionBound } from "../../human-refusal-diagnostics/HumanMotionBound";
 
 /**
  * A blade set's footwork schedule between two floor marks: the style's profile
@@ -29,33 +31,37 @@ import { HumanMotionBound } from "../../human-refusal-diagnostics/HumanMotionBou
  * Parameter measure: The body's stature and hip height.
  * Parameter yaw: The entry heading, degrees.
  * Parameter feet: The entry feet.
- * Returns: The schedule.
- * When the shift, the duration or the prop cue lies
- * outside its bounds.
+ * Returns the schedule or every invalid parameter in declaration order.
  */
 export function stageBladeFootworkSchedule(
   params: IAutoMovieMotionHumanStageBladeFootwork.IParams,
   measure: Pick<IAutoMovieBodyMeasure, "stature" | "hipHeight">,
   yaw: number,
   feet: Pick<IAutoMovieMotionHumanEntryState["feet"], "left" | "right">,
-): IStageBladeFootworkScheduleSchedule {
+  filmTime: number,
+): IAutoMovieResult<IStageBladeFootworkScheduleSchedule, IAutoMovieMotionError, null> {
   const profile: IStageBladeFootworkScheduleProfile = PROFILES[params.style];
   const stature: number = measure.stature;
-  const distance: number = HumanMotionBound.within(
-    "distance",
-    params.distance ?? profile.travel * stature,
-    0,
-    MAX_TRAVEL * stature,
-    "m",
-    "minimum",
-  );
-  const end: number = HumanMotionBound.above(
-    "duration",
-    params.duration ??
-      profile.duration * Math.sqrt(measure.hipHeight / REFERENCE_HIP),
-    0,
-    "s",
-  );
+  const distance: number = params.distance ?? profile.travel * stature;
+  const end: number = params.duration ??
+    profile.duration * Math.sqrt(measure.hipHeight / REFERENCE_HIP);
+  const errors: IAutoMovieMotionError[] = [];
+  for (const [axis, value, maximum, unit, open] of [
+    ["distance", distance, MAX_TRAVEL * stature, "m", "minimum"],
+    ["duration", end, null, "s", "minimum"],
+    ["propCue", params.propCue, 1, "", undefined],
+  ] as const) {
+    if (value === undefined) continue;
+    const admitted: ReturnType<typeof admitHumanNumericRange> =
+      admitHumanNumericRange(axis, value, {
+        kind: "range", minimum: 0, maximum, unit,
+        ...(open === undefined ? {} : { open }),
+      });
+    if (!admitted.success)
+      for (const error of admitted.errors)
+        errors.push({ ...error, location: { ...error.location, filmTime } });
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const heading: IAutoMovieMotionHumanFrame = {
     origin: { x: 0, y: 0, z: 0 },
     yaw,
@@ -91,18 +97,21 @@ export function stageBladeFootworkSchedule(
   if (params.propCue !== undefined)
     instants.push({
       name: "propCue",
-      time: end * HumanMotionBound.within("propCue", params.propCue, 0, 1),
+      time: end * params.propCue,
     });
-  return {
+  const clock: ReturnType<typeof motionClockResult> = motionClockResult(end, instants, filmTime);
+  if (!clock.success) return clock;
+  const value: IStageBladeFootworkScheduleSchedule = {
     profile,
     first,
     travel,
-    clock: motionClock(end, instants),
+    clock: clock.value,
     contacts: [
       ...plants(first, firstWindow),
       ...plants(opposite(first), followingWindow),
     ],
   };
+  return { ...clock, value };
 }
 
 /**

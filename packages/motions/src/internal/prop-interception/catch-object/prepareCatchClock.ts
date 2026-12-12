@@ -1,6 +1,6 @@
 import type { IAutoMovieMotionClock, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import { motionClock } from "../../phase-clock/motionClock";
+import { motionClockResult } from "../../phase-clock/motionClockResult";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -28,11 +28,11 @@ export function prepareCatchClock(
   const reach: number = Math.max(0, contact - travel * tempo);
   const secured: number = contact + give * tempo;
   const held: number = secured + 0.4 * tempo;
-  return { success: true, value: motionClock(held + 0.6, [
+  return motionClockResult(held + 0.6, [
     { name: "reach", time: reach },
     { name: "prepare", time: Math.max(reach, precontact) },
     { name: "contact", time: contact },
     { name: "secured", time: secured },
     { name: "held", time: held },
-  ]) };
+  ]);
 }

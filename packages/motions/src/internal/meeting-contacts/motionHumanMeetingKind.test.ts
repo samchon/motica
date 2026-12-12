@@ -67,7 +67,10 @@ describe("motionHumanMeetingKind", async () => {
     const kind: IAutoMovieMotionMeetingKind = requireMotionValue(motionHumanMeetingKind(
       context, HUMAN_MEETING_KINDS.backToBack, {
         kind: "lowFive",
-        roles: [{ name: "first", subject: "alice" }, { name: "second", subject: "bob" }],
+        roles: [
+          { name: "first", subject: "alice", side: "right" },
+          { name: "second", subject: "bob", side: "left" },
+        ],
       },
     ));
     assert.ok(kind.surfaces !== undefined);

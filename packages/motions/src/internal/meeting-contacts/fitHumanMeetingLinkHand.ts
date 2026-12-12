@@ -20,11 +20,11 @@ import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleH
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { HUMAN_MEETING_LINK_COMMAND } from "./HUMAN_MEETING_LINK_COMMAND";
 import type { IHumanMeetingLinkHand } from "./IHumanMeetingLinkHand";
 import type { IHumanMeetingLinkKey } from "./IHumanMeetingLinkKey";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Fit and verify the wrist at the boundaries and authored interior keys. */
@@ -83,7 +83,7 @@ export function fitHumanMeetingLinkHand(
       });
   }
   const prepared: IAutoMovieResult<IAutoMovieMotionHumanPreparedLimb, IAutoMovieMotionError, null> =
-    readHumanValidation(context, () => prepareHumanLimbTrack({
+    prepareHumanLimbTrackResult({
       start: first.time,
       end,
       body: context.body,
@@ -92,10 +92,10 @@ export function fitHumanMeetingLinkHand(
       keys: fitted,
       command: HUMAN_MEETING_LINK_COMMAND,
       ...(context.work === undefined ? {} : { work: context.work }),
-    }), first.time);
+    });
   if (!prepared.success) return {
     ...prepared,
-    errors: prepared.errors.map((error): IAutoMovieMotionError =>
+    errors: prepared.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
       error.kind === "reach" ? { ...error, axis: hand.axis, source: error } : error),
   };
   const track: IAutoMovieMotionHumanPreparedLimb = prepared.value;
@@ -119,14 +119,14 @@ export function fitHumanMeetingLinkHand(
     )(hand.local);
     const gap: number = AutoMovieEngineVector3.distance(point, frame.position);
     if (gap > touch)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "reach",
         axis: hand.axis,
         value: gap,
         feasible: { kind: "range", minimum: 0, maximum: touch, unit: "m" },
         reason: `the displayed ${side} hand misses the partner's region at ${time} s`,
         fix: "move the receiving region or turn the holding hand at entry",
-      }, context.offset + time, point);
+      }, context.offset + time, point), prepared);
   }
-  return { success: true, value: track };
+  return prepared;
 }

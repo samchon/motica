@@ -3,7 +3,8 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPosture,
@@ -18,6 +19,7 @@ import { prepareHumanFootOffset } from "../../jump/prepareHumanFootOffset";
 import type { IMotionIntervalPrepared } from "../../phase-clock/IMotionIntervalPrepared";
 import { prepareStrikingLegGoal } from "../../striking-legs/prepareStrikingLegGoal";
 import { readStrikingLegBend } from "../../striking-legs/readStrikingLegBend";
+import type { IStagedBladeLaw } from "../../weapon/IStagedBladeLaw";
 import {
   stageBladeFootworkSchedule,
   type IStageBladeFootworkScheduleSchedule,
@@ -30,7 +32,7 @@ import {
  * screen-blocking profiles. A prop cue belongs to the editor's clock
  * independently of footholds. Props remain attached by the normal grip owner.
  */
-export const stageBladeFootwork: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanStageBladeFootwork.IParams> =
+export const stageBladeFootwork: IStagedBladeLaw<IAutoMovieMotionHumanStageBladeFootwork.IParams> =
   {
     name: "stageBladeFootwork",
     interrupts: {
@@ -52,15 +54,17 @@ export const stageBladeFootwork: IAutoMovieMotionHumanActionLaw<IAutoMovieMotion
  */
 function plan(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStageBladeFootwork.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   const params: IAutoMovieMotionHumanStageBladeFootwork.IParams =
     context.params;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   const feet: typeof context.entry.feet = context.entry.feet;
   const stature: number = body.measure.stature;
-  const schedule: IStageBladeFootworkScheduleSchedule =
-    stageBladeFootworkSchedule(params, body.measure, entry.yaw, feet);
+  const admitted: ReturnType<typeof stageBladeFootworkSchedule> =
+    stageBladeFootworkSchedule(params, body.measure, entry.yaw, feet, context.offset);
+  if (!admitted.success) return admitted;
+  const schedule: IStageBladeFootworkScheduleSchedule = admitted.value;
   const { profile, first, travel, clock } = schedule;
   const firstPath: IMotionIntervalPrepared = prepareMotionClock(
     clock,
@@ -73,10 +77,10 @@ function plan(
     "followSettle",
   );
   const lift: number = profile.lift * stature;
-  const lowerPosture = prepareLowerHumanPosture(body)();
-  const translatePosture = prepareHumanPostureRawTranslated(entry);
-  const leftLeg = prepareLeg(body, "left", feet.left);
-  const rightLeg = prepareLeg(body, "right", feet.right);
+  const lowerPosture: ReturnType<ReturnType<typeof prepareLowerHumanPosture>> = prepareLowerHumanPosture(body)();
+  const translatePosture: ReturnType<typeof prepareHumanPostureRawTranslated> = prepareHumanPostureRawTranslated(entry);
+  const leftLeg: ReturnType<typeof prepareLeg> = prepareLeg(body, "left", feet.left);
+  const rightLeg: ReturnType<typeof prepareLeg> = prepareLeg(body, "right", feet.right);
   const leftFoot: (
     ratio: number,
   ) => IAutoMovieMotionHumanFoot.IPlacement = preparePlacement(
@@ -91,7 +95,7 @@ function plan(
     travel,
     lift,
   );
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     end: clock.end,
     events: clock.events(),
     contacts: schedule.contacts,
@@ -140,6 +144,7 @@ function plan(
       };
     },
   };
+  return { ...admitted, value };
 }
 
 /** The knee offset, foot rotation and bearing socket stay fixed as the foot travels. */
@@ -148,12 +153,12 @@ function prepareLeg(
   side: AutoMovieHumanSide,
   foot: IAutoMovieMotionHumanFoot.IPlacement,
 ): (ankle: IAutoMovieVector3, planted: boolean) => IAutoMovieHumanLimbGoal {
-  const rotation = { ...foot.rotation };
+  const rotation: typeof foot.rotation = { ...foot.rotation };
   const bend: IAutoMovieVector3 = readStrikingLegBend(body, {
     ankle: { x: 0, y: 0, z: 0 },
     rotation,
   });
-  const contact = prepareHumanFootOffset(body, side, "mtp")();
+  const contact: ReturnType<ReturnType<typeof prepareHumanFootOffset>> = prepareHumanFootOffset(body, side, "mtp")();
   return (ankle: IAutoMovieVector3, planted: boolean): IAutoMovieHumanLimbGoal =>
     prepareStrikingLegGoal(
       { ...ankle },

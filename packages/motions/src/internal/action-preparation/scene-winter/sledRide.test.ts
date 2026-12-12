@@ -76,6 +76,7 @@ describe("sledRide", () => {
     assert.equal(planned.success, false);
     assert.equal(planned.value, null);
     const finding: IAutoMovieMotionError = readMotionFinding(planned);
+    assert.ok(finding.location !== undefined);
     assert.deepEqual(
       [finding.kind, finding.axis, finding.value, finding.location.filmTime],
       ["affordance", "prop", "other", 0],

@@ -54,31 +54,32 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
       const p: IAutoMovieMotionHumanSwordParry.ITaken = context.params;
 
       // The parry and its blade, and the action whose end this holds to.
-      const placed = context.action(p.against);
+      const placed: ReturnType<typeof context.action> = context.action(p.against);
       if (!placed.success) return placed;
-      const parry = placed.value;
+      const parry: typeof placed.value = placed.value;
       const theirs: string | undefined = parry.motion.wields?.prop;
       if (theirs === undefined)
-        return { success: false, value: null, errors: [toHumanMotionError({
+        return withContactWarnings({ success: false, value: null, errors: [toHumanMotionError({
           kind: "participant",
           axis: "against",
           value: p.against,
           reason: `${p.against} wields no blade to keep the taken blade on`,
           fix: "name the anchor of the parry that took the blade",
-        })] };
-      const ending = p.until === undefined ? placed : context.action(p.until);
-      if (!ending.success) return withContactWarnings(ending, placed);
-      const until = ending.value;
+        }, context.offset)] }, placed);
+      const ending: ReturnType<typeof context.action> | undefined =
+        p.until === undefined || p.until === p.against ? undefined : context.action(p.until);
+      if (ending?.success === false) return withContactWarnings(ending, placed);
+      const until: typeof placed.value = ending?.value ?? parry;
       const end: number =
         until.offset + until.motion.end - context.offset;
       if (end <= 0)
-        return { success: false, value: null, errors: [toHumanMotionError({
+        return withContactWarnings({ success: false, value: null, errors: [toHumanMotionError({
           kind: "participant",
           axis: "until",
           value: p.until ?? p.against,
           reason: `${p.until ?? p.against} ends before the taken blade is held`,
           fix: "hold the taken blade until an action that ends after the attack",
-        }, until.offset + until.motion.end)] };
+        }, until.offset + until.motion.end)] }, placed, ending);
 
       // The parrying blade's translation since this action's start, read no
       // later than the parry's relax, where it leaves the blade.
@@ -88,7 +89,7 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         )?.time ?? parry.motion.end;
       const releaseTime: number = parry.offset + relax;
       const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, theirs);
-      if (!binding.success) return binding;
+      if (!binding.success) return withContactWarnings(binding, placed, ending);
       const reader: IAutoMovieMotionHumanPropReader = binding.value;
       const startTime: number = context.offset;
       function follow(t: number): IAutoMovieVector3 {
@@ -126,7 +127,7 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         hold: end,
         retract: 0,
       }, context.offset);
-      if (!phrase.success) return withContactWarnings(phrase, placed, ending);
+      if (!phrase.success) return withContactWarnings(phrase, placed, ending, binding);
       const value: IAutoMovieMotionHumanActionPlan = planStrikingBlade(
         context,
         {
@@ -146,6 +147,6 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         undefined,
         prepareFollow,
       );
-      return withContactWarnings({ ...phrase, value }, placed, ending);
+      return withContactWarnings({ ...phrase, value }, placed, ending, binding);
     }),
   };

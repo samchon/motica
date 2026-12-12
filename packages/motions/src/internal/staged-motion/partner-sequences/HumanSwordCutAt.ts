@@ -102,13 +102,14 @@ export function HumanSwordCutAt(
           cone: HUMAN_SWORD_CONE,
           posture: a.posture,
         });
-      if (context.params.target !== undefined)
-        prepareReachableStrikingRoll(
+      const checked: ReturnType<ReturnType<typeof prepareReachableStrikingRoll>> | undefined =
+        context.params.target === undefined ? undefined : prepareReachableStrikingRoll(
           context,
           s.tool,
           back,
           HUMAN_SWORD_FIX,
-        )(chosen, a.posture);
+        )(chosen, a.posture, context.offset);
+      if (checked?.success === false) return withContactWarnings(checked, measured);
       // The cut states its edge, so only the blade's lean about its travel
       // through the target is free, inside the cone (`leanReach`). The arm
       // is laid from its entry hold through the cut as one admitted trajectory
@@ -135,7 +136,7 @@ export function HumanSwordCutAt(
           AutoMovieEngineVector3.scale(origin, context.body.measure.forearm),
         ),
       );
-      return withContactWarnings(lay(chosen), measured);
+      return withContactWarnings(lay(chosen), measured, checked);
 
       // The cut's path from the chamber through a landing: the blade turned
       // back `SWING` about the cut's own axis at the chamber, and past the

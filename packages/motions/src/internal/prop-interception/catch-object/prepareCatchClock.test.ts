@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { IAutoMovieMotionError } from "@automovie/interface";
 
 import { prepareCatchClock } from "./prepareCatchClock";
 import { readMotionFinding } from "../../test/motions/readMotionFinding";
@@ -39,6 +40,16 @@ test("starts the reach at zero when the travel exceeds the time before contact",
   const clock = requireMotionValue(prepareCatchClock(0.3, 1, 1, "thrower", 0.15));
   assert.equal(clock.time("reach"), 0);
   assert.ok(near(clock.time("prepare"), 0.2));
+});
+
+test("reports each phase outside the available catch clock", (): void => {
+  const declined: ReturnType<typeof prepareCatchClock> =
+    prepareCatchClock(1, 0.5, 1, "thrower", -2);
+  assert.equal(declined.success, false);
+  assert.equal(declined.value, null);
+  assert.deepEqual(declined.errors.map((error: IAutoMovieMotionError): string => error.axis), [
+    "end", "instants[3].time", "instants[4].time",
+  ]);
 });
 
 test("refuses a catch that starts less than 0.1 s before the object arrives", () => {

@@ -3,13 +3,11 @@ import type {
   IAutoMovieMotionHumanSword,
 } from "@automovie/interface";
 
-import { motionManner } from "../../phase-clock/motionManner";
-import { motionMannerTime } from "../../phase-clock/motionMannerTime";
 import { prepareJitter as humanSkillPrepareJitter } from "../../striking-timing/human-skill/prepareJitter";
 import { readStrikingRecoveryFactor } from "../../striking-timing/readStrikingRecoveryFactor";
 import { HUMAN_SWORD_TIMING_UNIT } from "./HUMAN_SWORD_TIMING_UNIT";
 import { humanSwordTimingPeak } from "./humanSwordTimingPeak";
-import { motionClockPhrase } from "./motionClockPhrase";
+import { prepareStagedPhrase } from "./prepareStagedPhrase";
 
 /*
  * The clock of a blade's attack, shared by the cut and the thrust: every
@@ -39,19 +37,17 @@ export function humanSwordTimingTimed(
   carried: number,
   ready: number,
   back: number,
-): ReturnType<typeof motionClockPhrase> {
+): ReturnType<typeof prepareStagedPhrase> {
   const attack: number = humanSkillPrepareJitter(context.skill)(
     context.random("attack"),
     humanSwordTimingPeak(length, carried) / speed,
   );
   const recovery: number = readStrikingRecoveryFactor(context.skill);
-  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+  return prepareStagedPhrase(context, {
     prepare: (recovery * HUMAN_SWORD_TIMING_UNIT * ready) / speed,
     attack,
     follow: follow * attack,
     hold: 0,
     retract: (recovery * HUMAN_SWORD_TIMING_UNIT * back) / speed,
-  }, context.offset);
-  if (!phrase.success) return phrase;
-  return { ...phrase, value: motionMannerTime(phrase.value, motionManner(context, context.params.manner)) };
+  });
 }

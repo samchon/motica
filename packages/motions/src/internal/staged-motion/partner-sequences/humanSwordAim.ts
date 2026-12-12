@@ -9,6 +9,8 @@ import type {
 } from "@automovie/interface";
 
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { locateHumanFrameFailure } from "../../reference-frames/locateHumanFrameFailure";
 
 import { prepareOffset } from "../../hand-placement/human-hand/prepareOffset";
 import { prepareStrikingBladeShoulder } from "../../striking-blade/prepareStrikingBladeShoulder";
@@ -32,6 +34,13 @@ export function humanSwordAim(
   back: number,
 ): IAutoMovieResult<IAutoMovieMotionHumanSword.IAim, IAutoMovieMotionError, null> {
   const p: IAutoMovieMotionHumanSword.IAttack = context.params;
+  if (p.feint !== undefined) {
+    const fraction: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
+      "feint", p.feint, { kind: "range", minimum: 0, maximum: 1, unit: "", open: "both" },
+    );
+    if (!fraction.success)
+      return locateHumanFrameFailure(fraction, context.subject, context.offset);
+  }
   const root: IAutoMovieVector3 = context.entry.posture.root;
   const observed: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
     p.target === undefined ? undefined : context.prepareAim(p.target)(context.offset);
