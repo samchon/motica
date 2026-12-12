@@ -1,13 +1,15 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanForce,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanSustainedForce,
 } from "@automovie/interface";
 
 import type { IHumanPerformanceState } from "../IHumanPerformanceState";
-import { exerted as exerted2 } from "./exerted";
+import { readDeliveredForces } from "./readDeliveredForces";
 import { sameForces } from "./sameForces";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { refuseShiftingForces } from "../../performance-playback/prepare-human-playback-state/refuseShiftingForces";
 
 /*
  * Delivers the forces the people's actions put on one another (a grip's pull,
@@ -37,24 +39,12 @@ export function resolve(
   place: (
     exerted: readonly IAutoMovieMotionHumanForce[],
   ) => IHumanPerformanceState,
-): IHumanPerformanceState {
+): IAutoMovieResult<IHumanPerformanceState, IAutoMovieMotionError> {
   const first: IHumanPerformanceState = place([]);
-  const given: IAutoMovieMotionHumanSustainedForce[] = exerted2(input, first);
-  if (given.length === 0) return first;
+  const given: IAutoMovieMotionHumanSustainedForce[] = readDeliveredForces(input, first);
+  if (given.length === 0) return { success: true, value: first };
   const second: IHumanPerformanceState = place(given);
-  if (!sameForces(exerted2(input, second), given))
-    throw createHumanMotionAbort({
-      kind: "participant",
-      axis: "forces",
-      value: given
-        .map((f: IAutoMovieMotionHumanSustainedForce): string => f.subject)
-        .filter(
-          (subject: string, i: number, all: readonly string[]): boolean =>
-            all.indexOf(subject) === i,
-        ),
-      reason:
-        "the forces the people exert change once their subjects answer them, so a pull depends on its own effect",
-      fix: "exert the force over a window and at a value that do not depend on the subject's answer",
-    });
-  return second;
+  return sameForces(readDeliveredForces(input, second), given)
+    ? { success: true, value: second }
+    : { success: false, value: second, errors: [refuseShiftingForces(given)] };
 }

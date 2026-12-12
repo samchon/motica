@@ -26,6 +26,7 @@ import { replan } from "../performance-state/human-performance-entities/replan";
 import { track } from "../performance-state/human-performance-entities/track";
 import type { ITracks } from "../performance-state/human-performance-entities/track/ITracks";
 import { exerted } from "../performance-state/human-performance-forces/exerted";
+import { readDeliveredForces } from "../performance-state/human-performance-forces/readDeliveredForces";
 import { resolve as humanPerformanceForcesResolve } from "../performance-state/human-performance-forces/resolve";
 import { sameForces } from "../performance-state/human-performance-forces/sameForces";
 import { flushDirtyPerformers } from "./prepare-human-playback-state/flushDirtyPerformers";
@@ -68,13 +69,12 @@ export function prepareHumanPlaybackState(
       [],
       { provisional: true, placement: session },
     );
-    let givenForces: IAutoMovieMotionHumanSustainedForce[] = exerted(
-      input,
-      first,
-    );
+    // Provisional placements decide whether to rebuild. Only a settled
+    // placement contributes diagnostics, including previously refused forces.
+    let givenForces: IAutoMovieMotionHumanSustainedForce[] = exerted(input, first).value;
     if (givenForces.length === 0) {
       first.finalize();
-      givenForces = exerted(input, first);
+      givenForces = readDeliveredForces(input, first);
       if (givenForces.length === 0) {
         given(input, first, rawEntities);
         return first;
@@ -92,7 +92,7 @@ export function prepareHumanPlaybackState(
       givenForces,
       { placement: { reuse, reusedEntries: new Set() } },
     );
-    if (!sameForces(exerted(input, second), givenForces))
+    if (!sameForces(readDeliveredForces(input, second), givenForces))
       recordHumanRefusal(second, refuseShiftingForces(givenForces));
     given(input, second, rawEntities);
     return second;
@@ -114,13 +114,13 @@ export function prepareHumanPlaybackState(
     [],
     { provisional: true, placement: session },
   );
-  let forces1: IAutoMovieMotionHumanSustainedForce[] = exerted(input, first);
+  let forces1: IAutoMovieMotionHumanSustainedForce[] = exerted(input, first).value;
   let cues1: readonly IGiven[] = given(input, first, rawEntities);
   let tracks1: ITracks = track(cues1);
   let dirtyIndices: Set<number> = dirtyAhead(rawEntities, ahead, tracks1);
   if (forces1.length === 0 && dirtyIndices.size === 0) {
     first.finalize();
-    forces1 = exerted(input, first);
+    forces1 = readDeliveredForces(input, first);
     cues1 = given(input, first, rawEntities);
     tracks1 = track(cues1);
     dirtyIndices = dirtyAhead(rawEntities, ahead, tracks1);
@@ -150,7 +150,7 @@ export function prepareHumanPlaybackState(
     forces1,
     { placement: { reuse, reusedEntries: new Set() } },
   );
-  const forces2: IAutoMovieMotionHumanSustainedForce[] = exerted(input, second);
+  const forces2: IAutoMovieMotionHumanSustainedForce[] = readDeliveredForces(input, second);
   const cues2: readonly IGiven[] = given(input, second, rawEntities);
   const tracks2: ITracks = track(cues2);
   const forcesMatch: boolean = sameForces(forces2, forces1);
@@ -176,7 +176,7 @@ export function prepareHumanPlaybackState(
           forces1,
           { provisional: true },
         );
-        shiftedWithoutCues = !sameForces(exerted(input, check), forces1);
+        shiftedWithoutCues = !sameForces(exerted(input, check).value, forces1);
       }
       const third: HumanPerformanceState = build(
         nextEntities,
@@ -184,7 +184,7 @@ export function prepareHumanPlaybackState(
       );
       if (shiftedWithoutCues)
         recordHumanRefusal(third, refuseShiftingForces(forces1));
-      if (!sameForces(exerted(input, third), forces2))
+      if (!sameForces(readDeliveredForces(input, third), forces2))
         recordHumanRefusal(third, refuseShiftingForces(forces2));
       const cues3: readonly IGiven[] = given(input, third, rawEntities);
       const tracks3: ITracks = track(cues3);
@@ -200,13 +200,16 @@ export function prepareHumanPlaybackState(
       replan(firstEntities, rawEntities, led, ahead, dirtyAfter2, tracks2);
     let third: IHumanPerformanceState;
     try {
-      third = humanPerformanceForcesResolve(
+      const settled: ReturnType<typeof humanPerformanceForcesResolve> = humanPerformanceForcesResolve(
         input,
         (
           exertedForces: readonly IAutoMovieMotionHumanForce[],
         ): IHumanPerformanceState =>
           build(nextAfter2, exertedForces),
       );
+      third = settled.value;
+      third.diagnostics?.push(...(settled.warnings ?? []));
+      if (!settled.success) third.diagnostics?.push(...settled.errors);
     } catch (error) {
       if (!isHumanMotionAbort(error) || error.structural) throw error;
       recordHumanRefusal(second, error);

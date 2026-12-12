@@ -428,7 +428,11 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     // An anchored layer whose window waits for no action has its instants
     // before anything is placed, so actions can be synced to them: they are
     // given to the resolver as one more cue track.
-    this.layered = anchorHumanPerformanceLayers(this);
+    const anchored: ReturnType<typeof anchorHumanPerformanceLayers> =
+      anchorHumanPerformanceLayers(this);
+    this.layered = anchored.value;
+    this.diagnostics.push(...(anchored.warnings ?? []));
+    if (!anchored.success) this.diagnostics.push(...anchored.errors);
     this.placement = options?.placement;
     try {
       this.schedule = resolveHumanPerformanceSchedule(
@@ -473,7 +477,9 @@ export class HumanPerformanceState implements IHumanPerformanceState {
       const preparedLayers: IAutoMovieMotionHumanSegment.ILayered[] = [];
       for (const { source } of layers) {
         try {
-          const prepared = prepareHumanLayerWindow(this, person, source);
+          const prepared: ReturnType<typeof prepareHumanLayerWindow> =
+            prepareHumanLayerWindow(this, person, source);
+          this.diagnostics.push(...(prepared.warnings ?? []));
           if (prepared.success) preparedLayers.push(prepared.value);
           else this.diagnostics.push(...prepared.errors);
         } catch (error) {
