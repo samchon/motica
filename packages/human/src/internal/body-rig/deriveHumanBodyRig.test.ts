@@ -73,7 +73,7 @@ function build(scale: number, width: number = 0.5, law?: IHumanBodyHelperLaw): I
 /**
  * @evidence contracts/development/common.md#meaningful-documentation Two rings share one arm family through different helpers.
  * @evidence contracts/development/testing.md#behavioral-verification Measure the palette on two geometrically similar limbs.
- * @evidence contracts/development/testing.md#independent-expectations Every rim point lies exactly one radius from the bone axis. Head influences must remain anchored.
+ * @evidence contracts/development/testing.md#independent-expectations A planar mode one diameter long has unit screening and unit gradient penalties at the cutoff. Head influences remain anchored.
  */
 test("uses one measured cross section for a family's helpers", (): void => {
   for (const scale of [1, 2]) {
@@ -94,7 +94,9 @@ test("uses one measured cross section for a family's helpers", (): void => {
     assert.equal(maximum, 2);
     assert.equal(radii[2], 0);
     assert.equal(radii[0], radii[1]);
-    assert.ok(Math.abs(radii[0]! - radius) < 1e-12);
+    const waveNumber: number = (2 * Math.PI) / (2 * radius);
+    const gain: number = 1 / (1 + (waveNumber * radii[0]!) ** 2);
+    assert.ok(Math.abs(gain - 0.5) < 1e-12, `diameter gain ${gain}`);
   }
 });
 

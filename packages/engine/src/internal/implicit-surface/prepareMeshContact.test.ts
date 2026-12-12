@@ -202,6 +202,13 @@ describe("prepareMeshContact", () => {
       prepareMeshContact(source, rest).instantiate()(raised);
     assert.deepEqual([...result.vertices], [2]);
     assert.ok(Math.abs(result.shifts[1]! + 0.0075) < 1e-6);
+    // The admitted normalization error changes neither the posed point nor
+    // the physical screening length. Both weights still share the load equally.
+    source.skin!.weights[8] = source.skin!.weights[9] = 0.49999975;
+    const scaled: AutoMovieEngineImplicitSkinning.IDisplacement =
+      prepareMeshContact(source, rest).instantiate()(raised);
+    assert.ok(Math.abs(scaled.shifts[1]! - result.shifts[1]!) < 1e-12);
+    source.skin!.weights[8] = source.skin!.weights[9] = 0.5;
     // A mixed face/neck vertex has half the area-weighted squared radius.
     // Its doubled screening penalty leaves 3/5 of the free correction.
     source.skin!.strain!.radii[1] = 0;

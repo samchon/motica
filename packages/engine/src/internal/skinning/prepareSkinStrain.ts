@@ -28,24 +28,26 @@ export function prepareSkinStrain(
     },
   );
   const radius: Float64Array = new Float64Array(count);
+  const squares: number[] = strain.radii.map((r: number): number => r * r);
   for (let i: number = 0; i < count; ++i) {
     let joint: number = -1;
     let mixed: boolean = false;
     let square: number = 0;
+    let total: number = 0;
     for (let k: number = 4 * i; k < 4 * i + 4; ++k) {
       const weight: number = skin.weights[k]!;
       if (weight === 0) continue;
       const index: number = skin.boneIndices[k]!;
-      const r: number = strain.radii[index]!;
+      total += weight;
       if (joint >= 0 && index !== joint) mixed = true;
       joint = index;
-      square += weight * r * r;
+      square += weight * squares[index]!;
     }
     const u: number = vertex[i]!;
-    if (!mixed || i === u) radius[u] = mixed ? square : 0;
+    if (!mixed || i === u) radius[u] = mixed ? square / total : 0;
   }
   const faces: Int32Array =
-    mesh.indices == null
+    mesh.indices === null
       ? vertex
       : Int32Array.from(mesh.indices, (i: number): number => vertex[i]!);
   const start: Int32Array = new Int32Array(count + 1);
@@ -57,6 +59,7 @@ export function prepareSkinStrain(
   const degree: Int32Array = new Int32Array(count);
   const diagonal: Float64Array = new Float64Array(count);
   const inverse: Float64Array = new Float64Array(faces.length);
+  const areas: Float64Array = new Float64Array(faces.length / 3);
   for (let t: number = 0; t < faces.length; t += 3) {
     const a: number = faces[t]!;
     const b: number = faces[t + 1]!;
@@ -74,22 +77,28 @@ export function prepareSkinStrain(
       x * v - y * u,
     );
     if (area === 0) continue;
+    const triangleArea: number = 0.5 * area;
+    areas[t / 3] = triangleArea;
+    const lump: number = triangleArea / 3;
+    const inverseArea: number = 1 / area;
+    const factor: number = 0.5 * inverseArea;
     const ab: number = x * x + y * y + z * z;
     const ac: number = u * u + v * v + w * w;
     const dot: number = x * u + y * v + z * w;
     const length: number = Math.sqrt(ab);
     inverse[t] = 1 / length;
-    inverse[t + 1] = -dot / (length * area);
-    inverse[t + 2] = length / area;
+    inverse[t + 1] = -dot * inverse[t]! * inverseArea;
+    inverse[t + 2] = length * inverseArea;
     corner(a, b, c, dot);
     corner(b, c, a, ab - dot);
     corner(c, a, b, ac - dot);
 
     function corner(i: number, j: number, k: number, product: number): void {
       if (radius[i]) {
-        diagonal[i] = diagonal[i]! + area / (6 * radius[i]!);
+        diagonal[i] = diagonal[i]! + lump / radius[i]!;
       }
-      const halfCotangent: number = product / (2 * area);
+      if (!radius[j] && !radius[k]) return;
+      const halfCotangent: number = product * factor;
       add(j, k, halfCotangent);
       add(k, j, halfCotangent);
     }
@@ -117,6 +126,14 @@ export function prepareSkinStrain(
     neighbor,
     weight,
     diagonal,
+  );
+  const prepareLimit: ReturnType<typeof prepareStretchLimit> = prepareStretchLimit(
+    faces,
+    inverse,
+    areas,
+    active,
+    diagonal,
+    strain.maximum,
   );
   const pairs: Int32Array = new Int32Array(2 * edges);
   const geometry: Float64Array = new Float64Array(4 * edges);
@@ -161,13 +178,7 @@ export function prepareSkinStrain(
     const rhs: Float64Array = new Float64Array(rest.length);
     const shift: Float64Array = new Float64Array(rest.length);
     const solve: ReturnType<typeof prepare> = prepare();
-    const limit: ReturnType<typeof prepareStretchLimit> = prepareStretchLimit(
-      faces,
-      inverse,
-      active,
-      strain.maximum,
-      solve,
-    );
+    const limit: ReturnType<typeof prepareLimit> = prepareLimit();
     return (
       positions: Float64Array,
       read: (

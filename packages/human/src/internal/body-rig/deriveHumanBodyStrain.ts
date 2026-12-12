@@ -10,7 +10,9 @@ import type { IHumanBodyRig } from "./IHumanBodyRig";
 import type { IHumanBodySegment } from "./IHumanBodySegment";
 
 /**
- * Measure each skin family's RMS distance to its bone line in rest metres.
+ * Use the measured family diameter as the half-amplitude wavelength of
+ * the screened surface fit. Its reciprocal angular frequency is the
+ * screening length in metres.
  * Lump triangle area at the corners and weight it by their skin shares.
  * Each helper inherits the cross section of the family it deforms. Facial
  * controls have their own surface model and remain fixed here.
@@ -28,8 +30,20 @@ export function deriveHumanBodyStrain(
   const families: Map<AutoMovieSkinJoint, number> = new Map();
   const origins: AutoMovieVector3Tuple[] = [];
   const axes: AutoMovieVector3Tuple[] = [];
+  for (const side of ["left", "right"] as const)
+    for (const law of HUMAN_BODY_WEIGHTS_METAHUMAN) {
+      const segment: IHumanBodySegment = body.segments[side][law.segment];
+      const family: number = families.get(segment.bone) ?? origins.length;
+      families.set(segment.bone, family);
+      origins[family] = segment.origin;
+      axes[family] = segment.along;
+      for (const { member } of law.members)
+        if (member !== "bone")
+          families.set(`${side}${member}` as AutoMovieSkinJoint, family);
+    }
   for (const { joint, head, tail } of rig.segments) {
     if (
+      families.has(joint) ||
       joint === "head" ||
       joint === "jaw" ||
       joint === "leftEye" ||
@@ -45,17 +59,6 @@ export function deriveHumanBodyStrain(
     origins.push(head);
     axes.push([x / length, y / length, z / length]);
   }
-  for (const side of ["left", "right"] as const)
-    for (const law of HUMAN_BODY_WEIGHTS_METAHUMAN) {
-      const segment: IHumanBodySegment = body.segments[side][law.segment];
-      const family: number = families.get(segment.bone) ?? origins.length;
-      families.set(segment.bone, family);
-      origins[family] = segment.origin;
-      axes[family] = segment.along;
-      for (const { member } of law.members)
-        if (member !== "bone")
-          families.set(`${side}${member}` as AutoMovieSkinJoint, family);
-    }
   const familyOf: number[] = skin.joints.map(
     (joint: AutoMovieSkinJoint): number => families.get(joint) ?? -1,
   );
@@ -78,13 +81,30 @@ export function deriveHumanBodyStrain(
   }
   const mass: Float64Array = new Float64Array(origins.length);
   const moment: Float64Array = new Float64Array(origins.length);
-  for (let i: number = 0; i < skin.weights.length; ++i) {
-    const weight: number = skin.weights[i]!;
-    if (weight === 0) continue;
-    const family: number = familyOf[skin.boneIndices[i]!]!;
-    if (family < 0) continue;
-    const point: number = i >> 2;
-    const amount: number = area[point]! * weight;
+  const touched: Int32Array = new Int32Array(4);
+  const share: Float64Array = new Float64Array(origins.length);
+  for (let point: number = 0; point < area.length; ++point) {
+    if (!area[point]) continue;
+    let count: number = 0;
+    let total: number = 0;
+    for (let k: number = 4 * point; k < 4 * point + 4; ++k) {
+      const weight: number = skin.weights[k]!;
+      if (!weight) continue;
+      total += weight;
+      const family: number = familyOf[skin.boneIndices[k]!]!;
+      if (family < 0) continue;
+      if (!share[family]) touched[count++] = family;
+      share[family] = share[family]! + weight;
+    }
+    if (!count) continue;
+    const portion: number = area[point]! / total;
+    for (let i: number = 0; i < count; ++i) {
+      const family: number = touched[i]!;
+      accumulate(point, family, portion * share[family]!);
+      share[family] = 0;
+    }
+  }
+  function accumulate(point: number, family: number, amount: number): void {
     const origin: AutoMovieVector3Tuple = origins[family]!;
     const [u, v, w]: AutoMovieVector3Tuple = axes[family]!;
     const x: number = positions[3 * point]! - origin[0];
@@ -96,7 +116,7 @@ export function deriveHumanBodyStrain(
     moment[family] = moment[family]! + amount * squared;
   }
   const lengths: Float64Array = moment.map((sum: number, i: number): number =>
-    mass[i]! > 0 ? Math.sqrt(sum / mass[i]!) : 0,
+    mass[i]! > 0 ? Math.sqrt(sum / mass[i]!) / Math.PI : 0,
   );
   return {
     maximum: 2,

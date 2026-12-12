@@ -13,7 +13,6 @@ export function prepareSkinPoisson(
 ): () => (
   rhs: Float64Array,
   solution: Float64Array,
-  singleCycle?: boolean,
 ) => void {
   /**
    * A screened cotangent operator and its piecewise constant Galerkin hierarchy.
@@ -36,7 +35,6 @@ export function prepareSkinPoisson(
   type Solve = (
     rhs: Float64Array,
     solution: Float64Array,
-    singleCycle?: boolean,
   ) => void;
   const n: number = active.length;
   const row: Int32Array = new Int32Array(diagonal.length).fill(-1);
@@ -67,6 +65,9 @@ export function prepareSkinPoisson(
   }
   const fine: ILevel = { start, neighbor, weight, diagonal: diag };
   const workspace: () => IWorkspace = prepareLevel(fine);
+  // PyAMG cg's default allows a finite-precision margin over the n
+  // distinct eigenvalues of the shared scalar system.
+  const iterations: number = Math.floor(1.3 * n) + 2;
   return (): Solve => {
     const cycle: IWorkspace = workspace();
     const direction: Float64Array = new Float64Array(3 * n);
@@ -74,7 +75,6 @@ export function prepareSkinPoisson(
     return (
       rhs: Float64Array,
       solution: Float64Array,
-      singleCycle: boolean = false,
     ): void => {
       const residual: Float64Array = cycle.rhs;
       const correction: Float64Array = cycle.x;
@@ -86,25 +86,20 @@ export function prepareSkinPoisson(
           norm += value * value;
         }
       if (!norm) return;
-      if (singleCycle) {
-        cycle.apply();
-        for (let i: number = 0; i < n; ++i)
-          for (let d: number = 0; d < 3; ++d) {
-            const k: number = 3 * active[i]! + d;
-            solution[k] = solution[k]! + correction[3 * i + d]!;
-          }
-        return;
-      }
       let previous: number = 0;
-      for (let pass: number = 0; pass < 16; ++pass) {
+      const threshold: number = norm * 1e-6;
+      for (let pass: number = 0; pass < iterations; ++pass) {
         cycle.apply();
         let projection: number = 0;
         for (let k: number = 0; k < residual.length; ++k)
           projection += residual[k]! * correction[k]!;
-        const beta: number = previous === 0 ? 0 : projection / previous;
+        if (pass === 0) direction.set(correction);
+        else {
+          const beta: number = projection / previous;
+          for (let k: number = 0; k < direction.length; ++k)
+            direction[k] = correction[k]! + beta * direction[k]!;
+        }
         previous = projection;
-        for (let k: number = 0; k < direction.length; ++k)
-          direction[k] = correction[k]! + beta * direction[k]!;
         let energy: number = 0;
         for (let i: number = 0; i < n; ++i) {
           const a: number = 3 * i;
@@ -124,7 +119,8 @@ export function prepareSkinPoisson(
           energy +=
             x * direction[a]! + y * direction[a + 1]! + z * direction[a + 2]!;
         }
-        if (energy === 0) break;
+        if (!(energy > 0))
+          throw new Error("Screened skin operator lost positive definiteness.");
         const alpha: number = projection / energy;
         let error: number = 0;
         for (let i: number = 0; i < n; ++i)
@@ -136,8 +132,9 @@ export function prepareSkinPoisson(
             residual[k] = value;
             error += value * value;
           }
-        if (error <= norm * 1e-6) break;
+        if (error <= threshold) return;
       }
+      throw new Error("Screened skin reconstruction did not converge.");
     };
   };
 
@@ -171,55 +168,87 @@ export function prepareSkinPoisson(
       count === size
         ? undefined
         : prepareLevel(aggregate(matrix, group, count));
+    // Separate strictly lower and upper neighbours once for both sweeps.
+    const split: Int32Array = new Int32Array(size);
+    for (let i: number = 0; i < size; ++i) {
+      let left: number = start[i]!;
+      for (let k: number = left; k < start[i + 1]!; ++k) {
+        if (neighbor[k]! > i) continue;
+        if (k !== left) {
+          const j: number = neighbor[k]!;
+          const w: number = weight[k]!;
+          neighbor[k] = neighbor[left]!;
+          weight[k] = weight[left]!;
+          neighbor[left] = j;
+          weight[left] = w;
+        }
+        ++left;
+      }
+      split[i] = left;
+    }
     return (): IWorkspace => {
       const child: IWorkspace | undefined = coarse?.();
       const x: Float64Array = new Float64Array(3 * size);
       const rhs: Float64Array = new Float64Array(3 * size);
       return { x, rhs, apply };
 
+      // A = D - L - U. Starting at zero, the forward sweep solves
+      // (D - L)y = b, so the residual is U y. With a coarse correction
+      // z, the backward sweep solves (D - U)x = D y + L P z.
       function apply(): void {
-        x.fill(0);
-        sweep(false);
-        if (child !== undefined) {
-          child.rhs.fill(0);
-          sweep(false, child.rhs);
-          child.apply();
-          for (let i: number = 0; i < size; ++i) {
-            const a: number = 3 * i;
-            const b: number = 3 * group[i]!;
-            x[a] = x[a]! + child.x[b]!;
-            x[a + 1] = x[a + 1]! + child.x[b + 1]!;
-            x[a + 2] = x[a + 2]! + child.x[b + 2]!;
-          }
-        }
-        sweep(true);
-      }
-
-      /** Either relax a row in place or restrict its residual to the next grid. */
-      function sweep(reverse: boolean, residual?: Float64Array): void {
-        for (let index: number = 0; index < size; ++index) {
-          const i: number = reverse ? size - 1 - index : index;
+        for (let i: number = 0; i < size; ++i) {
           const a: number = 3 * i;
           let u: number = rhs[a]!;
           let v: number = rhs[a + 1]!;
           let w: number = rhs[a + 2]!;
-          for (let k: number = start[i]!; k < start[i + 1]!; ++k) {
+          for (let k: number = start[i]!; k < split[i]!; ++k) {
             const b: number = 3 * neighbor[k]!;
             const g: number = weight[k]!;
             u += g * x[b]!;
             v += g * x[b + 1]!;
             w += g * x[b + 2]!;
           }
-          if (residual !== undefined) {
-            const b: number = 3 * group[i]!;
-            residual[b] = residual[b]! + u - diagonal[i]! * x[a]!;
-            residual[b + 1] = residual[b + 1]! + v - diagonal[i]! * x[a + 1]!;
-            residual[b + 2] = residual[b + 2]! + w - diagonal[i]! * x[a + 2]!;
-          } else {
-            x[a] = u * reciprocal[i]!;
-            x[a + 1] = v * reciprocal[i]!;
-            x[a + 2] = w * reciprocal[i]!;
+          x[a] = u * reciprocal[i]!;
+          x[a + 1] = v * reciprocal[i]!;
+          x[a + 2] = w * reciprocal[i]!;
+        }
+        if (child !== undefined) {
+          child.rhs.fill(0);
+          for (let i: number = 0; i < size; ++i) {
+            const a: number = 3 * group[i]!;
+            for (let k: number = split[i]!; k < start[i + 1]!; ++k) {
+              const b: number = 3 * neighbor[k]!;
+              const g: number = weight[k]!;
+              child.rhs[a] = child.rhs[a]! + g * x[b]!;
+              child.rhs[a + 1] = child.rhs[a + 1]! + g * x[b + 1]!;
+              child.rhs[a + 2] = child.rhs[a + 2]! + g * x[b + 2]!;
+            }
           }
+          child.apply();
+        }
+        for (let i: number = size - 1; i >= 0; --i) {
+          let u: number = 0;
+          let v: number = 0;
+          let w: number = 0;
+          if (child !== undefined)
+            for (let k: number = start[i]!; k < split[i]!; ++k) {
+              const b: number = 3 * group[neighbor[k]!]!;
+              const g: number = weight[k]!;
+              u += g * child.x[b]!;
+              v += g * child.x[b + 1]!;
+              w += g * child.x[b + 2]!;
+            }
+          for (let k: number = split[i]!; k < start[i + 1]!; ++k) {
+            const b: number = 3 * neighbor[k]!;
+            const g: number = weight[k]!;
+            u += g * x[b]!;
+            v += g * x[b + 1]!;
+            w += g * x[b + 2]!;
+          }
+          const a: number = 3 * i;
+          x[a] = x[a]! + u * reciprocal[i]!;
+          x[a + 1] = x[a + 1]! + v * reciprocal[i]!;
+          x[a + 2] = x[a + 2]! + w * reciprocal[i]!;
         }
       }
     };

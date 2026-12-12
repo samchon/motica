@@ -2,100 +2,56 @@
 
 ## Observations
 
-The registered transfer can vary too quickly even where the source passes the
-distance and normal checks. A joint's share changes again when the segment
-splits among its helpers and four influences survive. A rotation can then
-turn a small change in weights into an edge several times its rest length.
-Treating the posed surface as a collection of edge lengths alone leaves the
-directions of adjacent triangles unconstrained. The result can wrinkle even
-when it satisfies the length checks.
+The registered transfer can vary too quickly even where the source passes the distance and normal checks. A joint's share changes again when the segment splits among its helpers and four influences survive. A rotation can then turn a small change in weights into an edge several times its rest length. Treating the posed surface as a collection of edge lengths alone leaves the directions of adjacent triangles unconstrained. The result can wrinkle even when it satisfies the length checks.
 
 ## Local frames and the surface solve
 
-Sorkine and Alexa, [As-Rigid-As-Possible Surface Modeling](https://igl.ethz.ch/projects/ARAP/arap_web.pdf),
-sections 2 and 3. Compare libigl at fef4d6da6a192c91eed6b269c3e9c420c495907a,
-[`arap_solve`](https://github.com/libigl/libigl/blob/fef4d6da6a192c91eed6b269c3e9c420c495907a/include/igl/arap.cpp)
-and [`cotmatrix`](https://github.com/libigl/libigl/blob/fef4d6da6a192c91eed6b269c3e9c420c495907a/include/igl/cotmatrix.cpp).
-The algorithm uses a local rotation per vertex and fits edge differences
-to the average of the two rotations applied to the rest edge. The global
-step solves a cotangent Laplacian system with fixed boundary data.
+Sorkine and Alexa, [As-Rigid-As-Possible Surface Modeling](https://igl.ethz.ch/projects/ARAP/arap_web.pdf), sections 2 and 3. Compare libigl at fef4d6da6a192c91eed6b269c3e9c420c495907a, [`arap_solve`](https://github.com/libigl/libigl/blob/fef4d6da6a192c91eed6b269c3e9c420c495907a/include/igl/arap.cpp) and [`cotmatrix`](https://github.com/libigl/libigl/blob/fef4d6da6a192c91eed6b269c3e9c420c495907a/include/igl/cotmatrix.cpp). The algorithm uses a local rotation per vertex and fits edge differences to the average of the two rotations applied to the rest edge. The global step solves a cotangent Laplacian system with fixed boundary data.
 
-Derived for driven skin. The local linear maps are available from skinning.
-Keep the skeleton's maps, including helper stretches. For rest points q, driven positions p and
-skin Jacobians J, the desired change on edge ij is
+Derived for driven skin. The local linear maps are available from skinning. Keep the skeleton's maps, including helper stretches. For rest points q, driven positions p and skin Jacobians J, the desired change on edge ij is
 
     b_ij = (J_i + J_j) (q_i - q_j) / 2 - (p_i - p_j).
 
-With positive cotangent stiffness K, vertex area A and local screening length
-r, the displacement d solves
+With positive cotangent stiffness K, vertex area A and local screening length r, the displacement d solves
 
     (K + diag(A / r²)) d = sum_j w_ij b_ij.
 
-The mass term keeps the result near the driven surface. A cross section's
-radius supplies a local length scale. This geometric prior has no population
-validation. Uniform rescaling multiplies
-area and radius squared by the same factor. A rigid motion of the entire
-patch gives zero residual. Fixed rows have zero displacement.
+The mass term keeps the result near the driven surface. Uniform rescaling multiplies area and squared length by the same factor. A rigid motion of the entire patch gives zero residual. Fixed rows have zero displacement.
 
-For each family use the RMS distance from its bone line, with each corner
-weighted by one third of its triangle area times the family's skin share.
-Each helper contributes to its own family's moment. Blend squared lengths by
-joint share at each vertex. A rigidly weighted vertex or one with zero
-blended radius supplies fixed boundary data. This lets the neck approach
-the fixed face continuously as the head takes a larger share of the skin.
+## Body length scale
+
+Measure each family's RMS distance R from its bone line. Each corner contributes one third of its triangle area times the sum of the family's normalized skin shares. Aggregate a bone and its helpers before measuring the moment. The distance at a vertex is the same for every member of a family.
+
+The screening length r sets a spatial frequency. Compare [Petersen, section on the Helmholtz filter](https://arxiv.org/pdf/physics/0703196#page=8) for the Fourier response of this operator. On a planar region with a common local frame, a sinusoidal translation of wave number k retains the fraction
+
+    1 / (1 + (k r)²).
+
+Taking r = R retains only 9.2% of a wave one diameter long. On an overhead flexion frame the driven arm occupied 35 pixels at row 260. Reconstruction reduced the span to 17 before stretch limiting, against 28 on the reference. The following projection changed it by only one more pixel.
+
+Use one local diameter as the half-amplitude wavelength. For k = 2π / (2R) that gives r = R / π. This geometric prior has no population validation. Blend squared lengths by normalized joint share at each vertex. A rigidly weighted vertex or one with zero blended length supplies fixed boundary data. This lets the neck approach the fixed face continuously as the head takes a larger share of the skin.
 
 ## Global reconstruction
 
-The cotangent stiffness is positive semidefinite as the sum of the squared
-piecewise-linear gradients integrated over rest triangles. Every free row
-has a positive mass penalty. The resulting system is positive definite,
-so conjugate gradients can solve it. Local relaxation alone left sharply
-different displacements across neighbouring small triangles in an elevated
-arm. Correcting the longest stretches one triangle at a time then moved this
-error between faces.
+The cotangent stiffness is positive semidefinite as the sum of the squared piecewise-linear gradients integrated over rest triangles. Every free row has a positive mass penalty. The resulting system is positive definite, so conjugate gradients can solve it. Local relaxation alone left sharply different displacements across neighbouring small triangles in an elevated arm. Correcting the longest stretches one triangle at a time then moved this error between faces.
 
-Notay (2010), [An aggregation-based algebraic multigrid method](https://etna.ricam.oeaw.ac.at/vol.37.2010/pp123-146.dir/pp123-146.pdf).
-Compare PyAMG d2afa8f210edbff4aa50e8c05929a89d65fe03ad,
-[pairwise aggregation](https://github.com/pyamg/pyamg/blob/d2afa8f210edbff4aa50e8c05929a89d65fe03ad/pyamg/aggregation/aggregate.py),
-[the V cycle](https://github.com/pyamg/pyamg/blob/d2afa8f210edbff4aa50e8c05929a89d65fe03ad/pyamg/multilevel.py)
-and [preconditioned conjugate gradients](https://github.com/pyamg/pyamg/blob/d2afa8f210edbff4aa50e8c05929a89d65fe03ad/pyamg/krylov/_cg.py).
+Notay (2010), [An aggregation-based algebraic multigrid method](https://etna.ricam.oeaw.ac.at/vol.37.2010/pp123-146.dir/pp123-146.pdf). Compare PyAMG d2afa8f210edbff4aa50e8c05929a89d65fe03ad, [pairwise aggregation](https://github.com/pyamg/pyamg/blob/d2afa8f210edbff4aa50e8c05929a89d65fe03ad/pyamg/aggregation/aggregate.py), [the V cycle](https://github.com/pyamg/pyamg/blob/d2afa8f210edbff4aa50e8c05929a89d65fe03ad/pyamg/multilevel.py) and [preconditioned conjugate gradients](https://github.com/pyamg/pyamg/blob/d2afa8f210edbff4aa50e8c05929a89d65fe03ad/pyamg/krylov/_cg.py).
 
-Derived here. Pair free vertices greedily by their strongest remaining
-attractive edge divided by the geometric mean of the endpoint diagonals.
-Piecewise constant prolongation P copies a correction to a pair. Its
-transpose sums residuals on the pair. Assemble each coarse operator as
-P-transpose K P, including the screening term in K. Start the correction
-at zero. A forward Gauss-Seidel sweep, recursive coarse correction and
-backward sweep give a symmetric preconditioner. Treat the three coordinates
-as one block-diagonal system for the step lengths and residual test.
+Derived here. Pair free vertices greedily by their strongest remaining attractive edge divided by the geometric mean of the endpoint diagonals. Piecewise constant prolongation P copies a correction to a pair. Its transpose sums residuals on the pair. Assemble each coarse operator as P-transpose K P, including the screening term in K. Start the correction at zero. A forward Gauss-Seidel sweep, recursive coarse correction and backward sweep give a symmetric preconditioner. Treat the three coordinates as one block-diagonal system for the step lengths and residual test. For K = D − L − U the forward sweep yields (D − L)y = b, hence the residual is U y. If z is the coarse correction, the backward sweep solves (D − U)x = D y + L P z. This removes the zero initialization and a full residual evaluation at every level.
+
+Stop at a relative residual norm of 0.001. The same scalar operator acts on every coordinate. With n active vertices there are at most n distinct eigenvalues. Use the finite precision allowance of PyAMG's cg, floor(1.3 n) + 2 steps, and report nonconvergence. A fixed cap of 16 returned a relative residual of 0.05552 for a 512-row strip with a central load.
 
 ## Principal stretch
 
-Wang et al., [Multi-Resolution Isotropic Strain Limiting](https://graphics.berkeley.edu/papers/Wang-MRI-2010-12/Wang-MRI-2010-12.pdf),
-section 3, measure deformation in a triangle's isometric rest coordinates.
-Compare InteractiveComputerGraphics PositionBasedDynamics at
-10a70bc146a97873dc3c8fef372f5217e010542e,
-[`solve_StrainTriangleConstraint`](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/10a70bc146a97873dc3c8fef372f5217e010542e/PositionBasedDynamics/PositionBasedDynamics.cpp#L548-L647)
-for the gradient and successive position corrections.
+Wang et al., [Multi-Resolution Isotropic Strain Limiting](https://graphics.berkeley.edu/papers/Wang-MRI-2010-12/Wang-MRI-2010-12.pdf), section 3, measure deformation in a triangle's isometric rest coordinates. Compare InteractiveComputerGraphics PositionBasedDynamics at 10a70bc146a97873dc3c8fef372f5217e010542e, [`solve_StrainTriangleConstraint`](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/10a70bc146a97873dc3c8fef372f5217e010542e/PositionBasedDynamics/PositionBasedDynamics.cpp#L548-L647) for the gradient and successive position corrections.
 
-Derived for a static pose. The largest singular value of the 3 by 2
-deformation gradient F is the longest image of any unit rest direction.
-If v attains it, Fv is a linear combination of the triangle's corners
-with coefficients a, b and c summing to zero. The gradient of the largest
-singular value at each corner is its coefficient times the unit vector
-along Fv. Repeated singular values admit either maximizing direction.
+Derived for a static pose. The largest singular value of the 3 by 2 deformation gradient F is the longest image of any unit rest direction. If v attains it, Fv is a linear combination of the triangle's corners with coefficients a, b and c summing to zero. The gradient of the largest singular value at each corner is its coefficient times the unit vector along Fv. Repeated singular values admit either maximizing direction.
 
-Minimize the integrated squared excess over the target. Multiply the
-gradient by rest area and excess and sum the contributions at each
-corner. One symmetric multigrid cycle spreads the correction over the
-screened surface. Compare Su, Boyd and Candès,
-[A Differential Equation for Modeling Nesterov’s Accelerated Gradient Method](https://web.stanford.edu/~boyd/papers/pdf/ode_nest_grad.pdf),
-equation 6, for extrapolation between successive gradient steps. The
-coefficient starts at zero on every pose. Constraints can compete with
-anchors and the iterations have a finite budget. Remeasure the assembled
-surface.
+Minimize half the integrated squared distance to the spectral norm ball. Its projection clips both singular values above the target. See Parikh and Boyd, [Proximal Algorithms](https://web.stanford.edu/~boyd/papers/pdf/prox_algs.pdf#page=75), section 6.7, equation 6.11. At a repeated singular value the two orthogonal directions contribute equally, so their combined correction is independent of the selected basis.
 
-The Human target of two follows the existing [ramp law](../generalization.md)
-and its [failure-strain source](ni-annaidh-2012-skin-failure.md). Pose
-projection precedes contact and expression deltas. It has no integration
-step or state carried from another frame.
+The gradient of half the squared distance to a closed convex set is the residual from projection and is 1-Lipschitz. The stiffness matrix bounds the resulting surface curvature. On each triangle the squared norm of the sum of three corner contributions is at most three times the sum of their squared norms. Three times the screened diagonal therefore bounds the stiffness and supplies a diagonal step in scaled coordinates.
+
+Use [Su, Boyd and Candès](https://arxiv.org/pdf/1503.01243#page=2) for Nesterov's extrapolation between successive gradient steps. The coefficient starts at zero on every pose. After the first full scan, only triangles incident on vertices that have received a gradient can change. Keep those vertices and their incident triangles active through extrapolation.
+
+Exit when the target holds or the correction is stationary. Anchors can make the constraints infeasible. The accelerated objective bound decays as the inverse square of the step count. Cap that work at 2 / √(10⁻⁶) iterations. This budget gives no guarantee on the worst individual triangle. Remeasure the assembled surface.
+
+The Human target of two follows the existing [ramp law](../generalization.md) and its [failure-strain source](ni-annaidh-2012-skin-failure.md). Pose projection precedes contact and expression deltas. It has no integration step or state carried from another frame.
