@@ -32,6 +32,36 @@ function source(entries: readonly string[] = ["A", "B"]): Source {
 }
 
 describe("resolveMotionTakeCut", () => {
+  test("retains the preceding side at a unit-rate seam and forwards retiming refusals", (): void => {
+    const original: Source = source();
+    for (const playbackRate of [1, 2, Number.MAX_VALUE, Number.MIN_VALUE]) {
+      const input: Source = {
+        edit: {
+          ...original.edit,
+          entries: [original.edit.entries[0]!, { ...original.edit.entries[1]!, playbackRate }],
+        },
+        shots: [
+          { ...original.shots[0]!, duration: 1 },
+          { ...original.shots[1]!, duration: playbackRate === Number.MIN_VALUE ? 1 : 1e-17 },
+        ],
+      };
+      const result: ReturnType<typeof resolveMotionTakeCut> =
+        resolveMotionTakeCut(input, { outputSeconds: 1, side: "before" });
+      if (playbackRate === 1) {
+        assert.ok(result.success);
+        assert.equal(result.value.anchor.shot, "A");
+        assert.equal(result.value.anchor.sourceSeconds, 1);
+        assert.equal(result.value.prepared.timeline.entries.length, 2);
+      } else {
+        assert.ok(!result.success);
+        assert.equal(result.value, null);
+        assert.equal(result.errors[0]?.domain, "constraint");
+        assert.equal(result.errors[0]?.path, "$input.entries[1].playbackRate");
+        assert.equal(result.errors[0]?.value, playbackRate);
+      }
+    }
+  });
+
   test("resolves an output time to the occurrence and source time of its shot", () => {
     const admitted: ReturnType<typeof resolveMotionTakeCut> = resolveMotionTakeCut(source(), { outputSeconds: 3 });
     assert(admitted.success);

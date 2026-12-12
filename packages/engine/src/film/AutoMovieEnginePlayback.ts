@@ -248,7 +248,10 @@ export namespace AutoMovieEnginePlayback {
   /**
    * Prepare an admitted cut's layout and shared shot index.
    *
-   * Empty cuts, duplicate or missing shots, a first-entry transition, and unrepresentable output intervals throw. Extra supplied shots are indexed without adding entries.
+   * Empty cuts, duplicate or missing shots, a first-entry transition, and
+   * unrepresentable retimed durations throw. Unit-rate entries retain their
+   * source spans even when the output clock rounds both endpoints to the
+   * same instant. Extra supplied shots are indexed without adding entries.
    *
    * @returns The output-clock timeline and its unambiguous supplied-shot index.
    */

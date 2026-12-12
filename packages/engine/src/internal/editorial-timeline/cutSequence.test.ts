@@ -3,11 +3,13 @@ import { describe, test } from "vitest";
 import type {
   AutoMovieViolationKind,
   IAutoMovieCut,
+  IAutoMovieEditPlan,
   IAutoMovieSequenceEntry,
   IAutoMovieShot,
 } from "@automovie/interface";
 
 import { cutSequence } from "./cutSequence";
+import { prepareSequenceEventTimeline } from "./prepareSequenceEventTimeline";
 
 function shot(id: string, duration: number): IAutoMovieShot {
   return {
@@ -32,6 +34,52 @@ function filed(cut: IAutoMovieCut, kind: AutoMovieViolationKind, path: string): 
 }
 
 describe("cutSequence", (): void => {
+  test("keeps the unit-rate seam and reports retimed spans before projecting required events", (): void => {
+    const first: IAutoMovieShot = {
+      ...shot("first", 1),
+      events: [{
+        id: "cue", kind: "attach", source: "scriptedCue", time: 0.5,
+        actor: "performer", target: "performer", object: "cup", point: null,
+        actionIndex: 0, reaction: null,
+      }],
+    };
+    for (const rate of [undefined, 1, 2, Number.MAX_VALUE, Number.MIN_VALUE]) {
+      const second: IAutoMovieShot = shot("second", rate === Number.MIN_VALUE ? 1 : 1e-17);
+      const entries: IAutoMovieSequenceEntry[] = [
+        { shot: first.id, trim: null, transition: null },
+        { shot: second.id, trim: null, transition: null, ...(rate === undefined ? {} : { playbackRate: rate }) },
+      ];
+      const plan: IAutoMovieEditPlan = {
+        sequence: { id: "cut", name: "Cut" },
+        fps: 24,
+        entries,
+        requiredEvents: [{ entry: 0, event: "cue" }],
+        pacing: "Keep the first cue.",
+        continuity: "Cut to the second shot.",
+      };
+      const cut: IAutoMovieCut = cutSequence(plan, [first, second]);
+      const projected: ReturnType<typeof prepareSequenceEventTimeline> =
+        prepareSequenceEventTimeline({ ...plan.sequence, fps: plan.fps, shots: entries }, [first, second]);
+      if (rate === undefined || rate === 1) {
+        assert.ok(cut.success);
+        assert.equal(cut.value.runtime, 1);
+        assert.equal(cut.value.sequence.shots.length, 2);
+        assert.ok(projected.success);
+      } else {
+        assert.ok(!cut.success);
+        assert.equal(cut.value, null);
+        assert.equal(cut.errors[0]?.path, "$input.entries[1].playbackRate");
+        assert.equal(cut.errors[0]?.value, rate);
+        assert.ok(!projected.success);
+        assert.equal(projected.errors[0]?.path, "$input.sequence.shots[1].playbackRate");
+        assert.equal(projected.errors[0]?.value, rate);
+      }
+      assert.equal(projected.value?.length, 1);
+      assert.equal(projected.value?.[0]?.id, "cue");
+      assert.equal(projected.value?.[0]?.globalTime, 0.5);
+    }
+  });
+
   test("assembles entries in order and sums their played durations", (): void => {
     const cut: IAutoMovieCut = cutSequence(
       {

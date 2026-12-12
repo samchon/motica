@@ -7,6 +7,7 @@ import type {
   IAutoMovieShot,
 } from "@automovie/interface";
 
+import { overflowsBinary64 } from "../binary64/overflowsBinary64";
 import type { IAuthoredShot } from "../film-shared/IAuthoredShot";
 import type { ICheckedPlaybackPrefix } from "./ICheckedPlaybackPrefix";
 
@@ -62,8 +63,11 @@ export function prepareCheckedPlaybackTimeline(
     const played: number | null = found === undefined ? null : (entry.trim?.duration ?? found.shot.duration) / rate;
     const start: number | null = cursor === null ? null : cursor - (entry.transition?.duration ?? 0);
     const end: number | null = start === null || played === null ? null : start + played;
-    const invalidRate: boolean = rate !== 1 &&
-        (rate <= 0 || (played !== null && played <= 0) || (end !== null && start !== null && end <= start));
+    const invalidRate: boolean =
+      rate !== 1 &&
+      (rate <= 0 ||
+        (played !== null && (played <= 0 || overflowsBinary64(played))) ||
+        (end !== null && start !== null && end <= start));
     if (invalidRate)
       report("range", `${path}.playbackRate`, rate, "A positive rate with a representable output span",
         `sequence.shots[${index}].playbackRate must be positive and produce a representable output span`,
