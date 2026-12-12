@@ -178,7 +178,7 @@ describe("prepareHumanObjectSettlement", () => {
     ), [1, 1.5]);
     assert.ok(settled.warnings?.every((finding: IAutoMovieMotionError): boolean => finding.source === warning));
     settled.value();
-    assert.equal(state.props[0]!.travel(0.25), undefined);
+    assert.deepEqual(state.props[0]!.travel(0.25), {});
     assert.equal(state.props[0]!.travel(1)?.hinge, 20);
     assert.equal(state.props[0]!.travel(1.5)?.hinge, 40);
   });

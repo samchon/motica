@@ -11,7 +11,7 @@ import type {
 import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { held } from "../reach-placement/prepare-human-reach-trajectory-arm/held";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 
 /** Read the material impact frame on the fitted posture carried underneath. */
@@ -21,7 +21,10 @@ export function prepareCustodyImpactFrame(
   time: number,
   hand?: AutoMovieHumanSide,
 ): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
-  const before: ReturnType<typeof prepareHumanBeneath> = prepareHumanBeneath(context);
+  const observation: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(time);
+  if (!observation.success) return observation;
+  const before: () => typeof observation.value = (): typeof observation.value => observation.value;
   const side: "Left" | "Right" =
     "side" in effector && effector.side === "right" ? "Right" : "Left";
   if (effector.type === "held") {
@@ -30,16 +33,16 @@ export function prepareCustodyImpactFrame(
         ...(hand === undefined ? {} : { side: hand }),
         axis: "effector.prop",
     });
-    if (!handOf.success) return handOf;
+    if (!handOf.success) return withContactWarnings(handOf, observation);
     const offset: ReturnType<typeof held> = held(context, handOf.value, effector);
-    if (!offset.success) return withContactWarnings(offset, handOf);
+    if (!offset.success) return withContactWarnings(offset, observation, handOf);
     return withContactWarnings(prepareHumanFrame(context, {
       type: "offset",
       of: { type: "link", link: `${handOf.value}Hand` },
       transform: offset.value,
-    })(before).at(time), handOf, offset);
+    })(before).at(time), observation, handOf, offset);
   }
-  return prepareHumanFrame(context, target(effector))(before).at(time);
+  return withContactWarnings(prepareHumanFrame(context, target(effector))(before).at(time), observation);
 
   function target(effector: Exclude<IAutoMovieMotionHumanCustody.StrikeEffector, IAutoMovieMotionHumanEffectorHeld>): IAutoMovieMotionFrameTarget {
     switch (effector.type) {

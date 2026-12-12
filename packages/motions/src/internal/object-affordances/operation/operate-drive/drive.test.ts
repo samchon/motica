@@ -128,7 +128,7 @@ function nested(): void {
   );
   assert.ok(stroke.success && stroke.value !== undefined);
   for (const film of [2.5, 0.25, 2.5]) {
-    const sample: ReturnType<typeof stroke.value.place> = stroke.value.place(1, film);
+    const sample: ReturnType<IAutoMovieMotionHumanOperateDrive.IPart["place"]> = stroke.value.place(1, film);
     assert.ok(!sample.success);
     assert.equal(sample.errors[0]?.source, jam);
     assert.equal(sample.errors[0]?.location?.filmTime, film);

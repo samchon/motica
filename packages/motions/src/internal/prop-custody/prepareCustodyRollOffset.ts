@@ -17,7 +17,8 @@ import type {
 } from "@automovie/interface";
 
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanPostureLinkFrame } from "../reference-frames/prepareHumanPostureLinkFrame";
 import { prepareHumanPostureSiteFrame } from "../reference-frames/prepareHumanPostureSiteFrame";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -41,9 +42,10 @@ export function prepareCustodyRollOffset(
     }, film);
   const { side, frame }: IAutoMovieMotionHumanHeld.IHeld = held;
   const suffix: "Left" | "Right" = side === "left" ? "Left" : "Right";
-  const posture: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
-    start,
-  );
+  const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(start);
+  if (!observed.success) return observed;
+  const posture: IAutoMovieMotionHumanPosture = observed.value;
   const wrist: IAutoMovieRigidTransform =
     prepareHumanPostureLinkFrame(context.body, `${side}Hand`)(posture);
   const local: ReturnType<typeof AutoMovieEngineRigidTransform.prepareLocalPoint> =
@@ -85,13 +87,13 @@ export function prepareCustodyRollOffset(
       AutoMovieEngineVector3.scale(spin, (Math.sign(travel) * distance) / radius),
     ) > tolerance
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "affordance",
       axis: "move.site",
       value: site.id,
       reason: "the displayed pads do not start and end on one tangent path of the round site",
       fix: "shape the pads and seat the rolling site on the index pad first",
-    }, film, wrist.position);
+    }, film, wrist.position), observed);
   // The engine's rolling constraint translates by radius times the arc
   // in AutoMovieEnginePhysicalProp.roll. Here the pad path supplies that arc.
   const angle: number = (Math.sign(travel) * distance * 180) / (Math.PI * radius);
@@ -107,5 +109,5 @@ export function prepareCustodyRollOffset(
       rotation,
     };
   }
-  return { success: true, value };
+  return { ...observed, value };
 }

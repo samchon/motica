@@ -101,7 +101,7 @@ export function prepareApproach(
       return undefined;
     const grips: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] =
       (state.grips ?? collectHumanGrips(self, state.prop.subject, state.prop)).filter(
-        (grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean => grip.start === t,
+        (grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean => grip.start === t && (grip.caught === undefined || grip.retained === true),
       );
     const receipt: IAutoMovieMotionPropHold.ICapture | undefined =
       grips[0]?.caught;

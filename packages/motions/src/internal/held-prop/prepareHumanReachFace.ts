@@ -36,7 +36,7 @@ import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../phase-clock/motionClock";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { readAdmittedHumanPosture } from "../reference-frames/readAdmittedHumanPosture";
 import { prepareHandToFaceArm } from "../touch-placement/prepareHandToFaceArm";
 import { prepareHandToFaceVessel } from "../touch-placement/prepareHandToFaceVessel";
 import { touchPrimitive } from "../touch-placement/touchPrimitive";
@@ -112,12 +112,13 @@ export function prepareHumanReachFace<Instant extends string>(
   };
   const clock: IAutoMovieMotionClock = faceClock(phases.end, ready, relax);
   const layered: boolean = (context.beneath?.length ?? 0) > 0;
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    (layered ? undefined : context.carrier?.posture) ??
-    prepareHumanBeneath(context);
-  const observe: ReturnType<typeof prepareHumanBeneathObservation> = layered || context.carrier === undefined
+  const carrier: typeof context.carrier = layered ? undefined : context.carrier;
+  const observe: ReturnType<typeof prepareHumanBeneathObservation> = carrier === undefined
     ? prepareHumanBeneathObservation(context)
-    : (t: number): ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> => ({ success: true, value: beneath(t) });
+    : (t: number): ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =>
+        ({ success: true, value: carrier.posture(t) });
+  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
+    carrier?.posture ?? readAdmittedHumanPosture(observe);
   const opening: ReturnType<typeof observe> = observe(0);
   if (!opening.success) return opening;
   const arrived: ReturnType<typeof observe> | undefined = ready === 0 ? undefined : observe(ready);

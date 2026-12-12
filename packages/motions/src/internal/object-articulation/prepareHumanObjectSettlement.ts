@@ -37,6 +37,8 @@ export function prepareHumanObjectSettlement(
     if (!all.some((writer): boolean => writer.source !== undefined))
       return { state, all, travel: prepareSettledHumanObjectTravel(all) };
 
+    const candidates: IHumanObjectWriter[] = [];
+    const conflicts: IAutoMovieMotionError[] = [];
     const accepted: IHumanObjectWriter[] = [];
     const latest: Map<string, IHumanObjectWriter> = new Map();
     const affordances: Map<string, IAutoMovieAffordance> = new Map();
@@ -45,12 +47,8 @@ export function prepareHumanObjectSettlement(
       prop.articulate === undefined ? undefined : AutoMovieEngineAffordanceArticulation.prepareInputs(affordances);
     for (const writer of all) {
       if (writer.source === undefined) {
+        candidates.push(writer);
         accepted.push(writer);
-        continue;
-      }
-      const previous: IHumanObjectWriter | undefined = latest.get(writer.leader);
-      if (previous !== undefined && writer.start < previous.end) {
-        errors.push(toHumanMotionError(conflict(prop, previous, writer), writer.start, prop.frame.position));
         continue;
       }
       if (check !== undefined && affordances.has(writer.articulation)) {
@@ -68,6 +66,12 @@ export function prepareHumanObjectSettlement(
         }
         if (!valid) continue;
       }
+      candidates.push(writer);
+      const previous: IHumanObjectWriter | undefined = latest.get(writer.leader);
+      if (previous !== undefined && writer.start < previous.end) {
+        conflicts.push(toHumanMotionError(conflict(prop, previous, writer), writer.start, prop.frame.position));
+        continue;
+      }
       accepted.push(writer);
       latest.set(writer.leader, writer);
     }
@@ -75,37 +79,54 @@ export function prepareHumanObjectSettlement(
     let travel: IAutoMovieMotionHumanPerformanceState.IPropState["travel"] =
       prepareSettledHumanObjectTravel(writes);
     const modelWarnings: IAutoMovieMotionError[] = [];
-    if (prop.articulate !== undefined && latest.size !== 0 && rejectModel(prop, writes, travel, modelWarnings) !== undefined) {
-      // A model may further constrain combinations of its coordinates.
-      // Recheck only the refusing prop, keeping each valid earlier writer.
+    const blocked: IHumanObjectModelFinding | undefined = prop.articulate === undefined || latest.size === 0
+      ? undefined
+      : rejectModel(prop, writes, travel, modelWarnings);
+    if (blocked !== undefined) {
+      // A rejected writer frees its interval. Reconsider all independently
+      // valid writers on this prop in authored order, including overlaps.
+      latest.clear();
+      conflicts.length = 0;
       modelWarnings.length = 0;
-      let recovered: readonly IHumanObjectWriter[] = writes.filter((writer: IHumanObjectWriter): boolean => writer.source === undefined);
+      let recovered: readonly IHumanObjectWriter[] = candidates.filter(
+        (writer: IHumanObjectWriter): boolean => writer.source === undefined,
+      );
       travel = prepareSettledHumanObjectTravel(recovered);
-      for (const writer of writes) {
+      for (const writer of candidates) {
         if (writer.source === undefined) continue;
+        const previous: IHumanObjectWriter | undefined = latest.get(writer.leader);
+        if (previous !== undefined && writer.start < previous.end) {
+          conflicts.push(toHumanMotionError(conflict(prop, previous, writer), writer.start, prop.frame.position));
+          continue;
+        }
         const candidate: readonly IHumanObjectWriter[] = [...recovered, writer]
-          .sort((a, b): number => a.start - b.start);
+          .sort((a: IHumanObjectWriter, b: IHumanObjectWriter): number => a.start - b.start);
+        const same: boolean = candidate.length === writes.length &&
+          candidate.every((item: IHumanObjectWriter, index: number): boolean => item === writes[index]);
         const trial: IAutoMovieMotionHumanPerformanceState.IPropState["travel"] =
-          prepareSettledHumanObjectTravel(candidate);
+          same ? travel : prepareSettledHumanObjectTravel(candidate);
         const trialWarnings: IAutoMovieMotionError[] = [];
-        const rejected: ReturnType<typeof rejectModel> = rejectModel(prop, candidate, trial, trialWarnings);
+        const rejected: IHumanObjectModelFinding | undefined = same
+          ? blocked
+          : rejectModel(prop, candidate, trial, trialWarnings);
         if (rejected !== undefined) {
-          const { time, reason } = rejected;
+          warnings.push(...rejected.warnings);
+          const { time }: IHumanObjectModelFinding = rejected;
           const value: number = writer.travel(Math.min(writer.end, Math.max(writer.start, time)));
-          if (rejected.errors === undefined)
-            errors.push(toHumanMotionError(range(prop, writer, time, value, reason), time, prop.frame.position));
-          else for (const error of rejected.errors)
+          for (const error of rejected.errors)
             errors.push(toHumanMotionError(range(prop, writer, time, value, error.reason, error),
-              error.location?.filmTime ?? time, error.location?.point ?? prop.frame.position));
+              error.location?.filmTime ?? time, error.location?.point ?? prop.frame.position, error.severity));
         } else {
           modelWarnings.length = 0;
           modelWarnings.push(...trialWarnings);
+          latest.set(writer.leader, writer);
           recovered = candidate;
           travel = trial;
         }
       }
       writes = recovered;
     }
+    errors.push(...conflicts);
     warnings.push(...modelWarnings);
     return { state, all: writes, travel };
   });
@@ -131,15 +152,14 @@ export function prepareHumanObjectSettlement(
       for (const time of [writer.start, writer.end]) {
         if (tested.has(time)) continue;
         tested.add(time);
-        try {
-          const result: IAutoMovieMotionHumanProp.ArticulationResult = readHumanObjectArticulation(prop, travel(time)!);
-          for (const warning of result.warnings ?? [])
-            notices.push(locateHumanObjectFinding(warning, time, prop.frame.position));
-          if (!result.success)
-            return { time, reason: result.errors[0]!.reason, errors: result.errors };
-        } catch (error) {
-          return { time, reason: error instanceof Error ? error.message : String(error) };
-        }
+        const result: IAutoMovieMotionHumanProp.ArticulationResult =
+          readHumanObjectArticulation(prop, travel(time)!);
+        const located: IAutoMovieMotionError[] = (result.warnings ?? []).map(
+          (warning: IAutoMovieArchetypeError): IAutoMovieMotionError =>
+            locateHumanObjectFinding(warning, time, prop.frame.position),
+        );
+        if (!result.success) return { time, errors: result.errors, warnings: located };
+        notices.push(...located);
       }
     }
     return undefined;
@@ -191,6 +211,6 @@ export function prepareHumanObjectSettlement(
 /** The time and reason of a combined articulation rejection. */
 interface IHumanObjectModelFinding {
   time: number;
-  reason: string;
-  errors?: readonly IAutoMovieArchetypeError[];
+  errors: readonly IAutoMovieArchetypeError[];
+  warnings: readonly IAutoMovieMotionError[];
 }

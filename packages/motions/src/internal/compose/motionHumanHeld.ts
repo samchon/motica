@@ -19,6 +19,7 @@ import { preparePoseBones } from "../../internal/body-kinematics/preparePoseBone
 import { readHumanBone } from "../../internal/body-kinematics/readHumanBone";
 import { frameBones as humanHandFrameBones } from "../hand-placement/human-hand/frameBones";
 import { prepareFrame as humanHandPrepareFrame } from "../hand-placement/human-hand/prepareFrame";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
@@ -91,10 +92,13 @@ export function readMotionHumanHeld(
     subject: context.subject ?? "",
     ...(context.handover === undefined ? {} : { handover: context.handover }),
   };
-  const binding: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> = readHumanValidation(at, () => context.prop(prop));
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding({
+    prop: (name: string): IAutoMovieMotionHumanPropReader => context.prop(name),
+    offset: context.entry.time,
+  }, prop);
   if (!binding.success) return binding;
   const read: IAutoMovieMotionHumanPropReader = binding.value;
-  const frame: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(at, () => read.frame(context.entry.time));
+  const frame: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(at, (): IAutoMovieRigidTransform => read.frame(context.entry.time));
   if (!frame.success) return frame;
   const world: IAutoMovieRigidTransform = frame.value;
   const bones: IAutoMovieResolvedBones = preparePoseBones(

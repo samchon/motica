@@ -850,10 +850,10 @@ describe("custody fixed held regrip", () => {
     assert.ok(vclose(goal.point, wrist.worldPosition, EPSILON));
     assert.ok(qclose(goal.rotation, wrist.worldRotation, EPSILON));
 
-    const start = AutoMovieMotionHumanCustody.held(fixture, {
+    const start: IAutoMovieMotionHumanCustody.ICustody | null = requireMotionValue(AutoMovieMotionHumanCustody.held(fixture, {
       prop: cylinder.subject,
       time: 0,
-    });
+    }));
     assert.ok(start);
     const read = (ratio: number): IAutoMovieRigidTransform =>
       AutoMovieEngineRigidTransform.prepareCompose(grip.inHand!(ratio))(
@@ -1339,7 +1339,7 @@ describe("custody held", () => {
         },
       );
       const custody: IAutoMovieMotionHumanCustody.ICustody | null =
-        AutoMovieMotionHumanCustody.held(context, { prop: "mug", time: 0 });
+        requireMotionValue(AutoMovieMotionHumanCustody.held(context, { prop: "mug", time: 0 }));
       assert.deepEqual(custody?.side, side, `${side} holds`);
       assert.deepEqual(custody?.subject, "a", `${side} subject`);
       assert.deepEqual(custody?.start, 0, `${side} start`);
@@ -1367,7 +1367,7 @@ describe("custody held", () => {
       {},
       { props: [mug({ mass: 0.35 })] },
     );
-    assert.deepEqual(AutoMovieMotionHumanCustody.held(empty, { prop: "mug", time: 0 }), null, "nobody holds");
+    assert.deepEqual(requireMotionValue(AutoMovieMotionHumanCustody.held(empty, { prop: "mug", time: 0 })), null, "nobody holds");
     assert.ok(nclose(AutoMovieMotionHumanCustody.mass(empty, { prop: "mug" }), 0.35), "model mass");
     const bare: IAutoMovieMotionHumanActionContext = motionActionContext(
       body,
@@ -4443,7 +4443,7 @@ describe("compose human held", () => {
       },
     );
     const held: IAutoMovieMotionHumanCustody.ICustody | null =
-      AutoMovieMotionHumanCustody.held(context, { prop: "glass", time: 0 });
+      requireMotionValue(AutoMovieMotionHumanCustody.held(context, { prop: "glass", time: 0 }));
     assert.ok(held !== null &&
         held.subject === context.subject &&
         held.side === "right" &&
@@ -4535,9 +4535,9 @@ describe("sport defender possession playback", () => {
     });
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
-    const wrist: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const wrist: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       context, { target: { type: "link", link: "rightHand" } },
-    )(0);
+    )(0));
     const move: readonly IAutoMovieMotionHumanPreparedPart[] = context.params.moving
       ? [
           requireMotionValue(AutoMovieMotionHumanReach.arm(

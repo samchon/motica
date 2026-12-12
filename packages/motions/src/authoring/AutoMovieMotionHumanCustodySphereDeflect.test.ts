@@ -35,10 +35,10 @@ import { requireMotionValue } from "../internal/test/motions/requireMotionValue"
 test("checks the offset sphere's material tangency before deflection", async () => {
   const body = await humanFixtureBody("m-average");
   const entry = motionActionContext(body, {});
-  const face: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+  const face: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
     entry,
     { target: { type: "site", site: "sternum" } },
-  )(0);
+  )(0));
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     face.rotation,
     { x: 0, y: 1, z: 0 },

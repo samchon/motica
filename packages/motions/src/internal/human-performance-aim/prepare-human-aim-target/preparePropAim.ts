@@ -32,16 +32,14 @@ export function preparePropAim(
   target: Extract<IAutoMovieMotionTarget, { kind: "prop" }>,
   own: IAutoMovieMotionHumanPerformanceAim.IOwn,
 ): HumanAimReader {
-  const prop: IAutoMovieMotionHumanProp | undefined = findHumanProp(
-    self,
-    target.subject,
-  )?.prop;
-  if (prop === undefined) {
+  const bound: ReturnType<typeof findHumanProp> = findHumanProp(self, target.subject);
+  if (bound === undefined) {
     const missing: ReturnType<typeof refuseHumanMissing> = refuseHumanMissing(
       "prop", target.subject, self.props.map((entry: (typeof self.props)[number]): string => entry.prop.subject),
     );
     return (t: number): ReturnType<HumanAimReader> => refuseHumanMotion(missing, t);
   }
+  const prop: IAutoMovieMotionHumanProp = bound.prop;
   const point: ReturnType<typeof prepareHumanObjectPoint> =
     prepareHumanObjectPoint(prop, target.point);
   const displayed: ReturnType<typeof prepareHumanPerformanceProp> =
@@ -52,7 +50,8 @@ export function preparePropAim(
     point !== undefined && (point.articulated !== undefined || moves !== undefined)
       ? prepareHumanObjectActiveTravel(self, prop)
       : undefined;
-  const bones: ReturnType<typeof own.prepareBones>[] | undefined = own.subject === undefined
+  const bones: ReturnType<typeof own.prepareBones>[] | undefined = own.subject === undefined || point === undefined ||
+    (bound.tethered.length === 0 && (bound.grips?.length === 0 || prop.fixed === true || prop.motion !== undefined))
     ? undefined
     : AutoMovieEngineBoneNames.map((bone: AutoMovieHumanoidBone): ReturnType<typeof own.prepareBones> => own.prepareBones([bone]));
   return (
@@ -90,11 +89,11 @@ export function preparePropAim(
     // as their own region is (`HumanPerformanceRead.prepareProp`).
     const placed: IAutoMovieRigidTransform = displayed(
       t,
-      own.subject === undefined
+      own.subject === undefined || bones === undefined
         ? undefined
         : {
             subject: own.subject,
-            bones: (bone: number): ReturnType<ReturnType<typeof own.prepareBones>> => bones![bone]!(posture),
+            bones: (bone: number): ReturnType<ReturnType<typeof own.prepareBones>> => bones[bone]!(posture),
           },
     );
     return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: {

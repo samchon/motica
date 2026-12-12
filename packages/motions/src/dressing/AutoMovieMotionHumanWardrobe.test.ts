@@ -591,7 +591,7 @@ describe("dressing wardrobe template plan thread", () => {
     const body = await humanFixtureBody("m-average");
     const params: AutoMovieMotionHumanWardrobe.IJacketOn = { prop: "jacket", hand: "left" };
     const entered = motionActionContext(body, params);
-    const collar = wardrobeCollar(entered);
+    const collar: IAutoMovieRigidTransform = requireMotionValue(wardrobeCollar(entered));
     const stock = AutoMovieMotionHumanObject.prop(
       params.prop,
       requireArchetypeFixture(AutoMovieArchetypeStageJacket.create({

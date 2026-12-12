@@ -665,12 +665,12 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The prop and the second.
-   * @returns The custody, or null.
+   * @returns The checked custody, with a null value when neither hand holds the prop.
    */
   export function held(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IHeld,
-  ): IAutoMovieMotionHumanCustody.ICustody | null {
+  ): ReturnType<typeof custodyHeld> {
     return custodyHeld(context, props);
   }
 

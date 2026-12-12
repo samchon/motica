@@ -256,7 +256,7 @@ export function preparePutDownPlan(
           "take the prop by a grasp that aligns with the aperture",
         );
   for (const [index, target] of targets.entries()) {
-    const film: number = context.offset + (travel.stops?.[index] ?? travel.aperture!);
+    const film: number = context.offset + (travel.stops === undefined ? free : travel.stops[index]!);
     const reached: ReturnType<typeof reaches> = reaches(AutoMovieEngineVector3.add(place, target), film);
     warnings.push(...(reached.warnings ?? []));
     if (!reached.success) return { ...reached, warnings };

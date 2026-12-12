@@ -40,6 +40,9 @@ import { preparePointAim } from "../../human-performance-aim/prepare-human-aim-t
 import { prepareSelfAim } from "../../human-performance-aim/prepare-human-aim-target/prepareSelfAim";
 import { readHumanRegionTangent } from "../../human-performance-aim/prepare-human-aim-target/readHumanRegionTangent";
 import { prepareHumanAimPerformer } from "../../human-performance-aim/prepareHumanAimPerformer";
+import { locateHumanFrameFailure } from "../../reference-frames/locateHumanFrameFailure";
+import { readHumanPerformerBinding } from "../../human-performance-reading/readHumanPerformerBinding";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMissing } from "../../human-performance-reading/refuseHumanMissing";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -212,9 +215,15 @@ export function motionActionContext<P extends object>(
         read(t, posture);
     }
     if (target.kind === "person") {
-      const other: IAutoMovieMotionHumanPerformerReader = performer(
-        target.subject,
-      );
+      if (target.subject === subject) {
+        const self: HumanAimReader = prepareSelfAim(aiming, target.region, target.tangent);
+        return (t: number): ReturnType<HumanAimReader> => self(t, posture);
+      }
+      const bound: ReturnType<typeof readHumanPerformerBinding> =
+        readHumanPerformerBinding({ performer }, target.subject);
+      if (!bound.success) return (t: number): ReturnType<HumanAimReader> =>
+        locateHumanFrameFailure(bound, subject, t);
+      const other: IAutoMovieMotionHumanPerformerReader = bound.value;
       // The region's point, or the point its tangent lays beside it, as the
       // performance's aim reads it.
       const selected: ReturnType<typeof readHumanRegionTangent> = readHumanRegionTangent(
@@ -222,8 +231,16 @@ export function motionActionContext<P extends object>(
         target.region,
         target.tangent,
       );
-      if (!selected.success) return (): ReturnType<HumanAimReader> => selected;
-      const frame: IAutoMovieHumanoidSurfaces.IFrame = selected.value ?? refuse(target.region);
+      if (!selected.success) return (t: number): ReturnType<HumanAimReader> =>
+        locateHumanFrameFailure(selected, subject, t);
+      const frame: IAutoMovieHumanoidSurfaces.IFrame | undefined = selected.value;
+      if (frame === undefined) return (t: number): ReturnType<HumanAimReader> =>
+        refuseHumanMotion({
+          kind: "parameter", axis: "target.region", value: target.region,
+          feasible: { kind: "alternatives", values: Object.keys(other.body.surfaces.regions) },
+          reason: `${target.subject} has no region named ${target.region}`,
+          fix: "aim at one of the regions the body declares",
+        }, t);
       const index: number = AutoMovieEngineBoneIndex[frame.bone];
       const readBones: (t: number) => IAutoMovieResolvedBones =
         other.prepareBones([frame.bone]);
@@ -236,9 +253,18 @@ export function motionActionContext<P extends object>(
       return (t: number): ReturnType<HumanAimReader> =>
         ({ ...selected, value: place(readBones(t)[index]!) });
     }
-    const read: IAutoMovieMotionHumanPropReader = prop(target.subject);
-    const local: IAutoMovieMotionHumanProp.IPointsEntry =
-      read.prop.points[target.point] ?? refuse(`point ${target.point}`);
+    const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding({ prop }, target.subject);
+    if (!bound.success) return (t: number): ReturnType<HumanAimReader> =>
+      locateHumanFrameFailure(bound, subject, t);
+    const read: IAutoMovieMotionHumanPropReader = bound.value;
+    const local: IAutoMovieMotionHumanProp.IPointsEntry | undefined = read.prop.points[target.point];
+    if (local === undefined) return (t: number): ReturnType<HumanAimReader> =>
+      refuseHumanMotion({
+        kind: "affordance", axis: "target", value: `${target.subject}.${target.point}`,
+        feasible: { kind: "alternatives", values: Object.keys(read.prop.points) },
+        reason: `prop ${target.subject} has no point named ${target.point}`,
+        fix: "aim at a point the prop declares",
+      }, t);
     const place: ReturnType<typeof placePropPoint> = placePropPoint(local);
     if (read.prop.motion === undefined) {
       const result: IAutoMovieMotionHumanPerformanceAim.IResult = place(

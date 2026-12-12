@@ -28,10 +28,14 @@ export function prepareAdmitCaptures(
     flights: readonly IAutoMovieMotionHumanPropFlight.IFlight[],
   ): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
     let next: number = 0;
-    for (const grip of state.grips ?? collectHumanGrips(self, subject, prop)) {
+    const grips: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] =
+      state.grips ?? collectHumanGrips(self, subject, prop);
+    const failed: Set<IAutoMovieMotionPropHold.ICapture> = new Set();
+    const errors: IAutoMovieMotionError[] = [];
+    for (const grip of grips) {
       const caught: IAutoMovieMotionPropHold.ICapture | undefined =
         grip.caught;
-      if (caught === undefined) continue;
+      if (caught === undefined || grip.retained !== true || failed.has(caught)) continue;
 
       // Both lists are in film order. The latest launch owns a tie, and
       // an earlier launch cannot regain custody after a later launch.
@@ -58,7 +62,8 @@ export function prepareAdmitCaptures(
           (h: IAutoMovieMotionHumanSegment.IHeld): boolean =>
             h.prop === subject && h.start === grip.start && h.caught === caught,
         )!;
-      return refuseHumanMotion({
+      failed.add(caught);
+      errors.push(...refuseHumanMotion({
         kind: "reach",
         performer: grip.subject,
         act: held.source?.name ?? "the film's start",
@@ -66,8 +71,37 @@ export function prepareAdmitCaptures(
         value: subject,
         reason: `the final flight misses the staged interception at ${grip.start} s`,
         fix: "align the published launch and fit the receiving hand on an unobstructed path",
-      }, grip.start);
+      }, grip.start).errors);
     }
-    return { success: true, value: undefined };
+    if (errors.length === 0) return { success: true, value: undefined };
+    // A contact and the hold it leaves belong to the same reception. A
+    // failed receipt cannot seat either one or release the incoming flight.
+    for (const grip of grips)
+      if (grip.caught !== undefined && failed.has(grip.caught)) grip.offset = undefined;
+    for (const person of self.people)
+      person.holds = person.holds.filter((hold: IAutoMovieMotionHumanSegment.IHeld): boolean =>
+        hold.prop !== subject || hold.caught === undefined || !failed.has(hold.caught),
+      );
+    const remaining: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] = grips.filter(
+      (grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean =>
+        grip.caught === undefined || !failed.has(grip.caught),
+    );
+    for (const [index, flight] of flights.entries()) {
+      if (flight.supersededAt === undefined) continue;
+      const end: number = flight.supersededAt;
+      if (!grips.some((grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean =>
+        grip.start === end && grip.caught !== undefined && failed.has(grip.caught),
+      )) continue;
+      if (!remaining.some((grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean =>
+        grip.start === end && grip.caught?.launch === flight.published,
+      )) delete flight.capturedAt;
+      const nextGrip: number | undefined = remaining.find(
+        (grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean => grip.start >= end,
+      )?.start;
+      const until: number = Math.min(nextGrip ?? Infinity, flights[index + 1]?.launch ?? Infinity);
+      if (until === Infinity) delete flight.supersededAt;
+      else flight.supersededAt = until;
+    }
+    return { success: false, value: null, errors };
   };
 }

@@ -275,20 +275,21 @@ function prepare(
   const strokeStart: number = clock.time("strokeStart");
   const strokeEnd: number = clock.time("strokeEnd");
   const progress: (t: number) => number = clock.ratio("strokeStart", "strokeEnd");
-  const seconds: Set<number> = new Set([0, clock.time("ready")]);
-  seconds.add(strokeStart);
-  for (let k: number = 1; k < 8; k++)
-    seconds.add(strokeStart + (strokeEnd - strokeStart) * (k / 8));
-  seconds.add(strokeEnd);
-  const relax: number = clock.time("relax");
-  seconds.add((strokeEnd + relax) / 2);
-  seconds.add(relax);
-  seconds.add(end);
-  // Preserve the carrier's equal progress probes. On a planted base the
-  // displayed contact also follows the part before and after its stroke.
-  const samples: Iterable<number> = grounded
-    ? seconds
-    : Array.from({ length: 9 }, (_: unknown, k: number): number => k / 8);
+  // The live writer samples the stroke boundaries at zero weight. Only
+  // active contact follows the scene outside the stroke itself.
+  const samples: Set<number> = new Set();
+  if (grounded) {
+    const ready: number = clock.time("ready");
+    samples.add(ready);
+    samples.add((ready + strokeStart) / 2);
+  }
+  for (let k: number = 0; k <= 8; k++)
+    samples.add(grounded ? strokeStart + (strokeEnd - strokeStart) * (k / 8) : k / 8);
+  if (grounded) {
+    const relax: number = clock.time("relax");
+    samples.add((strokeEnd + relax) / 2);
+    samples.add(relax);
+  }
   for (const sample of samples) {
     const pitched: ReturnType<typeof lean.pitch> = grounded
       ? lean.pitch(standing, progress(sample), sample)

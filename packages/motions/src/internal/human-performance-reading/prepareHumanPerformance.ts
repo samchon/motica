@@ -118,7 +118,7 @@ export function prepareHumanPerformance(
           (): readonly IAutoMovieMotionHumanPropFlight.IFlight[] => flights;
         state.activeFlight = prepareSelectHumanFlight(flights, true);
         for (const grip of grips)
-          if (grip.offset === undefined) {
+          if (grip.offset === undefined && grip.caught === undefined && grip.rebound === undefined) {
             try {
               grip.offset = humanPerformanceHoldSeat(self, state.prop.subject, grips, grip);
             } catch (error) {

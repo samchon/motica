@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { readAdmittedHumanPosture } from "../reference-frames/readAdmittedHumanPosture";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
@@ -22,10 +22,10 @@ export function withTurningProp(
 ): IAutoMovieMotionHumanActionContext {
   const under: IAutoMovieMotionHumanActionContext =
     AutoMovieMotionHumanAuthoring.over(context, [turn]);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(under, end);
   const held: (t: number) => IAutoMovieRigidTransform = prepareHumanFrame(
     context, { type: "held", prop },
-  )(prepareHumanBeneath(under, end)).pose;
-  const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(under, end);
+  )(readAdmittedHumanPosture(beneath)).pose;
   const moving: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, { type: "held", prop });
   function observe(film: number): ReturnType<typeof moving.at> {
     const t: number = film - context.offset;

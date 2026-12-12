@@ -18,7 +18,8 @@ import type {
 
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { portableHumanPropSphere } from "../prop-contact/portableHumanPropSphere";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanPostureLinkFrame } from "../reference-frames/prepareHumanPostureLinkFrame";
 import { readHumanPostureRootFrame } from "../reference-frames/readHumanPostureRootFrame";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
@@ -112,22 +113,23 @@ export function prepareCustodyToss<Instant extends string>(
   });
   if (!timed.success) return timed;
 
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
-  const atRelease: IAutoMovieMotionHumanPosture = beneath(release);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> = prepareHumanBeneathObservation(context);
+  const released: ReturnType<typeof beneath> = beneath(release);
+  if (!released.success) return withContactWarnings(released, timed);
+  const atRelease: IAutoMovieMotionHumanPosture = released.value;
   const forward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     readHumanPostureRootFrame(atRelease).rotation,
     { x: 0, y: 0, z: 1 },
   );
   const velocity: IAutoMovieVector3 = aim.velocity;
   if (velocity.y <= 0 || velocity.x * forward.x + velocity.z * forward.z <= 0)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "aim.velocity",
       value: velocity,
       reason: "the underhand swing travels forward and up",
       fix: "give the release velocity positive upward and forward components",
-    }, context.offset + release);
+    }, context.offset + release), timed, released);
 
   // Reach.strike with impact 1 centers its minimum-jerk unit on release.
   // The peak speed is 1.875 times the half-stroke distance over its duration.
@@ -136,20 +138,22 @@ export function prepareCustodyToss<Instant extends string>(
   const shoulder: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform =
     prepareHumanPostureLinkFrame(context.body, `${side}UpperArm`);
   const frame: IAutoMovieRigidTransform = point.transform;
+  const followed: ReturnType<typeof beneath> = beneath(release + swing);
+  if (!followed.success) return withContactWarnings(followed, timed, released);
   const limit: number = Math.min(
     shoulder(atRelease).position.y,
-    shoulder(beneath(release + swing)).position.y,
+    shoulder(followed.value).position.y,
   );
   const high: number = frame.position.y + (velocity.y * swing) / 1.875;
   if (high >= limit)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "point",
       value: high,
       feasible: { kind: "range", minimum: null, maximum: limit, unit: "m", open: "maximum" },
       reason: `the swing would rise to ${high} m at a shoulder-level bound of ${limit} m`,
       fix: "lower the release frame or shorten the swing",
-    }, context.offset + release);
+    }, context.offset + release), timed, released, followed);
   const stroke: ReturnType<typeof AutoMovieMotionHumanReach.strike<Instant>> = AutoMovieMotionHumanReach.strike(
     context,
     {
@@ -169,8 +173,8 @@ export function prepareCustodyToss<Instant extends string>(
       end: props.end,
     },
   );
-  if (!stroke.success) return stroke;
-  return { ...stroke, value: { arm: stroke.value, side, aim, point: frame.position, release, end } };
+  if (!stroke.success) return withContactWarnings(stroke, timed, released, followed);
+  return withContactWarnings({ ...stroke, value: { arm: stroke.value, side, aim, point: frame.position, release, end } }, timed, released, followed);
 }
 
 interface IPreparedToss {

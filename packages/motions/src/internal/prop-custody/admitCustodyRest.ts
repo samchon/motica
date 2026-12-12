@@ -19,7 +19,7 @@ import { prepareFrameHumanBone } from "../action-preparation/prepareFrameHumanBo
 import {
   prepareAssembleHumanPosture,
 } from "../body-kinematics/prepareAssembleHumanPosture";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -60,21 +60,27 @@ export function admitCustodyRest(
     AutoMovieEngineRigidTransform.prepareRelative(
       hand(context.body.poseResolution.read(context.entry.pose)),
     )(site.value);
-  const read: ReturnType<typeof prepareHumanBeneath> =
-    prepareHumanBeneath(context);
+  const read: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
   const pose: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(context.body);
-  const bearing: IAutoMovieMotionHumanPosture = read(arrival);
+  const arrived: ReturnType<typeof read> = read(arrival);
+  if (!arrived.success) return withContactWarnings(arrived, site);
+  const bearing: IAutoMovieMotionHumanPosture = arrived.value;
   const placed: ReturnType<typeof prepareHumanFrame> = prepareHumanFrame(context, target);
   const destination: ReturnType<ReturnType<typeof placed>["at"]> = placed(
     (): IAutoMovieMotionHumanPosture => bearing,
   ).at(arrival);
-  if (!destination.success) return withContactWarnings(destination, site);
+  if (!destination.success) return withContactWarnings(destination, site, arrived);
   const goal: IAutoMovieRigidTransform = destination.value;
   const errors: IAutoMovieMotionError[] = [];
+  const released: ReturnType<typeof read> | undefined = arrival === release ? undefined : read(release);
   for (const time of arrival === release ? [arrival] : [arrival, release]) {
-    const posture: IAutoMovieMotionHumanPosture =
-      time === arrival ? bearing : read(time);
+    if (time !== arrival && released?.success === false) {
+      errors.push(...released.errors);
+      continue;
+    }
+    const posture: IAutoMovieMotionHumanPosture = time === arrival ? bearing : released!.value!;
     const achieved: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareCompose(
         hand(context.body.poseResolution.read(pose(posture).pose)),
@@ -114,5 +120,5 @@ export function admitCustodyRest(
   }
   return withContactWarnings(errors.length === 0
     ? { success: true, value: true as const }
-    : { success: false, value: null, errors }, site, destination);
+    : { success: false, value: null, errors }, site, arrived, destination, released);
 }

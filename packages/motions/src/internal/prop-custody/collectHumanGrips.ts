@@ -118,17 +118,18 @@ export function collectHumanGrips(
         segment.offset + c.end * segment.motion.end,
       );
       if (to < from) continue;
-      const rebound: Grip["rebound"] = continuing.find(
+      const carried: Grip | undefined = continuing.find(
         ({ source, grip }): boolean =>
           source === segment && grip.side === side && grip.start === from,
-      )?.grip.rebound;
+      )?.grip;
       const grip: Grip = {
         subject: performer,
         side,
         start: from,
         end: to,
         ...(materialParticle === undefined ? {} : { materialParticle }),
-        ...(rebound === undefined ? {} : { rebound }),
+        ...(carried?.rebound === undefined ? {} : { rebound: carried.rebound }),
+        ...(carried?.caught === undefined ? {} : { caught: carried.caught }),
       };
       out.push(grip);
       if (c.inHand === undefined) continue;
