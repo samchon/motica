@@ -5351,7 +5351,8 @@ describe("base neutral", () => {
     const mass = AutoMovieEngineKinematics.prepareAutoMovieMassModel(
       body.massModel,
     );
-    const palm = body.surfaces.regions.palmLeft;
+    // The bar's axis passes through the closed hand's grip, inside the palm.
+    const palm: IAutoMovieHumanoidSurfaces.IFrame = body.surfaces.sockets.gripLeft;
     const projectPalm = AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(
       palm,
     );
@@ -5733,9 +5734,6 @@ describe("base ride", () => {
     return {
       ...base,
       offset: 0,
-      performer: (): never => {
-        throw new Error("no performer");
-      },
       prop: (): IAutoMovieMotionHumanPropReader => reader,
     };
   }
@@ -5763,9 +5761,6 @@ describe("base ride", () => {
     return {
       ...motionActionContext(body, {}, { subject: "a", posture: rest }),
       offset: 0,
-      performer: (): never => {
-        throw new Error("no performer");
-      },
       prop: (): IAutoMovieMotionHumanPropReader => reader,
     };
   }

@@ -1075,7 +1075,9 @@ describe("exercise apparatus swing plan", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const standing = motionActionContext(body, {});
     const display = motionActionContext.prepareDisplay(body);
-    const palm = body.surfaces.regions.palmLeft;
+    // Locate the bar in the closed hand independently of the motion reader.
+    const palm: IAutoMovieMotionHumanBody["surfaces"]["sockets"]["gripLeft"] =
+      body.surfaces.sockets.gripLeft;
     const point = AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(
       palm,
     );
