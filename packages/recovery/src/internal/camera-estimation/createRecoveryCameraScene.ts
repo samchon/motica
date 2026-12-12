@@ -301,6 +301,8 @@ export function createRecoveryCameraScene(
         routing?.reporting,
       );
     if (!initial.success) {
+      if (initial.errors.some(({ kind }): boolean => kind === "cancelled"))
+        return { ...initial, value: publish() };
       if (initial.errors.some(({ kind }): boolean => kind === "scene-budget"))
         return budgetRefusal(initial.errors);
       result.errors = initial.errors;

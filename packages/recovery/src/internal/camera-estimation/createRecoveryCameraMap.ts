@@ -109,7 +109,7 @@ export function createRecoveryCameraMap(
     linkedObservations: linked.linkedObservations,
     linkedTracks: linked.components,
     conflictingTracks: linked.conflictingComponents,
-    untriangulatedTracks: 0,
+    untriangulatedTracks: linked.tracks.length,
     refusedSeedPoints: 0,
     unresolvedSeedPoints: 0,
     nonpositiveSeedPoints: 0,
@@ -122,7 +122,6 @@ export function createRecoveryCameraMap(
   };
   if (!seeded.success) return { ...seeded, value: result };
   if (seed.pose === null) {
-    result.untriangulatedTracks = linked.tracks.length;
     result.refusalReasons.push("seed-refused");
     return { success: true, value: result };
   }
@@ -164,10 +163,8 @@ export function createRecoveryCameraMap(
       !first ||
       !second ||
       !support.has(`${first.featureIndex}:${second.featureIndex}`)
-    ) {
-      result.untriangulatedTracks++;
-      continue;
-    }
+    ) continue;
+    result.untriangulatedTracks--;
     const triangulated: IAutoMovieRecoveryCameraPointTriangulation.IResult =
       triangulateRecoveryCameraPoint(
         first.pixel,
@@ -314,9 +311,9 @@ export function createRecoveryCameraMap(
     result.refusalReasons.push(`joint-numerical-refusal: ${error.message}`);
     return { success: true, value: result };
   }
+  result.joint = joint.report;
   const fitted: ReturnType<typeof checkpoint> = checkpoint("joint-refinement", 1, 1);
   if (fitted?.success === false) return { ...fitted, value: result };
-  result.joint = joint.report;
   if (!joint.report.converged)
     result.refusalReasons.push("joint-not-converged");
   const back: number[] = AutoMovieEngineMatrix3.transpose(

@@ -103,7 +103,6 @@ export function estimateRecoveryCameraPair(
       );
     if (!matches.success) return interruptedRecovery(operator, matches);
     const matched: ReturnType<typeof checkpoint> = checkpoint("descriptor-matching", 1, 1);
-    if (matched?.success === false) return interruptedRecovery(operator, matched);
     const estimated: ReturnType<typeof createRecoveryCameraEstimate> =
       createRecoveryCameraEstimate(
         stable,
@@ -111,6 +110,7 @@ export function estimateRecoveryCameraPair(
         matches.value,
         prepared.charts,
         checkpoint,
+        matched,
       );
     if (!estimated.success) return interruptedRecovery(operator, estimated);
     const value: IAutoMovieRecoveryCameraPairEstimate = estimated.value;

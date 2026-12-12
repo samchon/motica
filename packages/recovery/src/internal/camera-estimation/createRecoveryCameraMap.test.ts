@@ -9,6 +9,7 @@ import type {
   IAutoMovieRecoveryTrackPair,
 } from "@automovie/interface";
 
+import { recoveryCancellation } from "../cancellation/recoveryCancellation";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { admitRecoveryCameraMap } from "./admitRecoveryCameraMap";
 import { createRecoveryCameraMap } from "./createRecoveryCameraMap";
@@ -47,6 +48,36 @@ describe("createRecoveryCameraMap", (): void => {
   function near(actual: readonly number[], expected: readonly number[], tolerance: number): boolean {
     return actual.length === expected.length && actual.every((value: number, at: number): boolean => Math.abs(value - expected[at]) <= tolerance);
   }
+
+  for (const phase of ["camera-qualification", "joint-refinement"])
+    test(`retains measured work when ${phase} is cancelled before map qualification`, (): void => {
+      const stop: ReturnType<typeof recoveryCancellation> = recoveryCancellation(phase);
+      const result: ReturnType<typeof createRecoveryCameraMap> = createRecoveryCameraMap(
+        fixture.input,
+        fixture.features,
+        charts,
+        pairs(40),
+        0,
+        (at: string): typeof stop | undefined => at === phase ? stop : undefined,
+      );
+      assert.ok(!result.success && result.value !== null);
+      assert.equal(result.errors[0], stop.errors[0]);
+      assert.equal(result.value.poses[2], null);
+      assert.equal(result.value.maximumReprojectionErrorPx, null);
+      if (phase === "camera-qualification") {
+        assert.equal(result.value.status, "refused");
+        assert.equal(result.value.untriangulatedTracks, 40);
+        assert.equal(result.value.landmarks.length, 0);
+      } else {
+        assert.equal(result.value.status, "seed-only");
+        assert.equal(result.value.joint?.observationCount, 120);
+        assert.equal(result.value.landmarks.length, 40);
+        assert.ok(result.value.landmarks.every(
+          (landmark: IAutoMovieRecoveryMapLandmark): boolean =>
+            landmark.observations.length === 2,
+        ));
+      }
+    });
 
   test("registers the generating cameras and points from exact observations", (): void => {
     const result: IAutoMovieRecoveryCameraMapEstimate = create(40);

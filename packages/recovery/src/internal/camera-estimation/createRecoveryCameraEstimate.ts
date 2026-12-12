@@ -52,6 +52,7 @@ export function createRecoveryCameraEstimate(
     IAutoMovieRecoveryCameraChartCreation.IResult,
   ],
   checkpoint: AutoMovieRecoveryBudgetCallback.Progress,
+  matching?: AutoMovieRecoveryBudgetCallback.ICheckpointStatus,
 ): IAutoMovieResult<IAutoMovieRecoveryCameraPairEstimate, IAutoMovieRecoveryError, IAutoMovieRecoveryCameraPairEstimate | null> {
   const identity: Pick<
     IAutoMovieRecoveryCameraPairEstimate.IObservations,
@@ -112,6 +113,30 @@ export function createRecoveryCameraEstimate(
       }),
     ),
   };
+  const refusalReasons: string[] = [];
+  const findings: IAutoMovieRecoveryError.IAdmission[] = [];
+  function interrupted(
+    failure: IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IInterruption>,
+    consensus: IAutoMovieRecoveryCameraPairEstimate["consensus"],
+  ): IAutoMovieResult.IFailure<IAutoMovieRecoveryCameraPairEstimate, IAutoMovieRecoveryError> {
+    const [firstReason, ...rest] = [
+      ...refusalReasons,
+      ...failure.errors.map(({ reason }): string => reason),
+    ];
+    return {
+      ...failure,
+      errors: [...findings, ...failure.errors],
+      value: {
+        ...identity,
+        ...observations,
+        success: false,
+        refusalReasons: [firstReason ?? "interrupted", ...rest],
+        consensus,
+        pose: null,
+      },
+    };
+  }
+  if (matching?.success === false) return interrupted(matching, null);
   if (matches.length < 8)
     return {
       success: true,
@@ -124,23 +149,6 @@ export function createRecoveryCameraEstimate(
         pose: null,
       },
     };
-  function interrupted(
-    failure: IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IInterruption>,
-  ): IAutoMovieResult.IFailure<IAutoMovieRecoveryCameraPairEstimate, IAutoMovieRecoveryError.IInterruption> {
-    return {
-      ...failure,
-      value: {
-        ...identity,
-        ...observations,
-        success: false,
-        refusalReasons: [failure.errors.map(({ reason }) => reason).join("; ")],
-        consensus: null,
-        pose: null,
-      },
-    };
-  }
-  const refusalReasons: string[] = [];
-  const findings: IAutoMovieRecoveryError.IAdmission[] = [];
   const first: [number, number][] = matches.map(
     (match: (typeof matches)[number]): [number, number] => match.first,
   );
@@ -160,7 +168,7 @@ export function createRecoveryCameraEstimate(
       (completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus =>
         checkpoint("epipolar-consensus", completed, total),
     );
-  if (!fitted.success) return interrupted(fitted);
+  if (!fitted.success) return interrupted(fitted, null);
   const epipolar: IAutoMovieRecoveryEpipolarConsensusFitting.IResult = fitted.value;
   const indices: number[] = epipolar.score.indices;
   for (const at of indices) observations.matches[at]!.epipolarInlier = true;
@@ -218,7 +226,7 @@ export function createRecoveryCameraEstimate(
   );
   let pose: IAutoMovieRecoveryCameraPoseSelection.IResult | null = null;
   const qualifying: ReturnType<typeof checkpoint> = checkpoint("camera-qualification", 0, 1);
-  if (qualifying?.success === false) return interrupted(qualifying);
+  if (qualifying?.success === false) return interrupted(qualifying, consensus);
   if (epipolar.matrix !== null && indices.length >= 8) {
     try {
       const design: ReturnType<typeof fitRecoveryEpipolarMatrix> = fitRecoveryEpipolarMatrix(
@@ -344,7 +352,7 @@ export function createRecoveryCameraEstimate(
         (completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus =>
           checkpoint("homography-consensus", completed, total),
       );
-    if (!homographyFit.success) return interrupted(homographyFit);
+    if (!homographyFit.success) return interrupted(homographyFit, consensus);
     const homography: IAutoMovieRecoveryHomographyConsensusFitting.IResult = homographyFit.value;
     consensus.homography = {
       population: homography.population,
@@ -395,7 +403,8 @@ export function createRecoveryCameraEstimate(
       pose: null,
     };
   const finished: ReturnType<typeof checkpoint> = checkpoint("camera-qualification", 1, 1);
-  if (finished?.success === false) return { ...finished, value: result };
+  if (finished?.success === false)
+    return { ...finished, value: result, errors: [...findings, ...finished.errors] };
   return findings.length === 0
     ? { success: true, value: result }
     : { success: false, value: result, errors: findings };

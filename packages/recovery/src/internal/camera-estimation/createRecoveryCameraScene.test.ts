@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryCameraChartCreation, IAutoMovieRecoveryFeasibleJointOptions } from "@automovie/interface";
 
+import { recoveryCancellation } from "../cancellation/recoveryCancellation";
 import { createRecoveryConflictingSceneFixture } from "../test/recovery/createRecoveryConflictingSceneFixture";
 import { createRecoverySceneNumericalFixture } from "../test/recovery/createRecoverySceneNumericalFixture";
 import { admitRecoveryCameraScene } from "./admitRecoveryCameraScene";
@@ -10,6 +11,31 @@ import { createRecoveryCameraScene } from "./createRecoveryCameraScene";
 import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("createRecoveryCameraScene", (): void => {
+  test("cancellation during the first component retains the seed without committing its cameras", (): void => {
+    const fixture: ReturnType<typeof createRecoverySceneNumericalFixture> =
+      createRecoverySceneNumericalFixture();
+    const stopped: ReturnType<typeof recoveryCancellation> =
+      recoveryCancellation("scene-seed-component");
+    const result: ReturnType<typeof createRecoveryCameraScene> =
+      createRecoveryCameraScene(
+        fixture.input,
+        fixture.features,
+        requireRecoveryValue(admitRecoveryCameraScene(fixture.input)),
+        fixture.pairs,
+        fixture.comparisons,
+        (phase: string): typeof stopped | undefined =>
+          phase === "scene-seed-component" ? stopped : undefined,
+      );
+    assert.ok(!result.success);
+    assert.equal(result.errors[0], stopped.errors[0]);
+    assert.ok(result.value?.seed.success);
+    assert.equal(result.value.descriptorComparisons, fixture.comparisons);
+    assert.deepEqual(result.value.registeredViews, []);
+    assert.deepEqual(result.value.landmarks, []);
+    assert.deepEqual(result.value.refusalReasons, []);
+    assert.equal(result.value.work.cameraAttempts, 0);
+  });
+
   test("registers cameras unlocked by newly registered landmarks", (): void => {
     const fixture = createRecoverySceneNumericalFixture();
     const before: string = JSON.stringify({ features: fixture.features, pairs: fixture.pairs, poses: fixture.poses });

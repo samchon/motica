@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieRecoveryCameraChartCreation,
+  IAutoMovieRecoveryCameraMatch,
   IAutoMovieRecoveryCameraPairEstimate,
   IAutoMovieRecoveryCameraPairInput,
   IAutoMovieRecoveryImageFeaturesMatching,
   IAutoMovieRecoveryMapPose,
 } from "@automovie/interface";
 
+import { recoveryCancellation } from "../cancellation/recoveryCancellation";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { createRecoveryCameraEstimate } from "./createRecoveryCameraEstimate";
@@ -47,6 +49,30 @@ describe("createRecoveryCameraEstimate", (): void => {
   function estimate(count: number): IAutoMovieRecoveryCameraPairEstimate {
     return requireRecoveryValue(createRecoveryCameraEstimate(input, fixture.features.slice(0, 2), matches(count), charts, (): undefined => undefined));
   }
+
+  for (const phase of ["camera-qualification", "homography-consensus"])
+    test(`${phase} cancellation retains the measured epipolar support without claiming a pose`, (): void => {
+      const stop: ReturnType<typeof recoveryCancellation> = recoveryCancellation(phase);
+      const result: ReturnType<typeof createRecoveryCameraEstimate> =
+        createRecoveryCameraEstimate(
+          input,
+          fixture.features.slice(0, 2),
+          matches(12),
+          charts,
+          (at: string): typeof stop | undefined => at === phase ? stop : undefined,
+        );
+      assert.ok(!result.success);
+      assert.equal(result.errors[0], stop.errors[0]);
+      assert.ok(result.value && !result.value.success);
+      assert.equal(result.value.pose, null);
+      assert.equal(result.value.consensus?.inliers, 12);
+      assert.equal(result.value.consensus.homography, null);
+      assert.ok(result.value.matches.every(
+        (match: IAutoMovieRecoveryCameraMatch): boolean => match.epipolarInlier,
+      ));
+      assert.ok(result.value.refusalReasons.includes("inlier-count"));
+      assert.equal(result.value.refusalReasons.at(-1), stop.errors[0]!.reason);
+    });
 
   test("qualifies the generating relative pose from exact correspondences", (): void => {
     const result: IAutoMovieRecoveryCameraPairEstimate = estimate(40);

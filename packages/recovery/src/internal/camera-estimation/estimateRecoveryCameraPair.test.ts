@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieRecoveryCameraPairInput } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryCameraFeaturePopulation,
+  IAutoMovieRecoveryCameraPairInput,
+} from "@automovie/interface";
 import { recoveryReasons } from "../test/recoveryReasons";
 import { createForeignRecoveryPixelBuffer } from "../test/recovery/createForeignRecoveryPixelBuffer";
 import { estimateRecoveryCameraPair } from "./estimateRecoveryCameraPair";
@@ -68,6 +71,31 @@ test("cancels at admission or a progress checkpoint without publishing evidence"
   });
   assert.equal(during.type, "cancelled");
   assert.equal(during.value, null);
+});
+
+test("cancellation after matching retains both measured feature populations", (): void => {
+  const controller: AbortController = new AbortController();
+  const result: ReturnType<typeof estimateRecoveryCameraPair> =
+    estimateRecoveryCameraPair(singletons(), {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string, completed: number): void => {
+        if (phase === "descriptor-matching" && completed === 1)
+          controller.abort();
+      },
+    });
+  assert.ok(!result.success && result.type === "cancelled");
+  assert.equal(result.errors[0]?.path, "descriptor-matching");
+  assert.ok(result.value && !result.value.success);
+  assert.deepEqual(
+    result.value.features.map(
+      (feature: IAutoMovieRecoveryCameraFeaturePopulation): number =>
+        feature.observedDescriptors,
+    ),
+    [0, 0],
+  );
+  assert.deepEqual(result.value.matches, []);
+  assert.equal(result.value.consensus, null);
+  assert.equal(result.value.pose, null);
 });
 
 test("retains the ready observations and their camera limits on cancellation", (): void => {
