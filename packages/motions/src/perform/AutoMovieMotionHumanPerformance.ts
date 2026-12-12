@@ -45,7 +45,6 @@ import {
 } from "../internal/human-performance-reading/readHumanPerformanceSegments";
 import { readHumanPerformancePerson } from "../internal/human-performance-reading/readHumanPerformancePerson";
 import { prepareHumanRhythmBearing } from "../internal/human-motion-verdict/prepareHumanRhythmBearing";
-import { toHumanMotionError } from "../internal/human-refusal-diagnostics/toHumanMotionError";
 import {
   readHumanPerformanceInstant,
 } from "../internal/performance-layers/readHumanPerformanceInstant";
@@ -68,7 +67,6 @@ import {
 } from "../internal/soft-prop-display/prepareHumanSoftParticlePositions";
 import { prepareHumanSoftRim } from "../internal/soft-prop-display/prepareHumanSoftRim";
 import { prepareHumanTetherSpan } from "../internal/tethered-props/prepareHumanTetherSpan";
-import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Resolves an authored performance and reads its people and props at film
@@ -268,38 +266,22 @@ export class AutoMovieMotionHumanPerformance
    * @param mode The physical policy of the window's bodies: `kinematic` shows
    *   this performance's own motion.
    * @returns The baked playback, or this playback and the refused constraint.
-   * @throws {Error} When a window names an unknown
-   *   performer.
    */
-  public async simulate(
+  public simulate(
     window: IAutoMovieMotionHumanSimulationWindow,
     mode: IAutoMoviePerformanceMode,
   ): Promise<
     IAutoMovieResult<AutoMovieMotionHumanPerformance, IAutoMovieMotionError | IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError>
   > {
-    try {
-      return await bakeHumanPlayback(
-        this,
-        this.resolved,
-        this.input,
-        this.windows,
-        window,
-        mode,
-        AutoMovieMotionHumanPerformance,
-      );
-    } catch (error) {
-      if (
-        !(isHumanMotionAbort(error)) ||
-        error.structural ||
-        error.axis === "window.subjects"
-      )
-        throw error;
-      return {
-        success: false,
-        value: this,
-        errors: [toHumanMotionError(error, window.start)],
-      };
-    }
+    return bakeHumanPlayback(
+      this,
+      this.resolved,
+      this.input,
+      this.windows,
+      window,
+      mode,
+      AutoMovieMotionHumanPerformance,
+    );
   }
 
   /**

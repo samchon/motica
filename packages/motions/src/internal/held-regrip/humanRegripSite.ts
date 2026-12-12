@@ -5,18 +5,6 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-
-/**
- * A site of the prop, refused with the sites it has when absent.
- */
-export function humanRegripSite(
-  prop: IAutoMovieMotionHumanProp,
-  id: string,
-): IAutoMovieAffordance {
-  return requireHumanValidation(readHumanRegripSite(prop, id));
-}
 
 /** Read the specified regrip site or its authored alternatives. */
 export function readHumanRegripSite(
