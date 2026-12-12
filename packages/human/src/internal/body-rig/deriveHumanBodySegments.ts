@@ -28,7 +28,7 @@ export function deriveHumanBodySegments(
   const segment = (
     bone: AutoMovieHumanoidBone,
     next: AutoMovieHumanoidBone,
-    reference?: readonly [AutoMovieHumanoidBone, AutoMovieHumanoidBone],
+    reference?: number,
   ): IHumanBodySegment => {
     const origin: AutoMovieVector3Tuple = joint(bone);
     const tip: AutoMovieVector3Tuple = joint(next);
@@ -54,14 +54,6 @@ export function deriveHumanBodySegments(
     let outward: AutoMovieVector3Tuple = cross(along, anterior);
     if (outward[2] * lateral < 0)
       outward = [-outward[0], -outward[1], -outward[2]];
-    const measured: number =
-      reference === undefined
-        ? length
-        : Math.hypot(
-            joint(reference[1])[0] - joint(reference[0])[0],
-            joint(reference[1])[1] - joint(reference[0])[1],
-            joint(reference[1])[2] - joint(reference[0])[2],
-          );
     return {
       bone,
       origin,
@@ -69,16 +61,17 @@ export function deriveHumanBodySegments(
       anterior,
       outward,
       length,
-      reference: measured,
+      reference: reference ?? length,
     };
   };
   const b = (name: string): AutoMovieHumanoidBone =>
     `${side}${name}` as AutoMovieHumanoidBone;
+  const lowerArm: IHumanBodySegment = segment(b("LowerArm"), b("Hand"));
   return {
     shoulder: segment(b("Shoulder"), b("UpperArm")),
     upperArm: segment(b("UpperArm"), b("LowerArm")),
-    lowerArm: segment(b("LowerArm"), b("Hand")),
-    hand: segment(b("Hand"), b("MiddleProximal"), [b("LowerArm"), b("Hand")]),
+    lowerArm,
+    hand: segment(b("Hand"), b("MiddleProximal"), lowerArm.length),
     upperChest: segment("upperChest", "neck"),
     upperLeg: segment(b("UpperLeg"), b("LowerLeg")),
     lowerLeg: segment(b("LowerLeg"), b("Foot")),

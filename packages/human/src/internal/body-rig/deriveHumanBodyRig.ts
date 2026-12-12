@@ -86,26 +86,32 @@ export function deriveHumanBodyRig(props: {
       IAutoMovieResolvedBone,
     ] => [b.bone, b]),
   );
-  const parentOf: Map<AutoMovieHumanoidBone, AutoMovieHumanoidBone | null> =
-    new Map(
-      props.bones.map((b: IAutoMovieBone): [
-        AutoMovieHumanoidBone,
-        AutoMovieHumanoidBone | null,
-      ] => [b.bone, b.parent]),
-    );
-  const axesOf = (bone: AutoMovieHumanoidBone): IAutoMovieJointAxes | undefined =>
-    props.bones.find((b: IAutoMovieBone): boolean => b.bone === bone)?.axes ??
-    props.jointAxes[bone];
+  const bones: Map<AutoMovieHumanoidBone, IAutoMovieBone> = new Map(
+    props.bones.map((bone: IAutoMovieBone): [AutoMovieHumanoidBone, IAutoMovieBone] =>
+      [bone.bone, bone],
+    ),
+  );
   const restOf = (bone: AutoMovieHumanoidBone): IAutoMovieResolvedBone => {
     const found: IAutoMovieResolvedBone | undefined = rest.get(bone);
     if (found === undefined)
       throw new Error(`deriveHumanBodyRig: the rest pose lacks "${bone}"`);
     return found;
   };
-  const jointOf = (bone: AutoMovieHumanoidBone): AutoMovieVector3Tuple => {
-    const p: IAutoMovieVector3 = restOf(bone).worldPosition;
-    return [p.x, p.y, p.z];
-  };
+  const frames: Map<AutoMovieHumanoidBone, IFrame> = new Map();
+  function frame(bone: AutoMovieHumanoidBone): IFrame {
+    let value: IFrame | undefined = frames.get(bone);
+    if (value === undefined) {
+      value = frameOf(restOf(bone));
+      frames.set(bone, value);
+    }
+    return value;
+  }
+  function inverseOf(value: IFrame): IAutoMovieQuaternion {
+    return (value.inverse ??= Q.inverse(value.rotation));
+  }
+  function jointOf(bone: AutoMovieHumanoidBone): AutoMovieVector3Tuple {
+    return frame(bone).position;
+  }
   const decomposeHelper = AutoMovieEngineKinematics.prepareDecomposeJointRotation();
 
   const helpers: IAutoMovieHelperBone[] = [];
@@ -115,33 +121,50 @@ export function deriveHumanBodyRig(props: {
     const segs: Record<HumanBodySegmentName, IHumanBodySegment> =
       deriveHumanBodySegments(jointOf, side);
     segments[side] = segs;
-    const name = (suffix: string): AutoMovieSkinHelperBone =>
-      `${side}${suffix}` as AutoMovieSkinHelperBone;
+    const names: Map<string, AutoMovieSkinHelperBone> = new Map();
+    function name(suffix: string): AutoMovieSkinHelperBone {
+      let value: AutoMovieSkinHelperBone | undefined = names.get(suffix);
+      if (value === undefined) {
+        value = `${side}${suffix}` as AutoMovieSkinHelperBone;
+        names.set(suffix, value);
+      }
+      return value;
+    }
 
     // Helpers, parents first.
     const placed: Map<string, IPlacedHelper> = new Map();
-    const declared: Map<string, IAutoMovieHelperBone> = new Map();
+    const stations: Map<IHumanBodySegment, Map<number, AutoMovieVector3Tuple>> =
+      new Map();
     for (const law of helperLaws) {
       const seg: IHumanBodySegment = segs[law.segment];
-      const foot: AutoMovieVector3Tuple =
-        law.depth > 0
-          ? insideStation(seg, law.station * seg.reference, props.positions, props.indices) ??
-            fail(`deriveHumanBodyRig: ${name(law.name)}'s ${law.segment} joint lies outside the skin`)
-          : along(seg, law.station * seg.reference);
-      const angle: number = law.angle / DEG;
-      const ray: AutoMovieVector3Tuple = unit(
-        add(scale(seg.anterior, Math.cos(angle)), scale(seg.outward, Math.sin(angle))),
-      );
+      const station: number = law.station * seg.reference;
+      let position: AutoMovieVector3Tuple;
       let radial: number = 0;
       if (law.depth > 0) {
+        const foot: AutoMovieVector3Tuple =
+          insideStation(seg, station, props.positions, props.indices) ??
+          fail(`deriveHumanBodyRig: ${name(law.name)}'s ${law.segment} joint lies outside the skin`);
+        const angle: number = law.angle / DEG;
+        const ray: AutoMovieVector3Tuple = unit(
+          add(scale(seg.anterior, Math.cos(angle)), scale(seg.outward, Math.sin(angle))),
+        );
         const hit: number = castHumanSkinRay(props.positions, props.indices, foot, ray);
         if (!Number.isFinite(hit))
           throw new Error(
             `deriveHumanBodyRig: ${name(law.name)}'s ray from the ${law.segment} axis meets no skin`,
           );
         radial = law.depth * hit;
+        position = add(foot, scale(ray, radial));
+      } else {
+        let points: Map<number, AutoMovieVector3Tuple> | undefined = stations.get(seg);
+        if (points === undefined) {
+          points = new Map();
+          stations.set(seg, points);
+        }
+        const point: AutoMovieVector3Tuple | undefined = points.get(station);
+        position = point ?? along(seg, station);
+        if (point === undefined) points.set(station, position);
       }
-      const position: AutoMovieVector3Tuple = add(foot, scale(ray, radial));
       const x: AutoMovieVector3Tuple = unit(fromSegment(seg, law.axes.slice(0, 3)));
       const y0: AutoMovieVector3Tuple = fromSegment(seg, law.axes.slice(3, 6));
       const y: AutoMovieVector3Tuple = unit(sub(y0, scale(x, dot(x, y0))));
@@ -154,12 +177,16 @@ export function deriveHumanBodyRig(props: {
         law.parent === "bone"
           ? seg.bone
           : law.parent === "boneParent"
-            ? (parentOf.get(seg.bone) ??
+            ? (bones.get(seg.bone)?.parent ??
               fail(`deriveHumanBodyRig: ${seg.bone} has no parent`))
             : name(law.parent);
-      const parentFrame: IFrame = placed.get(parent) ?? frameOf(restOf(parent as AutoMovieHumanoidBone));
-      const inverse: IAutoMovieQuaternion = Q.inverse(parentFrame.rotation);
-      const local: IAutoMovieVector3 = Q.rotateVector(inverse, vector(sub(position, parentFrame.position)));
+      const parentFrame: IFrame =
+        placed.get(parent) ?? frame(parent as AutoMovieHumanoidBone);
+      const inverse: IAutoMovieQuaternion = inverseOf(parentFrame);
+      const local: IAutoMovieVector3 = Q.rotateVector(
+        inverse,
+        vector(sub(position, parentFrame.position)),
+      );
       const helper: IAutoMovieHelperBone = {
         bone: name(law.name),
         parent,
@@ -184,8 +211,7 @@ export function deriveHumanBodyRig(props: {
             }),
       };
       helpers.push(helper);
-      declared.set(helper.bone, helper);
-      placed.set(helper.bone, { position, rotation, radial, law, parent: parentFrame });
+      placed.set(helper.bone, { position, rotation, radial, law, parent: parentFrame, helper });
     }
 
     // Drivers.
@@ -194,16 +220,17 @@ export function deriveHumanBodyRig(props: {
       const reach: Map<string, { min: number[]; max: number[] }> = new Map();
       const seg: IHumanBodySegment = segs[law.segment];
       const source: AutoMovieHumanoidBone = seg.bone;
-      const W: IAutoMovieQuaternion = restOf(source).worldRotation;
+      const driver: IFrame = frame(source);
+      const inverse: IAutoMovieQuaternion = inverseOf(driver);
       const decompose = AutoMovieEngineKinematics.prepareDecomposeJointRotation(
-        axesOf(source),
+        bones.get(source)?.axes ?? props.jointAxes[source],
         props.restFrames[source],
       );
       const poses: IAutoMovieHelperDriverPose[] = law.poses.map(
         (pose: IHumanBodyDriverLaw.IPose): IAutoMovieHelperDriverPose => {
           const target: AutoMovieVector3Tuple = unit(fromSegment(seg, pose.direction));
           const local: IAutoMovieQuaternion = Q.normalize(
-            Q.multiply(Q.multiply(Q.inverse(W), fromTo(seg.along, target)), W),
+            Q.multiply(Q.multiply(inverse, fromTo(seg.along, target)), driver.rotation),
           );
           const angles: IAutoMovieResolvedJointAngles = decompose(local);
           return {
@@ -213,8 +240,9 @@ export function deriveHumanBodyRig(props: {
             twist: angles.twist,
             helpers: pose.helpers.map(
               (out: IHumanBodyDriverLaw.IHelper): IAutoMovieHelperPose => {
+                const bone: AutoMovieSkinHelperBone = name(out.helper);
                 const helper: IPlacedHelper =
-                  placed.get(name(out.helper)) ??
+                  placed.get(bone) ??
                   fail(`deriveHumanBodyRig: ${law.name} moves an undeclared helper ${out.helper}`);
                 const across: number = helper.law.depth > 0 ? helper.radial : seg.length;
                 const slideWorld: AutoMovieVector3Tuple = fromSegment(seg, [
@@ -223,22 +251,22 @@ export function deriveHumanBodyRig(props: {
                   out.slide[2] * across,
                 ]);
                 const translation: IAutoMovieVector3 = Q.rotateVector(
-                  Q.inverse(helper.parent.rotation),
+                  inverseOf(helper.parent),
                   vector(slideWorld),
                 );
-                const bound = reach.get(name(out.helper)) ?? { min: [0, 0, 0], max: [0, 0, 0] };
+                const bound = reach.get(bone) ?? { min: [0, 0, 0], max: [0, 0, 0] };
                 [translation.x, translation.y, translation.z].forEach((v: number, k: number): void => {
                   bound.min[k] = Math.min(bound.min[k]!, v);
                   bound.max[k] = Math.max(bound.max[k]!, v);
                 });
-                reach.set(name(out.helper), bound);
+                reach.set(bone, bound);
                 // A turn is an axial vector: the mirror reverses it.
                 const turnWorld: AutoMovieVector3Tuple = scale(
                   fromSegment(seg, out.turn),
                   side === "left" ? 1 : -1,
                 );
                 const turnLocal: IAutoMovieVector3 = Q.rotateVector(
-                  Q.inverse(helper.rotation),
+                  inverseOf(helper),
                   vector(turnWorld),
                 );
                 const degrees: number = Math.hypot(turnLocal.x, turnLocal.y, turnLocal.z);
@@ -247,7 +275,7 @@ export function deriveHumanBodyRig(props: {
                     ? decomposeHelper(Q.prepareAxisAngle(turnLocal)(degrees))
                     : { flexion: 0, abduction: 0, twist: 0 };
                 return {
-                  bone: name(out.helper),
+                  bone,
                   flexion: turned.flexion,
                   abduction: turned.abduction,
                   twist: turned.twist,
@@ -283,7 +311,7 @@ export function deriveHumanBodyRig(props: {
     // are clamped to [0, 1] and sum to one, so its mix does too, and the
     // drivers' mixes add.
     for (const [bone, bound] of total) {
-      const helper: IAutoMovieHelperBone = declared.get(bone)!;
+      const helper: IAutoMovieHelperBone = placed.get(bone)!.helper;
       helper.slide = {
         min: { x: bound.min[0]!, y: bound.min[1]!, z: bound.min[2]! },
         max: { x: bound.max[0]!, y: bound.max[1]!, z: bound.max[2]! },
@@ -292,12 +320,21 @@ export function deriveHumanBodyRig(props: {
   }
 
   // Weight shares.
-  const families: IPreparedFamily[] = weightLaws.flatMap(
-    (law: IHumanBodyWeightLaw): IPreparedFamily[] =>
-      law.mirrored
-        ? [prepareFamily(law, segments, "left", true)]
-        : SIDES.map((side): IPreparedFamily => prepareFamily(law, segments, side, false)),
-  );
+  const families: IPreparedFamily[] = [];
+  for (const law of weightLaws) {
+    const profiles: IProfile[] = law.members.map(
+      (member: IHumanBodyWeightLaw.IMember): IProfile => ({
+        member,
+        denominator: 2 * member.width * member.width,
+        angle: member.concentration === 0 ? 0 : member.angle / DEG,
+      }),
+    );
+    if (law.mirrored)
+      families.push(prepareFamily(law, profiles, segments, "left"));
+    else
+      for (const side of SIDES)
+        families.push(prepareFamily(law, profiles, segments, side));
+  }
   return {
     helpers,
     drivers,
@@ -309,14 +346,22 @@ export function deriveHumanBodyRig(props: {
 }
 
 interface IFrame {
+  inverse?: IAutoMovieQuaternion;
   position: AutoMovieVector3Tuple;
   rotation: IAutoMovieQuaternion;
 }
 
 interface IPlacedHelper extends IFrame {
+  helper: IAutoMovieHelperBone;
   radial: number;
   law: IHumanBodyHelperLaw;
   parent: IFrame;
+}
+
+interface IProfile {
+  member: IHumanBodyWeightLaw.IMember;
+  denominator: number;
+  angle: number;
 }
 
 interface IPreparedFamily {
@@ -329,9 +374,9 @@ interface IPreparedFamily {
  */
 function prepareFamily(
   law: IHumanBodyWeightLaw,
+  profiles: readonly IProfile[],
   segments: IHumanBodyRig["segments"],
   side: "left" | "right",
-  mirrored: boolean,
 ): IPreparedFamily {
   const bones: AutoMovieSkinJoint[] =
     law.family === "UpperChest"
@@ -340,24 +385,35 @@ function prepareFamily(
           `${side}${law.family}` as AutoMovieSkinJoint,
           ...(ROLLED.has(law.family) ? [`${side}${law.family}Twist` as AutoMovieSkinJoint] : []),
         ];
-  interface IScored {
+  interface ISection {
+    segment: IHumanBodySegment;
+    angular: boolean;
+    station: number;
+    angle: number;
+  }
+  interface IScored extends IProfile {
     joint: AutoMovieSkinJoint;
-    member: IHumanBodyWeightLaw.IMember;
-    seg: IHumanBodySegment;
+    section: ISection;
   }
+  const sections: Map<IHumanBodySegment, ISection> = new Map();
   const scored: IScored[] = [];
-  for (const member of law.members) {
-    if (member.member === "bone") {
-      scored.push({ joint: bones[0]!, member, seg: segments[side][law.segment] });
-      continue;
+  for (const { member, denominator, angle } of profiles) {
+    for (const s of member.member === "bone" || !law.mirrored ? [side] : SIDES) {
+      const segment: IHumanBodySegment = segments[s][law.segment];
+      let section: ISection | undefined = sections.get(segment);
+      if (section === undefined) {
+        section = { segment, angular: false, station: 0, angle: 0 };
+        sections.set(segment, section);
+      }
+      if (member.concentration !== 0) section.angular = true;
+      const joint: AutoMovieSkinJoint = member.member === "bone"
+        ? bones[0]!
+        : `${s}${member.member}` as AutoMovieSkinJoint;
+      scored.push({ joint, member, section, denominator, angle });
     }
-    for (const s of mirrored ? SIDES : [side])
-      scored.push({
-        joint: `${s}${member.member}` as AutoMovieSkinJoint,
-        member,
-        seg: segments[s][law.segment],
-      });
   }
+  // All members on one side read the same station and polar angle.
+  const coordinates: ISection[] = Array.from(sections.values());
   const scores: Float64Array = new Float64Array(scored.length);
   return {
     share(point: readonly [number, number, number], weights: Map<AutoMovieSkinJoint, number>): void {
@@ -367,16 +423,21 @@ function prepareFamily(
         weights.delete(bone);
       }
       if (total <= 0) return;
+      for (const section of coordinates) {
+        const segment: IHumanBodySegment = section.segment;
+        const d: AutoMovieVector3Tuple = sub(point as AutoMovieVector3Tuple, segment.origin);
+        section.station = dot(d, segment.along) / segment.reference;
+        if (section.angular)
+          section.angle = Math.atan2(dot(d, segment.outward), dot(d, segment.anterior));
+      }
       let best: number = -Infinity;
       scored.forEach((x: IScored, k: number): void => {
-        const d: AutoMovieVector3Tuple = sub(point as AutoMovieVector3Tuple, x.seg.origin);
-        const station: number = dot(d, x.seg.along) / x.seg.reference;
-        const theta: number = Math.atan2(dot(d, x.seg.outward), dot(d, x.seg.anterior));
         const m: IHumanBodyWeightLaw.IMember = x.member;
-        const z: number =
-          m.bias -
-          ((station - m.station) * (station - m.station)) / (2 * m.width * m.width) +
-          m.concentration * (Math.cos(theta - m.angle / DEG) - 1);
+        const distance: number = x.section.station - m.station;
+        const angular: number = m.concentration === 0
+          ? 0
+          : m.concentration * (Math.cos(x.section.angle - x.angle) - 1);
+        const z: number = m.bias - (distance * distance) / x.denominator + angular;
         scores[k] = z;
         if (z > best) best = z;
       });
