@@ -22,7 +22,8 @@ import type {
 
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareSwungArms } from "../carrier-support/prepareSwungArms";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
@@ -225,9 +226,11 @@ export function planSnowGlide(
   // catch and rides it as the pole moves (`AutoMovieMotionHumanGrip.on`, one
   // planned arm over the stroke), lets go at the release and is back by the
   // end; the grip's contact window is the grip owner's.
-  const riding: IAutoMovieMotionHumanPreparedPart = prepareBase(kicked, [
+  const placed: ReturnType<typeof prepareBase> = prepareBase(kicked, [
     kicksRight ? "right" : "left",
   ]);
+  if (!placed.success) return withContactWarnings(placed, glide, clock);
+  const riding: IAutoMovieMotionHumanPreparedPart = placed.value;
   const value: ISnowPlan = {
     phases,
     base: riding,
@@ -246,8 +249,7 @@ export function planSnowGlide(
       }),
     ],
   };
-  const warnings: IAutoMovieMotionError[] = [...(glide.warnings ?? []), ...(clock.warnings ?? [])];
-  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
+  return withContactWarnings({ success: true, value }, glide, clock, placed);
 
   function unaccompanied(
     plan: IAutoMovieMotionHumanActionPlan,
@@ -258,11 +260,12 @@ export function planSnowGlide(
           { name: "traverse", length: plan.end, fixed: true, event: false },
         ],
       });
-    const warnings: IAutoMovieMotionError[] = [...(glide.warnings ?? []), ...(clock.warnings ?? [])];
-    const notices: Pick<ISnowResult, "warnings"> = warnings.length === 0 ? {} : { warnings };
-    return clock.success
-      ? { success: true, value: { phases: clock.value, base: prepareBase(plan), parts: [] }, ...notices }
-      : { ...clock, ...notices };
+    if (!clock.success) return withContactWarnings(clock, glide);
+    const placed: ReturnType<typeof prepareBase> = prepareBase(plan);
+    if (!placed.success) return withContactWarnings(placed, glide, clock);
+    return withContactWarnings({
+      success: true, value: { phases: clock.value, base: placed.value, parts: [] },
+    }, glide, clock, placed);
   }
 
   function withoutPole(
@@ -281,9 +284,18 @@ export function planSnowGlide(
   function prepareBase(
     plan: IAutoMovieMotionHumanActionPlan,
     sides?: readonly AutoMovieHumanSide[],
-  ): IAutoMovieMotionHumanPreparedPart {
-    return prepareHumanPlan(
-      planHumanAction(prepareSwungArms(plan, context.body, sides), context),
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, ISnowPlan | null> {
+    const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(
+      prepareSwungArms(plan, context.body, sides), context,
     );
+    if (!placed.success) {
+      const prefix: typeof placed.value = placed.value;
+      return { ...placed, value: prefix === null ? null : {
+        phases: { end: prefix.end, events: (): [] => [] },
+        base: prepareHumanPlan(prefix),
+        parts: [],
+      } };
+    }
+    return { ...placed, value: prepareHumanPlan(placed.value) };
   }
 }

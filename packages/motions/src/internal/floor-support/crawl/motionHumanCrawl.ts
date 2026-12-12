@@ -22,7 +22,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import { contact as humanSupportFrameContact } from "../../carrier-support/human-support-frame/contact";
 import { prepareHumanFootOffset } from "../../jump/prepareHumanFootOffset";
 import { declared as humanPhysicsDeclared } from "../../law/human-physics/declared";
@@ -395,12 +395,12 @@ export function motionHumanCrawl(
       ],
   });
   if (!composed.success)
-    return { ...composed, value: composed.value === null ? null : planHumanAction(composed.value, context) };
+    return placeHumanActionResult(composed, context);
   const crawl: ReturnType<typeof prepareDryKneeSupport> = prepareDryKneeSupport(context, {
     ...composed.value,
     ...humanPhysicsDeclared(context.params, window),
     base: { kind: bear ? "crouched" : "kneeling" },
   });
   if (!crawl.success) return withContactWarnings(crawl, composed);
-  return withContactWarnings({ ...crawl, value: planHumanAction(crawl.value, context) }, composed);
+  return withContactWarnings(placeHumanActionResult(crawl, context), composed);
 }

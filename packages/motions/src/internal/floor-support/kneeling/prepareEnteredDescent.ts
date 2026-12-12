@@ -22,7 +22,7 @@ import {
   AutoMovieMotionHumanPosture,
 } from "../../../posture/AutoMovieMotionHumanPosture";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
 import { prepareStandPosture } from "../../locomotion/prepareStandPosture";
 import { humanFrameTurn } from "../../reference-frames/humanFrameTurn";
@@ -107,8 +107,10 @@ export function prepareEnteredDescent(
       "free",
   );
   if (!measured.success) return { ...measured, value: null };
-  const plan: IHumanPlan = planHumanAction(measured.value, reference);
-  return { ...measured, value: { ...prepareHumanPlan(plan), end: plan.end, interrupts: {} } };
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(measured, reference);
+  if (!placed.success) return { ...placed, value: null };
+  const plan: IHumanPlan = placed.value;
+  return { ...placed, value: { ...prepareHumanPlan(plan), end: plan.end, interrupts: {} } };
 
   function foot(side: AutoMovieHumanSide): IAutoMovieMotionHumanEntryState.IFoot {
     const bone: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[`${side}Foot`]]!;

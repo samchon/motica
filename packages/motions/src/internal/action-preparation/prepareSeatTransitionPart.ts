@@ -8,7 +8,8 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPlan } from "./IHumanPlan";
-import { planHumanAction } from "./planHumanAction";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { readHumanActionPlan } from "./readHumanActionPlan";
 import { prepareBasePhasePlan } from "./prepareBasePhasePlan";
 
 /**
@@ -22,17 +23,19 @@ export function prepareSeatTransitionPart(
   [first, second]: readonly [IAutoMovieMotionEvent, IAutoMovieMotionEvent],
   end: number,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
-  const source: IHumanPlan = planHumanAction(plan, context);
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+  if (!placed.success) return { ...placed, value: null };
+  const source: IHumanPlan = placed.value;
   const firstAt: number = source.events.find(
     ({ name }: IAutoMovieMotionEvent): boolean => name === first.name,
   )!.time;
   const secondAt: number = source.events.find(
     ({ name }: IAutoMovieMotionEvent): boolean => name === second.name,
   )!.time;
-  return prepareBasePhasePlan(source, [
+  return withContactWarnings(prepareBasePhasePlan(source, [
     { time: 0, source: 0 },
     { time: first.time, source: firstAt },
     { time: second.time, source: secondAt },
     { time: end, source: source.end },
-  ], end, [first, second], context);
+  ], end, [first, second], context), placed);
 }

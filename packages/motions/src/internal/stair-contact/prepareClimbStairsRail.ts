@@ -22,6 +22,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { AutoMovieMotionHumanSignature } from "../../audit/AutoMovieMotionHumanSignature";
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
 import type { HumanArmJointTrajectoryReader } from "../arm-joint-tracks/HumanArmJointTrajectoryReader";
@@ -244,8 +245,12 @@ export function prepareClimbStairsRail(
       ...(prepare === undefined
         ? {}
         : {
-            prepare: (): IAutoMovieMotionHumanActionPlan =>
-              preparePlan(prepare.call(plan), railSubject),
+            prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+              const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+              return settled.success
+                ? { ...settled, value: preparePlan(settled.value, railSubject) }
+                : settled;
+            },
           }),
       yields: plan.yields?.filter(
         (channel) => channel !== arm && channel !== hand,

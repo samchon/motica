@@ -49,7 +49,7 @@ import type { ISeat as IPrepareSeatedMaterialSeat } from "../../material-contact
 import { refusal as prepareSeatedMaterialRefusal } from "../../material-contact/geometry/prepare-seated-material/refusal";
 import { prepareSeatedMaterial } from "../../material-contact/geometry/prepareSeatedMaterial";
 import { composeMotionHumanAction } from "../../phase-clock/composeMotionHumanAction";
-import { motionManner } from "../../phase-clock/motionManner";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { HumanMountOnPlan as planMountOn } from "../../rider-placement/mount-transfers/HumanMountOnPlan";
 import { prepareSeatedPalms } from "../../rider-placement/mount-transfers/prepareSeatedPalms";
 import { prepareSitBalance } from "../../seated-placement/prepareSitBalance";
@@ -218,11 +218,12 @@ export function prepare(
 
   const r: number = seatedRatio(body, seat, under);
   const prefix: number = adjusted?.prefix.end ?? 0;
-  const descent: number =
-    timing === undefined
-      ? seatedTrajectoryDescent(r) *
-        motionManner(context, context.params.manner).tempo
-      : timing.seated - prefix;
+  let descent: number;
+  if (timing === undefined) {
+    const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, context.params.manner);
+    if (!manner.success) return { ...manner, value: adjusted?.prefix ?? null };
+    descent = seatedTrajectoryDescent(r) * manner.value.tempo;
+  } else descent = timing.seated - prefix;
   const peak: number = seatedTrajectoryFlexion(r);
   const contact: number =
     timing?.contact === undefined
@@ -701,12 +702,13 @@ export function prepare(
       lowered,
   });
   if (!balance.success) return interrupted(balance);
+  warnings.push(...(balance.warnings ?? []));
   const { clock, window, travel } = balance.value;
 
   // The legs planned once over the sit, and when each hand leaves its hang
   // and rests on the thighs they place (`sitHandSpans`).
   const entryPose: IAutoMoviePose = context.entry.pose;
-  const spans: ISitHandSpansSpans = prepareSitHandSpans({
+  const scheduled: ReturnType<typeof prepareSitHandSpans> = prepareSitHandSpans({
     body,
     lowered: (t: number): IAutoMovieMotionHumanPosture => lowered(t, travel(t)),
     entry: entryPose,
@@ -716,6 +718,9 @@ export function prepare(
     duration,
     reaching: HUMAN_SEATING_REACHING,
   });
+  if (!scheduled.success) return interrupted(scheduled);
+  warnings.push(...(scheduled.warnings ?? []));
+  const spans: ISitHandSpansSpans = scheduled.value;
   const armrests: Readonly<Record<AutoMovieHumanSide, HumanSeatingArmGoal | undefined>> = {
     left: armrest("left"),
     right: armrest("right"),

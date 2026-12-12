@@ -12,7 +12,7 @@ import type {
 
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import {
   humanPostureHeading,
 } from "../../body-kinematics/humanPostureHeading";
@@ -168,12 +168,11 @@ export function motionHumanGetUp<Instant extends string>(
     ...context,
     params: { stances },
   });
-  if (!planned.success)
-    return { ...planned, value: planned.value === null
-      ? null
-      : planHumanAction({ ...planned.value, events: [] }, context) };
-  return { ...planned, value: planHumanAction(
-    { ...planned.value, events: [], base: { kind: "standing" } },
-    context,
-  ) };
+  if (!planned.success) return placeHumanActionResult({
+    ...planned,
+    value: planned.value === null ? null : { ...planned.value, events: [] },
+  }, context);
+  return placeHumanActionResult({
+    ...planned, value: { ...planned.value, events: [], base: { kind: "standing" } },
+  }, context);
 }

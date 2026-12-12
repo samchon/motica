@@ -1,14 +1,14 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionError,
   IAutoMovieMotionHumanRise,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../../../action-preparation/prepareHumanPlan";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import { balance as riseBalance } from "./balance";
 import { interrupts as riseInterrupts } from "./interrupts";
 import { plan as risePlan } from "./plan";
@@ -20,27 +20,25 @@ export function template(
   const rise: ReturnType<typeof risePlan> = risePlan(context);
   if (!rise.success) return rise;
   const planned: IAutoMovieMotionHumanActionPlan = rise.value;
-  const motion: ReturnType<typeof planHumanAction> = planHumanAction(planned, context);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(rise, context);
+  if (!placed.success && placed.value === null) return { ...placed, value: null };
+  const motion: NonNullable<typeof placed.value> = placed.value!;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"rise">> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "rise", length: motion.end, fixed: true, event: false }],
     });
-  const warnings: readonly IAutoMovieMotionError[] = [
-    ...(rise.warnings ?? []),
-    ...(clock.warnings ?? []),
-  ];
-  if (!clock.success) return { ...clock, warnings };
+  if (!clock.success) return withContactWarnings({
+    ...clock, errors: placed.success ? clock.errors : [...placed.errors, ...clock.errors],
+  }, placed);
   const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: { ...clock.value, events: (): [] => [] },
-      base: prepareHumanPlan(motion),
+      base: withContactWarnings({ ...placed, warnings: clock.warnings ?? [], value: prepareHumanPlan(motion) }, placed),
       parts: [],
       interrupts: riseInterrupts,
       balance: riseBalance,
-      ...(planned.contact === undefined ? {} : { decisive: planned.contact }),
+      ...(!placed.success || planned.contact === undefined ? {} : { decisive: planned.contact }),
       ...(planned.yields === undefined ? {} : { yields: planned.yields }),
     });
-  return warnings.length === 0
-    ? result
-    : { ...result, warnings: [...warnings, ...(result.warnings ?? [])] };
+  return result;
 }

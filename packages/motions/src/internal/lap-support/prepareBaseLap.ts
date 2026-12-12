@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanLapPrefix } from "./IHumanLapPrefix";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { planSitOnLap } from "./planSitOnLap";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -38,8 +38,15 @@ export function prepareBaseLap<Instant extends string>(
     if (prefix === null || prefix.contacts.some(
       (contact: typeof prefix.contacts[number]): boolean => contact.part === "seat",
     )) return { ...prepared, value: null };
-    const plan: ReturnType<typeof planHumanAction> = planHumanAction(prefix, context);
-    return { ...prepared, value: { ...prepareHumanPlan(plan), end: plan.end } };
+    const partial: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(prepared, context);
+    return {
+      ...partial,
+      success: false,
+      errors: partial.success ? prepared.errors : partial.errors,
+      value: partial.value === null ? null : {
+        ...prepareHumanPlan(partial.value), end: partial.value.end,
+      },
+    };
   }
   const native: IAutoMovieMotionHumanActionPlan = prepared.value;
   const errors: IAutoMovieMotionError[] = [
@@ -64,7 +71,11 @@ export function prepareBaseLap<Instant extends string>(
     }).errors);
   if (errors.length !== 0)
     return { ...prepared, success: false, value: null, errors };
-  return { ...prepared, value: prepareHumanPlan(planHumanAction(native, context)) };
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(prepared, context);
+  if (!placed.success) return { ...placed, value: placed.value === null ? null : {
+    ...prepareHumanPlan(placed.value), end: placed.value.end,
+  } };
+  return { ...placed, value: prepareHumanPlan(placed.value) };
 
   function match(name: string, authored: Instant | undefined): readonly IAutoMovieMotionError[] {
     if (authored === undefined) return [];

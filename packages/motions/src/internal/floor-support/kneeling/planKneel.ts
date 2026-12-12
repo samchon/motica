@@ -17,6 +17,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../../action-preparation/readPreparedHumanPlan";
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import { declared as humanPhysicsDeclared } from "../../law/human-physics/declared";
 import { prepare as humanPhysicsPrepare } from "../../law/human-physics/prepare";
@@ -411,14 +412,19 @@ export function planKneel(
       ...(preparePosture === undefined
         ? {}
         : { preparePosture: (channels: Parameters<typeof preparePosture>[0]): IAutoMovieMotionHumanActionPlan.Read => retime(preparePosture(channels)) }),
-      ...(prepare === undefined ? {} : { prepare: (): IAutoMovieMotionHumanActionPlan => withHold(prepare()) }),
+      ...(prepare === undefined ? {} : { prepare: (): ReturnType<typeof readPreparedHumanPlan> => prepareHold(source) }),
       base: { kind: rise ? "standing" : "kneeling" },
       yields: ["head", "leftHand", "rightHand", "leftArm", "rightArm"],
     };
   }
-  return withContactWarnings(prepareDryKneeSupport(context, withHold(
-    context.settled === true
-      ? (trajectory.prepare?.() ?? trajectory)
-      : trajectory,
-  )), manner, opened, target, placed, sequence, rested, composed);
+  function prepareHold(source: IAutoMovieMotionHumanActionPlan): ReturnType<typeof readPreparedHumanPlan> {
+    const resolved: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(source);
+    return resolved.success ? { ...resolved, value: withHold(resolved.value) } : resolved;
+  }
+  const held: ReturnType<typeof readPreparedHumanPlan> = context.settled === true
+    ? prepareHold(trajectory)
+    : { success: true, value: withHold(trajectory) };
+  if (!held.success) return withContactWarnings(held, manner, opened, target, placed, sequence, rested, composed);
+  return withContactWarnings(prepareDryKneeSupport(context, held.value),
+    manner, opened, target, placed, sequence, rested, composed, held);
 }

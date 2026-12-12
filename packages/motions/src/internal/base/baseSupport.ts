@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanKeyedSupport } from "../locomotion/prepareHumanKeyedSupport";
@@ -44,12 +44,16 @@ export function baseSupport<Instant extends string>(
       const balanced: IAutoMovieMotionHumanActionPlan = balance === undefined || !plan.success
         ? based
         : supportBalance({ ...context, params: { balance } }, based);
-      const motion: IHumanPlan = planHumanAction(balanced, context);
-      return { ...prepareHumanPlan(motion), end: motion.end };
+      return balanced;
     });
     if (!placed.success)
       return plan.success ? placed : { ...plan, value: null, errors: [...plan.errors, ...placed.errors] };
-    return { ...plan, value: placed.value };
+    const result: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
+      { ...plan, value: placed.value }, context,
+    );
+    if (!result.success && result.value === null) return { ...result, value: null };
+    const motion: IHumanPlan = result.value!;
+    return { ...result, value: { ...prepareHumanPlan(motion), end: motion.end } };
   }
   const support: IAutoMovieResult<ReturnType<typeof prepareHumanKeyedSupport<Instant>>, IAutoMovieMotionError, null> = readHumanValidation(context, () => prepareHumanKeyedSupport(context, props));
   return support.success ? support.value : support;

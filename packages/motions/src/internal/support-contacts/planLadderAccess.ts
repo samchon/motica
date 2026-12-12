@@ -22,6 +22,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import type { ILadderAccessGrip } from "../climbing/ILadderAccessGrip";
 import { prepareRung as humanLadderPrepareRung } from "../climbing/human-ladder/prepareRung";
 import type { IPair as ILadderAccessRailsPair } from "../climbing/ladder-access-rails/IPair";
@@ -607,6 +608,9 @@ export function planLadderAccess(
   }
   return { ...planned, value: {
     ...prepareAccess(plan),
-    prepare: (): IAutoMovieMotionHumanActionPlan => prepareAccess(plan.prepare?.() ?? plan),
+    prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+      const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+      return settled.success ? { ...settled, value: prepareAccess(settled.value) } : settled;
+    },
   } };
 }

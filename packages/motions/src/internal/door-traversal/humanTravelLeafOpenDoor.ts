@@ -18,7 +18,7 @@ import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareStand } from "../locomotion/prepareStand";
 import type { HumanTravelLeafOpenDoorInstant as Instant } from "./HumanTravelLeafOpenDoorInstant";
@@ -152,20 +152,21 @@ export function humanTravelLeafOpenDoor(
       side,
       standing,
     });
-  warnings.push(...(walked.warnings ?? []));
-  if (!walked.success) {
-    const prefix: IAutoMovieMotionHumanActionPlan | null = walked.value;
-    if (prefix === null || prefix.end <= 0) return { ...walked, value: null, ...notices() };
+  if (!walked.success && (walked.value === null || walked.value.end <= 0))
+    return withContactWarnings({ ...walked, value: null }, { warnings });
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
+    walked.success ? { ...walked, value: walked.value ?? standing } : walked, context,
+  );
+  warnings.push(...(placed.warnings ?? []));
+  if (!placed.success) {
+    if (placed.value === null) return { ...placed, value: null, ...notices() };
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { end: prefix.end, events: () => [] },
-      base: { ...walked, ...notices(), value: prepareHumanPlan(planHumanAction(prefix, context)) },
+      phases: { end: placed.value.end, events: (): [] => [] },
+      base: { ...placed, ...notices(), value: prepareHumanPlan(placed.value) },
       parts: [],
     });
   }
-  const base: IAutoMovieMotionHumanActionPlan = walked.value ?? standing;
-  const preparedBase: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(
-    planHumanAction(base, context),
-  );
+  const preparedBase: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(placed.value);
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: defineHumanCuts({
       rows: [

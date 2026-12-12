@@ -4,6 +4,7 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readPreparedHumanPlan } from "../../action-preparation/readPreparedHumanPlan";
 import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
@@ -338,8 +339,12 @@ function correctKnees(
     ...plan,
     contacts: windows,
     ...(plan.prepare === undefined ? {} : {
-      prepare: (): IAutoMovieMotionHumanActionPlan =>
-        correctKnees(context, plan.prepare!(), candidates),
+      prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+        const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+        return settled.success
+          ? { ...settled, value: correctKnees(context, settled.value, candidates) }
+          : settled;
+      },
     }),
     posture: prepareCorrected(plan.posture),
     ...(plan.preparePosture === undefined

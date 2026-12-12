@@ -8,7 +8,7 @@ import type {
 
 import { preparePaceHumanMotion } from "../action-placement/preparePaceHumanMotion";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepare as humanSeatingPrepare } from "../locomotion/human-seating/prepare";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
@@ -30,14 +30,15 @@ export function basePrepareSeating(
     timing === undefined && context.handover === undefined
       ? preparePaceHumanMotion(prepare)(context)
       : { context, motion: prepare(context) };
-  if (planned.value === null) return noHumanMotionValue(planned);
-  const motion: IHumanPlan = planHumanAction(planned.value, paced);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, paced);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const motion: IHumanPlan = placed.value;
   const prefix: IAutoMovieMotionHumanBase.ISeatingPrefix = {
     end: motion.end,
     part: prepareHumanPlan(motion),
     read: motion.posture,
   };
-  if (!planned.success) return { ...planned, value: prefix };
+  if (!placed.success) return { ...placed, value: prefix };
   function eventTime(name: string): number {
     // Both seating routes declare these instants on the same body and clock.
     return (
@@ -52,7 +53,7 @@ export function basePrepareSeating(
       seated: eventTime("seated"),
       end: motion.end,
     },
-    ...(planned.value.contact === undefined ? {} : { decisive: planned.value.contact }),
+    ...(motion.decisive === undefined ? {} : { decisive: motion.decisive }),
   };
-  return { ...planned, value };
+  return { ...placed, value };
 }

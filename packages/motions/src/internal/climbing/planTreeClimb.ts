@@ -8,6 +8,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -264,7 +265,12 @@ export function planTreeClimb(
       base: p.kind === "sit" ? { kind: "seated" } : { kind: "standing" },
       ...(prepare === undefined
         ? {}
-        : { prepare: (): IAutoMovieMotionHumanActionPlan => prepareBase(prepare.call(source)) }),
+        : {
+            prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+              const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(source);
+              return settled.success ? { ...settled, value: prepareBase(settled.value) } : settled;
+            },
+          }),
     };
   }
   return { ...prepared, value: prepareBase(plan) };

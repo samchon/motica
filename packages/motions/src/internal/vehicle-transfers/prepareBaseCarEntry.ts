@@ -11,7 +11,7 @@ import type {
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -27,10 +27,10 @@ export function prepareBaseCarEntry(
 ): IAutoMovieResult<IAutoMovieMotionHumanBase.IPreparedCarEntry, IAutoMovieMotionError, ICarEntryFallback | null> {
   const planned = readHumanValidation(context, () => humanTravelCarGetIn.plan({ ...context, params: props }));
   if (!planned.success) return planned;
-  const result = planned.value;
+  const result: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned.value, context);
   const action = result.value;
   if (action === null) return noHumanMotionValue(result);
-  const motion: IHumanPlan = planHumanAction(action, context);
+  const motion: IHumanPlan = action;
   const base: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(motion);
   if (!result.success) return { ...result, value: { base, end: motion.end } };
   const at = (name: string): number =>

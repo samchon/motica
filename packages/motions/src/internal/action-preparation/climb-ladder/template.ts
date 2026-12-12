@@ -12,7 +12,7 @@ import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHu
 import { HumanLadder } from "../../climbing/HumanLadder";
 import { prepareLadderCourse } from "../../climbing/prepareLadderCourse";
 import { planLadderAccess } from "../../support-contacts/planLadderAccess";
-import { planHumanAction } from "../planHumanAction";
+import { placeHumanActionResult } from "../placeHumanActionResult";
 import { prepareHumanPart } from "../prepareHumanPart";
 import { prepareHumanPlan } from "../prepareHumanPlan";
 import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
@@ -72,7 +72,9 @@ export function template(
   const ladder: typeof read.value = read.value;
   if (context.params.landing !== undefined) {
     const landing: IAutoMovieMotionHumanClimbLadder.ILanding = context.params.landing;
-    const access: ReturnType<typeof planLadderAccess> = planLadderAccess(context, ladder, landing);
+    const access: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
+      planLadderAccess(context, ladder, landing), context,
+    );
     const action: typeof access.value = access.value;
     if (action === null) return noHumanMotionValue(access);
     const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"climb">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
@@ -84,7 +86,7 @@ export function template(
     return withContactWarnings(withLadder(
       AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: { ...clock.value, events: (): [] => [] },
-        base: { ...access, value: prepareHumanPlan(planHumanAction(action, context)) },
+        base: { ...access, value: prepareHumanPlan(action) },
         parts: [],
         family: "climbLadder",
       }),

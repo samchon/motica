@@ -8,7 +8,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../internal/action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../internal/action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../internal/action-preparation/prepareHumanPlan";
 import { planJump } from "../internal/jump/planJump";
 import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
@@ -54,20 +54,21 @@ export namespace AutoMovieMotionHumanJumping {
   > {
     const planned: ReturnType<typeof planJump> = planJump(context);
     if (!planned.success) return planned;
-    const motion: ReturnType<typeof planHumanAction> =
-      planHumanAction(planned.value, context);
+    const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+    if (!placed.success && placed.value === null) return { ...placed, value: null };
+    const motion: NonNullable<typeof placed.value> = placed.value!;
     const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"jump">> =
       AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "jump", length: motion.end, fixed: true, event: false },
         ],
       });
-    if (!clock.success) return withContactWarnings(clock, planned);
+    if (!clock.success) return withContactWarnings(placed.success ? clock : { ...clock, errors: [...placed.errors, ...clock.errors] }, placed);
     return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: { ...clock.value, events: (): never[] => [] },
-      base: { success: true, value: prepareHumanPlan(motion) },
+      base: { ...placed, value: prepareHumanPlan(motion) },
       parts: [],
-      ...(motion.decisive === undefined ? {} : { decisive: motion.decisive }),
-    }), planned, clock);
+      ...(!placed.success || motion.decisive === undefined ? {} : { decisive: motion.decisive }),
+    }), clock);
   }
 }

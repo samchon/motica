@@ -12,7 +12,7 @@ import {
   AutoMovieMotionHumanPhases,
 } from "../../../authoring/AutoMovieMotionHumanPhases";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
 import { planKneel } from "./planKneel";
 import { noHumanMotionValue } from "../../human-refusal-diagnostics/noHumanMotionValue";
@@ -28,10 +28,10 @@ export function prepareKneelTransitionPart(
 > {
   const occurrence: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKneel.IParams> =
     { ...context, params: props };
-  const result = planKneel(occurrence);
+  const planned: ReturnType<typeof planKneel> = planKneel(occurrence);
+  const result: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, occurrence);
   if (result.value === null) return noHumanMotionValue(result);
-  const plan = result.value;
-  const motion: IHumanPlan = planHumanAction(plan, occurrence);
+  const motion: IHumanPlan = result.value;
   const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> =
     AutoMovieMotionHumanPhases.sequenceResult(occurrence, {
       phases: [
@@ -48,6 +48,6 @@ export function prepareKneelTransitionPart(
     phases: { ...phases, events: (): [] => [] },
     base: prepareHumanPlan(motion),
     ...(motion.decisive === undefined ? {} : { decisive: motion.decisive }),
-    ...(plan.yields === undefined ? {} : { yields: plan.yields }),
+    ...(!result.success || planned.value?.yields === undefined ? {} : { yields: planned.value.yields }),
   } }, result);
 }

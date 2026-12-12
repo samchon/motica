@@ -7,7 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { planWalkApproach } from "../locomotion/planWalkApproach";
@@ -22,7 +22,8 @@ export function stepApproach(
   const read: IAutoMovieResult<ReturnType<typeof planWalkApproach>, IAutoMovieMotionError, null> = readHumanValidation(context, () => planWalkApproach({ ...context, params: props }));
   if (!read.success) return read;
   const walked: ReturnType<typeof planWalkApproach> = read.value;
-  if (!walked.success && walked.value === null) return { ...walked, value: null };
-  const plan: IHumanPlan = planHumanAction(walked.value!, context);
-  return { ...walked, value: { ...prepareHumanPlan(plan), end: plan.end } };
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(walked, context);
+  if (!placed.success && placed.value === null) return { ...placed, value: null };
+  const plan: IHumanPlan = placed.value!;
+  return { ...placed, value: { ...prepareHumanPlan(plan), end: plan.end } };
 }

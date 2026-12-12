@@ -13,7 +13,7 @@ import { prepareBasePhaseSupport } from "../phase-clock/prepareBasePhaseSupport"
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanPlan } from "./IHumanPlan";
-import { planHumanAction } from "./planHumanAction";
+import { readHumanActionPlan } from "./readHumanActionPlan";
 import { prepareBasePhasePlan } from "./prepareBasePhasePlan";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
@@ -87,7 +87,9 @@ export function prepareBaseLower<Instant extends string>(
       ),
       ...notices,
     };
-  const source: IHumanPlan = planHumanAction(planned.value, context);
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(planned.value, context);
+  if (!placed.success) return withContactWarnings({ ...placed, value: null }, notices);
+  const source: IHumanPlan = placed.value;
   const nativeDeepest: number = source.events.find(
     ({ name }): boolean => name === "deepest",
   )!.time;
@@ -105,5 +107,5 @@ export function prepareBaseLower<Instant extends string>(
     ],
     context,
   );
-  return withContactWarnings(retimed, notices);
+  return withContactWarnings(retimed, notices, placed);
 }

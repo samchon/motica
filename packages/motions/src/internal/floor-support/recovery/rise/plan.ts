@@ -32,7 +32,8 @@ import { fixed as humanPhysicsFixed } from "../../../law/human-physics/fixed";
 import { prepare as humanPhysicsPrepare } from "../../../law/human-physics/prepare";
 import { prepareDuring as humanPhysicsPrepareDuring } from "../../../law/human-physics/prepareDuring";
 import { prepareStandRoot } from "../../../locomotion/prepareStandRoot";
-import { motionManner } from "../../../phase-clock/motionManner";
+import { readMotionManner } from "../../../phase-clock/readMotionManner";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import { prepareHumanFramePoint } from "../../../reference-frames/prepareHumanFramePoint";
 import { prepareHipJoints } from "../../../rider-placement/equestrian/prepareHipJoints";
 import { humanMountOffPlan } from "../../../rider-placement/mount-transfers/humanMountOffPlan";
@@ -137,9 +138,11 @@ export function plan(
       ? dismount
       : { ...dismount, warnings: [...balance.errors, ...(dismount.warnings ?? [])] };
   }
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, context.params.manner);
+  if (!manner.success) return manner;
   const rising: number =
     seatedTrajectoryDescent(r) *
-    motionManner(context, context.params.manner).tempo;
+    manner.value.tempo;
   const yaw: number = context.entry.posture.yaw;
   const legged: ReturnType<ReturnType<typeof prepareStandingLegs>> =
     prepareStandingLegs(body)(yaw);
@@ -310,7 +313,7 @@ export function plan(
   // continuing the swivel the trajectory chose before it.
   const releasing: number = 0.3 * rising;
   const released: number = prepared + away + releasing;
-  const { posture: rose, settles }: IRiseBodyBody = riseBody({
+  const preparedBody: ReturnType<typeof riseBody> = withContactWarnings(riseBody({
     context,
     body,
     yaw,
@@ -338,7 +341,9 @@ export function plan(
     released,
     STOOD: RISE_STOOD,
     LAG: RISE_LAG,
-  });
+  }), manner);
+  if (!preparedBody.success) return preparedBody;
+  const { posture: rose, settles }: IRiseBodyBody = preparedBody.value;
   const seatedSupport: IAutoMovieMotionHumanEntryState.ISupport | undefined =
     context.entry.supports.find(
       (contact: IAutoMovieMotionHumanEntryState.ISupport): boolean =>
@@ -462,7 +467,7 @@ export function plan(
           },
         );
   return {
-    success: true,
+    ...preparedBody,
     value: {
       end: duration,
       events,

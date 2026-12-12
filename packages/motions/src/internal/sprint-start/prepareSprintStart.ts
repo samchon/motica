@@ -11,7 +11,7 @@ import type {
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBearing } from "../../authoring/AutoMovieMotionHumanBearing";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -41,10 +41,11 @@ export function prepareSprintStart(
   const result: ReturnType<typeof planSprintStart> = planSprintStart(context);
   const planned: typeof result.value = result.value;
   if (planned === null) return noHumanMotionValue(result);
-  const start: ReturnType<typeof planHumanAction> = planHumanAction(
-    planned.plan,
-    context,
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
+    { ...result, value: planned.plan }, context,
   );
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const start: typeof placed.value = placed.value;
   const base: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(start);
   function partial(): IAutoMovieMotionHumanPreparedPart {
     return {
@@ -54,9 +55,9 @@ export function prepareSprintStart(
         part !== "leftHand" && part !== "rightHand"),
     };
   }
-  if (!result.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!placed.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases: { end: start.end, events: (): IAutoMovieMotionEvent[] => [] },
-    base: { ...result, value: partial() },
+    base: { ...placed, value: partial() },
     parts: [],
     family: ATHLETICS_ACTION_NAME,
   });
@@ -83,7 +84,7 @@ export function prepareSprintStart(
   if (!timing.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: { end: start.end, events: (): IAutoMovieMotionEvent[] => [] },
-      base: { ...result, value: partial() },
+      base: { ...placed, value: partial() },
       parts: [timing],
       family: ATHLETICS_ACTION_NAME,
     });
@@ -123,7 +124,7 @@ export function prepareSprintStart(
   const complete: boolean = arms.every((arm: Arm): boolean => arm.success);
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases: { ...phases, events: (): IAutoMovieMotionEvent[] => [] },
-    base: withContactWarnings({ ...timing, value: complete ? base : partial() }, result),
+    base: withContactWarnings({ ...timing, value: complete ? base : partial() }, placed),
     parts: arms,
     family: ATHLETICS_ACTION_NAME,
     ...(complete ? { interrupts: SPRINT_START_INTERRUPTS } : {}),

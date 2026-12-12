@@ -13,14 +13,13 @@ import type {
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareStoodHumanTravel as prepareStood } from "../body-kinematics/prepareStoodHumanTravel";
 import { runningHumanTravel as running } from "../locomotion/runningHumanTravel";
 import { walkWalking } from "../locomotion/walkWalking";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { WALK_FROUDE } from "./WALK_FROUDE";
 import { planHumanGait } from "./planHumanGait";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { runGait } from "./runGait";
 
 /**
@@ -130,13 +129,6 @@ export function prepareRoutedHumanTravel(
         ...(props.on === undefined ? {} : { on: props.on }),
       },
     );
-    if (!planned.success && planned.value === null)
-      return withContactWarnings({ ...planned, value: null }, { warnings });
-    const lowered: IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, null> = readHumanValidation(context, (): IHumanPlan => planHumanAction(planned.value!, context), t);
-    if (lowered.success) return withContactWarnings({ ...planned, value: lowered.value }, { warnings });
-    return withContactWarnings({
-      ...lowered,
-      errors: planned.success ? lowered.errors : [...planned.errors, ...lowered.errors],
-    }, { warnings }, planned);
+    return withContactWarnings(placeHumanActionResult(planned, context), { warnings });
   };
 }

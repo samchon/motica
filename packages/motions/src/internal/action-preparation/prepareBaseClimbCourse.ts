@@ -11,7 +11,6 @@ import type { IBaseClimbCourse as IClimbPlan } from "../climbing/IBaseClimbCours
 import { planTreeClimb } from "../climbing/planTreeClimb";
 import { prepareLadderCourse } from "../climbing/prepareLadderCourse";
 import { prepareLadderDescent } from "../climbing/prepareLadderDescent";
-import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareBaseRopeCourse } from "../jump-rope/prepareBaseRopeCourse";
@@ -19,7 +18,7 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { planLadderAccess } from "../support-contacts/planLadderAccess";
 import { planHumanHang } from "../suspension-exercise/planHumanHang";
 import type { IHumanPlan } from "./IHumanPlan";
-import { planHumanAction } from "./planHumanAction";
+import { placeHumanActionResult } from "./placeHumanActionResult";
 import { prepareBaseHandsCourse } from "./prepareBaseHandsCourse";
 
 /** Bind the fixed geometry and use the existing access or branch course. */
@@ -123,14 +122,7 @@ function prepareCourse(
   }
 
   function carry(source: ReturnType<typeof planLadderAccess>): IAutoMovieResult<IClimbPlan, IAutoMovieMotionError, IClimbPlan | null> {
-    const action: typeof source.value = source.value;
-    if (action === null) return noHumanMotionValue(source);
-    const placed: ReturnType<typeof readHumanValidation<ReturnType<typeof planHumanAction>>> = readHumanValidation(at, () => planHumanAction(action, at));
-    if (!placed.success)
-      return source.success
-        ? { ...placed, ...(source.warnings === undefined ? {} : { warnings: source.warnings }) }
-        : { ...source, value: null, errors: [...source.errors, ...placed.errors] };
-    return { ...source, value: placed.value };
+    return placeHumanActionResult(source, at);
   }
 }
 

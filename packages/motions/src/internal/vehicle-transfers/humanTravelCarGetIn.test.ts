@@ -19,7 +19,7 @@ import {
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
 } from "../../index";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { humanTravelCarGetIn } from "./humanTravelCarGetIn";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
@@ -37,7 +37,7 @@ function getIn(
   const plan: typeof planned.value = planned.value;
   if (plan === null) return noHumanMotionValue(planned);
   const value: IAutoMovieMotionHumanPrepared = {
-    ...prepareHumanPlan(planHumanAction(plan, context)),
+    ...prepareHumanPlan(requireMotionValue(readHumanActionPlan(plan, context))),
     end: plan.end,
     interrupts: {},
     yields: humanTravelCarGetIn.yields ?? [],

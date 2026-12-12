@@ -13,6 +13,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import { prepareScalarProgress } from "../phase-clock/prepareScalarProgress";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { turnHumanPosture } from "../body-kinematics/turnHumanPosture";
@@ -183,7 +184,7 @@ export function prepareSurfaceSwimTransfer(
               }),
           ...(prepare === undefined
             ? {}
-            : { prepare: () => wrap(prepare.call(source)) }),
+            : { prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(source, wrap) }),
         };
       }
       return wrap(plan);

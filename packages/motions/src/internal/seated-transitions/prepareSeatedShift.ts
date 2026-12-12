@@ -10,7 +10,7 @@ import type {
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { admitStationarySeat } from "../assisted-transitions/seat/admitStationarySeat";
 import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
@@ -34,12 +34,15 @@ export function prepareSeatedShift(
     });
   if (!clock.success) return withContactWarnings(clock, planned, supports);
   const phases: IAutoMovieMotionHumanPhases<"start" | "shift" | "end"> = clock.value;
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+  if (!placed.success && placed.value === null)
+    return withContactWarnings({ ...placed, value: null }, entry, planned, supports, clock);
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: prepareHumanPlan(planHumanAction(plan, context)),
+    base: { ...placed, value: prepareHumanPlan(placed.value!) },
     parts: [],
     family: "shift",
-    decisive: "seatContact",
+    ...(placed.success ? { decisive: "seatContact" } : {}),
     interrupts: SHIFT_INTERRUPTS,
   }), entry, planned, supports, clock);
 }

@@ -20,6 +20,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { prepareFreeze } from "../airborne-motion/gymnastics-flight/prepareFreeze";
 import { HumanFootRotation } from "../foot-support/HumanFootRotation";
 import { humanFootHeading } from "../foot-support/humanFootHeading";
@@ -290,9 +291,11 @@ export function treeClimbDrop(
   }
   return {
     ...prepareDrop(plan, entered),
-    prepare: (): IAutoMovieMotionHumanActionPlan => {
-      const hanging: IAutoMovieMotionHumanActionPlan = plan.prepare?.() ?? plan;
-      return prepareDrop(hanging, capture(hanging));
+    prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+      const hanging: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+      return hanging.success
+        ? { ...hanging, value: prepareDrop(hanging.value, capture(hanging.value)) }
+        : hanging;
     },
   };
 }

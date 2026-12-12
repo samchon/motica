@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareBasePhasePlan } from "../../action-preparation/prepareBasePhasePlan";
@@ -109,11 +109,10 @@ export function prepareBaseKneelDown<Instant extends string>(
             }),
       },
   }, hands === "thigh" ? "thigh" : "free"), supports, preparePalm, target);
-  if (!planned.success)
-    return { ...planned, value: planned.value === null
-      ? null
-      : prepareHumanPlan(planHumanAction(planned.value, context)) };
-  const source: IHumanPlan = planHumanAction(planned.value, context);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (!placed.success)
+    return { ...placed, value: placed.value === null ? null : prepareHumanPlan(placed.value) };
+  const source: IHumanPlan = placed.value;
   const sourceContact: number = source.events.find(
     ({ name }): boolean => name === "kneeContact",
   )!.time;
@@ -142,14 +141,14 @@ export function prepareBaseKneelDown<Instant extends string>(
     events,
     context,
   );
-  if (!retimed.success) return withContactWarnings(retimed, planned);
+  if (!retimed.success) return withContactWarnings(retimed, placed);
   const descent: IAutoMovieMotionHumanPreparedPart = retimed.value;
   if (preparePalm !== undefined) {
     const palm: ReturnType<typeof preparePalm.value> = preparePalm.value(descent);
-    return withContactWarnings(palm, planned, retimed);
+    return withContactWarnings(palm, placed, retimed);
   }
   if (knees !== "one" || hands !== "free" || context.carrier !== undefined)
-    return withContactWarnings(retimed, planned);
+    return withContactWarnings(retimed, placed);
   // Keep the descent identifiable when it becomes the next action's entry.
   return withContactWarnings({
     ...retimed,
@@ -163,5 +162,5 @@ export function prepareBaseKneelDown<Instant extends string>(
             : track,
       ),
     },
-  }, planned);
+  }, placed);
 }

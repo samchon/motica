@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 import { createHumanRangeRefusal } from "../human-refusal-diagnostics/createHumanRangeRefusal";
@@ -97,10 +97,10 @@ export function prepareSurfaceStroke(
       },
       SURFACE_SWIM_CYCLE_CLEAR,
     );
-  const warningList: IAutoMovieMotionError[] = [...(styled.warnings ?? []), ...(plan.warnings ?? [])];
   const value: IAutoMovieMotionHumanActionPlan | null = plan.value;
   const result: ReturnType<typeof prepareSurfaceStroke> = value === null
     ? noHumanMotionValue(plan)
-    : { ...plan, value: planHumanAction(connect(value), context) };
-  return warningList.length === 0 ? result : { ...result, warnings: warningList };
+    : placeHumanActionResult({ ...plan, value: connect(value) }, context);
+  const warnings: IAutoMovieMotionError[] = [...(styled.warnings ?? []), ...(result.warnings ?? [])];
+  return warnings.length === 0 ? result : { ...result, warnings };
 }

@@ -42,7 +42,7 @@ import { UP } from "../reference-frames/UP";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import type { IHumanPlan } from "./IHumanPlan";
-import { planHumanAction } from "./planHumanAction";
+import { readHumanActionPlan } from "./readHumanActionPlan";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -256,7 +256,7 @@ export function prepareBaseHandsCourse(
       };
     },
   };
-  const walked: IHumanPlan = planHumanAction(
+  const walked: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(
     trajectoryArmGoal({
       context,
       plan,
@@ -266,7 +266,7 @@ export function prepareBaseHandsCourse(
     }),
     { settled: true },
   );
-  return { success: true, value: walked, ...(warnings.length === 0 ? {} : { warnings }) };
+  return withContactWarnings(walked, { warnings });
 
   function side(i: number): AutoMovieHumanSide {
     return i % 2 === 0 ? first : spare;

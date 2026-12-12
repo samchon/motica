@@ -5,14 +5,14 @@ import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanKneel } from "@aut
 import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import { planKneel } from "./planKneel";
 
 describe("planKneel", () => {
   async function seconds(params: IAutoMovieMotionHumanKneel.IParams): Promise<number> {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, params, { seed: "plan-kneel" });
-    return planHumanAction(requireMotionValue(planKneel(context, "free")), context).end;
+    return requireMotionValue(placeHumanActionResult(planKneel(context, "free"), context)).end;
   }
 
   test("lengthens the action by exactly the added hold, the held key taking no manner scaling", async () => {

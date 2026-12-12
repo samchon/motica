@@ -18,6 +18,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import type { IHumanPoseBones } from "../body-kinematics/IHumanPoseBones";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
@@ -193,12 +194,15 @@ export function planSitOnLap(
   if (context.settled !== true)
     return { ...seated, value: carry(plan, contactsOf(plan), 0) };
   if (context.stops !== undefined && context.stops.length !== 0) plan.stop?.(context.stops);
-  const { prepare: _prepare, stop: _stop, ...prepared }: IAutoMovieMotionHumanActionPlan =
-    plan.prepare?.() ?? plan;
+  const settled: ReturnType<typeof readPreparedHumanPlan> = withContactWarnings(readPreparedHumanPlan(plan), seated);
+  if (!settled.success) return settled.value === null ? settled : {
+    ...settled, value: carry(settled.value, contactsOf(settled.value), 0),
+  };
+  const { prepare: _prepare, stop: _stop, ...prepared }: IAutoMovieMotionHumanActionPlan = settled.value;
   const loaded: ReturnType<typeof admitLapSupport> = admitted(full);
-  if (!loaded.success) return withContactWarnings(loaded, seated);
+  if (!loaded.success) return withContactWarnings(loaded, settled);
   const final: ReturnType<typeof admitLapSupport> = prepared.end === full ? loaded : admitted(prepared.end);
-  if (!final.success) return withContactWarnings(final, seated);
+  if (!final.success) return withContactWarnings(final, settled, loaded);
   const check: (correction: number) => IHumanMaterialContactPair[] =
     prepareCheck(prepared.posture, full, loaded.value);
   function gap(correction: number): number {
@@ -231,7 +235,7 @@ export function planSitOnLap(
       reason:
         "both displayed thighs cannot continue to bear the seated pelvis",
       fix: "keep the receiver seated with both thighs under the sitter",
-    }, context.offset + missed, (missed === full ? loaded : final).value.frame.position), seated);
+    }, context.offset + missed, (missed === full ? loaded : final).value.frame.position), settled, loaded, final === loaded ? undefined : final);
   const bearing: IAutoMovieMotionHumanActionPlan["contacts"] =
     contactsOf(prepared).map(
       (
@@ -247,7 +251,7 @@ export function planSitOnLap(
         return { ...window, material: held[index]!.first };
       },
     );
-  return { ...seated, value: carry(prepared, bearing, lift) };
+  return withContactWarnings({ success: true, value: carry(prepared, bearing, lift) }, settled, loaded, final === loaded ? undefined : final);
 
   function carry(
     source: IAutoMovieMotionHumanActionPlan,

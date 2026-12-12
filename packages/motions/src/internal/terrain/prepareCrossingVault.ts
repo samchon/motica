@@ -7,7 +7,7 @@ import type {
 
 import type { AutoMovieMotionHumanCrossing } from "../../authoring/AutoMovieMotionHumanCrossing";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { planNamedCrossing } from "./planNamedCrossing";
 
@@ -20,8 +20,8 @@ export function prepareCrossingVault(
   AutoMovieMotionHumanCrossing.IPreparedVault | null
 > {
   const planned: ReturnType<typeof planNamedCrossing> = planNamedCrossing(context);
-  if (!planned.success && planned.value === null)
-    return { ...planned, value: null };
-  const motion: IHumanPlan = planHumanAction(planned.value!, context);
-  return { ...planned, value: { end: motion.end, base: prepareHumanPlan(motion) } };
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (!placed.success && placed.value === null) return { ...placed, value: null };
+  const motion: IHumanPlan = placed.value!;
+  return { ...placed, value: { end: motion.end, base: prepareHumanPlan(motion) } };
 }

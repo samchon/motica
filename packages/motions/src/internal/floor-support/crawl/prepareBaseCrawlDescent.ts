@@ -16,7 +16,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import { prepareBasePhasePlan } from "../../action-preparation/prepareBasePhasePlan";
 import { admitExpectedHumanBase } from "../../entry-support/expectHumanBase";
 import { prepareStandKeys } from "../../foot-support/prepareStandKeys";
@@ -194,8 +194,10 @@ export function prepareBaseCrawlDescent<Instant extends string>(
     base: { kind: "crouched" },
   });
   if (!plan.success) return withContactWarnings(plan, opening);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(plan, context);
+  if (!placed.success) return withContactWarnings({ ...placed, value: null }, opening);
   const retimed: ReturnType<typeof prepareBasePhasePlan> = prepareBasePhasePlan(
-    planHumanAction(plan.value, context),
+    placed.value,
     [
       { time: start, source: 0 },
       { time: palms, source: descent.handsTime },
@@ -208,5 +210,5 @@ export function prepareBaseCrawlDescent<Instant extends string>(
     ],
     context,
   );
-  return withContactWarnings(retimed, opening, plan);
+  return withContactWarnings(retimed, opening, placed);
 }
