@@ -254,17 +254,26 @@ test("a conflicting initial grip preserves both admissible held props", async ()
   assert.ok(left.y > 0.5 && right.y > 0.5, "both fitted grips keep their balls above the floor");
 });
 
-test("an initial grip naming an unknown holder is a structural authoring error", async () => {
-  const { state } = await standingPerformanceState();
+test("an unknown holder leaves the ball at its initial frame", async (): Promise<void> => {
+  const { state }: standingPerformanceState.IResult = await standingPerformanceState();
   const ball: IAutoMovieMotionHumanProp = stockCourtBall();
-  assert.throws(() => AutoMovieMotionHumanPerformance.prepare({
-    seed: "unknown initial holder",
-    performers: [...state.performers],
-    props: [{ ...ball, held: { subject: "missing", side: "left", site: "grip" } }],
-    composition: { type: "sequence", parts: [] },
-  }), (error: unknown): boolean => isHumanMotionAbort(error) &&
-    error.structural && error.kind === "participant" &&
-    error.axis === "props.ball.held.subject" && error.value === "missing");
+  const result: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> =
+    AutoMovieMotionHumanPerformance.prepare({
+      seed: "unknown initial holder",
+      performers: [...state.performers],
+      props: [{ ...ball, held: { subject: "missing", side: "left", site: "grip" } }],
+      composition: { type: "sequence", parts: [] },
+    });
+  assert.ok(!result.success);
+  assert.equal(result.errors.length, 1);
+  const error: IAutoMovieMotionError = result.errors[0]!;
+  assert.equal(error.kind, "participant");
+  assert.equal(error.axis, "props.ball.held.subject");
+  assert.equal(error.value, "missing");
+  assert.equal(error.location?.filmTime, 0);
+  assert.deepEqual(error.location?.point, ball.frame.position);
+  assert.deepEqual(result.value.prop(ball.subject)(0), ball.frame);
+  assert.deepEqual(result.value.play(ball.subject).events, []);
 });
 
 test("plays the motion a failed template actually prepared", async () => {
@@ -5768,15 +5777,28 @@ describe("perform read where", () => {
       const last: AutoMovieMotionHumanChain = AutoMovieMotionHumanChain.subject(
         subject,
       ).play(playing);
-      const error: HumanMotionAbort | null = captureRefusal(
-        isHumanMotionAbort,
-        () =>
-          new AutoMovieMotionHumanPerformance({
-            seed: "read-where",
-            performers: [actor],
-            composition: { type: "sequence", parts: [prefix.node, last.node] },
-          }),
-      );
+      const input: IAutoMovieMotionHumanPerformance.IInput = {
+        seed: "read-where",
+        performers: [actor],
+        composition: { type: "sequence", parts: [prefix.node, last.node] },
+      };
+      let error: IAutoMovieMotionError | null;
+      if (axis === "performer") {
+        const structural: HumanMotionAbort | null = captureRefusal(
+          isHumanMotionAbort, (): AutoMovieMotionHumanPerformance => new AutoMovieMotionHumanPerformance(input),
+        );
+        assert.ok(structural?.structural);
+        error = structural;
+      } else {
+        const prepared: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> =
+          AutoMovieMotionHumanPerformance.prepare(input);
+        assert.ok(!prepared.success);
+        assert.equal(prepared.errors.length, 1);
+        error = prepared.errors[0]!;
+        assert.equal(error.value, "missing");
+        assert.equal(error.location?.subject, subject);
+        assert.equal(error.location?.instance, instance);
+      }
       assert.deepEqual([error?.performer, error?.act, error?.instance, error?.axis], [subject, playing.name, instance, axis], `${subject}.${playing.name} with id ${playing.anchor ?? playing.name}`);
     }
   });

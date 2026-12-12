@@ -6,6 +6,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
 import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
@@ -33,9 +34,15 @@ export function readAuthoredHumanMotion(
       if (!authored.success) for (const error of authored.errors) notice(error);
     } else value = authored;
   } catch (error: unknown) {
-    if (!isHumanMotionAbort(error) || error.structural) throw error;
+    if (!isHumanMotionAbort(error)) throw error;
+    const subject: unknown = error.value;
+    const missing: boolean = typeof subject === "string" && (
+      isHumanMissing(error, "prop", subject) || isHumanMissing(error, "performer", subject)
+    );
+    if (error.structural && !missing) throw error;
     value = null;
-    if (error.findings === undefined) notice(error);
+    if (missing) notice(toHumanMotionError(error, context.offset));
+    else if (error.findings === undefined) notice(error);
     else for (const finding of error.findings)
       notice(toHumanMotionError(finding.refusal, finding.time, finding.point));
   }
