@@ -93,7 +93,15 @@ test("reports a lost coupling at the grip sample and recovers on the next tow ke
   assert.equal(lost.errors[0]!.location?.filmTime, 0);
   const recovered: ReturnType<typeof grip> = grip(1, {});
   assert.ok(recovered.success);
-  assert.ok(Number.isFinite(recovered.value.translation.x));
+  const current: ReturnType<typeof ride.geometry> = ride.geometry(1);
+  const line: ReturnType<typeof current.tail> = current.tail("line-left");
+  assert.ok(line.success && line.value !== undefined);
+  const { from, to }: typeof line.value = line.value;
+  const grasp: IAutoMovieVector3 = recovered.value.translation;
+  function distance(a: IAutoMovieVector3, b: IAutoMovieVector3): number {
+    return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  }
+  assert.ok(Math.abs(distance(from, grasp) + distance(grasp, to) - distance(from, to)) <= 1e-9);
 });
 
 test("refuses a collapsed driving segment instead of displaying a fictitious grip", (): void => {
