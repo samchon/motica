@@ -20,7 +20,6 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { motionHumanChannel } from "../action-channels/motionHumanChannel";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanArmSwing } from "../arm-trajectory/swing/prepareHumanArmSwing";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IHumanTrackKeys } from "../prepared-tracks/IHumanTrackKeys";
@@ -82,17 +81,12 @@ export function prepareHumanLookAt<Instant extends string>(
   if (!first.success) return withContactWarnings(first, timed);
   // A quiet eye moves the window to hold the gaze before and through the
   // aimed movement; the shift is measured again where the window opens.
-  const quieted: IAutoMovieResult<ILookQuieted, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): ILookQuieted =>
-      quietLook(context, props, given, first.value.measured.eyes),
-    );
-  if (!quieted.success) return withContactWarnings(quieted, timed, first);
-  const quiet: ILookQuieted = quieted.value;
+  const quiet: ILookQuieted = quietLook(context, props, given, first.value.measured.eyes);
   const window: IAutoMovieMotionInfluence = quiet.window;
   const adjusted: ReturnType<typeof shift> | undefined =
     window.start === given.start ? undefined : measureShift(window.start);
   if (adjusted?.success === false)
-    return withContactWarnings(adjusted, timed, first, quieted);
+    return withContactWarnings(adjusted, timed, first);
   const givenShift: IShift = first.value;
   const opening: IShift = adjusted?.value ?? givenShift;
   const turns: IAutoMovieMotionHumanLook.IMeasured = opening.measured;
@@ -192,7 +186,7 @@ export function prepareHumanLookAt<Instant extends string>(
   const hangsRight: boolean = hanging.includes("right");
   const initial: ReturnType<typeof fit> = fit(live ? times[0]! : window.start);
   if (!initial.success)
-    return withContactWarnings(initial, timed, first, quieted, adjusted);
+    return withContactWarnings(initial, timed, first, adjusted);
   const firstFit: Key = initial.value;
   const arms: AutoMovieHumanoidBone[] = (
     Object.keys(firstFit.posture.joints) as AutoMovieHumanoidBone[]
@@ -221,7 +215,7 @@ export function prepareHumanLookAt<Instant extends string>(
     live
       ? prepareHumanLiveGazeKeys<Key>([...absolute, ...additive], times, fit, value, firstFit)
       : { success: true, value: { times: [firstFit.time], keys: [firstFit] } },
-    timed, first, quieted, adjusted, initial,
+    timed, first, adjusted, initial,
   );
   if (fitted.value === null) return noHumanMotionValue(fitted);
   const keys: readonly Key[] = fitted.value.keys;
