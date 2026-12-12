@@ -1,15 +1,19 @@
 import { AutoMovieEngineViewSection } from "@automovie/engine";
 import type {
   IAutoMovieGeometryError,
+  IAutoMovieHumanBodyTree,
   IAutoMovieHumanGlutealParent,
   IAutoMovieHumanMassPart,
   IAutoMovieHumanMassSource,
+  IAutoMovieLoftContract,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import { humanMassPartDefine } from "./humanMassPartDefine";
+import { humanBodyTreeMassFold } from "../body-tree/humanBodyTreeMassFold";
+import { humanMassSourceSeed } from "../mass-source/humanMassSourceSeed";
 
 const refused: IAutoMovieGeometryError = {
   domain: "geometry",
@@ -77,6 +81,78 @@ test("a parent warning permits the complete mass definition", (): void => {
   assert.ok(result.view);
   assert.deepEqual(result.diagnostics[0]?.findings, [edge]);
   assert.equal(result.part.stations.at(-1), 11);
+});
+
+/** A plane one millimetre above the embedded root, sampled along the lower guide. */
+function parentConnection(chord: IAutoMovieHumanGlutealParent.IParent["chord"]): IAutoMovieHumanMassSource.IConnection {
+  return {
+    wall: [0, 0, 0],
+    normal: [1, 0, 0],
+    amplitude: 10,
+    root: [-1, 0, 0],
+    embed: 1,
+    rootInterval: [-2, 0],
+    parent: { parts: [], sources: [], chord },
+    contact(): ReturnType<IAutoMovieHumanMassSource.IConnection["contact"]> {
+      throw new Error("A fold uses its original parent chord.");
+    },
+  };
+}
+
+const fold: IAutoMovieHumanBodyTree.IFold = {
+  part: { type: "source", name: "patch", source: "patch" },
+  partFace: "patch",
+  hostFace: "plane",
+  search: { phase: Math.PI, from: 0, to: 1 },
+  radius: 1,
+  cap: 1,
+};
+
+test("a refused source seed reaches the fold with its original parent findings", (): void => {
+  const massConnection: IAutoMovieHumanMassSource.IConnection = parentConnection(
+    (): ReturnType<IAutoMovieHumanGlutealParent.IParent["chord"]> => ({
+      success: false, value: null, warnings: [edge], errors: [refused],
+    }),
+  );
+  const result: IAutoMovieHumanMassPart.IDefinition = humanMassPartDefine(mass(plane));
+  assert.ok(result.part);
+  const diagnostics: IAutoMovieLoftContract.IDiagnostic[] = [];
+  assert.equal(humanBodyTreeMassFold(fold, [{
+    name: "patch", result: { ...result, massConnection, loft: null },
+  }], diagnostics), null);
+  assert.equal(diagnostics.length, 2);
+  assert.equal(diagnostics[0]?.findings?.[0], edge);
+  assert.equal(diagnostics[1]?.findings?.[0], refused);
+  assert.equal(diagnostics[1]?.producer, "fold.patch");
+});
+
+test("a warning at the first chord survives the parent exit search and its fold", (): void => {
+  const result: IAutoMovieHumanMassPart.IDefinition = humanMassPartDefine(mass(plane));
+  assert.ok(result.part);
+  let reads: number = 0;
+  const massConnection: IAutoMovieHumanMassSource.IConnection = parentConnection(
+    (): ReturnType<IAutoMovieHumanGlutealParent.IParent["chord"]> => ({
+      success: true,
+      value: [{
+        front: { owner: "host", station: 0, phase: 0, x: 0 },
+        back: { owner: "host", station: 0, phase: Math.PI, x: -2 },
+      }],
+      ...(reads++ === 0 ? { warnings: [edge] } : {}),
+    }),
+  );
+  const seed: ReturnType<typeof humanMassSourceSeed> = humanMassSourceSeed(result.part, massConnection);
+  assert.ok(seed.success);
+  assert.ok(Math.abs(seed.value.part.station - 1) <= 1e-9);
+  assert.equal(seed.warnings?.[0], edge);
+  reads = 0;
+  const diagnostics: IAutoMovieLoftContract.IDiagnostic[] = [];
+  const resolved: ReturnType<typeof humanBodyTreeMassFold> = humanBodyTreeMassFold(fold, [{
+    name: "patch", result: { ...result, massConnection, loft: null },
+  }], diagnostics);
+  assert.equal(resolved?.hostFace, "host");
+  assert.deepEqual(resolved?.sourceSeed, seed.value);
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0]?.findings?.[0], edge);
 });
 
 test("mass transfer retains the warning and chord refusal at the original root", (): void => {
