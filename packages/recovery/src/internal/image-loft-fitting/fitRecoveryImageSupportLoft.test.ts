@@ -37,6 +37,22 @@ describe("fitRecoveryImageSupportLoft", (): void => {
     ]);
   });
 
+  test("retains the accepted support fit and coverage warnings at transfer", (): void => {
+    const completed: ReturnType<typeof fitRecoveryImageSupportLoft> = fitRecoveryImageSupportLoft(measuredSections(), support);
+    assert.ok(completed.success);
+    const controller: AbortController = new AbortController();
+    const result: ReturnType<typeof fitRecoveryImageSupportLoft> = fitRecoveryImageSupportLoft(measuredSections(), support, {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string): void => {
+        if (phase === "support-profile-candidate") controller.abort();
+      },
+    });
+    assert.ok(!result.success && result.type === "cancelled");
+    assert.equal(result.errors[0]?.path, "support-fit-transfer");
+    assert.deepEqual(result.value, completed.value);
+    assert.deepEqual(result.warnings, completed.warnings);
+  });
+
   test("refuses invalid shared counts, residual and rank limits", (): void => {
     for (const key of ["maxViews", "maxRows", "maxSpans", "maximumResidualPx", "minimumSplineRatio"] as const)
       assertRefusal(fitRecoveryImageSupportLoft(measuredSections(), { ...support, [key]: 0 }), /invalid-support-fit:/u, key);

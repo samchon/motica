@@ -89,6 +89,10 @@ describe("resumeRecoveryContours", (): void => {
   });
 
   test("retains the verified cut and completed fit on cancellation", (): void => {
+    const completed: ReturnType<typeof resumeRecoveryContours<"bezier">> = resumeRecoveryContours(input, {
+      curveFormat: "bezier",
+    });
+    assert.ok(completed.success);
     for (const stopAt of ["contour-resume-cuts", "contour-resume-fit"]) {
       const controller: AbortController = new AbortController();
       const result: ReturnType<typeof resumeRecoveryContours<"bezier">> = resumeRecoveryContours(input, {
@@ -106,6 +110,7 @@ describe("resumeRecoveryContours", (): void => {
       assert.equal(result.value?.fits.length, fitted ? 1 : 0);
       assert.equal(result.value?.targets.length, fitted ? 1 : 0);
       if (fitted) {
+        assert.deepEqual(result.warnings, completed.warnings);
         const outcome: IAutoMovieRecoveryContourResume["targets"][number]["outcome"] | undefined = result.value?.targets[0]?.outcome;
         assert.ok(outcome?.success);
         assert.equal(outcome.patchCurveIndex, 0);

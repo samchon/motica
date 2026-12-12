@@ -35,6 +35,21 @@ describe("observeRecovery", (): void => {
     const before: string = JSON.stringify(input);
     const baseline: ReturnType<typeof observeRecovery> =
       observeRecovery(input);
+    let polls: number = 0;
+    observeRecovery(input, {
+      cancelled: (): boolean => {
+        ++polls;
+        return false;
+      },
+    });
+    let probe: number = 0;
+    const interrupted: ReturnType<typeof observeRecovery> = observeRecovery(input, {
+      cancelled: (): boolean => ++probe === polls,
+    });
+    assert.ok(!interrupted.success && interrupted.type === "cancelled");
+    assert.equal(interrupted.errors[0]?.path, "mesh-publication");
+    assert.deepEqual(interrupted.value, baseline.value);
+    assert.deepEqual(interrupted.warnings, baseline.warnings);
     const records: IAutoMovieRecoverySourceLineage[] = [];
     const observed: ReturnType<typeof observeRecovery> =
       observeRecovery(input, {

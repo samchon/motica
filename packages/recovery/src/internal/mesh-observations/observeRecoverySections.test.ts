@@ -761,6 +761,8 @@ describe("observeRecoverySections", (): void => {
     assert.equal(cancelled.success, false);
     assert.equal(cancelled.errors[0]?.path, "source-slabs");
     assert.equal(cancelled.value?.summary.sections, 3);
+    assert.equal(cancelled.warnings?.[0]?.kind, "coverage");
+    assert.match(cancelled.warnings?.[0]?.reason ?? "", /Selected plane observations only/u);
     for (const slabPairs of [
       [{ beforeMm: 1.5, afterMm: 0.5 }],
       [{ beforeMm: 0.5, afterMm: 1 }],

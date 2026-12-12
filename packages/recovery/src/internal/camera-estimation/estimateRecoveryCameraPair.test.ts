@@ -70,6 +70,22 @@ test("cancels at admission or a progress checkpoint without publishing evidence"
   assert.equal(during.value, null);
 });
 
+test("retains the ready observations and their camera limits on cancellation", (): void => {
+  const completed: ReturnType<typeof estimateRecoveryCameraPair> = estimateRecoveryCameraPair(singletons());
+  assert.ok(completed.success);
+  const controller: AbortController = new AbortController();
+  const result: ReturnType<typeof estimateRecoveryCameraPair> = estimateRecoveryCameraPair(singletons(), {
+    cancelled: (): boolean => controller.signal.aborted,
+    onProgress: (phase: string): void => {
+      if (phase === "observations-ready") controller.abort();
+    },
+  });
+  assert.ok(!result.success && result.type === "cancelled");
+  assert.equal(result.errors[0]?.path, "observations-ready");
+  assert.deepEqual(result.value, completed.value);
+  assert.deepEqual(result.warnings, completed.warnings);
+});
+
 test("returns a progress callback failure without partial observations", (): void => {
   const outcome = estimateRecoveryCameraPair(singletons(), {
     onProgress: (): void => {

@@ -22,6 +22,22 @@ describe("estimateRecoveryCameraScene", (): void => {
     return result.value;
   }
 
+  test("retains the ready sparse scene and its coverage limits on cancellation", (): void => {
+    const completed: ReturnType<typeof estimateRecoveryCameraScene> = estimateRecoveryCameraScene(createInput());
+    assert.ok(completed.success);
+    const controller: AbortController = new AbortController();
+    const result: ReturnType<typeof estimateRecoveryCameraScene> = estimateRecoveryCameraScene(createInput(), {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string): void => {
+        if (phase === "camera-scene-ready") controller.abort();
+      },
+    });
+    assert.ok(!result.success && result.type === "cancelled");
+    assert.equal(result.errors[0]?.path, "camera-scene-ready");
+    assert.deepEqual(result.value, completed.value);
+    assert.deepEqual(result.warnings, completed.warnings);
+  });
+
   test("completes empty extraction without claiming scene qualification", (): void => {
     const input: IAutoMovieRecoveryCameraSceneInput = createInput();
     const estimate: IAutoMovieRecoveryCameraSceneEstimate = value(
