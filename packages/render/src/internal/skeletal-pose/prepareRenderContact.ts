@@ -120,7 +120,12 @@ export function prepareRenderContact(
           for (let i: number = 0; i < local.length; ++i)
             influences[local[i]!] = driven[full[i]!] ?? 0;
         const start: number = onContact === undefined ? 0 : performance.now();
-        const { regions, vertices, positions, normalVertices } = project(
+        const {
+          regions,
+          vertices,
+          positions,
+          normalVertices,
+        }: AutoMovieEngineImplicitSkinning.IDisplacement = project(
           resolved,
           driven,
           pose.helpers,
