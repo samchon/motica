@@ -2,6 +2,7 @@ import { nclose } from "@automovie/config";
 import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
@@ -18,6 +19,8 @@ import {
 import { composeMotionHumanAction } from "./composeMotionHumanAction";
 import { humanBaseStill } from "../stance-preparation/humanBaseStill";
 import { motionClock } from "./motionClock";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 function admittedPlan(props: Parameters<typeof composeMotionHumanAction>[0]): IAutoMovieMotionHumanActionPlan {
   const result = composeMotionHumanAction(props);
@@ -26,6 +29,31 @@ function admittedPlan(props: Parameters<typeof composeMotionHumanAction>[0]): IA
 }
 
 describe("composeMotionHumanAction", () => {
+  test("keeps placement warnings and drops unplayed events when a writer refuses", () => {
+    const error: IAutoMovieMotionError = toHumanMotionError({
+      kind: "parameter", axis: "reach", value: 2,
+      reason: "outside the available reach", fix: "shorten the reach",
+    });
+    const warning: IAutoMovieMotionError = { ...error, severity: "warning", axis: "pace" };
+    const plan: IAutoMovieMotionHumanActionPlan = admittedPlan({
+      base: {
+        ...syntheticHumanPlan({ duration: 1 }),
+        prepare: () => ({ success: true, value: syntheticHumanPlan({ duration: 1 }), warnings: [warning] }),
+      },
+      clock: linearMotionClock(1, [{ name: "reach", time: 0.5 }]),
+      primitives: [{
+        start: 0, end: 1, channels: ["leftArm"],
+        write: (posture: IAutoMovieMotionHumanPosture): IAutoMovieMotionHumanPosture => posture,
+        ready: () => ({ success: false, value: null, errors: [error] }),
+      }],
+    });
+    const result: ReturnType<NonNullable<typeof plan.prepare>> = plan.prepare!();
+    assert.ok(!result.success && result.value !== null);
+    assert.deepEqual(result.warnings, [warning]);
+    assert.deepEqual(result.errors, [error]);
+    assert.deepEqual(result.value.events, []);
+  });
+
   test("shares a prepared prefix within each evaluation scope", () => {
     type Reader = (seconds: number) => IAutoMovieMotionHumanPosture;
 
@@ -246,9 +274,9 @@ describe("composeMotionHumanAction", () => {
       const calls: string[] = [];
       const base: IAutoMovieMotionHumanActionPlan = {
         ...syntheticHumanPlan({ duration: 2 }),
-        prepare: (): IAutoMovieMotionHumanActionPlan => {
+        prepare: (): ReturnType<NonNullable<IAutoMovieMotionHumanActionPlan["prepare"]>> => {
           calls.push("base");
-          return base;
+          return { success: true, value: base };
         },
       };
       function primitive(
@@ -273,9 +301,9 @@ describe("composeMotionHumanAction", () => {
             calls.push(`plan ${name}`);
             return writer;
           },
-          ready: (): IAutoMovieMotionHumanPrimitive => {
+          ready: (): ReturnType<NonNullable<IAutoMovieMotionHumanPrimitive["ready"]>> => {
             calls.push(`ready ${name}`);
-            return writer;
+            return { success: true, value: writer };
           },
         };
         return writer;
@@ -311,7 +339,7 @@ describe("composeMotionHumanAction", () => {
       );
 
       calls.length = 0;
-      plan.prepare!();
+      requireMotionValue(plan.prepare!());
       assert.deepEqual(
         calls,
         [

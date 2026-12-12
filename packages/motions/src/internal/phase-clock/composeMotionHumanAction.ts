@@ -24,6 +24,8 @@ import { humanChannelBit } from "../action-channels/humanChannelBit";
 import { humanChannelMask } from "../action-channels/humanChannelMask";
 import { humanMaskChannels } from "../action-channels/humanMaskChannels";
 import { prepareHumanChannelMerge } from "../action-channels/prepareHumanChannelMerge";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanContactSeconds } from "../human-contact-windows/humanContactSeconds";
 import type { IComposedHumanActionPlan } from "./IComposedHumanActionPlan";
 import type { IComposedHumanClaim } from "./IComposedHumanClaim";
@@ -339,9 +341,10 @@ export function composeMotionHumanAction(
     ))
       ? {}
       : {
-          prepare: (): IComposedHumanActionPlan => {
-            const readyBase: IAutoMovieMotionHumanActionPlan =
-              base.prepare?.() ?? base;
+          prepare: (): ReturnType<NonNullable<IComposedHumanActionPlan["prepare"]>> => {
+            const placed: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(base);
+            if (!placed.success && placed.value === null) return { ...placed, value: null };
+            const readyBase: IAutoMovieMotionHumanActionPlan = placed.value!;
             const choices = combineChoices(
               readyBase.armChoices,
               provisional.writers,
@@ -365,8 +368,8 @@ export function composeMotionHumanAction(
               "ready",
             );
             const { prepare: _prepare, ...rest } = plan;
-            const read = preparePosture(ready);
-            return {
+            const read: ReturnType<typeof preparePosture> = preparePosture(ready);
+            const value: IComposedHumanActionPlan = {
               ...rest,
               contacts: [
                 ...readyBase.contacts,
@@ -385,6 +388,25 @@ export function composeMotionHumanAction(
                 : { armChoices: ready.choices }),
               ...(source.goals === undefined ? {} : { goals: source.goals }),
             };
+            const errors: IAutoMovieMotionError[] = [
+              ...(placed.success ? [] : placed.errors),
+              ...(ready.errors ?? []),
+            ];
+            if (errors.length === 0)
+              return withContactWarnings({ success: true, value }, placed, ready);
+            // Only the admitted writers can contribute to the preview.
+            const { contact: _contact, weapons: _weapons, holds: _holds, stop: _stop, ...preview } = value;
+            return withContactWarnings({
+              success: false,
+              value: {
+                ...preview,
+                events: [],
+                contacts: value.contacts.filter((contact: IAutoMovieMotionHumanContactWindow): boolean =>
+                  contact.support.kind === "ground" &&
+                  (contact.kind === "plant" || contact.kind === "pivot" || contact.kind === "bear")),
+              },
+              errors,
+            }, placed, ready);
           },
         }),
     ...(weapons.length === 0 ? {} : { weapons }),
@@ -589,7 +611,15 @@ export function composeMotionHumanAction(
         if (played === undefined) continue;
         staged = arm.stage.bind(played);
       } else if (stage === "ready") {
-        staged = source.ready?.(prepareBefore(), base);
+        if (source.ready !== undefined) {
+          const outcome: ReturnType<typeof source.ready> = source.ready(prepareBefore(), base);
+          warnings.push(...(outcome.warnings ?? []));
+          if (!outcome.success) {
+            errors = outcome.errors;
+            break;
+          }
+          staged = outcome.value;
+        }
       } else {
         try {
           staged = source.prepare?.(prepareBefore());

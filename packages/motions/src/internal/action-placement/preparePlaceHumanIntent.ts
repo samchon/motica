@@ -353,9 +353,8 @@ export function preparePlaceHumanIntent(
             saved.results,
             false,
             (finding) => locatedNotice(finding, occurrence, placedContext.entry.posture.root),
-            (finding) => reportNotice(
-              finding, occurrence, start + length, placedContext.entry.posture.root,
-            ),
+            start,
+            start + length,
           ),
         };
         const custody: ReturnType<typeof humanPerformanceContactsHold> =
@@ -574,7 +573,8 @@ export function preparePlaceHumanIntent(
         results,
         attempted,
         (finding) => locatedNotice(finding, noticePlace, placedContext.entry.posture.root),
-        (finding) => reportNotice(finding, noticePlace, end, placedContext.entry.posture.root),
+        start,
+        end,
       ),
     };
     const custody: ReturnType<typeof humanPerformanceContactsHold> =

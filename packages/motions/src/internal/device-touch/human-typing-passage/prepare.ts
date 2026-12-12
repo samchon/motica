@@ -222,8 +222,7 @@ export function prepare(
   const warnings: IAutoMovieMotionError[] = [
     ...(material.warnings ?? []), ...(clearance.warnings ?? []), ...(timed.warnings ?? []),
   ];
-  const notices: Pick<typeof timed, "warnings"> = warnings.length === 0 ? {} : { warnings };
-  if (!timed.success) return { ...timed, ...notices };
+  if (!timed.success) return withContactWarnings(timed, material, clearance);
   const { duration: end, events, interval, times, use }: typeof timed.value = timed.value;
 
   // Where each fingertip is at a time: on its current key, travelling
@@ -296,7 +295,7 @@ export function prepare(
   // elbow does not change its side between two key presses. Every press
   // instant is an instant of that trajectory, so its full key travel is
   // reached rather than blended away between two frames.
-  const typing: (t: number) => IAutoMovieMotionHumanPosture =
+  const continued: ReturnType<typeof prepareHumanArmChainContinued> =
     prepareHumanArmChainContinued(
       body,
       end,
@@ -316,6 +315,10 @@ export function prepare(
       undefined,
       times,
     );
+  if (!continued.success) return withContactWarnings(continued, { warnings });
+  const typing: (t: number) => IAutoMovieMotionHumanPosture = continued.value;
+  warnings.push(...(continued.warnings ?? []));
+  const notices: Pick<typeof timed, "warnings"> = warnings.length === 0 ? {} : { warnings };
   // A hand entered off the keyboard (farther than the audit's skin from
   // where the typing's trajectory lays it at the start) settles onto its home
   // key over the lead before the first press: its arm and digits eased from

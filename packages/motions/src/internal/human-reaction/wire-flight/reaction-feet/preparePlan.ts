@@ -3,6 +3,8 @@ import type {
   IAutoMovieMotionHumanActionPlan,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../../../action-preparation/mapPreparedHumanPlan";
+
 /**
  * Keep a foot writer around both the provisional and the placed plan.
  */
@@ -26,6 +28,11 @@ export function preparePlan(
         }),
     ...(prepare === undefined
       ? {}
-      : { prepare: (): IAutoMovieMotionHumanActionPlan => preparePlan(prepare.call(plan), wrap) }),
+      : {
+          prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+            mapPreparedHumanPlan(plan, (placed: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan =>
+              preparePlan(placed, wrap),
+            ),
+        }),
   };
 }

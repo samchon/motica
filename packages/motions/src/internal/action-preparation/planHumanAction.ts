@@ -1,6 +1,5 @@
 import type {
   AutoMovieMotionHumanChannel,
-  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPreparedDrive,
   IAutoMovieMotionHumanPreparedPosture,
@@ -11,23 +10,11 @@ import type {
 import { prepareHumanStopScalarCurve } from "../prepared-tracks/prepareHumanStopScalarCurve";
 import type { IHumanPlan } from "./IHumanPlan";
 
-/**
- * Build a carried part from a planner's provisional action.
- *
- * Placement reads the provisional plan. Final preparation uses the
- * committed contacts once they are available.
- */
+/** Lower an already selected action without running its deferred placement. */
 export function planHumanAction(
-  action: IAutoMovieMotionHumanActionPlan,
-  { settled, stops }: Pick<
-    IAutoMovieMotionHumanActionContext,
-    "settled" | "stops"
-  >,
+  plan: IAutoMovieMotionHumanActionPlan,
+  settled: boolean = false,
 ): IHumanPlan {
-  if (settled === true && stops !== undefined && stops.length !== 0)
-    action.stop?.(stops);
-  const plan: IAutoMovieMotionHumanActionPlan =
-    settled === true ? (action.prepare?.() ?? action) : action;
   const { preparePlaced }: IAutoMovieMotionHumanActionPlan = plan;
   const { read, prepareRead }: IAutoMovieMotionHumanPreparedPosture.IReads =
     readPlan(plan);
@@ -51,14 +38,14 @@ export function planHumanAction(
       ? {}
       : { physicalWindow: plan.physicalWindow }),
     ...(preparePlaced === undefined ? {} : { preparePlaced }),
-    ...(settled === true || action.stop === undefined
+    ...(settled === true || plan.stop === undefined
       ? {}
       : {
           stop: (
             contacts: readonly IAutoMovieMotionWeaponContact[],
           ): IAutoMovieMotionHumanPreparedPosture.IReads => {
-            action.stop!(contacts);
-            return readPlan(action);
+            plan.stop!(contacts);
+            return readPlan(plan);
           },
         }),
     ...(plan.verifyDisplayed === undefined
@@ -90,22 +77,22 @@ export function planHumanAction(
       },
     ),
   };
-}
 
-/** The full and channel-specific readers of the same prepared result. */
-function readPlan(
-  plan: IAutoMovieMotionHumanActionPlan,
-): IAutoMovieMotionHumanPreparedPosture.IReads {
-  const { preparePosture }: IAutoMovieMotionHumanActionPlan = plan;
-  return {
-    read: plan.posture.bind(plan),
-    ...(preparePosture === undefined
-      ? {}
-      : {
-          prepareRead: (
-            channels: readonly AutoMovieMotionHumanChannel[],
-          ): IAutoMovieMotionHumanActionPlan.Read =>
-            preparePosture.call(plan, channels),
-        }),
-  };
+  /** The full and channel-specific readers of the same prepared result. */
+  function readPlan(
+    plan: IAutoMovieMotionHumanActionPlan,
+  ): IAutoMovieMotionHumanPreparedPosture.IReads {
+    const { preparePosture }: IAutoMovieMotionHumanActionPlan = plan;
+    return {
+      read: plan.posture.bind(plan),
+      ...(preparePosture === undefined
+        ? {}
+        : {
+            prepareRead: (
+              channels: readonly AutoMovieMotionHumanChannel[],
+            ): IAutoMovieMotionHumanActionPlan.Read =>
+              preparePosture.call(plan, channels),
+          }),
+    };
+  }
 }

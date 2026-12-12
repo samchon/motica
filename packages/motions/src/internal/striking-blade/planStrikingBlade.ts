@@ -22,6 +22,7 @@ import type {
 import {
   AutoMovieMotionHumanBend,
 } from "../../authoring/AutoMovieMotionHumanBend";
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import {
   prepareMotionClockThrough,
 } from "../authored-motion-timing/prepareMotionClockThrough";
@@ -441,23 +442,24 @@ export function planStrikingBlade(
       base,
       (): IBladeAnchor => initialAnchor ?? anchor(base),
     ),
-    prepare: (): IAutoMovieMotionHumanActionPlan => {
-      const source: IAutoMovieMotionHumanActionPlan =
-        base.prepare?.() ?? base;
-      const prepared: IBladeAnchor =
-        keptAnchor ?? (source === base ? initialAnchor : undefined) ?? anchor(source);
-      const path: typeof onPath =
-        prepareFollow === undefined
-          ? onPath
-          : prepareStrikingBladePath({
-              stroke: { ...stroke, follow: prepareFollow() },
-              shoulderOf,
-              borne: ends,
-            });
-      return {
-        ...metadata,
-        posture: preparePosture(source, (): IBladeAnchor => prepared, path),
-      };
-    },
+    prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+      mapPreparedHumanPlan(base, preparePlaced),
   };
+
+  function preparePlaced(source: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan {
+    const prepared: IBladeAnchor =
+      keptAnchor ?? (source === base ? initialAnchor : undefined) ?? anchor(source);
+    const path: typeof onPath =
+      prepareFollow === undefined
+        ? onPath
+        : prepareStrikingBladePath({
+            stroke: { ...stroke, follow: prepareFollow() },
+            shoulderOf,
+            borne: ends,
+          });
+    return {
+      ...metadata,
+      posture: preparePosture(source, (): IBladeAnchor => prepared, path),
+    };
+  }
 }

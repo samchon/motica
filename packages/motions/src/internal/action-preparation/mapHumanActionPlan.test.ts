@@ -6,6 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import { mapHumanActionPlan } from "./mapHumanActionPlan";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 test("decorates each stage in order and runs placement on its original receiver", () => {
   const posture = (time: number): IAutoMovieMotionHumanPosture => ({
@@ -31,7 +32,7 @@ test("decorates each stage in order and runs placement on its original receiver"
     prepare() {
       assert.equal(this, provisional);
       ++preparations;
-      return placed;
+      return { success: true, value: placed };
     },
   };
   const readEnds: number[] = [];
@@ -53,7 +54,7 @@ test("decorates each stage in order and runs placement on its original receiver"
   assert.deepEqual(readEnds, [2]);
   assert.deepEqual(mapped.events, [{ name: "decorated leave", time: 0 }]);
   assert.ok(mapped.prepare);
-  const finalized: IAutoMovieMotionHumanActionPlan = mapped.prepare();
+  const finalized: IAutoMovieMotionHumanActionPlan = requireMotionValue(mapped.prepare());
   assert.equal(preparations, 1);
   assert.deepEqual(readEnds, [2, 3]);
   assert.equal(finalized.prepare, undefined);

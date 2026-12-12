@@ -10,6 +10,7 @@ import type {
   IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
 import { fitHumanSegment } from "./fitHumanSegment";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparedMotion } from "../test/motions/preparedMotion";
@@ -46,7 +47,7 @@ function verifyOpenedSample(
   const reads: number[] = [];
   function prepare(offset: number): IAutoMovieMotionHumanPreparedFits {
     reads.length = 0;
-    const motion = fitHumanSegment(person, {
+    const motion: IAutoMovieMotionHumanSegment["motion"] = requireMotionValue(fitHumanSegment(person, {
       ...segment,
       context: { ...context, offset },
       offset,
@@ -75,7 +76,7 @@ function verifyOpenedSample(
           { name: "exact", time: exact },
         ],
       },
-    });
+    }));
     const track = motion.tracks.find((candidate) => candidate.type === "goals");
     assert.ok(track?.fits);
     return track.fits;
@@ -138,7 +139,7 @@ describe("fitHumanSegment", () => {
     const instants: readonly number[] = [0.5, 1, 1.5, 2, 3, 3.5];
 
     function fit(follows: readonly IAutoMovieMotionHumanFollow[]): void {
-      fitHumanSegment(person, {
+      requireMotionValue(fitHumanSegment(person, {
         ...segment,
         end: 4,
         motion: {
@@ -167,7 +168,7 @@ describe("fitHumanSegment", () => {
           end: 4,
           events: instants.map((time, index) => ({ name: `read${index}`, time })),
         },
-      });
+      }));
     }
 
     const withoutBoth: readonly AutoMovieMotionHumanChannel[] = [

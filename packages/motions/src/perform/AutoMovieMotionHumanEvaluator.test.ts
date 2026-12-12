@@ -253,7 +253,8 @@ describe("perform prepared kept legs", () => {
       legsStill: { start: 0, end },
       posture: (): IAutoMovieMotionHumanPosture => open,
     };
-    const fits = prepareHumanLimbSeeds({ ...plan, body, entry: pose });
+    const fits: NonNullable<ReturnType<typeof prepareHumanLimbSeeds>["value"]> =
+      requireMotionValue(prepareHumanLimbSeeds({ ...plan, body, entry: pose }));
     assert.ok(fits.legs, "expected a reusable still-leg fit");
     for (const bone of [
       "leftUpperLeg",

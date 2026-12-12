@@ -30,7 +30,8 @@ export function prepareAgain(
   { arms, seats }: IPreparePaceHumanMotionResults,
   attempted: boolean,
   locateFinding: (finding: IAutoMovieMotionError) => IAutoMovieMotionError,
-  notice: (finding: IAutoMovieMotionError) => void,
+  startTime: number,
+  endTime: number,
 ): NonNullable<IAutoMovieMotionHumanSegment["prepare"]> {
   const { end, events, decisive, launches } = original;
   return (
@@ -38,10 +39,10 @@ export function prepareAgain(
   ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> => {
     const handover: IPreparePaceHumanMotionHandover =
       preparePaceHumanMotionHandover({ arms, seats });
+    const { notice: _notice, ...settled } = settle(context);
     const prepared = readAuthoredHumanMotion({
-      ...settle(context),
+      ...settled,
       handover,
-      notice: (finding) => { if (finding.severity === "warning") notice(finding); },
       ...(stops.length === 0 ? {} : { stops }),
     }, template);
     const value = prepared.value ?? original;
@@ -59,8 +60,16 @@ export function prepareAgain(
 
     seats = undefined;
     stationarySeatAdmissionRelease(handover);
+    const warnings: IAutoMovieMotionError[] = [];
+    for (const warning of prepared.warnings ?? []) {
+      const locatedWarning: IAutoMovieMotionError = locateFinding(warning);
+      const time: number | undefined = locatedWarning.location?.filmTime;
+      if (time === undefined || (time >= startTime && time <= endTime))
+        warnings.push(locatedWarning);
+    }
+    const metadata: Pick<typeof prepared, "warnings"> = warnings.length === 0 ? {} : { warnings };
     return prepared.success
-      ? { ...prepared, value: motion }
-      : { ...prepared, value: motion, errors: prepared.errors.map(locateFinding) };
+      ? { success: true, value: motion, ...metadata }
+      : { success: false, value: motion, errors: prepared.errors.map(locateFinding), ...metadata };
   };
 }
