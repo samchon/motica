@@ -461,10 +461,7 @@ export namespace ArchetypeRegistry {
     /** Source expression used in generated scene code. */
     expression: string;
     /** The installed producer with its declared construction outcome. */
-    call: (
-      params: Record<string, unknown>,
-      seed?: number,
-    ) => IAutoMovieResult<Model, IAutoMovieArchetypeError, null>;
+    call: InstalledFactory;
     /** Whether the public function exposes a validation result. */
     validates: boolean;
     /** The selector parameter and supported variant IDs. */
@@ -672,7 +669,8 @@ export namespace ArchetypeRegistry {
         }] };
     }
     try {
-      return producer.call(params, seed);
+      const made: ReturnType<InstalledFactory> = producer.call(params, seed);
+      return "success" in made ? made : { success: true, value: made };
     } catch (error) {
       if (!isArchetypeError(error)) throw error;
       return { success: false, value: null, errors: [error] };
@@ -812,15 +810,11 @@ export namespace ArchetypeRegistry {
           `${table}.PRODUCERS[${JSON.stringify(name)}]`,
           child,
         );
-    const validates = VALIDATING.has(factory);
-    const call: IFactory["call"] = validates
-      ? factory as IFactory["call"]
-      : (params, seed) => ({ success: true, value: factory(params, seed) as Model });
     return {
       id,
       expression: owner === undefined ? expression : `${table}.create`,
-      call,
-      validates,
+      call: factory,
+      validates: VALIDATING.has(factory),
       variant,
       ...(metadata.REFERENCE === undefined
         ? {}
