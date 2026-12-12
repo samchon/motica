@@ -12,7 +12,7 @@ import type {
 
 import type { AutoMovieEngineImplicitSkinning } from "../../skinning/AutoMovieEngineImplicitSkinning";
 import { prepareSkinMeshInto } from "../skinning/prepareSkinMeshInto";
-import { prepareSkinJacobians } from "../skinning/prepareSkinJacobians";
+import { prepareSkinEvaluation } from "../skinning/prepareSkinEvaluation";
 import { prepareSkinStrain } from "../skinning/prepareSkinStrain";
 import type { IImplicitProjector } from "./IImplicitProjector";
 import type { IPreparedImplicitContact } from "./IPreparedImplicitContact";
@@ -89,23 +89,19 @@ export function prepareMeshContact(
     const projector: IImplicitProjector | undefined = prepared?.instantiate();
     const reconstruct: ReturnType<NonNullable<typeof strain>> | undefined =
       strain?.();
-    const patch: ReturnType<typeof prepareSkinMeshInto> | undefined =
-      strain === undefined
-        ? undefined
-        : prepareSkinMeshInto(mesh, rest, helpers, axes);
+    const place: ReturnType<typeof prepareSkinEvaluation> =
+      prepareSkinEvaluation(mesh, rest, helpers, axes);
     const skins: (ReturnType<typeof prepareSkinMeshInto> | null)[] = pieces.map(
       (
         piece: IAutoMovieMesh | null,
       ): ReturnType<typeof prepareSkinMeshInto> | null =>
         piece === null ? null : prepareSkinMeshInto(piece, rest, helpers, axes),
     );
-    const jacobians: ReturnType<typeof prepareSkinJacobians> =
-      prepareSkinJacobians(mesh, rest, helpers, axes);
     const local: Float64Array = new Float64Array(
-      patch === undefined ? 3 * size : mesh.positions.length,
+      reconstruct === undefined ? 3 * size : mesh.positions.length,
     );
     const union: Int32Array | undefined =
-      patch === undefined || !projector
+      reconstruct === undefined || !projector
         ? undefined
         : new Int32Array(mesh.positions.length / 3);
     const positions: Float64Array = new Float64Array(mesh.positions.length);
@@ -119,7 +115,9 @@ export function prepareMeshContact(
     ): AutoMovieEngineImplicitSkinning.IDisplacement => {
       const touching: boolean = projector?.place(posed) ?? false;
       const regions: number = touching ? projector!.needed.length : 0;
-      if (patch !== undefined && reconstruct !== undefined) {
+      let evaluate: ReturnType<typeof place> | undefined;
+      if (reconstruct !== undefined) {
+        evaluate = place(posed, helperPoses);
         reconstruct(
           positions,
           (
@@ -137,9 +135,8 @@ export function prepareMeshContact(
               selected = union.subarray(0, count);
             }
             local.fill(0);
-            patch(posed, local, driven, helperPoses, selected);
+            evaluate!(selected, out, local, driven);
             positions.set(local);
-            jacobians(posed, vertices, out, helperPoses);
             derivatives = out;
             slots = offsets;
           },
@@ -200,7 +197,7 @@ export function prepareMeshContact(
               );
         if (matrices.length < 9 * missing.length)
           matrices = new Float64Array(9 * missing.length);
-        if (missing.length) jacobians(posed, missing, matrices, helperPoses);
+        if (missing.length) (evaluate ?? place(posed, helperPoses))(missing, matrices);
         const displacements: Float64Array = new Float64Array(shifts.length);
         let next: number = 0;
         for (let at: number = 0; at < vertices.length; ++at) {
