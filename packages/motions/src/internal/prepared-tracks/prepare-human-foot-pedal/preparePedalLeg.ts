@@ -10,7 +10,7 @@ import type {
 
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import type { IHumanLimbKey } from "../IHumanLimbKey";
-import type { FittedHumanLimbKey } from "../prepare-fit-human-limb-key/FittedHumanLimbKey";
+import type { IFittedHumanLimbKey } from "../prepare-fit-human-limb-key/IFittedHumanLimbKey";
 import { groupHumanKeyIndices } from "../groupHumanKeyIndices";
 import { prepareFitHumanLimbKey } from "../prepareFitHumanLimbKey";
 import { prepareHumanCurve } from "../prepareHumanCurve";
@@ -71,7 +71,7 @@ export function preparePedalLeg(
         ),
         ...(warnings.length === 0 ? {} : { warnings }),
       };
-    const seed: FittedHumanLimbKey = tried.value;
+    const seed: IFittedHumanLimbKey = tried.value;
     for (const i of indices)
       keys[i] = {
         type: times[i]!.type, time: times[i]!.time, ankle, rotation,

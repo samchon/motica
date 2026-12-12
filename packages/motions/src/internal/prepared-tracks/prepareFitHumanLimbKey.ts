@@ -21,15 +21,13 @@ import { prepareFrameHumanBone } from "../action-preparation/prepareFrameHumanBo
 import { worldHumanLimbGoal } from "../action-preparation/worldHumanLimbGoal";
 import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
 import { prepareFitHumanFixedWrist } from "../hand-kinematics/prepareFitHumanFixedWrist";
-import { HumanLimbVanishedRefusal } from "../limb-chain-placement/HumanLimbVanishedRefusal";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
 import type { IHumanLimbTrackKeys } from "./IHumanLimbTrackKeys";
-import type { FittedHumanLimbKey } from "./prepare-fit-human-limb-key/FittedHumanLimbKey";
+import type { IFittedHumanLimbKey } from "./prepare-fit-human-limb-key/IFittedHumanLimbKey";
 import { prepareStraightLimbSwivel } from "./prepare-fit-human-limb-key/prepareStraightLimbSwivel";
 import { prepareFitHumanLimbKeyContact } from "./prepareFitHumanLimbKeyContact";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * One key's fit, its goal carried from the input's frame into the world. A fit
@@ -54,7 +52,7 @@ export function prepareFitHumanLimbKey(
   >,
   serves: readonly Pick<IHumanLimbKey, "fixedWrist" | "retainFittedWrist" | "freeAnkle">[],
   continueStraight: boolean = false,
-): (key: IHumanLimbKey, index: number) => IAutoMovieResult<FittedHumanLimbKey, IAutoMovieMotionError, null> {
+): (key: IHumanLimbKey, index: number) => IAutoMovieResult<IFittedHumanLimbKey, IAutoMovieMotionError, null> {
   const { input, limb, body, command }: typeof props = props;
   const side: AutoMovieHumanSide | undefined =
     limb === "leftArm" ? "left" : limb === "rightArm" ? "right" : undefined;
@@ -86,7 +84,7 @@ export function prepareFitHumanLimbKey(
       : undefined;
   const straight: ReturnType<typeof prepareStraightLimbSwivel> | undefined =
     continueStraight ? prepareStraightLimbSwivel(props) : undefined;
-  return (key: IHumanLimbKey, index: number): IAutoMovieResult<FittedHumanLimbKey, IAutoMovieMotionError, null> => {
+  return (key: IHumanLimbKey, index: number): IAutoMovieResult<IFittedHumanLimbKey, IAutoMovieMotionError, null> => {
     if (input !== undefined && key.frame === undefined)
       return refuseHumanMotion({
         kind: "parameter",
@@ -106,150 +104,149 @@ export function prepareFitHumanLimbKey(
     const goal: IAutoMovieHumanLimbGoal = key.freeAnkle === true
       ? { ...requested, rotation: undefined } : requested;
     props.work?.({ kind: "fit", operation: "fitHumanLimb", command });
-    let tried: IAutoMovieSeededChainFit | undefined;
-    try {
-      if (key.fixedWrist === true && side !== undefined) {
-        const shown = fixed!(key.pose, goal, key.placed ?? []);
-        if (!shown.held) {
-          const bound =
-            shown.miss > AutoMovieEngineFilmTolerance.REFINEMENT
-              ? {
-                  value: shown.miss,
-                  maximum: AutoMovieEngineFilmTolerance.REFINEMENT,
-                  unit: "m",
-                }
-              : shown.degrees > AutoMovieEngineRomTolerance
-                ? {
-                    value: shown.degrees,
-                    maximum: AutoMovieEngineRomTolerance,
-                    unit: "deg",
-                  }
-                : undefined;
-          return refuseHumanMotion({
-            kind: "reach",
-            axis: `keys[${index}].goal`,
-            value: bound?.value,
-            feasible:
-              bound === undefined
-                ? null
-                : {
-                    kind: "range",
-                    minimum: 0,
-                    maximum: bound.maximum,
-                    unit: bound.unit,
-                  },
-            reason: `the ${limb} has no legal fixed wrist on the displayed base; the fitted wrist misses by ${(1000 * shown.miss).toFixed(1)} mm and ${shown.degrees.toFixed(2)} degrees`,
-            fix: "bring the body closer while keeping its supports or select another grip",
-          });
+    function declined(failure: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+      return {
+        ...failure,
+        errors: failure.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => ({
+          ...error,
+          axis: "keys[" + index + "]." + error.axis,
+          path: "keys[" + index + "]." + error.path,
+        })),
+      };
+    }
+    if (key.fixedWrist === true && side !== undefined) {
+      const checked: ReturnType<NonNullable<typeof fixed>> = fixed!(key.pose, goal, key.placed ?? []);
+      if (!checked.success) return declined(checked);
+      const shown: typeof checked.value = checked.value;
+      if (!shown.held) {
+        interface IBound {
+          value: number;
+          maximum: number;
+          unit: "m" | "deg";
         }
-        return {
-          success: true,
-          value: props.wristAngles === true
+        const bound: IBound | undefined =
+          shown.miss > AutoMovieEngineFilmTolerance.REFINEMENT
             ? {
-              ...shown.fitted.seed!,
-              wristAngles: readWristAngles(shown.fitted),
+                value: shown.miss,
+                maximum: AutoMovieEngineFilmTolerance.REFINEMENT,
+                unit: "m",
               }
-            : shown.fitted.seed!,
-        };
+            : shown.degrees > AutoMovieEngineRomTolerance
+              ? {
+                  value: shown.degrees,
+                  maximum: AutoMovieEngineRomTolerance,
+                  unit: "deg",
+                }
+              : undefined;
+        return withContactWarnings(refuseHumanMotion({
+          kind: "reach",
+          axis: `keys[${index}].goal`,
+          value: bound?.value,
+          feasible:
+            bound === undefined
+              ? null
+              : {
+                  kind: "range",
+                  minimum: 0,
+                  maximum: bound.maximum,
+                  unit: bound.unit,
+                },
+          reason: `the ${limb} has no legal fixed wrist on the displayed base; the fitted wrist misses by ${(1000 * shown.miss).toFixed(1)} mm and ${shown.degrees.toFixed(2)} degrees`,
+          fix: "bring the body closer while keeping its supports or select another grip",
+        }), checked);
       }
-      let fitted: IAutoMovieSeededChainFit = fit!(
-        key.pose,
-        goal,
-        key.placed ?? [],
-      );
-      tried = fitted;
-      if (fitted.seed !== null) {
-        if (key.retainFittedWrist !== true && key.freeAnkle !== true) {
-          const seed: FittedHumanLimbKey = readSeed(fitted);
-          const continued: ReturnType<NonNullable<typeof straight>> = straight?.(fitted, goal);
-          if (continued === undefined) return { success: true, value: seed };
-          return {
-            success: true,
-            value: {
-              ...seed,
-              continueSwivel: (swivel: number): FittedHumanLimbKey => {
-              const near: IAutoMovieSwivelNear | undefined = continued(swivel);
-              if (near === undefined) return seed;
-              props.work?.({ kind: "fit", operation: "fitHumanLimb", command });
-              try {
-                const candidate: IAutoMovieSeededChainFit = fit!(
-                  key.pose,
-                  goal,
-                  key.placed ?? [],
-                  undefined,
-                  near,
-                );
-                if (straight!(candidate, goal) !== undefined) return readSeed(candidate);
-              } catch (error: unknown) {
-                if (!(error instanceof HumanLimbVanishedRefusal)) throw error;
-              }
-              return seed;
-              },
-            },
-          };
-        }
-        const read: ReturnType<typeof prepareFrameHumanBone> = wrist!;
-        let world: IAutoMovieRigidTransform = read(
-          body.poseResolution.read(fitted.pose),
-        );
-        if (
-          close !== undefined &&
-          goal.restsOwn !== undefined &&
-          goal.contact !== undefined &&
-          goal.rotation !== undefined
-        ) {
-          const anchor: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint({
-            position: goal.point,
-            rotation: goal.rotation,
-          })(goal.contact);
-          const actual: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(world)(
-            goal.contact,
-          );
-          if (AutoMovieEngineVector3.distance(anchor, actual) > AutoMovieEngineFilmTolerance.REFINEMENT) {
-            props.work?.({
-              kind: "fit",
-              operation: "prepareFitHumanLimbKeyContact",
-              command,
-            });
-            const candidate: IAutoMovieSeededChainFit = close(
-              fitted,
-              goal,
-              key.placed ?? [],
-            );
-            if (candidate !== fitted) {
-              fitted = candidate;
-              world = read(body.poseResolution.read(fitted.pose));
+      return {
+        ...checked,
+        value: props.wristAngles === true
+          ? {
+            ...shown.fitted.seed!,
+            wristAngles: readWristAngles(shown.fitted),
             }
-          }
-        }
+          : shown.fitted.seed!,
+      };
+    }
+    const tested: ReturnType<NonNullable<typeof fit>> = fit!(
+      key.pose,
+      goal,
+      key.placed ?? [],
+    );
+    if (!tested.success) return declined(tested);
+    let fitted: IAutoMovieSeededChainFit = tested.value;
+    if (fitted.seed !== null) {
+      if (key.retainFittedWrist !== true && key.freeAnkle !== true) {
+        const seed: IFittedHumanLimbKey = readSeed(fitted);
+        const continued: ReturnType<NonNullable<typeof straight>> = straight?.(fitted, goal);
+        if (continued === undefined) return { ...tested, value: seed };
         return {
-          success: true,
+          ...tested,
           value: {
-          ...fitted.seed!,
-          ...(props.wristAngles === true ? { wristAngles: readWristAngles(fitted) } : {}),
-          wrist:
-            key.frame === undefined
-              ? world
-              : AutoMovieEngineRigidTransform.prepareRelative(key.frame)(world),
+            ...seed,
+            continueSwivel: (swivel: number): IAutoMovieResult<IFittedHumanLimbKey, IAutoMovieMotionError, null> => {
+              const near: IAutoMovieSwivelNear | undefined = continued(swivel);
+              if (near === undefined) return { success: true, value: seed };
+              props.work?.({ kind: "fit", operation: "fitHumanLimb", command });
+              const candidate: ReturnType<NonNullable<typeof fit>> = fit!(
+                key.pose, goal, key.placed ?? [], undefined, near,
+              );
+              if (!candidate.success) return declined(candidate);
+              return {
+                ...candidate,
+                value: straight!(candidate.value, goal) === undefined ? seed : readSeed(candidate.value),
+              };
+            },
           },
         };
       }
-    } catch (error) {
-      if (!isHumanMotionAbort(error) || error.structural) throw error;
+      const read: ReturnType<typeof prepareFrameHumanBone> = wrist!;
+      let world: IAutoMovieRigidTransform = read(
+        body.poseResolution.read(fitted.pose),
+      );
+      if (
+        close !== undefined &&
+        goal.restsOwn !== undefined &&
+        goal.contact !== undefined &&
+        goal.rotation !== undefined
+      ) {
+        const anchor: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint({
+          position: goal.point,
+          rotation: goal.rotation,
+        })(goal.contact);
+        const actual: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(world)(
+          goal.contact,
+        );
+        if (AutoMovieEngineVector3.distance(anchor, actual) > AutoMovieEngineFilmTolerance.REFINEMENT) {
+          props.work?.({
+            kind: "fit",
+            operation: "prepareFitHumanLimbKeyContact",
+            command,
+          });
+          const candidate: IAutoMovieSeededChainFit = close(
+            fitted,
+            goal,
+            key.placed ?? [],
+          );
+          if (candidate !== fitted) {
+            fitted = candidate;
+            world = read(body.poseResolution.read(fitted.pose));
+          }
+        }
+      }
       return {
-        success: false,
-        value: null,
-        errors: (error.findings ?? [{ refusal: error }]).map(
-          ({ refusal, time, point }): IAutoMovieMotionError => toHumanMotionError(
-            { ...refusal, axis: `keys[${index}].${refusal.axis}` }, time, point,
-          ),
-        ),
+        ...tested,
+        value: {
+        ...fitted.seed!,
+        ...(props.wristAngles === true ? { wristAngles: readWristAngles(fitted) } : {}),
+        wrist:
+          key.frame === undefined
+            ? world
+            : AutoMovieEngineRigidTransform.prepareRelative(key.frame)(world),
+        },
       };
     }
-    return refuse(index, key, goal, tried);
+    return withContactWarnings(refuse(index, key, goal, fitted), tested);
   };
 
-  function readSeed(fit: IAutoMovieSeededChainFit): FittedHumanLimbKey {
+  function readSeed(fit: IAutoMovieSeededChainFit): IFittedHumanLimbKey {
     return props.wristAngles === true
       ? { ...fit.seed!, wristAngles: readWristAngles(fit) }
       : fit.seed!;

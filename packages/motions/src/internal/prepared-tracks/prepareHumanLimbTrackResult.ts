@@ -4,7 +4,7 @@ import type { IAutoMovieMotionError, IAutoMovieMotionHumanPreparedLimb, IAutoMov
 import { admitHumanLimbSpeed } from "../action-preparation/admitHumanLimbSpeed";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
 import type { IHumanLimbTrackKeys } from "./IHumanLimbTrackKeys";
-import type { FittedHumanLimbKey } from "./prepare-fit-human-limb-key/FittedHumanLimbKey";
+import type { IFittedHumanLimbKey } from "./prepare-fit-human-limb-key/IFittedHumanLimbKey";
 import { keyHumanLimbPoint } from "./keyHumanLimbPoint";
 import type { IFitted } from "./prepare-human-limb-track/IFitted";
 import { prepareFitHumanLimbKey } from "./prepareFitHumanLimbKey";
@@ -33,7 +33,7 @@ export function prepareHumanLimbTrackResult(
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedLimb, IAutoMovieMotionError, null> {
   const fit: ReturnType<typeof prepareFitHumanLimbKey> =
     prepareFitHumanLimbKey(props, props.keys, props.keys.length > 1);
-  const fittedKeys: FittedHumanLimbKey[] = [];
+  const fittedKeys: IFittedHumanLimbKey[] = [];
   const warnings: IAutoMovieMotionError[] = [];
   for (const [index, key] of props.keys.entries()) {
     const reading: ReturnType<typeof fit> = fit(key, index);
@@ -49,27 +49,29 @@ export function prepareHumanLimbTrackResult(
     }
     let to: number = from + 1;
     while (fittedKeys[to]?.continueSwivel !== undefined) ++to;
-    const before: FittedHumanLimbKey | undefined = fittedKeys[from - 1];
-    const after: FittedHumanLimbKey | undefined = fittedKeys[to];
-    if (before !== undefined && after !== undefined) {
-      const start: number = props.keys[from - 1]!.time;
-      const span: number = props.keys[to]!.time - start;
-      const turn: number = AutoMovieEngineMath.shortestDegrees(after.swivel - before.swivel);
-      if (span > 0)
-        for (let k: number = from; k < to; ++k)
-          fittedKeys[k] = fittedKeys[k]!.continueSwivel!(before.swivel +
-            turn * ((props.keys[k]!.time - start) / span));
-    } else {
-      const swivel: number | undefined = (before ?? after)?.swivel;
-      if (swivel !== undefined)
-        for (let k: number = from; k < to; ++k)
-          fittedKeys[k] = fittedKeys[k]!.continueSwivel!(swivel);
+    const before: IFittedHumanLimbKey | undefined = fittedKeys[from - 1];
+    const after: IFittedHumanLimbKey | undefined = fittedKeys[to];
+    const swivel: number | undefined = (before ?? after)?.swivel;
+    if (swivel !== undefined) {
+      const between: boolean = before !== undefined && after !== undefined;
+      const start: number = between ? props.keys[from - 1]!.time : 0;
+      const span: number = between ? props.keys[to]!.time - start : 0;
+      const turn: number = between ? AutoMovieEngineMath.shortestDegrees(after!.swivel - swivel) : 0;
+      if (!between || span > 0)
+        for (let k: number = from; k < to; ++k) {
+          const angle: number = between ? swivel + turn * ((props.keys[k]!.time - start) / span) : swivel;
+          const continued: ReturnType<typeof fit> = fittedKeys[k]!.continueSwivel!(angle);
+          warnings.push(...(continued.warnings ?? []));
+          if (!continued.success)
+            return { ...continued, ...(warnings.length === 0 ? {} : { warnings }) };
+          fittedKeys[k] = continued.value;
+        }
     }
     from = to;
   }
   const fitted: readonly IFitted[] = props.keys.map(
     (key: IHumanLimbKey, index: number): IFitted => {
-      const seed: FittedHumanLimbKey = fittedKeys[index]!;
+      const seed: IFittedHumanLimbKey = fittedKeys[index]!;
       const laid: IHumanLimbKey =
         seed.wrist === undefined
           ? key
@@ -105,7 +107,7 @@ export function prepareHumanLimbTrackResult(
       placed?.value ?? props.position?.(props.keys) ??
       prepareHumanCurve({
         type: "vector",
-        keys: fitted.map(({ key }: IFitted) => keyHumanLimbPoint(key)),
+        keys: fitted.map(({ key }: IFitted): ReturnType<typeof keyHumanLimbPoint> => keyHumanLimbPoint(key)),
       }),
     rotation: prepareHumanCurve({
       type: "rotation",

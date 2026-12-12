@@ -7,5 +7,5 @@ export interface IHumanFittedKeyChecked<K> extends IHumanFittedKeyPath<K> {
   type: "checked";
   /** Keys already placed for the leading seconds of `times`, in order. */
   opening?: readonly K[];
-  fitResult(time: number): IAutoMovieResult<K, IAutoMovieMotionError, K | null>;
+  fitResult(time: number): IAutoMovieResult<K, IAutoMovieMotionError, null>;
 }

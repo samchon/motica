@@ -5,11 +5,14 @@ import type {
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanResolveHumanPosture,
-  IAutoMovieSeededChainFit,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieSwivelNear,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareFitHumanLimb } from "../../arm-pose-planning/prepareFitHumanLimb";
 import { HUMAN_ARM_TRAJECTORY_STEP } from "../../arm-trajectory/HUMAN_ARM_TRAJECTORY_STEP";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
@@ -65,7 +68,12 @@ import { seeded as aquaticHeldSeeded } from "./seeded";
  * @param props The body, the law's posture, the arms and the instants.
  * @returns The seeds at any second and the poses read.
  */
-export function prepare(props: IAquaticHeldProps): IAquaticHeldHeld {
+export function prepare(props: IAquaticHeldProps): IAutoMovieResult<IAquaticHeldHeld, IAutoMovieMotionError, null> {
+  interface IFit {
+    knot: ITrajectoryLimbSwivelKnotsSwivelKnot;
+    reading: IAquaticHeldReading;
+  }
+  const warnings: IAutoMovieMotionError[] = [];
   const { body, sides, instants, loop }: IAquaticHeldProps = props;
   const limbs: readonly AutoMovieHumanLimb[] = sides.map(
     (side: AutoMovieHumanSide): AutoMovieHumanLimb => `${side}Arm`,
@@ -83,7 +91,7 @@ export function prepare(props: IAquaticHeldProps): IAquaticHeldHeld {
   function fit(
     t: number,
     before: ITrajectoryLimbSwivelKnotsSwivelKnot | undefined,
-  ): { knot: ITrajectoryLimbSwivelKnotsSwivelKnot; reading: IAquaticHeldReading } {
+  ): IAutoMovieResult<IFit, IAutoMovieMotionError, null> {
     const near: Partial<Record<AutoMovieHumanLimb, IAutoMovieSwivelNear>> =
       {};
     for (const limb of limbs) {
@@ -108,7 +116,7 @@ export function prepare(props: IAquaticHeldProps): IAquaticHeldHeld {
     ) {
       const paired: IAutoMovieSwivelSeed | null | undefined =
         solved.seeds[under];
-      const refit: IAutoMovieSeededChainFit = refitUnder(
+      const refit: ReturnType<typeof refitUnder> = refitUnder(
         solved.pose,
         goal,
         ["left", "right"],
@@ -121,8 +129,10 @@ export function prepare(props: IAquaticHeldProps): IAquaticHeldHeld {
                 tolerance: AutoMovieEngineHingedArmSwivel.RESOLUTION,
               }),
       );
-      solved.pose = refit.pose;
-      solved.seeds[under] = refit.seed;
+      if (!refit.success) return refit;
+      warnings.push(...(refit.warnings ?? []));
+      solved.pose = refit.value.pose;
+      solved.seeds[under] = refit.value.seed;
     }
     const seeds: Partial<Record<AutoMovieHumanLimb, IAutoMovieSwivelSeed>> =
       {};
@@ -130,32 +140,36 @@ export function prepare(props: IAquaticHeldProps): IAquaticHeldHeld {
       const seed: IAutoMovieSwivelSeed | null | undefined =
         solved.seeds[limb];
       if (seed === undefined || seed === null)
-        throw new Error(
-          `The ${limb}'s fit on its control at ${t} s places no hinged chain`,
-        );
+        return refuseHumanMotion({
+          kind: "reach",
+          axis: "control",
+          value: limb,
+          reason: "the " + limb + " cannot fit its control at " + t + " s",
+          fix: "bring the control within the held arm’s hinged reach",
+        });
       seeds[limb] = seed;
     }
     return {
-      knot: {
-        time: t,
-        seeds,
-        held: limbs,
+      success: true,
+      value: {
+        knot: { time: t, seeds, held: limbs },
+        reading: { time: t, pose: solved.pose },
       },
-      reading: { time: t, pose: solved.pose },
     };
   }
 
   const knots: ITrajectoryLimbSwivelKnotsSwivelKnot[] = [];
   const readings: IAquaticHeldReading[] = [];
-  instants.forEach((t: number, i: number): void => {
+  for (const [i, t] of instants.entries()) {
     if (loop === true && i === instants.length - 1 && i > 0) {
       knots.push({ ...knots[0]!, time: t });
-      return;
+      continue;
     }
-    const fitted = fit(t, knots.at(-1));
-    knots.push(fitted.knot);
-    readings.push(fitted.reading);
-  });
+    const fitted: ReturnType<typeof fit> = fit(t, knots.at(-1));
+    if (!fitted.success) return withContactWarnings(fitted, { warnings });
+    knots.push(fitted.value.knot);
+    readings.push(fitted.value.reading);
+  }
 
   // Whether the interval between a knot and the next was read, by the
   // knot's place; a cut replaces its interval by its two halves.
@@ -182,13 +196,15 @@ export function prepare(props: IAquaticHeldProps): IAquaticHeldHeld {
       if (end - start < 2 * HUMAN_ARM_TRAJECTORY_STEP) readings.push(reading);
       else cut.push(i);
     }
-    if (cut.length === 0) return { readings, seeds: seedsAt, clear };
+    if (cut.length === 0)
+      return withContactWarnings({ success: true, value: { readings, seeds: seedsAt, clear } }, { warnings });
     for (const i of cut.reverse()) {
       const middle: number = (knots[i]!.time + knots[i + 1]!.time) / 2;
-      const fitted = fit(middle, knots[i]);
-      knots.splice(i + 1, 0, fitted.knot);
+      const fitted: ReturnType<typeof fit> = fit(middle, knots[i]);
+      if (!fitted.success) return withContactWarnings(fitted, { warnings });
+      knots.splice(i + 1, 0, fitted.value.knot);
       read.splice(i, 1, false, false);
-      readings.push(fitted.reading);
+      readings.push(fitted.value.reading);
     }
   }
 }

@@ -34,7 +34,7 @@ export function placeHumanFittedKeys<K>(
   let times: number[] = props.times.slice(0, initial.length);
   let keys: K[] = [...initial];
   const warnings: IAutoMovieMotionError[] = [];
-  function fit(time: number): IAutoMovieResult<K, IAutoMovieMotionError, K | null> {
+  function fit(time: number): IAutoMovieResult<K, IAutoMovieMotionError, null> {
     return props.type === "checked"
       ? props.fitResult(time)
       : { success: true, value: props.fit(time) };

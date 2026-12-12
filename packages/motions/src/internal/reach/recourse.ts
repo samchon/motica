@@ -140,9 +140,17 @@ export function recourse(
   }
   const check: ReturnType<typeof prepareCheckHumanReach> =
     prepareCheckHumanReach(context.body, arm);
-  let fixedFit: ReturnType<typeof prepareFitHumanFixedWrist> | undefined;
-  let assemble: ReturnType<typeof prepareAssembleHumanPosture> | undefined;
-  let lowerFixed: ReturnType<typeof prepareFixedHumanReachLower> | undefined;
+  const fixing: boolean = props.stages.some(
+    (stage: IAutoMovieMotionHumanReach.IStage<string>): boolean =>
+      stage.type === "goal" && stage.fixedWrist === true,
+  );
+  const fixedFit: ReturnType<typeof prepareFitHumanFixedWrist> | undefined = fixing
+    ? prepareFitHumanFixedWrist(context.body, props.side) : undefined;
+  const assemble: ReturnType<typeof prepareAssembleHumanPosture> | undefined = fixing
+    ? prepareAssembleHumanPosture(context.body) : undefined;
+  const lowerFixed: ReturnType<typeof prepareFixedHumanReachLower> | undefined =
+    fixedFit !== undefined && ladder.includes("lower")
+      ? prepareFixedHumanReachLower(context, props.side, fixedFit) : undefined;
   const rising: (gap: IGap) => number | null = prepareRising(context);
   const turning: (gap: IGap) => number | null = prepareTurning(context);
   function climbed(so: IClimb): IClimb {
@@ -558,16 +566,15 @@ export function recourse(
       if (!admitted.success) return admitted;
       warnings.push(...(admitted.warnings ?? []));
       const reach: number = admitted.value;
-      if (
-        distance <= reach &&
-        (fixed === undefined ||
-          (fixedFit ??= prepareFitHumanFixedWrist(context.body, props.side))(
-            (assemble ??= prepareAssembleHumanPosture(context.body))(posture).pose,
-            fixed,
-            [],
-          ).held)
-      )
-        return passed;
+      if (distance <= reach) {
+        if (fixed === undefined) return passed;
+        const tested: ReturnType<NonNullable<typeof fixedFit>> = fixedFit!(
+          assemble!(posture).pose, fixed, [], context.offset + reachTime,
+        );
+        if (!tested.success) return tested;
+        warnings.push(...(tested.warnings ?? []));
+        if (tested.value.held) return passed;
+      }
       const on: IClimb = own ? passed : climbed(passed);
       const gap: IGap = { shoulder, target, reach, pivot: posture.root };
       const above: boolean = gap.target.y > gap.shoulder.y;
@@ -580,11 +587,7 @@ export function recourse(
         if (rung === "lower") {
           if (on.fixedLower !== undefined) continue;
           if (fixed !== undefined) {
-            const part: ReturnType<ReturnType<typeof prepareFixedHumanReachLower>> = (lowerFixed ??= prepareFixedHumanReachLower(
-              context,
-              props.side,
-              (fixedFit ??= prepareFitHumanFixedWrist(context.body, props.side)),
-            ))(
+            const part: ReturnType<ReturnType<typeof prepareFixedHumanReachLower>> = lowerFixed!(
               {
                 phases: props.phases,
                 start: so.openedName,

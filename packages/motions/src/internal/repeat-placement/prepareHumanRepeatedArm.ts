@@ -16,6 +16,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPose";
+import { prepareFrameHumanBone } from "../action-preparation/prepareFrameHumanBone";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
@@ -75,8 +76,12 @@ export function prepareHumanRepeatedArm<Instant extends string>(
   const stroked: IHumanStrokeStroked = prepared.value;
   const under: ReturnType<typeof prepareHumanBeneathObservation> =
     prepareHumanBeneathObservation(context);
+  const resolve: (posture: IAutoMovieMotionHumanPosture) => IAutoMoviePose =
+    AutoMovieMotionHumanPose.prepareResolve(context);
+  const wrist: ReturnType<typeof prepareFrameHumanBone> =
+    prepareFrameHumanBone(context.body, `${side}Hand`);
   interface ISample {
-    posture: IAutoMovieMotionHumanPosture;
+    pose(): IAutoMoviePose;
     goal: IAutoMovieHumanLimbGoal;
     frame: IAutoMovieRigidTransform;
   }
@@ -88,12 +93,29 @@ export function prepareHumanRepeatedArm<Instant extends string>(
       observeStrokeGoal(stroked.hold.read, observed.value, time);
     if (!placed.success) return withContactWarnings(placed, observed);
     const goal: IAutoMovieHumanLimbGoal = placed.value;
-    const value: ISample = {
-      posture: observed.value,
-      goal,
-      frame: { position: goal.point, rotation: goal.rotation ?? held(observed.value).rotation! },
-    };
+    const posture: IAutoMovieMotionHumanPosture = observed.value;
+    const rotation: IAutoMovieHumanLimbGoal["rotation"] =
+      goal.rotation ?? posture.limbs[limb]?.rotation;
+    // An unconstrained lower wrist still has a displayed rotation. Its pose
+    // supplies both the probe frame and the seed if the probe becomes a key.
+    const value: ISample = rotation === undefined
+      ? displayed(resolve(posture), goal)
+      : {
+          pose: (): IAutoMoviePose => resolve(posture),
+          goal,
+          frame: { position: goal.point, rotation },
+        };
     return withContactWarnings({ ...placed, value }, observed);
+  }
+  function displayed(pose: IAutoMoviePose, goal: IAutoMovieHumanLimbGoal): ISample {
+    return {
+      pose: (): IAutoMoviePose => pose,
+      goal,
+      frame: {
+        position: goal.point,
+        rotation: wrist(context.body.poseResolution.read(pose)).rotation,
+      },
+    };
   }
   const keyed: ReturnType<typeof placeHumanPathSamples<ISample>> = placeHumanPathSamples(
     observe,
@@ -105,8 +127,6 @@ export function prepareHumanRepeatedArm<Instant extends string>(
     return withContactWarnings({ ...keyed, value: null }, prepared);
   const { times, keys }: NonNullable<typeof keyed.value> = keyed.value!;
   const admittedEnd: number = keyed.success ? end : times.at(-1)!;
-  const resolve: (posture: IAutoMovieMotionHumanPosture) => IAutoMoviePose =
-    AutoMovieMotionHumanPose.prepareResolve(context);
   const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
         start,
         end: admittedEnd,
@@ -115,7 +135,7 @@ export function prepareHumanRepeatedArm<Instant extends string>(
         command: "AutoMovieMotionHumanRepeat.of",
         ...(context.work === undefined ? {} : { work: context.work }),
         keys: times.map((time: number, index: number): IHumanLimbKey => {
-          const { posture: beneath, goal, frame }: ISample = keys[index]!;
+          const { pose, goal, frame }: ISample = keys[index]!;
           return {
             type: index === 0 || index === times.length - 1 || stopped.has(time) ? "stop" : "pass",
             time,
@@ -123,7 +143,7 @@ export function prepareHumanRepeatedArm<Instant extends string>(
               ...goal,
               rotation: frame.rotation,
             },
-            pose: resolve(beneath),
+            pose: pose(),
           };
         }),
   });

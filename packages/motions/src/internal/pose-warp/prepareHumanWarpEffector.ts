@@ -347,7 +347,10 @@ export function prepareHumanWarpEffector<Instant extends string>(
         operation: "fitHumanLimb",
         command: "AutoMovieMotionHumanWarp.effector",
       });
-      const fitted: IAutoMovieSeededChainFit = fit(pose, next, []);
+      const result: ReturnType<typeof fit> = fit(pose, next, [], undefined, undefined, context.offset + t);
+      if (!result.success) return result;
+      warnings.push(...(result.warnings ?? []));
+      const fitted: IAutoMovieSeededChainFit = result.value;
       const closed: IAutoMovieResolvedBone = posed(fitted.pose)[effectorIndex]!;
       const miss: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
         desired,

@@ -161,7 +161,10 @@ export function prepareFixedHumanReachLower(
         operation: "fitHumanLimb",
         command: "AutoMovieMotionHumanReach.arm",
       });
-      if (!wrist(pose, goal.value, []).held) return { success: true, value: undefined };
+      const checked: ReturnType<typeof wrist> = wrist(pose, goal.value, [], context.offset + time);
+      if (!checked.success) return checked;
+      warnings.push(...(checked.warnings ?? []));
+      if (!checked.value.held) return { success: true, value: undefined };
       const lifted: Set<Leg> = new Set();
       const times: Set<number> = new Set([baseTime]);
       const legs: IAutoMovieMotionHumanPreparedLimb[] = [];

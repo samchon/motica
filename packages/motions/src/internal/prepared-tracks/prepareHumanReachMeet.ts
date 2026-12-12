@@ -59,7 +59,7 @@ import { prepareHumanJointTrack } from "./prepareHumanJointTrack";
 import { radiansHumanCurve } from "./radiansHumanCurve";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
-import type { FittedHumanLimbKey } from "./prepare-fit-human-limb-key/FittedHumanLimbKey";
+import type { IFittedHumanLimbKey } from "./prepare-fit-human-limb-key/IFittedHumanLimbKey";
 
 /**
  * Place the contact surfaces on one frame and prepare two keyed reaches.
@@ -273,7 +273,7 @@ export function prepareHumanReachMeet<Instant extends string>(
       [{}],
     );
     const stops: IHumanLimbKey[] = [];
-    const seeds: FittedHumanLimbKey[] = [];
+    const seeds: IFittedHumanLimbKey[] = [];
     const fixed: IAutoMovieMotionError[] = [];
     for (const indices of rests) {
       const index: number = indices[0]!;
@@ -341,11 +341,11 @@ export function prepareHumanReachMeet<Instant extends string>(
               value: goal.rotation,
             })),
           }),
-          swivel: angle((seed: FittedHumanLimbKey): number => seed.swivel, true),
-          twist: angle((seed: FittedHumanLimbKey): number => seed.twist ?? 0, false),
+          swivel: angle((seed: IFittedHumanLimbKey): number => seed.swivel, true),
+          twist: angle((seed: IFittedHumanLimbKey): number => seed.twist ?? 0, false),
         };
         function angle(
-          value: (seed: FittedHumanLimbKey) => number,
+          value: (seed: IFittedHumanLimbKey) => number,
           wrap: boolean,
         ): IAutoMovieMotionHumanPreparedCurve {
           return radiansHumanCurve(
