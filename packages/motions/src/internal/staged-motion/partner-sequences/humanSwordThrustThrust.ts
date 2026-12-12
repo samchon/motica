@@ -284,7 +284,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
           point: drawing(ratio),
           rotation: turning(Math.min(1, ratio)),
         });
-        const planned: IAutoMovieMotionHumanActionPlan = planTracedStrikingBlade(
+        const planned: ReturnType<typeof planTracedStrikingBlade> = planTracedStrikingBlade(
           context,
           {
             tool: s.tool,
@@ -323,7 +323,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
           },
           armTravel,
         );
-        return withContactWarnings({ success: true, value: planned }, timed, followed);
+        return withContactWarnings(planned, timed, followed);
       }
 
       // The arm lays the thrust from its chamber to its landing as one

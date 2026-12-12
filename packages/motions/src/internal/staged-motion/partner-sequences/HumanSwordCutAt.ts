@@ -250,7 +250,7 @@ export function HumanSwordCutAt(
         );
         if (!followed.success) return withContactWarnings(followed, timed);
         const follow: IHumanSwordFollowFollower = followed.value;
-        const planned: IAutoMovieMotionHumanActionPlan = planTracedStrikingBlade(
+        const planned: ReturnType<typeof planTracedStrikingBlade> = planTracedStrikingBlade(
           context,
           {
             tool: s.tool,
@@ -299,7 +299,7 @@ export function HumanSwordCutAt(
           },
           armTravel,
         );
-        return withContactWarnings({ success: true, value: planned }, timed, followed);
+        return withContactWarnings(planned, timed, followed);
       }
     }),
   };

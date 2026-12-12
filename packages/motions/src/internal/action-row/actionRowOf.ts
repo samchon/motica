@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
-  IAutoMovieMotionHumanActionPlan,
 } from "@automovie/interface";
 
 /**
@@ -28,7 +27,7 @@ export function actionRowOf<P extends object, Fixed extends keyof P>(
     ...(law.balance === undefined ? {} : { balance: law.balance }),
     plan: (
       context: IAutoMovieMotionHumanActionContext<Omit<P, Fixed>>,
-    ): IAutoMovieMotionHumanActionPlan =>
+    ): ReturnType<typeof law.plan> =>
       law.plan(context as unknown as IAutoMovieMotionHumanActionContext<P>),
     // The owner's demands, read from the resolved parameters as its plan
     // reads them.

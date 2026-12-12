@@ -128,7 +128,7 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         retract: 0,
       }, context.offset);
       if (!phrase.success) return withContactWarnings(phrase, placed, ending, binding);
-      const value: IAutoMovieMotionHumanActionPlan = planStrikingBlade(
+      const planned: ReturnType<typeof planStrikingBlade> = planStrikingBlade(
         context,
         {
           tool: s.tool,
@@ -147,6 +147,6 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         undefined,
         prepareFollow,
       );
-      return withContactWarnings({ ...phrase, value }, placed, ending, binding);
+      return withContactWarnings(planned, placed, ending, binding, phrase);
     }),
   };

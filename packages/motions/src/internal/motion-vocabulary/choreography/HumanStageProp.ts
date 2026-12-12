@@ -178,7 +178,7 @@ function plan(
     support === null ? undefined : supportPoint(tool, support);
   const handAt: ReturnType<typeof prepareStrikingHeldHandOffset> =
     prepareStrikingHeldHandOffset(tool, 0);
-  const staged: IAutoMovieMotionHumanActionPlan = planStrikingBlade(context, {
+  const staged: ReturnType<typeof planStrikingBlade> = planStrikingBlade(context, {
     tool,
     clock,
     support,
@@ -224,7 +224,9 @@ function plan(
       };
     },
   });
-  const { contact: _contact, wields: _wields, ...visual } = staged;
+  warnings.push(...(staged.warnings ?? []));
+  if (!staged.success) return { ...staged, ...notices() };
+  const { contact: _contact, wields: _wields, ...visual } = staged.value;
   return { success: true, value: visual, ...notices() };
 
   function notices(): Pick<ReturnType<typeof plan>, "warnings"> {

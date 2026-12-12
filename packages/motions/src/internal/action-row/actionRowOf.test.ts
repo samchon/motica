@@ -46,7 +46,8 @@ describe("actionRowOf", () => {
       interrupts: {},
       plan: (
         _context: IAutoMovieMotionHumanActionContext<IBaseParams>,
-      ): IAutoMovieMotionHumanActionPlan => stubPlan(),
+      ): ReturnType<IAutoMovieMotionHumanActionLaw<IBaseParams>["plan"]> =>
+        ({ success: true, value: stubPlan() }),
     };
 
     const row = actionRowOf("salute", base, { kind: "b" });
@@ -99,7 +100,8 @@ describe("actionRowOf", () => {
       overlay: true,
       physical: true,
       balance: { by: "hips", weight: 1 },
-      plan: (): IAutoMovieMotionHumanActionPlan => stubPlan(),
+      plan: (): ReturnType<IAutoMovieMotionHumanActionLaw<IBaseParams>["plan"]> =>
+        ({ success: true, value: stubPlan() }),
       demands: (): readonly IAutoMovieMotionHumanActionLaw.IDemand[] => demands,
       plants: (): IAutoMovieMotionHumanActionLaw.IPlant => plant,
     };

@@ -14,6 +14,7 @@ import { HUMAN_ARM_TRAJECTORY_TOLERANCE } from "../../body-kinematics/HUMAN_ARM_
 import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
 import { locateHumanFrameFailure } from "../../reference-frames/locateHumanFrameFailure";
 import { planTracedStrikingBlade } from "../../striking-blade/planTracedStrikingBlade";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareStrikingHeldHand } from "../../striking-held/prepareStrikingHeldHand";
 import { readStrikingHeldInterrupts } from "../../striking-held/readStrikingHeldInterrupts";
 import { readStrikingRecoveryFactor } from "../../striking-timing/readStrikingRecoveryFactor";
@@ -101,7 +102,7 @@ export const humanSwordGuardGuard: IStagedBladeLaw<IAutoMovieMotionHumanSwordGua
         retract: 0,
       });
       if (!phrase.success) return phrase;
-      const value: IAutoMovieMotionHumanActionPlan = planTracedStrikingBlade(
+      const planned: ReturnType<typeof planTracedStrikingBlade> = planTracedStrikingBlade(
         context,
         {
           tool: s.tool,
@@ -140,6 +141,6 @@ export const humanSwordGuardGuard: IStagedBladeLaw<IAutoMovieMotionHumanSwordGua
           context.entry.posture,
         ),
       );
-      return { ...phrase, value };
+      return withContactWarnings(planned, phrase);
     }),
   };

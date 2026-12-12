@@ -1,11 +1,11 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanStrikingBlade,
 } from "@automovie/interface";
+import type { planStrikingBlade } from "../planStrikingBlade";
 
 export type StrikingBladePlan = (
   context: IAutoMovieMotionHumanActionContext,
   stroke: IAutoMovieMotionHumanStrikingBlade.IStroke,
   along?: boolean,
-) => IAutoMovieMotionHumanActionPlan;
+) => ReturnType<typeof planStrikingBlade>;

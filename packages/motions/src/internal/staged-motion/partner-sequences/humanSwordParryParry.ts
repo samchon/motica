@@ -210,7 +210,7 @@ export const humanSwordParryParry: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
           held.rotation,
           closed.rotation,
         );
-      const value: IAutoMovieMotionHumanActionPlan = planStrikingBlade(context, {
+      const planned: ReturnType<typeof planStrikingBlade> = planStrikingBlade(context, {
         tool: s.tool,
         clock,
         ...(AutoMovieEngineVector3.length(met.aside) === 0
@@ -235,7 +235,7 @@ export const humanSwordParryParry: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         stay: false,
         stop: 1,
       });
-      return withContactWarnings({ ...phrase, value }, meetingReader, checked);
+      return withContactWarnings(planned, meetingReader, checked, phrase);
     }),
   };
 
