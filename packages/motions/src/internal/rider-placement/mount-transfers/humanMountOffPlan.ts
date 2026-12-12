@@ -728,13 +728,16 @@ export function humanMountOffPlan(
     }
     return { ...at, limbs: omitting[which]!(at.limbs) };
   }
-  const legs: TrajectoryHumanLegsSeeded = trajectoryHumanLegs({
+  const preparedLegs: ReturnType<typeof trajectoryHumanLegs> = trajectoryHumanLegs({
     body,
     posture: flying,
     span: { start: 0, end: lastLanding },
     instants: breaks.filter((t: number): boolean => t > 0 && t < lastLanding),
     entry: context.entry.pose,
   });
+  warnings.push(...(preparedLegs.warnings ?? []));
+  if (!preparedLegs.success) return { ...preparedLegs, warnings };
+  const legs: TrajectoryHumanLegsSeeded = preparedLegs.value;
   const swung: IAutoMovieMotionHumanActionPlan = humanSwungLegPlan(
     body,
     {

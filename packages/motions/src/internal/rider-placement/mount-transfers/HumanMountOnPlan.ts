@@ -931,7 +931,7 @@ export function HumanMountOnPlan(
     body,
     context.entry.posture,
   );
-  const legs: TrajectoryHumanLegsSeeded = trajectoryHumanLegs({
+  const preparedLegs: ReturnType<typeof trajectoryHumanLegs> = trajectoryHumanLegs({
     body,
     posture: support,
     span: { start: 0, end: duration },
@@ -945,6 +945,9 @@ export function HumanMountOnPlan(
     ],
     entry: context.entry.pose,
   });
+  warnings.push(...(preparedLegs.warnings ?? []));
+  if (!preparedLegs.success) return { ...preparedLegs, warnings };
+  const legs: TrajectoryHumanLegsSeeded = preparedLegs.value;
   const localHeld: IAutoMovieRigidTransform | undefined =
     seatedKey === undefined || material === undefined
       ? undefined
