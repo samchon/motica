@@ -1,12 +1,15 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanHandDirectionSource,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IHumanHandAxes } from "./IHumanHandAxes";
 import { readHumanHandAxes } from "./readHumanHandAxes";
 
@@ -24,55 +27,59 @@ import { readHumanHandAxes } from "./readHumanHandAxes";
 export function prepareSolveHumanHandDirection(
   side: AutoMovieHumanSide,
   input: IAutoMovieMotionHumanHand.Direction,
-): (yaw: number) => IAutoMovieVector3 {
-  try {
-    const unit: IAutoMovieVector3 = unitOf(side, input);
-    const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
-    return (yaw: number): IAutoMovieVector3 =>
-      prepareHumanFramePoint({ origin, yaw })(unit);
-  } catch (refused) {
-    return (): IAutoMovieVector3 => {
-      throw refused;
-    };
-  }
-}
-
-/**
- * The direction's unit vector on the hand's own axes.
- */
-function unitOf(
-  side: AutoMovieHumanSide,
-  input: IAutoMovieMotionHumanHand.Direction,
-): IAutoMovieVector3 {
+  axis: string = "direction",
+): IAutoMovieResult<(yaw: number) => IAutoMovieVector3, IAutoMovieMotionError, null> {
   const direction: IAutoMovieMotionHumanHandDirectionSource = sourceOf(input);
   const named: IHumanHandAxes = readHumanHandAxes(side);
   let local: IAutoMovieVector3;
   if (direction.type === "axis") local = named[direction.axis];
   else if (direction.type === "between") {
     if (direction.share < 0 || direction.share > 1)
-      throw new Error("A between share lies in [0, 1]");
+      return refuseHumanMotion({
+        kind: "parameter", axis: `${axis}.share`, value: direction.share,
+        reason: "the share lies outside the interval between the two axes",
+        fix: "choose a share from zero to one",
+        feasible: { kind: "range", minimum: 0, maximum: 1, unit: "share" },
+      });
     const a: IAutoMovieVector3 = named[direction.between[0]];
     const b: IAutoMovieVector3 = named[direction.between[1]];
     if (AutoMovieEngineVector3.dot(a, b) < -0.5)
-      throw new Error("A direction between opposite axes is undefined");
+      return refuseHumanMotion({
+        kind: "parameter", axis: `${axis}.between`, value: direction.between,
+        reason: "a direction between opposite axes is undefined",
+        fix: "choose two axes that do not oppose one another",
+      });
     local = AutoMovieEngineVector3.add(
       AutoMovieEngineVector3.scale(a, 1 - direction.share),
       AutoMovieEngineVector3.scale(b, direction.share),
     );
   } else {
     if (direction.source.trim() === "")
-      throw new Error("An explicit direction states its source");
+      return refuseHumanMotion({
+        kind: "parameter", axis: `${axis}.source`, value: direction.source,
+        reason: "the explicit direction omits its source",
+        fix: "state the source of the direction",
+      });
     local = {
       x: named.out.x * direction.explicit.out,
       y: direction.explicit.up,
       z: direction.explicit.forward,
     };
     if (AutoMovieEngineVector3.length(local) <= 1e-9)
-      throw new Error("An explicit direction has a length");
+      return refuseHumanMotion({
+        kind: "parameter", axis: `${axis}.explicit`, value: direction.explicit,
+        reason: "the explicit direction has no length",
+        fix: "give a nonzero direction",
+      });
   }
-  return direction.type === "axis"
+  const unit: IAutoMovieVector3 = direction.type === "axis"
     ? local
     : AutoMovieEngineVector3.normalize(local);
+  const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+  return {
+    success: true,
+    value: (yaw: number): IAutoMovieVector3 => prepareHumanFramePoint({ origin, yaw })(unit),
+  };
 }
 
 /**

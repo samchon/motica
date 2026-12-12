@@ -69,6 +69,22 @@ test("squares a palm named roughly across the fingers against them", () => {
     );
 });
 
+test("reports both invalid hand directions before constructing a rotation", (): void => {
+  const result: ReturnType<typeof handFacing> = handFacing({
+    side: "left",
+    facing: {
+      fingers: { between: ["up", "down"], share: 0.5 },
+      palm: { explicit: { out: 0, up: 0, forward: 1 }, source: " " },
+    },
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map(({ path }) => path), [
+    "facing.fingers.between",
+    "facing.palm.source",
+  ]);
+});
+
 test("refuses fingers and a palm named along one line", () => {
   for (const side of SIDES)
     for (const facing of [

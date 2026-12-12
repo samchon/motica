@@ -19,14 +19,27 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
 export function handFacing(
   props: IAutoMovieMotionHumanHand.IFacingProps,
 ): IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null> {
-  const fingers: IAutoMovieVector3 = prepareSolveHumanHandDirection(
+  const fingerDirection: ReturnType<typeof prepareSolveHumanHandDirection> = prepareSolveHumanHandDirection(
     props.side,
     props.facing.fingers,
-  )(0);
-  const palm: IAutoMovieVector3 = prepareSolveHumanHandDirection(
+    "facing.fingers",
+  );
+  const palmDirection: ReturnType<typeof prepareSolveHumanHandDirection> = prepareSolveHumanHandDirection(
     props.side,
     props.facing.palm,
-  )(0);
+    "facing.palm",
+  );
+  if (!fingerDirection.success || !palmDirection.success)
+    return {
+      success: false,
+      value: null,
+      errors: [
+        ...(fingerDirection.success ? [] : fingerDirection.errors),
+        ...(palmDirection.success ? [] : palmDirection.errors),
+      ],
+    };
+  const fingers: IAutoMovieVector3 = fingerDirection.value(0);
+  const palm: IAutoMovieVector3 = palmDirection.value(0);
   if (
     AutoMovieEngineVector3.length(
       AutoMovieEngineVector3.cross(
