@@ -100,6 +100,21 @@ describe("entered", () => {
 });
 
 describe("prepareAt", () => {
+  test("reports a missing moving support once at the requested film second", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
+    const read: ReturnType<typeof prepareAt> = prepareAt(context, { kind: "prop", subject: "cart" });
+    const result: ReturnType<typeof read> = read(2);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.length, 1);
+    const error: IAutoMovieMotionError = result.errors[0]!;
+    assert.deepEqual(
+      [error.kind, error.axis, error.value, error.location.filmTime],
+      ["affordance", "prop", "cart", 2],
+    );
+  });
+
   for (const retained of [false, true])
     test(`reports an adjacent deck sample with ${retained ? "a retained frame" : "no frame"}`, (): void => {
       const h: number = AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep();
