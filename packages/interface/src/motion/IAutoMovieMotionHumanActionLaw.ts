@@ -110,11 +110,16 @@ export interface IAutoMovieMotionHumanActionLaw<P = object> {
    * Plan one instance of the action.
    *
    * @param context Body, parameters, skill, entry state and targets.
-   * @returns The plan, whose postures are pure functions of seconds.
+   * @returns The plan and its findings. A refusal retains any usable partial
+   *   plan, or null when planning could not produce one.
    */
   plan(
     context: IAutoMovieMotionHumanActionContext<P>,
-  ): IAutoMovieMotionHumanActionPlan;
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanActionPlan,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanActionPlan | null
+  >;
 
   /**
    * The poses this action will hold a prop in, asked before it is planned of

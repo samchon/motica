@@ -300,6 +300,12 @@ export namespace IAutoMovieMotionHumanDefault {
     load?: number;
   }
 
+  /** A request for a numeric default. */
+  export interface INumericValue extends IValue {
+    /** The key of a scalar entry. */
+    key: Exclude<Key, "reach.recourse">;
+  }
+
   /**
    * A default as read: its value for this occurrence and the use the reading
    * command adds to its part.
