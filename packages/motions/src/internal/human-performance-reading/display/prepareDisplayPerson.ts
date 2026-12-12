@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPerformer,
   IAutoMoviePose,
   IAutoMovieResolvedBone,
@@ -24,26 +26,27 @@ import type { Show } from "./Show";
 import type { DisplayedFrame } from "./prepare-display-person/DisplayedFrame";
 import type { IDisplayPersonReader } from "./prepare-display-person/IDisplayPersonReader";
 import { canonicalBoneSlots } from "./prepare-display-person/canonicalBoneSlots";
-import { createHumanMotionAbort, type HumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import type { Hand } from "../Hand";
 
 /** Bind a person's requested pose, bones and hand geometry to their displayed frame. */
 export function prepareDisplayPerson(
   demand: IPersonDemand,
   show: (subject: string) => Show | undefined,
-  refuse?: (error: HumanMotionAbort) => void,
-): IDisplayPersonReader {
+): IAutoMovieResult<IDisplayPersonReader, IAutoMovieMotionError> {
+  const errors: IAutoMovieMotionError[] = [];
   const { body, subject }: IAutoMovieMotionHumanPerformer =
     demand.person.performer;
   const required: AutoMovieHumanoidBone[] = [...(demand.bones ?? [])];
   const hands:
     | readonly ReturnType<typeof prepareFrameRead>[]
-    | undefined = demand.hands?.flatMap(({ side, surface }) => {
+    | undefined = demand.hands?.flatMap(({ side, surface }: Hand): ReturnType<typeof prepareFrameRead>[] => {
     try {
-      const hand = prepareFrameRead(body, side, surface, "relaxed");
+      const hand: ReturnType<typeof prepareFrameRead> = prepareFrameRead(body, side, surface, "relaxed");
       const bones: readonly AutoMovieHumanoidBone[] = hand.requiredBones();
       if (
         bones.some(
-          (bone) => body.rest[AutoMovieEngineBoneIndex[bone]] === undefined,
+          (bone: AutoMovieHumanoidBone): boolean => body.rest[AutoMovieEngineBoneIndex[bone]] === undefined,
         )
       )
         throw new TypeError("A required hand bone is unreachable");
@@ -51,15 +54,13 @@ export function prepareDisplayPerson(
       return [hand];
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
-      const refusal: HumanMotionAbort = createHumanMotionAbort({
+      errors.push(toHumanMotionError({
         kind: "affordance",
         axis: "handSurface",
         value: { side, surface },
         reason: `${subject} cannot display its ${side} ${surface}: ${error.message}`,
         fix: "choose a surface supplied by this performer's body",
-      });
-      if (refuse === undefined) throw refusal;
-      refuse(refusal);
+      }));
       return [];
     }
   });
@@ -121,7 +122,7 @@ export function prepareDisplayPerson(
     settledPose !== undefined
       ? undefined
       : prepareReadHumanFrame(demand.person);
-  return {
+  const value: IDisplayPersonReader = {
     sample(time: number, contacts: boolean): IPersonSample {
       const resolve: IHumanPoseBones | undefined = contacts
         ? contactBones
@@ -179,4 +180,5 @@ export function prepareDisplayPerson(
       };
     },
   };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

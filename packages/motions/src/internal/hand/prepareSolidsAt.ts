@@ -9,7 +9,6 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformerReader,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShape,
   IAutoMovieResolvedBone,
@@ -20,8 +19,9 @@ import type {
 
 import type { IHumanColliderPlacementPlaced } from "../collider-placement/IHumanColliderPlacementPlaced";
 import { prepareHumanColliderPlacement } from "../collider-placement/prepareHumanColliderPlacement";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import { readProp } from "../grip/readProp";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanPostureBones } from "../reference-frames/prepareHumanPostureBones";
 import type { ISolids } from "./ISolids";
 import { digitBones } from "./digitBones";
@@ -42,19 +42,20 @@ export function prepareSolidsAt(
       `${side}LowerArm`,
       ...digitBones(side),
     ];
-    const beneath: (t: number) => IAutoMovieMotionHumanPosture =
+    const beneath: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
       context.beneath?.length
-        ? prepareHumanBeneath(context)
-        : () => context.entry.posture;
+        ? prepareHumanBeneathObservation(context)(t)
+        : { success: true, value: context.entry.posture };
+    if (!beneath.success) return beneath;
     const pose: ReturnType<typeof prepareHumanPostureBones> =
       prepareHumanPostureBones(context.body);
     const place: ReturnType<typeof prepareHumanColliderPlacement> =
       prepareHumanColliderPlacement(context.body);
     const index: number = AutoMovieEngineBoneIndex[`${side}Hand`];
-    const bones: IAutoMovieResolvedBones = pose(beneath(t));
+    const bones: IAutoMovieResolvedBones = pose(beneath.value);
     const wrist: IAutoMovieResolvedBone = bones[index]!;
     return {
-      success: true,
+      ...beneath,
       value: {
         grip: "power",
         colliders: placed(
@@ -97,8 +98,10 @@ export function prepareSolidsAt(
       };
     }, t);
   }
-  const performer: IAutoMovieMotionHumanPerformerReader =
-    context.performer(entity);
+  const partner: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, entity, t);
+  if (!partner.success) return partner;
+  const performer: IAutoMovieMotionHumanPerformerReader = partner.value;
   const place: ReturnType<typeof prepareHumanColliderPlacement> =
     prepareHumanColliderPlacement(performer.body);
   const bones: ReturnType<IAutoMovieMotionHumanPerformerReader["prepareBones"]> =

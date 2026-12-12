@@ -36,7 +36,8 @@ import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { orderHumanTracks } from "../part-composition/orderHumanTracks";
 import { ZERO } from "../reference-frames/ZERO";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
 import { COMMAND } from "./prepare-human-hand-fasten/COMMAND";
 import { digitTracks } from "./prepare-human-hand-fasten/digitTracks";
@@ -80,8 +81,8 @@ export function prepareHumanHandFasten<Instant extends string>(
       context.body,
       context.entry.pose,
     );
-  const beneath: ReturnType<typeof prepareHumanBeneath> =
-    prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
   function pose(base: IAutoMovieMotionHumanPosture): IAutoMoviePose {
     return context.beneath?.length ? display(base) : context.entry.pose;
   }
@@ -99,7 +100,9 @@ export function prepareHumanHandFasten<Instant extends string>(
     }, context.offset + start);
   const bonesOf: ReturnType<typeof preparePoseBones> =
     preparePoseBones(context.body, arm);
-  const startPose: IAutoMoviePose = pose(beneath(start));
+  const opened: ReturnType<typeof beneath> = beneath(start);
+  if (!opened.success) return opened;
+  const startPose: IAutoMoviePose = pose(opened.value);
   const startBones: IAutoMovieResolvedBones = bonesOf(startPose);
   const wrist: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.bone(
     startBones[AutoMovieEngineBoneIndex[hand]]!,
@@ -126,7 +129,7 @@ export function prepareHumanHandFasten<Instant extends string>(
           touch.value as number,
         )
       : { success: true, value: undefined };
-  if (!rotated.success) return rotated;
+  if (!rotated.success) return withContactWarnings(rotated, opened);
   const turning: typeof rotated.value = rotated.value;
   const bound: IAutoMovieResult<IPrepareHumanFastenGeometryHumanFastenGeometry, IAutoMovieMotionError, null> =
     turning === undefined
@@ -139,7 +142,7 @@ export function prepareHumanHandFasten<Instant extends string>(
           touch.value as number,
         )
       : { success: true, value: turningStroke(turning) };
-  if (!bound.success) return bound;
+  if (!bound.success) return withContactWarnings(bound, opened, rotated);
   const geometry: IPrepareHumanFastenGeometryHumanFastenGeometry = bound.value;
   const gap: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     geometry.thumb,
@@ -154,9 +157,9 @@ export function prepareHumanHandFasten<Instant extends string>(
   const grasped: ReturnType<ReturnType<typeof prepareSolveHumanPinch>> = reachable(
     prepareSolveHumanPinch(context.body, side)({ type: "width", width }, context.offset + at),
   );
-  if (!grasped.success) return grasped;
+  if (!grasped.success) return withContactWarnings(grasped, opened, rotated, bound);
   const pinch: IAutoMovieMotionHumanHand.IPinched = grasped.value;
-  const warnings: IAutoMovieMotionError[] = [...(rotated.warnings ?? []), ...(bound.warnings ?? []), ...(grasped.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(opened.warnings ?? []), ...(rotated.warnings ?? []), ...(bound.warnings ?? []), ...(grasped.warnings ?? [])];
   function decline(
     failure: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>,
   ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
@@ -231,10 +234,14 @@ export function prepareHumanHandFasten<Instant extends string>(
     };
     return { success: true, value };
   }
-  const atBase: IAutoMovieMotionHumanPosture = beneath(at);
-  const untilBase: IAutoMovieMotionHumanPosture = beneath(until);
-  const backPose: IAutoMoviePose | undefined =
-    back === undefined ? undefined : pose(beneath(back));
+  const arriving: ReturnType<typeof beneath> = beneath(at);
+  if (!arriving.success) return decline(arriving);
+  warnings.push(...(arriving.warnings ?? []));
+  const atBase: IAutoMovieMotionHumanPosture = arriving.value;
+  const holding: ReturnType<typeof beneath> = beneath(until);
+  if (!holding.success) return decline(holding);
+  warnings.push(...(holding.warnings ?? []));
+  const untilBase: IAutoMovieMotionHumanPosture = holding.value;
   // MoveIt's Cartesian interpolation takes a straight translation between
   // wrist poses. The two stop keys put it on the same Flash–Hogan curve as
   // the slider, with fixed rotation and a fixed digit posture over the stroke.
@@ -243,12 +250,17 @@ export function prepareHumanHandFasten<Instant extends string>(
     : `fasten.${side}:${geometry.subject}:${geometry.thumbSite}`;
   const mid: number = (at + until) / 2;
   const middle: IAutoMovieRigidTransform | undefined = turning?.frame(0.5);
-  const midBase: IAutoMovieMotionHumanPosture | undefined = middle === undefined
-    ? undefined
-    : beneath(mid);
+  const midpoint: ReturnType<typeof beneath> | undefined =
+    middle === undefined ? undefined : beneath(mid);
+  if (midpoint?.success === false) return decline(midpoint);
+  warnings.push(...(midpoint?.warnings ?? []));
+  const midBase: IAutoMovieMotionHumanPosture | undefined = midpoint?.value;
+  const closing: ReturnType<typeof beneath> | undefined = back === undefined ? undefined : beneath(back);
+  const backPose: IAutoMoviePose | undefined = closing?.success === true ? pose(closing.value) : undefined;
+  if (closing?.success === true) warnings.push(...(closing.warnings ?? []));
   const stroke: ReturnType<typeof fit> = fit(
     start,
-    turning === undefined ? (back ?? phases.end) : contactEnd,
+    turning === undefined && closing?.success !== false ? (back ?? phases.end) : contactEnd,
     [
       key(start, startPose, undefined, turning?.first),
       key(at, pose(atBase), pinched, turning?.first, wristInFace),
@@ -256,14 +268,16 @@ export function prepareHumanHandFasten<Instant extends string>(
         mid, pose(midBase!), AutoMovieEngineRigidTransform.prepareCompose(middle)(wristInFace!), middle, wristInFace,
       )]),
       key(until, pose(untilBase), fastened, turning?.last, wristInFace),
-      ...(back === undefined || turning !== undefined ? [] : [key(back, backPose!)]),
+      ...(back === undefined || backPose === undefined || turning !== undefined ? [] : [key(back, backPose)]),
     ],
     input,
   );
   if (!stroke.success) return decline(stroke);
   warnings.push(...(stroke.warnings ?? []));
   const limbs: IAutoMovieMotionHumanPreparedLimb[] = [stroke.value];
-  const returned: ReturnType<typeof fit> | undefined = turning === undefined || back === undefined
+  const returned: ReturnType<typeof fit> | undefined = closing?.success === false
+    ? closing
+    : turning === undefined || back === undefined
     ? undefined
     : fit(until, back, [key(until, pose(untilBase), fastened), key(back, backPose!)]);
   warnings.push(...(returned?.warnings ?? []));

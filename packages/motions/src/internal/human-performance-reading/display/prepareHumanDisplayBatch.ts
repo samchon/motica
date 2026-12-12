@@ -1,6 +1,8 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPerformance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -33,7 +35,8 @@ import { prepareDisplayEvents } from "./prepareDisplayEvents";
 import { prepareDisplayPerson } from "./prepareDisplayPerson";
 import { prepareDisplayPersonSupport } from "./prepareDisplayPersonSupport";
 import { prepareDisplayProp } from "./prepareDisplayProp";
-import { createHumanMotionAbort, isHumanMotionAbort, type HumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import type { IDisplayPersonReader } from "./prepare-display-person/IDisplayPersonReader";
 
 /** Bind one display demand to stable actor and prop ordinals and sample it by time. */
 export function prepareHumanDisplayBatch(
@@ -41,8 +44,12 @@ export function prepareHumanDisplayBatch(
   end: number,
   demand: IAutoMovieMotionHumanPerformance.IDisplayDemand,
   show: (subject: string) => Show | undefined,
-  refusal?: (error: HumanMotionAbort) => void,
-): IAutoMovieMotionHumanPerformance.IDisplayReader & IDisplayBatchReader {
+): IAutoMovieResult<
+  IAutoMovieMotionHumanPerformance.IDisplayReader,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPerformance.IDisplayReader | null
+> {
+  const errors: IAutoMovieMotionError[] = [];
   const people: (IPersonDemand | undefined)[] = Array.from(
     self.people,
     (): undefined => undefined,
@@ -54,10 +61,6 @@ export function prepareHumanDisplayBatch(
   const personSlots: (number | undefined)[] = [];
   const propSlots: (number | undefined)[] = [];
   const carriers: Map<string, number> = new Map();
-  function refuse(error: HumanMotionAbort): void {
-    if (refusal === undefined) throw error;
-    refusal(error);
-  }
   function personAt(index: number): IPersonDemand {
     const registered: IPersonDemand | undefined = people[index];
     if (registered !== undefined) return registered;
@@ -92,11 +95,11 @@ export function prepareHumanDisplayBatch(
     const subject: string = rows[0]!.subject;
     const index: number = findHumanPersonSlot(self, subject);
     if (index < 0) {
-      refuse(refuseHumanMissing(
+      errors.push(toHumanMotionError(refuseHumanMissing(
         "performer",
         subject,
-        self.people.map((p) => p.performer.subject),
-      ));
+        self.people.map((p: (typeof self.people)[number]): string => p.performer.subject),
+      )));
       continue;
     }
     const person: IPersonDemand = personAt(index);
@@ -129,7 +132,7 @@ export function prepareHumanDisplayBatch(
     const subject: string = rows[0]!.subject;
     const index: number = findHumanPropSlot(self, subject);
     if (index < 0) {
-      refuse(createHumanMotionAbort({
+      errors.push(toHumanMotionError({
         kind: "participant",
         axis: "prop",
         value: subject,
@@ -159,7 +162,7 @@ export function prepareHumanDisplayBatch(
           const id: string = rows[0]!;
           const slot: number = bindDisplaySite(prop, id);
           if (slot < 0) {
-            refuse(createHumanMotionAbort({
+            errors.push(toHumanMotionError({
               kind: "affordance",
               axis: "point",
               value: id,
@@ -171,15 +174,14 @@ export function prepareHumanDisplayBatch(
           return [slot];
         },
       );
-    if (prop.frame || (prop.requestedSites?.length ?? 0) > 0)
-      try {
-        admitDisplayPropFrame(prop.state);
-      } catch (error) {
-        if (!(isHumanMotionAbort(error))) throw error;
-        refuse(error);
+    if (prop.frame || (prop.requestedSites?.length ?? 0) > 0) {
+      const admission: ReturnType<typeof admitDisplayPropFrame> = admitDisplayPropFrame(prop.state);
+      if (!admission.success) {
+        errors.push(...admission.errors);
         prop.frame = false;
         if (prop.requestedSites !== undefined) prop.requestedSites = [];
       }
+    }
     if (
       (prop.frame || (prop.requestedSites?.length ?? 0) > 0) &&
       prop.state.prop.motion === undefined
@@ -303,8 +305,13 @@ export function prepareHumanDisplayBatch(
       });
     }
   }
-  const readPeople = people.map((person) =>
-    person === undefined ? undefined : prepareDisplayPerson(person, show, refusal),
+  const readPeople: (IDisplayPersonReader | undefined)[] = people.map(
+    (person: IPersonDemand | undefined): IDisplayPersonReader | undefined => {
+      if (person === undefined) return undefined;
+      const prepared: ReturnType<typeof prepareDisplayPerson> = prepareDisplayPerson(person, show);
+      if (!prepared.success) errors.push(...prepared.errors);
+      return prepared.value;
+    },
   );
   const readProps = props.map((prop) =>
     prop === undefined ? undefined : prepareDisplayProp(prop),
@@ -437,13 +444,10 @@ export function prepareHumanDisplayBatch(
       props: shownPropSlots.map((index) => displayedProps[index]!),
     };
   }
-  return Object.assign(read, {
-    contacts: contacts.map(({ window }) => window),
-    hasDisplay: shownPersonSlots.length + shownPropSlots.length !== 0,
+  if (errors.length !== 0 && shownPersonSlots.length + shownPropSlots.length === 0)
+    return { success: false, value: null, errors };
+  const value: IAutoMovieMotionHumanPerformance.IDisplayReader = Object.assign(read, {
+    contacts: contacts.map(({ window }: IBoundContact): IBoundContact["window"] => window),
   });
-}
-
-/** A display reader with the availability of its projections. */
-interface IDisplayBatchReader {
-  readonly hasDisplay: boolean;
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }
