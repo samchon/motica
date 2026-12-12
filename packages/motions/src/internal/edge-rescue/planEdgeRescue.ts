@@ -1,11 +1,9 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEdgeRescue,
 } from "@automovie/interface";
 
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { IEdgeRescueScene } from "./IEdgeRescueScene";
 import { edgeRescueFaller } from "./edgeRescueFaller";
 import { edgeRescueRescuer } from "./edgeRescueRescuer";
@@ -28,15 +26,14 @@ export function planEdgeRescue(
     p.role === "rescuer" ? context.body : partner;
   const faller: IAutoMovieMotionHumanBody =
     p.role === "faller" ? context.body : partner;
-  const scene: ReturnType<typeof readHumanValidation<IEdgeRescueScene>> =
-    readHumanValidation(context, (): IEdgeRescueScene =>
-      prepareEdgeRescueScene(context, p, rescuer, faller),
-  );
+  const scene: ReturnType<typeof prepareEdgeRescueScene> =
+    prepareEdgeRescueScene(context, p, rescuer, faller);
   if (!scene.success) return scene;
   const staged: IEdgeRescueScene = scene.value;
-  return p.role === "rescuer"
+  const role: ReturnType<typeof edgeRescueRescuer> = p.role === "rescuer"
     ? edgeRescueRescuer(context, p, staged)
-    : readHumanValidation(context, (): IAutoMovieMotionHumanActionPlan =>
-        edgeRescueFaller(context, p, staged),
-      );
+    : { success: true, value: edgeRescueFaller(context, p, staged) };
+  return scene.warnings === undefined
+    ? role
+    : { ...role, warnings: [...scene.warnings, ...(role.warnings ?? [])] };
 }
