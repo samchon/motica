@@ -33,15 +33,20 @@ import { humanVisemeTongueLandmarks } from "./humanVisemeTongueLandmarks";
  * Use ordered sections as in VocalTractLab and read the lower crowns for
  * dental contact. Store the constrained positions on the tongue's speech
  * targets before any instance reads them. All other parts stay unchanged.
+ *
+ * @param prepared Skin carrying the fitted jaw and helper motions.
+ * @param mouth Oral landmarks in millimetres.
+ * @param tongue Bound tongue mesh receiving the speech targets.
+ * @param project Reconstruction shared with the posed surface.
+ * @param radius Contact support in metres, one rest thickness of the tongue.
  */
 export function prepareHumanTongueContacts(
   prepared: IAutoMovieHumanPreparedSkin,
   mouth: IAutoMovieHumanOralAnatomy,
   tongue: IAutoMovieMesh,
   project: AutoMovieEngineImplicitSkinning.IProjectMeshContact,
+  radius: number,
 ): void {
-  // The contact support spans the full thickness, twice the screening length.
-  const radius: number = 2 * tongue.skin!.strain!.radii[0]!;
   const lining: IAutoMovieMesh = humanSpeechLining(prepared);
   const { skeleton, model, jointAxes, restFrames, restBones }: IAutoMovieHumanPreparedSkin = prepared;
   const resolve: ReturnType<typeof AutoMovieEngineKinematics.prepareResolvePose> =

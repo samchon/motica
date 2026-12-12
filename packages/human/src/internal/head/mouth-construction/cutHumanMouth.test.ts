@@ -1,6 +1,7 @@
 import {
   AutoMovieEngineConstruction,
   AutoMovieEngineMeshCrossingQuery as Crossing,
+  AutoMovieEngineSkinning,
   AutoMovieEngineSolidVector as Vector,
   AutoMovieEngineViewAxis,
   AutoMovieEngineViewLoft,
@@ -11,6 +12,7 @@ import type {
   IAutoMovieBone,
   IAutoMovieCaptureInstant,
   IAutoMovieConstructionRealization,
+  IAutoMovieHelperPose,
   IAutoMovieHumanMouthConstruction,
   IAutoMovieHumanPreparedSkin,
   IAutoMovieHumanPreparedSkinMouthPart,
@@ -769,6 +771,36 @@ describe("cutHumanMouth", (): void => {
       probe.dispose();
     }
     assert.deepEqual(violations, []);
+  });
+
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification Compare the terminal point under the driven bones and after reconstruction at full protrusion.
+   * @evidence contracts/development/testing.md#independent-expectations No palate or tooth limits the free tip here. Its reconstruction error should stay within the same mucosal clearance as a speech landmark.
+   */
+  test("reconstruction preserves the free tongue's forward reach", (): void => {
+    const skin: IAutoMovieHumanPreparedSkin = prepareMouth();
+    const mesh: IAutoMovieMesh = skin.mouthMeshes.find(
+      (part: IAutoMovieHumanPreparedSkinMouthPart): boolean => part.name === "mouth.tongue",
+    )!.mesh;
+    let tip: number = 0;
+    for (let i: number = 3; i < mesh.positions.length; i += 3)
+      if (mesh.positions[i]! > mesh.positions[tip]!) tip = i;
+    const helpers: IAutoMovieHelperPose[] = humanTonguePosePrepare(skin)({ protrusion: 1 });
+    const probe: IAutoMovieHumanSkinInstance = skin.instantiate();
+    try {
+      const update: IAutoMovieHumanSkinInstanceUpdateResult = probe.applyPose({
+        skeleton: skin.skeleton.id, root: null, joints: [], helpers,
+      });
+      assert.ok(update.success);
+      const driven: Float64Array = new Float64Array(mesh.positions.length);
+      AutoMovieEngineSkinning.prepareSkinMeshInto(
+        mesh, skin.restBones, skin.skeleton.helpers, skin.jointAxes,
+      )(probe.resolvedBones(), driven, [], helpers);
+      const error: number = 1000 * Math.abs(driven[tip]! - probe.partPositions("mouth.tongue")[tip]!);
+      assert.ok(error <= HUMAN_MOUTH_PRIOR_MUCOSA, `tip travel changed by ${error} mm`);
+    } finally {
+      probe.dispose();
+    }
   });
 
   /**
