@@ -1,5 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanTypeText,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
@@ -19,13 +22,12 @@ import { placeBoard as humanTypingPassagePlaceBoard } from "./placeBoard";
 export function board(
   context: Pick<IAutoMovieMotionHumanActionContext, BoardContext>,
   subject: string,
-): ReturnType<typeof humanTypingPassagePlaceBoard> {
+): IAutoMovieResult<IAutoMovieMotionHumanTypeText.IBoard, IAutoMovieMotionError, null> {
   const prop: ReturnType<typeof readHumanPropBinding> =
     readHumanPropBinding(context, subject);
   if (!prop.success) return prop;
-  return humanTypingPassagePlaceBoard(
-    prop.value,
-    subject,
-    context.offset,
-  );
+  const place: ReturnType<typeof humanTypingPassagePlaceBoard> =
+    humanTypingPassagePlaceBoard(prop.value, subject, context.offset);
+  if (!place.success) return place;
+  return { ...place, value: place.value(prop.value.frame(context.offset)) };
 }

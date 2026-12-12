@@ -15,12 +15,16 @@ import type {
 import { WIDTH as HUMAN_TYPING_PASSAGE_WIDTH } from "./WIDTH";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
-/** Read a keyboard prop's declared key sites at the action's offset. */
+/** Admit the key field before reading the keyboard placement. */
 export function placeBoard(
   read: IAutoMovieMotionHumanPropReader,
   subject: string,
   offset: number,
-): IAutoMovieResult<IAutoMovieMotionHumanTypeText.IBoard, IAutoMovieMotionError, null> {
+): IAutoMovieResult<
+  (frame: IAutoMovieRigidTransform) => IAutoMovieMotionHumanTypeText.IBoard,
+  IAutoMovieMotionError,
+  null
+> {
   const affordances: readonly IAutoMovieAffordance[] =
     read.prop.affordances ?? [];
   function missing(id: string): ReturnType<typeof refuseHumanMotion> {
@@ -49,26 +53,27 @@ export function placeBoard(
       reason: `${subject}'s key field is ${(keys.width ?? 0).toFixed(3)} m wide, narrower than the ${HUMAN_TYPING_PASSAGE_WIDTH.toFixed(3)} m its letter rows span`,
       fix: "type on a keyboard whose key field spans the letter rows",
     }, offset);
-  const frame: IAutoMovieRigidTransform = read.frame(offset);
-  const away: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-    frame.rotation,
-    {
-      x: 0,
-      y: 0,
-      z: -1,
-    },
-  );
   return {
     success: true,
-    value: {
-      at: AutoMovieEngineVector3.add(
-        frame.position,
-        AutoMovieEngineQuaternion.rotateVector(
-          frame.rotation,
-          found.frame.translation,
+    value: (frame: IAutoMovieRigidTransform): IAutoMovieMotionHumanTypeText.IBoard => {
+      const away: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+        frame.rotation,
+        {
+          x: 0,
+          y: 0,
+          z: -1,
+        },
+      );
+      return {
+        at: AutoMovieEngineVector3.add(
+          frame.position,
+          AutoMovieEngineQuaternion.rotateVector(
+            frame.rotation,
+            found.frame.translation,
+          ),
         ),
-      ),
-      yaw: (Math.atan2(away.x, away.z) * 180) / Math.PI,
+        yaw: (Math.atan2(away.x, away.z) * 180) / Math.PI,
+      };
     },
   };
 }

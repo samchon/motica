@@ -50,6 +50,8 @@ import { REACH as HUMAN_TYPING_PASSAGE_REACH } from "./REACH";
 import { TRAVEL as HUMAN_TYPING_PASSAGE_TRAVEL } from "./TRAVEL";
 import { key as humanTypingPassageKey } from "./key";
 import { placeBoard as humanTypingPassagePlaceBoard } from "./placeBoard";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { readKeyboardMaterial } from "./readKeyboardMaterial";
 import { prepareKeyboardClearance } from "./prepareKeyboardClearance";
 import { prepareTypingJointTracks } from "./prepareTypingJointTracks";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
@@ -124,7 +126,6 @@ export function prepare(
     context.offset,
   );
   if (!board.success) return board;
-  const keyboard: IAutoMovieMotionHumanTypeText.IBoard = board.value;
   if (text.length === 0)
     return refuseHumanMotion({
       kind: "parameter",
@@ -139,6 +140,9 @@ export function prepare(
     if (!placed.success) return placed;
     keys.push(only === undefined ? placed.value : { ...placed.value, side: only });
   }
+  const material: ReturnType<typeof readKeyboardMaterial> = readKeyboardMaterial(read, context.offset);
+  if (!material.success) return material;
+  const keyboard: IAutoMovieMotionHumanTypeText.IBoard = board.value(material.value.frame);
   const hold: IAutoMovieMotionHumanPosture = context.entry.posture;
   const frame: IAutoMovieMotionHumanFrame = {
     origin: keyboard.at,
@@ -162,7 +166,7 @@ export function prepare(
       ? (shoulders.left.y + shoulders.right.y) / 2
       : shoulders[only].y) - m.upperArm;
   if (Math.abs(keyboard.at.y - elbow) > HUMAN_TYPING_PASSAGE_HEIGHT)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "keyboard",
       value: keyboard.at.y,
@@ -174,11 +178,11 @@ export function prepare(
       },
       reason: `the keyboard stands ${(keyboard.at.y - elbow).toFixed(3)} m from the elbows' height; place it within ${HUMAN_TYPING_PASSAGE_HEIGHT} m of ${elbow.toFixed(3)} m`,
       fix: `place the keyboard within ${HUMAN_TYPING_PASSAGE_HEIGHT} m of the elbows' height`,
-    }, context.entry.time);
+    }, context.entry.time), material);
   const leftHome: ReturnType<typeof humanTypingPassageKey> = humanTypingPassageKey("f", context.entry.time);
-  if (!leftHome.success) return leftHome;
+  if (!leftHome.success) return withContactWarnings(leftHome, material);
   const rightHome: ReturnType<typeof humanTypingPassageKey> = humanTypingPassageKey("j", context.entry.time);
-  if (!rightHome.success) return rightHome;
+  if (!rightHome.success) return withContactWarnings(rightHome, material);
   const home: Record<AutoMovieHumanSide, IAutoMovieVector3> = {
     left: leftHome.value.at,
     right: rightHome.value.at,
@@ -193,28 +197,31 @@ export function prepare(
         HUMAN_TYPING_PASSAGE_REACH * (m.upperArm + m.forearm + m.hand),
     )
   )
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "keyboard",
       value: null,
       reason: `the keyboard is beyond the arms' reach`,
       fix: "place the keyboard nearer, or approach it first",
-    }, context.entry.time);
+    }, context.entry.time), material);
 
   const clearance: ReturnType<typeof prepareKeyboardClearance> = prepareKeyboardClearance(
-    read,
+    material.value,
+    props.keyboard,
     framePoint,
     keys,
     sides.map((side: AutoMovieHumanSide): IAutoMovieVector3 => home[side]),
     context.offset,
   );
-  if (!clearance.success) return clearance;
+  if (!clearance.success) return withContactWarnings(clearance, material);
 
   const timed: ReturnType<typeof typeTextTiming> = typeTextTiming(
     { ...context, params: props },
     keys.length,
   );
-  const warnings: IAutoMovieMotionError[] = [...(clearance.warnings ?? []), ...(timed.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [
+    ...(material.warnings ?? []), ...(clearance.warnings ?? []), ...(timed.warnings ?? []),
+  ];
   const notices: Pick<typeof timed, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (!timed.success) return { ...timed, ...notices };
   const { duration: end, events, interval, times, use }: typeof timed.value = timed.value;
