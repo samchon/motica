@@ -193,13 +193,18 @@ export function prepareLadderDescent(
     end,
     ...(failure === undefined ? { base: { kind: ground ? "standing" : "hanging" } } : {}),
     events: events.sort((a: IAutoMovieMotionEvent, b: IAutoMovieMotionEvent): number => a.time - b.time),
-    contacts: source.contacts.map(
+    // The first release is instantaneous. Keep its inherited opening
+    // contact, excluding only holds beyond the admitted descending course.
+    contacts: source.contacts.filter(
+      (window: IAutoMovieMotionHumanContactWindow): boolean =>
+        window.end >= 1 - end / source.end,
+    ).map(
       (window: IAutoMovieMotionHumanContactWindow): IAutoMovieMotionHumanContactWindow => ({
         ...window,
         start: Math.min(1, (1 - window.end) * source.end / end),
         end: Math.min(1, (1 - window.start) * source.end / end),
       }),
-    ).filter((window: IAutoMovieMotionHumanContactWindow): boolean => window.end > window.start),
+    ),
     posture: (t: number): IAutoMovieMotionHumanPosture => source.posture(source.end - t),
   };
 

@@ -197,7 +197,7 @@ export function prepareSupportKeySolved(
           bearing,
           merit,
         );
-    if (closed !== undefined) return { success: true, value: closed };
+        if (closed !== undefined) return { success: true, value: closed };
       }
       const aligned: ReturnType<typeof seedOf> = seedOf(
         preferred,
@@ -209,7 +209,7 @@ export function prepareSupportKeySolved(
           vector(aligned),
         );
         if (merit.holds(corrected.misses))
-      return { success: true, value: admittedSupportPosture(aligned, corrected.r.written) };
+          return { success: true, value: admittedSupportPosture(aligned, corrected.r.written) };
         if (corrected.violation < least) start = aligned;
       }
     }
@@ -274,18 +274,23 @@ export function prepareSupportKeySolved(
     const stations: readonly boolean[] | undefined =
       fixedStation === undefined ? undefined : contacts.map(fixedStation);
     const stationMiss: number = (1000 * AutoMovieEngineFilmTolerance.SITE) / 2;
-    if (
-      stations?.some((fixed, k) =>
+    const missedPoint: boolean = points.some(
+      (point: ContactPoint, k: number): boolean =>
+        point !== null && result.residuals[k]!.point > miss,
+    );
+    if (missedPoint || stations?.some(
+      (fixed: boolean, k: number): boolean =>
         fixed && result.residuals[k]!.point > stationMiss,
-      ) === true
-    ) {
-      // Get close with the ordinary support fit first. Then refine only when
-      // it left a material station outside the slip budget. Contact angles
-      // keep their ordinary soft preference.
+    ) === true) {
+      // A soft angular preference can pull a bearing limb off its support.
+      // In that case require the placed points together so fixing one
+      // cannot free another. Floor regions without a point stay unconstrained
+      // in the floor plane. A tighter station alone needs only its own lock.
       const angles: IAutoMovieMotionHumanBodyFitTypes.ITarget[] = [];
-      const locked = holding.map(
-        (target, k): IAutoMovieMotionHumanBodyFitTypes.ITarget => {
-          if (stations[k] !== true) return target;
+      const locked: IAutoMovieMotionHumanBodyFitTypes.ITarget[] = holding.map(
+        (target: IAutoMovieMotionHumanBodyFitTypes.ITarget, k: number): IAutoMovieMotionHumanBodyFitTypes.ITarget => {
+          if (stations?.[k] !== true &&
+            (!missedPoint || k >= points.length || points[k] === null)) return target;
           const { normal, rotation, ...point } = target;
           if (normal !== undefined || rotation !== undefined)
             angles.push({ ...target, axes: [] });

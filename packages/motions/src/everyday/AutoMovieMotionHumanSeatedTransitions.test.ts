@@ -225,7 +225,8 @@ describe("everyday seated transitions plan", () => {
       for (const time of [cutAt, (cutAt + last.end) / 2, last.end]) {
         const contacts = result.value(time).people[0]!.contacts!.active;
         for (const part of ["seat", "leftFoot", "rightFoot"] as const)
-          assert.ok(contacts.some(({ window }) => window.contact.part === part), part);
+          assert.ok(contacts.some(({ window }) => window.contact.part === part),
+            `${anchor} at ${time} s after cut ${cutAt} lost ${part}`);
       }
       const verdicts = AutoMovieMotionHumanVerdicts.read(take).findings;
       assert.deepEqual(verdicts.filter(({ check }) =>
