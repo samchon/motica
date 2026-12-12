@@ -22,34 +22,34 @@ export function prepareRideSite(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IRide<string>,
 ): (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> {
-  type Binding = ReturnType<typeof readHumanPropBinding> | undefined;
+  type IBinding = ReturnType<typeof readHumanPropBinding> | undefined;
   type Site = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
-  type Sample = ReturnType<Site>;
+  type ISample = ReturnType<Site>;
 
-  function bind(target: IAutoMovieMotionFrameTargetSite): Binding {
+  function bind(target: IAutoMovieMotionFrameTargetSite): IBinding {
     const entity: string | undefined = target.entity;
     if (entity === undefined || entity === context.subject || isPerformer(context, entity))
       return undefined;
     return readHumanPropBinding(context, entity);
   }
 
-  function single(target: IAutoMovieMotionFrameTargetSite, binding: Binding): Site {
-    if (binding !== undefined && !binding.success) return (): Sample => binding;
+  function single(target: IAutoMovieMotionFrameTargetSite, binding: IBinding): Site {
+    if (binding !== undefined && !binding.success) return (): ISample => binding;
     const read: Site | undefined = binding?.value.prepareSite?.(target.site);
     if (read === undefined) return prepareHumanFrame(context, target)().at;
-    return (t: number): Sample => read(context.offset + t);
+    return (t: number): ISample => read(context.offset + t);
   }
 
   if (props.feet === undefined) return single(props.site, bind(props.site));
   const { left, right }: IAutoMovieMotionHumanBase.IFeet = props.feet;
-  const first: Binding = bind(left);
+  const first: IBinding = bind(left);
   const shared: boolean = left.entity === right.entity;
   if (shared && first !== undefined) {
-    if (!first.success) return (): Sample => first;
+    if (!first.success) return (): ISample => first;
     const pair: ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>> | undefined =
       first.value.prepareSites?.([left.site, right.site]);
     if (pair !== undefined)
-      return (t: number): Sample => {
+      return (t: number): ISample => {
         const sample: ReturnType<typeof pair> = pair(context.offset + t);
         if (sample.success) return { ...sample, value: mean(sample.value) };
         return { ...sample, value: sample.value === null ? null : mean(sample.value) };
@@ -57,9 +57,9 @@ export function prepareRideSite(
   }
   const footLeft: Site = single(left, first);
   const footRight: Site = single(right, shared ? first : bind(right));
-  return (t: number): Sample => {
-    const a: Sample = footLeft(t);
-    const b: Sample = footRight(t);
+  return (t: number): ISample => {
+    const a: ISample = footLeft(t);
+    const b: ISample = footRight(t);
     if (!a.success || !b.success)
       return withContactWarnings({
         success: false,

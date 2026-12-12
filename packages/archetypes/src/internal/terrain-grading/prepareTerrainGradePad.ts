@@ -34,9 +34,9 @@ export function prepareTerrainGradePad(
   pad: IAutoMovieTerrainRecipe.IPad,
 ): IAutoMovieResult<ITerrainGradePad, IAutoMovieError, null> {
   const id: string = `${context.id}/${family}/${name}`;
-  type Anchor = ReturnType<typeof context.anchor>;
-  const placed: Anchor | undefined = pad.at === undefined ? undefined : context.anchor(pad.at);
-  const reference: Anchor | undefined = typeof pad.height === "object" && pad.height.anchor !== undefined
+  type IAnchor = ReturnType<typeof context.anchor>;
+  const placed: IAnchor | undefined = pad.at === undefined ? undefined : context.anchor(pad.at);
+  const reference: IAnchor | undefined = typeof pad.height === "object" && pad.height.anchor !== undefined
     ? (pad.height.anchor === pad.at ? placed : context.anchor(pad.height.anchor))
     : undefined;
   const errors: IAutoMovieError[] = [];

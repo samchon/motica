@@ -564,7 +564,7 @@ export function prepareQuadrupedRidePose<Id extends string, Dimension extends st
     preferredRoot: number,
     fore: readonly IQuadrupedRideForeTarget[],
   ): IQuadrupedForeRootFit<ReadonlyMap<QuadrupedRidePoseTypesTarget, IQuadrupedForeSolution>> {
-    const { targets, range, coordinateScale, floor } = settled;
+    const { targets, range, coordinateScale, floor }: IQuadrupedRidePoseTypesSettled = settled;
     const height: number = chooseQuadrupedBodyRoot(range, preferredRoot, coordinateScale);
     type Fits = ReadonlyMap<QuadrupedRidePoseTypesTarget, IQuadrupedForeSolution>;
     const nominal: Fits = at(height, false);
