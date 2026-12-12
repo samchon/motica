@@ -90,7 +90,9 @@ export function prepareStretchLimit(
         if (!changed) break;
         for (let row: number = 0; row < rows; ++row) {
           const a: number = 3 * vertices[row]!;
-          rhs[a] = rhs[a + 1] = rhs[a + 2] = 0;
+          rhs[a] = 0;
+          rhs[a + 1] = 0;
+          rhs[a + 2] = 0;
         }
       }
       for (let i: number = 0; i < rows; ++i) live[vertices[i]!] = 0;
@@ -148,7 +150,9 @@ export function prepareStretchLimit(
       function touch(index: number): void {
         if (!live[index]) {
           const i: number = 3 * index;
-          rhs[i] = rhs[i + 1] = rhs[i + 2] = 0;
+          rhs[i] = 0;
+          rhs[i + 1] = 0;
+          rhs[i + 2] = 0;
           include(index);
         }
         live[index] = 2;
@@ -161,8 +165,11 @@ export function prepareStretchLimit(
           queued[face] = 1;
           triangles[count++] = face;
         }
-        for (let d: number = 0; d < 3; ++d)
-          origin[3 * rows + d] = previous[3 * rows + d] = shift[3 * index + d]!;
+        for (let d: number = 0; d < 3; ++d) {
+          const value: number = shift[3 * index + d]!;
+          origin[3 * rows + d] = value;
+          previous[3 * rows + d] = value;
+        }
         vertices[rows++] = index;
       }
 

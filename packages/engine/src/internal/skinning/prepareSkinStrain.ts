@@ -125,7 +125,8 @@ export function prepareSkinStrain(
       mate[i] = j;
       if (i === j) return;
       step[j] = jj;
-      cross[i] = cross[j] = ij;
+      cross[i] = ij;
+      cross[j] = ij;
       mate[j] = i;
     },
   );
