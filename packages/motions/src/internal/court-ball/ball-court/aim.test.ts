@@ -11,6 +11,7 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { readMotionFinding } from "../../test/motions/readMotionFinding";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
@@ -59,8 +60,9 @@ async function context(
 
 /** The downward push of a velocity aim, metres per second. */
 function push(
-  aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant>,
+  result: ReturnType<typeof aim>,
 ): number {
+  const aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant> = requireMotionValue(result);
   assert.equal(aimed.type, "velocity");
   assert.equal(aimed.velocity.x, 0);
   assert.equal(aimed.velocity.z, 0);
@@ -160,13 +162,13 @@ describe("aim", () => {
       ["bouncePass", RADIUS],
     ] as const)
       for (const authored of [undefined, 0.5]) {
-        const aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant> = aim(
+        const aimed: IAutoMovieMotionHumanCustody.IAim<BallCourtInstant> = requireMotionValue(aim(
           await context(kind, authored),
           ball(0.8),
           kind,
           PHRASES[kind],
           target,
-        );
+        ));
         assert.equal(aimed.type, "target");
         if (aimed.type !== "target") continue;
         assert.deepEqual(aimed.target, {

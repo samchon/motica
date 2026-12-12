@@ -39,7 +39,6 @@ import {
 } from "../../authoring/AutoMovieMotionHumanTrunk";
 import { BALL_SPORT_INTERRUPTS } from "../ball-sport/BALL_SPORT_INTERRUPTS";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { IDENTITY } from "../reference-frames/IDENTITY";
 import type { BallCourtInstant } from "./BallCourtInstant";
 import type { IBallCourtHandTarget } from "./IBallCourtHandTarget";
@@ -89,14 +88,6 @@ export function ballCourt(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBallSport.IParams>,
   kind: Kind,
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-  const result: ReturnType<typeof readHumanValidation<ReturnType<typeof prepare>>> = readHumanValidation(context, () => prepare(context, kind));
-  return result.success ? result.value : result;
-}
-
-function prepare(
-  context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBallSport.IParams>,
-  kind: Kind,
-): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { body, params }: typeof context = context;
   const row: (typeof PHRASES)[Kind] = PHRASES[kind];
   const dribble: boolean = kind === "dribbleRelease";
@@ -110,21 +101,21 @@ function prepare(
   const target: IAutoMovieVector3 | undefined = params.at;
   const prop: string | undefined = params.prop;
   if (prop === undefined)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "prop",
       value: prop,
       reason: `${kind} releases a real prop`,
       fix: "name the ball the performer is holding",
-    }, context.entry.time);
+    }, context.entry.time), clock);
   if (!dribble && target === undefined)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "at",
       value: target,
       reason: `${kind} needs an aim point`,
       fix: "give a world point for the flight or its first floor contact",
-    }, context.entry.time);
+    }, context.entry.time), clock);
   const admitted: ReturnType<typeof ballCourtSphere> = ballCourtSphere(context, prop, hands);
   if (!admitted.success) return withContactWarnings(admitted, clock);
   const ball: IBallCourtSphere = admitted.value;
@@ -304,15 +295,20 @@ function prepare(
         track: "frozen",
       }),
     );
-  if (parts.every((part): boolean => !("success" in part) || part.success)) parts.push(
-    AutoMovieMotionHumanCustody.prepareLaunch(context, {
-      phases,
-      prop,
-      sides: carriers,
-      time: "stroke",
-      aim: aim(context, ball, kind, row, target),
-    }),
-  );
+  if (parts.every((part: IAutoMovieMotionHumanAuthoring.IPartOutcome): boolean =>
+    !("success" in part) || part.success,
+  )) {
+    const shot: ReturnType<typeof aim> = aim(context, ball, kind, row, target);
+    parts.push(shot.success
+      ? withContactWarnings(AutoMovieMotionHumanCustody.prepareLaunch(context, {
+          phases,
+          prop,
+          sides: carriers,
+          time: "stroke",
+          aim: shot.value,
+        }), shot)
+      : shot);
+  }
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
