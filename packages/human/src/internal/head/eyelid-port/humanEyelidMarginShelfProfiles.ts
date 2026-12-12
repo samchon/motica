@@ -1,3 +1,4 @@
+import { AutoMovieEngineConstructionSplitBand } from "@automovie/engine";
 import type { IAutoMovieConstructionBandProfile } from "@automovie/interface";
 
 import type { IHumanEyelidMarginShelfParams } from "./IHumanEyelidMarginShelfParams";
@@ -24,12 +25,18 @@ import type { IHumanEyelidMarginShelfParams } from "./IHumanEyelidMarginShelfPar
  *   clearance from the globe (zero offset at the posterior border `t = 1`).
  * - Both windows vanish smoothly by quintic smoothstep over `canthalFadeRad`
  *   before reaching the medial and lateral canthal clocks.
+ * - The same sin-squared envelope as deriveHumanEyelidPocketLoop narrows the
+ *   platform towards the canthi. Apply the projected tarsal fraction to
+ *   the two prescribed depths, preserving the measured mid-lid thickness.
+ *   Adjacent point windows sum to one between their clocks because their
+ *   opposite quintic smoothsteps are complementary.
  */
 export function humanEyelidMarginShelfProfiles(
   shelf: IHumanEyelidMarginShelfParams,
   lateralClockRad: number,
   medialClockRad: number,
   scale: number,
+  tarsal: readonly [number, number][],
 ): IAutoMovieConstructionBandProfile[] {
   if (shelf.upperMarginThicknessMm < 0 || shelf.lowerMarginThicknessMm < 0)
     throw new Error("eyelid margin shelf thickness must be non-negative");
@@ -77,5 +84,22 @@ export function humanEyelidMarginShelfProfiles(
   addProfile(cMed, upperSpan, shelf.upperMarginThicknessMm);
   // Lower eyelid arc runs from lateral canthus through clock pi to medial canthus.
   addProfile(cLat, lowerSpan, shelf.lowerMarginThicknessMm);
-  return profiles;
+  const step: number = turn / tarsal.length;
+  const columns: IAutoMovieConstructionBandProfile[] = [];
+  for (const [clock, fraction] of tarsal) {
+    for (const profile of profiles) {
+      const w: number =
+        fraction * AutoMovieEngineConstructionSplitBand.weight(clock, profile);
+      if (w === 0) continue;
+      columns.push({
+        start: clock,
+        end: clock,
+        transition: step,
+        knots: profile.knots.map(
+          ([t, depth]: [number, number]): [number, number] => [t, w * depth],
+        ),
+      });
+    }
+  }
+  return columns;
 }

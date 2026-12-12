@@ -1,3 +1,4 @@
+import type { IAutoMovieMeshContact } from "./IAutoMovieMeshContact";
 import type { IAutoMovieMeshMorphTarget } from "./IAutoMovieMeshMorphTarget";
 import type { IAutoMovieMeshPhysicalVertices } from "./IAutoMovieMeshPhysicalVertices";
 import type { IAutoMovieMeshSkin } from "./IAutoMovieMeshSkin";
@@ -79,4 +80,10 @@ export interface IAutoMovieMesh {
    * Omission means none, with no morph buffers.
    */
   targets?: IAutoMovieMeshMorphTarget[];
+
+  /**
+   * Optional contact of the skin's regions, resolved per pose after skinning
+   * as a sparse displacement. Omission resolves none.
+   */
+  contact?: IAutoMovieMeshContact;
 }

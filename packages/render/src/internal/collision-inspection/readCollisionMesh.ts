@@ -20,6 +20,7 @@ import type { ICollisionPartSurface } from "./ICollisionPartSurface";
 import type { ICollisionTopology } from "./ICollisionTopology";
 import { RIGID_SURFACE_SNAPSHOTS } from "./RIGID_SURFACE_SNAPSHOTS";
 import { admitCollisionVertices } from "./admitCollisionVertices";
+import { drawsMorphTargets } from "./drawsMorphTargets";
 import { prepareLazyCollisionSurface } from "./prepareLazyCollisionSurface";
 import { readCollisionTopology } from "./readCollisionTopology";
 import { readCollisionWorldBox } from "./readCollisionWorldBox";
@@ -54,8 +55,7 @@ export function readCollisionMesh(
   }
   if (!supportsStockDisplayedMaterial(mesh))
     return withoutGeometry("custom-appearance");
-  if (mesh.geometry.morphAttributes.position?.length)
-    return withoutGeometry("morph-targets");
+  if (drawsMorphTargets(mesh)) return withoutGeometry("morph-targets");
   const skin: PosedSkinnedMesh | undefined =
     isAutoMovieSkinnedMesh(mesh) ? mesh : undefined;
   if (skin === undefined && mesh.constructor !== THREE.Mesh)

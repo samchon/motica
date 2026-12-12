@@ -9,6 +9,10 @@ export function chartConstructionPortCurve(
   loop: IAutoMovieConstructionPortLoop,
   count: number,
 ): IAutoMovieConstructionPortCurve.IChart {
+  if (loop.bend !== undefined)
+    throw new Error(
+      "A bent port loop has its chart in the sheared host chart; read it unbent there.",
+    );
   const turn: number = 2 * Math.PI;
   function clock(k: number): number {
     return (turn * k) / count;

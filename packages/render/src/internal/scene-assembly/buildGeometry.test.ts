@@ -87,4 +87,18 @@ describe("buildGeometry", (): void => {
     geometry.dispose();
     positionOnly.dispose();
   });
+
+  test("scatters a sparse target to one delta per vertex, as its dense form uploads", (): void => {
+    const dense = { name: "bend", positions: [0, 0, 0, 0, 0, 0.5, 0, 0, 0], normals: [0, 0, 0, 0.25, 0, -0.125, 0, 0, 0] };
+    const sparse = { name: "bend", indices: [1], positions: [0, 0, 0.5], normals: [0.25, 0, -0.125] };
+    const shift = { name: "shift", indices: [0, 2], positions: [0.25, 0, 0, 0.25, 0, 0], normals: null };
+    const geometry: THREE.BufferGeometry = buildGeometry({ type: "mesh", mesh: { ...triangle, targets: [sparse, shift] } });
+    const positions = geometry.morphAttributes.position!;
+    const normals = geometry.morphAttributes.normal!;
+    assert.deepEqual(array(positions[0]), dense.positions);
+    assert.deepEqual(array(normals[0]), dense.normals);
+    assert.deepEqual(array(positions[1]), [0.25, 0, 0, 0, 0, 0, 0.25, 0, 0]);
+    assert.deepEqual(array(normals[1]), new Array(9).fill(0));
+    geometry.dispose();
+  });
 });

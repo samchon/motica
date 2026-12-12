@@ -1,0 +1,7 @@
+# Sparse projection of skin weights
+
+André F. T. Martins and Ramón Fernandez Astudillo, [From Softmax to Sparsemax](https://proceedings.mlr.press/v48/martins16.html), ICML 2016, section 2.2. The MIT-licensed [entmax implementation](https://github.com/deep-spin/entmax/blob/c2bec6d5e7d649cba7766c2172d89123ec2a6d70/entmax/activations.py) computes a common threshold in `_sparsemax_threshold_and_support` and keeps positive excess in `SparsemaxFunction.forward`. The Euclidean projection has nonnegative outputs summing to one. Its optional search parameter does not impose a support limit.
+
+Human chooses the normalization to fit the skin's four slots. For nonnegative weights `w`, let `c` be the fifth largest and `m = sum(max(w - c, 0))`. If `m > 0`, the sparsemax projection of `w / m` has threshold `c / m` because its positive excess sums to one. At most four terms survive. This scaling follows from the skinning constraint. A fourth and fifth exchanging rank both vanish at the exchange as long as another weight is larger. Before packing, divide all excesses by the largest so that nearly equal scores survive the numerical zero check. Normalizing them to sum to one cancels this common factor.
+
+If five or more equal maxima leave no excess, the scaled input is undefined. Keeping the original weights for the skin's deterministic, mirror-aware truncation preserves a common helper translation. No continuous four-slot selection can keep five equal maxima with equal shares. The source motion and weight samples remain specimen-specific.

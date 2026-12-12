@@ -42,17 +42,19 @@ export function witnessSolidChartTriangle(
     return { success: true, value: false };
   const middle: number =
     minimum === maximum ? minimum : minimum / 2 + maximum / 2;
-  const incident: Set<number> = new Set(
-    edges.flatMap(
-      (boundary: IAutoMovieSolidMeshConstraints.ISegment): number[] => [
-        boundary.a,
-        boundary.b,
-      ],
-    ),
-  );
-  for (const entry of vertices) {
-    const [id, point]: [number, Readonly<AutoMovieVector2Tuple>] = entry;
-    if (!incident.has(id)) continue;
+  // Earcut 3.0.2, isEar (ISC, mapbox/earcut src/earcut.js:131-141).
+  // Only phase needs lifting. Keep boundary equality for the exact signs.
+  const left: number = Math.min(a[0], b[0], probe[0]);
+  const right: number = Math.max(a[0], b[0], probe[0]);
+  const incident: Set<number> = new Set();
+  for (const boundary of edges) {
+    incident.add(boundary.a);
+    incident.add(boundary.b);
+  }
+  for (const id of incident) {
+    const point: Readonly<AutoMovieVector2Tuple> | undefined = vertices.get(id);
+    // The segment pass reports missing endpoints in constraint order.
+    if (!point || point[0] < left || point[0] > right) continue;
     const shifts: number[] = solidChartImages(point[1], middle, period);
     for (const lift of shifts) {
       if (
@@ -60,10 +62,9 @@ export function witnessSolidChartTriangle(
         (id === edge.b && lift === edge.turn)
       )
         continue;
-      const lifted: Readonly<AutoMovieVector2Tuple> = [
-        point[0],
-        point[1] + lift * (period ?? 0),
-      ];
+      const y: number = point[1] + lift * (period ?? 0);
+      if (y < minimum || y > maximum) continue;
+      const lifted: Readonly<AutoMovieVector2Tuple> = [point[0], y];
       if (
         orientSolidChart(first, second, lifted) >= 0 &&
         orientSolidChart(second, probe, lifted) >= 0 &&
@@ -84,21 +85,17 @@ export function witnessSolidChartTriangle(
         success: false,
         reason: "probe constraint has an unavailable original endpoint",
       };
-    const d0: Readonly<AutoMovieVector2Tuple> = [
-      storedD[0],
-      storedD[1] + boundary.turn * (period ?? 0),
-    ];
-    const centre: number = c0[1] === d0[1] ? c0[1] : c0[1] / 2 + d0[1] / 2;
+    if ((c0[0] < left && storedD[0] < left) || (c0[0] > right && storedD[0] > right))
+      continue;
+    const end: number = storedD[1] + boundary.turn * (period ?? 0);
+    const centre: number = c0[1] === end ? c0[1] : c0[1] / 2 + end / 2;
     const shifts: number[] = solidChartImages(centre, middle, period);
     for (const lift of shifts) {
-      const c: Readonly<AutoMovieVector2Tuple> = [
-        c0[0],
-        c0[1] + lift * (period ?? 0),
-      ];
-      const d: Readonly<AutoMovieVector2Tuple> = [
-        storedD[0],
-        storedD[1] + (lift + boundary.turn) * (period ?? 0),
-      ];
+      const cy: number = c0[1] + lift * (period ?? 0);
+      const dy: number = lift === 0 ? end : storedD[1] + (lift + boundary.turn) * (period ?? 0);
+      if ((cy < minimum && dy < minimum) || (cy > maximum && dy > maximum)) continue;
+      const c: Readonly<AutoMovieVector2Tuple> = [c0[0], cy];
+      const d: Readonly<AutoMovieVector2Tuple> = [storedD[0], dy];
       if (
         solidChartCrosses(a, probe, c, d) ||
         solidChartCrosses(b, probe, c, d) ||

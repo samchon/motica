@@ -1,10 +1,14 @@
 import type {
   AutoMovieSkinJoint,
   AutoMovieVector3Tuple,
+  IAutoMovieHumanOralAnatomy,
   IAutoMovieHumanSkinWeightBinding,
 } from "@automovie/interface";
 
+import { HUMAN_MOUTH_LINING_OWNERS } from "./HUMAN_MOUTH_LINING_OWNERS";
 import type { IHumanDerivedSkinRig } from "./IHumanDerivedSkinRig";
+import { prepareHumanMouthLiningBinding } from "./prepareHumanMouthLiningBinding";
+import { smoothstep5 } from "./smoothstep5";
 import { swapSkinJointSide } from "./swapSkinJointSide";
 import { truncateAndNormalizeWeights } from "./truncateAndNormalizeWeights";
 
@@ -16,15 +20,22 @@ import { truncateAndNormalizeWeights } from "./truncateAndNormalizeWeights";
  * HM08 (`mpfb2@d9648f3`, `LICENSE.md` section C). Evaluating on canonical `+Z`
  * (anatomical right) and swapping `right* <-> left*` on `-Z` / `.mirror`
  * guarantees exact bilateral mirror symmetry.
+ *
+ * The head's subtree takes the skin above the neck's ramp whole, on `head`;
+ * the skin's preparation divides the face between the head and the jaw by
+ * MPFB2's weights carried through the face's binding (`splitHumanFaceUnitJaw`).
+ * The mouth's lining takes its bone's past the fornices
+ * (`prepareHumanMouthLiningBinding`; generalization.md, Mouth), which bounds the
+ * harmonic fill of the rest (`fillHumanMouthLining`).
  */
 export function prepareHumanSkinWeightEvaluator(
   rig: IHumanDerivedSkinRig,
-  mouthOriginMetres?: AutoMovieVector3Tuple,
+  mouth: IAutoMovieHumanOralAnatomy,
 ): (
   owner: string,
   pointMetres: AutoMovieVector3Tuple,
 ) => IAutoMovieHumanSkinWeightBinding {
-  const ctx: ICanonicalContext = buildContext(rig, mouthOriginMetres);
+  const ctx: ICanonicalContext = buildContext(rig, mouth);
   return (
     owner: string,
     pointMetres: AutoMovieVector3Tuple,
@@ -65,12 +76,6 @@ export function prepareHumanSkinWeightEvaluator(
       addWeight(leftMap, swapSkinJointSide(joint), w);
     return truncateAndNormalizeWeights(leftMap);
   };
-}
-
-/** C2 quintic smoothstep on [0, 1]. */
-function smoothstep5(x: number): number {
-  const t: number = x <= 0 ? 0 : x >= 1 ? 1 : x;
-  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 /** Quintic step centered at `at` with half-width `half`. */
@@ -128,10 +133,9 @@ interface ICanonicalContext {
   upperChest: AutoMovieVector3Tuple;
   neck: AutoMovieVector3Tuple;
   head: AutoMovieVector3Tuple;
-  jaw: AutoMovieVector3Tuple;
   eye: AutoMovieVector3Tuple;
-  mouthY: number;
-  mouthX: number;
+  /** Where a lining point, millimetres, is bound and to which bone. */
+  lining: ReturnType<typeof prepareHumanMouthLiningBinding>;
   shoulder: AutoMovieVector3Tuple;
   upperArm: AutoMovieVector3Tuple;
   lowerArm: AutoMovieVector3Tuple;
@@ -152,7 +156,7 @@ interface ICanonicalContext {
 
 function buildContext(
   rig: IHumanDerivedSkinRig,
-  mouthOriginMetres?: AutoMovieVector3Tuple,
+  mouth: IAutoMovieHumanOralAnatomy,
 ): ICanonicalContext {
   const pos = (j: AutoMovieSkinJoint): AutoMovieVector3Tuple =>
     rig.jointPositions.get(j)!;
@@ -163,7 +167,6 @@ function buildContext(
   const upperChest = pos("upperChest");
   const neck = pos("neck");
   const head = pos("head");
-  const jaw = pos("jaw");
   const eye = pos("rightEye");
   const shoulder = pos("rightShoulder");
   const upperArm = pos("rightUpperArm");
@@ -215,16 +218,8 @@ function buildContext(
     upperChest,
     neck,
     head,
-    jaw,
     eye,
-    mouthY:
-      mouthOriginMetres !== undefined
-        ? mouthOriginMetres[1]
-        : head[1] - 0.041 * (neckSpan / 0.148),
-    mouthX:
-      mouthOriginMetres !== undefined
-        ? mouthOriginMetres[0]
-        : head[0] + 0.079 * (neckSpan / 0.148),
+    lining: prepareHumanMouthLiningBinding(mouth),
     shoulder,
     upperArm,
     lowerArm,
@@ -255,14 +250,14 @@ function buildContext(
  * - chest -> upperChest at u = 0.66 (half 0.18)
  * - upperChest -> neck at u = 0.96 (half 0.12)
  * - neck -> head at 0.30 of neckSpan above neck base (half 0.22)
- * - jaw: U-shaped mandibular arch (sharp oral fissure across the lips, smooth
- *   cheek & gonial feathering outside the mouth corners, smooth submental fade).
+ * - the lining past the fornices: its bone's (`prepareHumanMouthLiningBinding`)
  */
 function addAxialWeights(
   ctx: ICanonicalContext,
   p: AutoMovieVector3Tuple,
   scale: number,
   out: Map<AutoMovieSkinJoint, number>,
+  lining: boolean,
 ): void {
   if (scale <= 1e-9) return;
   const u: number = (p[1] - ctx.pelvis[1]) / ctx.trunkSpan;
@@ -286,52 +281,13 @@ function addAxialWeights(
   addWeight(out, "upperChest", scale * wUpperChest);
   addWeight(out, "neck", scale * wNeck);
 
-  if (wHeadTotal > 1e-9) {
-    // Head-scale normalized mandibular arch calibrated to MPFB2 CC0 jaw/oris support:
-    // - Across the mouth fissure (|z| <= 26 mm), sharp 4 mm cutoff keeps upper lip 100% head.
-    // - Outside the mouth corners (|z| > 26 mm), the cheek-to-jawline boundary widens smoothly
-    //   and rises slightly toward the TMJ so the cheek stretches naturally with zero box step.
-    const headScale: number = Math.max(0.5, ctx.neckSpan / 0.148);
-    const absZ: number = Math.abs(p[2]);
-    const cheekBlend: number = ramp(absZ, 0.024 * headScale, 0.012 * headScale);
-    const backFrac: number = clamp(
-      (ctx.mouthX - p[0]) / Math.max(0.03, ctx.mouthX - ctx.jaw[0]),
-      0,
-      1,
-    );
-    const fissureY: number =
-      ctx.mouthY + cheekBlend * backFrac * (ctx.jaw[1] - ctx.mouthY) * 0.45;
-    const fissureHalf: number = (0.0032 + cheekBlend * 0.022) * headScale;
-    const belowBoundary: number = ramp(
-      fissureY - p[1],
-      0.0018 * headScale,
-      fissureHalf,
-    );
-
-    const dropBelowMouth: number = Math.max(0, ctx.mouthY - p[1]);
-    // Mandible width tapers smoothly from gonial angle (~64 mm) down to chin (~32 mm).
-    const jawHalfWidth: number = Math.max(
-      0.028 * headScale,
-      0.064 * headScale - 0.35 * dropBelowMouth,
-    );
-    const insideArch: number =
-      1 - ramp(absZ, jawHalfWidth, 0.018 * headScale);
-    const anteriorToTmj: number = ramp(
-      p[0] - ctx.jaw[0],
-      0.014 * headScale,
-      0.02 * headScale,
-    );
-    const aboveSubmental: number = ramp(
-      p[1] - (ctx.mouthY - 0.08 * headScale),
-      0.0,
-      0.028 * headScale,
-    );
-
-    const wJawShare: number =
-      belowBoundary * insideArch * anteriorToTmj * aboveSubmental;
-    addWeight(out, "head", scale * wHeadTotal * (1 - wJawShare));
-    addWeight(out, "jaw", scale * wHeadTotal * wJawShare);
-  }
+  if (wHeadTotal <= 1e-9) return;
+  const share: number = lining
+    ? ctx.lining([p[0] * 1000, p[1] * 1000, p[2] * 1000])
+        .share
+    : 0;
+  addWeight(out, "head", scale * wHeadTotal * (1 - share));
+  addWeight(out, "jaw", scale * wHeadTotal * share);
 }
 
 /**
@@ -710,7 +666,7 @@ function evaluateCanonicalRight(
 
   // 6. Breasts ride chest/upperChest cleanly without upper-arm abduction bleed.
   if (low.includes("breast")) {
-    addAxialWeights(ctx, p, 1, out);
+    addAxialWeights(ctx, p, 1, out, false);
     return out;
   }
 
@@ -730,7 +686,7 @@ function evaluateCanonicalRight(
     const effectiveArm: number = Math.max(share, alongArm);
     const trunkRem: number = 1 - effectiveArm;
     const girdle: number = trunkRem * shoulderGirdleShare(ctx, p);
-    addAxialWeights(ctx, p, trunkRem - girdle, out);
+    addAxialWeights(ctx, p, trunkRem - girdle, out, false);
     addWeight(out, "rightShoulder", girdle);
     addArmWeights(ctx, p, effectiveArm, out);
     return out;
@@ -755,7 +711,7 @@ function evaluateCanonicalRight(
       ? ramp(ul.t, 0.42, 0.16)
       : ramp(ul.t, 0.25, 0.11);
     const effectiveLeg: number = Math.max(share, alongLeg);
-    addAxialWeights(ctx, p, 1 - effectiveLeg, out);
+    addAxialWeights(ctx, p, 1 - effectiveLeg, out, false);
     addLegWeights(ctx, p, effectiveLeg, out);
     return out;
   }
@@ -778,7 +734,13 @@ function evaluateCanonicalRight(
     p[1] > ctx.upperArm[1] - 0.3 * ctx.humerusLen && p[1] < ctx.neck[1] + 0.08
       ? trunkRem * shoulderGirdleShare(ctx, p)
       : 0;
-  addAxialWeights(ctx, p, trunkRem - girdle, out);
+  addAxialWeights(
+    ctx,
+    p,
+    trunkRem - girdle,
+    out,
+    HUMAN_MOUTH_LINING_OWNERS.has(owner),
+  );
   addWeight(out, "rightShoulder", girdle);
   addArmWeights(ctx, p, armW, out);
   addLegWeights(ctx, p, legW, out);

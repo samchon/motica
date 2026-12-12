@@ -56,6 +56,19 @@ describe("openCaptureSession", () => {
     assert.equal(fixture.closed(), 1);
   });
 
+  test("reports a crashed renderer before the draw timeout and closes its page", async () => {
+    const fixture: IFixture = createFixture(async (): Promise<never> => {
+      fixture.emitCrash();
+      await Promise.resolve();
+      throw new Error("draw timeout");
+    });
+    await assert.rejects(
+      openCaptureSession(fixture.host, { subject: null, props: null }),
+      /The draw page at http:\/\/127\.0\.0\.1:5173\/index\.html crashed/u,
+    );
+    assert.equal(fixture.closed(), 1);
+  });
+
   test("prefers the session's observer and reports the new page as a host stage", async () => {
     const hostActivity: AutoMovieCliCaptureHost.Activity[] = [];
     const sessionObserver = (): void => undefined;
@@ -89,6 +102,7 @@ interface IFixture {
   opened: OpenProps[];
   closed(): number;
   emitPageError(error: Error): void;
+  emitCrash(): void;
 }
 
 function createFixture(
@@ -98,6 +112,7 @@ function createFixture(
   const opened: OpenProps[] = [];
   let closes: number = 0;
   let pageError: ((error: Error) => void) | undefined;
+  let crash: (() => void) | undefined;
   const refuse = async (): Promise<never> => {
     throw new Error("not used");
   };
@@ -109,8 +124,9 @@ function createFixture(
     close: async (): Promise<void> => {
       closes += 1;
     },
-    on: ((event: string, listener: (error: Error) => void): void => {
+    on: ((event: string, listener: (error?: Error) => void): void => {
       if (event === "pageerror") pageError = listener;
+      if (event === "crash") crash = listener;
     }) as IAutoMovieCliChromium.IPageEvents,
   };
   return {
@@ -137,5 +153,6 @@ function createFixture(
     opened,
     closed: (): number => closes,
     emitPageError: (error: Error): void => pageError?.(error),
+    emitCrash: (): void => crash?.(),
   };
 }

@@ -15,7 +15,7 @@ import { humanMouthSweepAt } from "../internal/head/mouth/humanMouthSweepAt";
  * The mouth of one person: the oral fissure the skin is opened along, and the
  * frame the teeth, the tongue and the cavity's lining stand in, all placed
  * from the head's own lips in calibration millimetres (forward +X, up +Y,
- * left +Z).
+ * anatomical right +Z).
  *
  * Centres first. The lips' contact line, which the head construction draws,
  * is the fissure: a slit along it, a stadium in the face's plane from one

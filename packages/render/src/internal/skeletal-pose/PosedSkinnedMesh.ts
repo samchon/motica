@@ -8,17 +8,22 @@ import type { ISkinPose } from "./ISkinPose";
 import type { ISkinnedVertexRead } from "./ISkinnedVertexRead";
 import { SKIN_JOINT_STRIDE } from "./SKIN_JOINT_STRIDE";
 import { SKIN_QUERY_INDEX } from "./SKIN_QUERY_INDEX";
+import { SKIN_QUERY_INVERSE_BIND } from "./SKIN_QUERY_INVERSE_BIND";
 import { SKIN_QUERY_JOINTS } from "./SKIN_QUERY_JOINTS";
 import { SKIN_QUERY_RESULT } from "./SKIN_QUERY_RESULT";
 import { SKIN_QUERY_SPHERE } from "./SKIN_QUERY_SPHERE";
+import { SKIN_QUERY_STRETCH } from "./SKIN_QUERY_STRETCH";
+import { SKIN_STRETCH_STRIDE } from "./SKIN_STRETCH_STRIDE";
 import { SKIN_QUERY_WEIGHT } from "./SKIN_QUERY_WEIGHT";
 import { SKIN_STOCK_GEOMETRY_ATTRIBUTE } from "./SKIN_STOCK_GEOMETRY_ATTRIBUTE";
 import { blendDualSkinVertex } from "./blendDualSkinVertex";
 import { createSkinPose } from "./createSkinPose";
 import { encloseSkinPose } from "./encloseSkinPose";
 import { evaluateSkinPose } from "./evaluateSkinPose";
+import { isHelperStretchSkeleton } from "./isHelperStretchSkeleton";
 import { resetSkinPose } from "./resetSkinPose";
 import { writeSkinJoint } from "./writeSkinJoint";
+import { writeSkinStretch } from "./writeSkinStretch";
 
 /**
  * A skinned mesh whose CPU queries read the deformation its shaders draw.
@@ -203,13 +208,24 @@ export class PosedSkinnedMesh<
       readBufferAttribute(this.geometry, "skinWeight"),
       index,
     );
-    for (let k: number = 0; k < 4; ++k)
+    const stretched: boolean = isHelperStretchSkeleton(this.skeleton);
+    if (stretched) SKIN_QUERY_INVERSE_BIND.copy(this.bindMatrix).invert();
+    for (let k: number = 0; k < 4; ++k) {
       writeSkinJoint(
         this,
         SKIN_QUERY_INDEX.getComponent(k),
         SKIN_QUERY_JOINTS,
         k * SKIN_JOINT_STRIDE,
       );
+      if (stretched)
+        writeSkinStretch(
+          this,
+          SKIN_QUERY_INVERSE_BIND,
+          SKIN_QUERY_INDEX.getComponent(k),
+          SKIN_QUERY_STRETCH,
+          k * SKIN_STRETCH_STRIDE,
+        );
+    }
     const point: boolean = !isVector4(target) || target.w !== 0;
     blendDualSkinVertex(
       SKIN_QUERY_JOINTS,
@@ -227,6 +243,7 @@ export class PosedSkinnedMesh<
       point,
       SKIN_QUERY_RESULT,
       0,
+      stretched ? SKIN_QUERY_STRETCH : null,
     );
     target.x = SKIN_QUERY_RESULT[0]!;
     target.y = SKIN_QUERY_RESULT[1]!;

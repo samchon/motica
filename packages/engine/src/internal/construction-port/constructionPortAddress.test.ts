@@ -37,4 +37,15 @@ describe("constructionPortAddress", () => {
   test("reads the centre at share zero", () => {
     near(constructionPortAddress(loop(1), 1, 0), [250, 1]);
   });
+
+  test("moves each point along station by the bend at its phase share", () => {
+    const bent = (sense: 1 | -1): IAutoMovieConstructionPortLoop => ({
+      ...loop(sense),
+      bend: [-0.0027, 0, -0.0027],
+    });
+    near(constructionPortAddress(bent(1), 0, 1), [375, 1]);
+    near(constructionPortAddress(bent(1), Math.PI / 2, 1), [247.3, 1.5]);
+    near(constructionPortAddress(bent(-1), Math.PI / 2, 1), [247.3, 0.5]);
+    near(constructionPortAddress(bent(1), (3 * Math.PI) / 2, 1), [247.3, 0.5]);
+  });
 });

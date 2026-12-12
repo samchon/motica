@@ -5,11 +5,12 @@ import type {
 
 import type { IAutoMovieHumanEyePoseSchema } from "./IAutoMovieHumanEyePoseSchema";
 import type { IAutoMovieHumanJawPoseSchema } from "./IAutoMovieHumanJawPoseSchema";
+import type { IAutoMovieHumanTonguePoseSchema } from "./IAutoMovieHumanTonguePoseSchema";
 
 /**
- * Optional gaze and jaw controls for typia validation. Supply left and right
- * eye records when specifying gaze. Angles are in degrees and jaw travel is in
- * millimetres.
+ * Optional gaze, jaw and tongue controls for typia validation. Supply left and
+ * right eye records when specifying gaze. Angles are in degrees, jaw travel is
+ * in millimetres and tongue fields are control weights.
  */
 export type IAutoMovieHumanHeadPoseSchema = IAutoMovieHumanHeadPose & {
   /** Gaze of each eye. */
@@ -17,4 +18,7 @@ export type IAutoMovieHumanHeadPoseSchema = IAutoMovieHumanHeadPose & {
 
   /** Temporomandibular joints. */
   jaw?: IAutoMovieHumanJawPoseSchema;
+
+  /** Tongue control weights, moving the tongue helpers the jaw carries. */
+  tongue?: IAutoMovieHumanTonguePoseSchema;
 };

@@ -27,6 +27,11 @@ export async function openCaptureSession(
   // A module can fail before installing the draw port, leaving only a timeout.
   // Forward its original browser error while the failed page is still alive.
   const failed: Promise<never> = new Promise((_resolve, reject): void => {
+    page.on?.("crash", (): void => {
+      const error: Error = new Error(`The draw page at ${host.page.url} crashed`);
+      console.error(error.message);
+      reject(error);
+    });
     page.on?.("pageerror", (error: Error): void => {
       console.error("Draw page error:", error.stack ?? error.message);
       reject(
@@ -42,6 +47,11 @@ export async function openCaptureSession(
     (message: { type(): string; text(): string }): void => {
       if (message.type() === "error")
         console.error("Draw page console:", message.text());
+      else if (message.type() === "info") {
+        const text: string = message.text();
+        if (text.startsWith("human.skin.cache ") || text.startsWith("human.skin.stage "))
+          console.error(text);
+      }
     },
   );
   try {

@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import type { AutoMovieCliPage } from "../../page/AutoMovieCliPage";
 import type { IFrameTransport } from "./IFrameTransport";
 import { createFrameTransport } from "./createFrameTransport";
+import { createHumanSkinCachePlugin } from "./createHumanSkinCachePlugin";
 import { findAvailableLoopbackPort } from "./findAvailableLoopbackPort";
 import { planPageBuildOptions } from "./planPageBuildOptions";
 import { planProductionPageViteConfig } from "./planProductionPageViteConfig";
@@ -58,6 +59,7 @@ export async function serveProductionDrawPage(
       logLevel: "warn",
       clearScreen: false,
       plugins: [
+        createHumanSkinCachePlugin(props.root, port),
         {
           name: "automovie-frame-transport",
           configurePreviewServer(previewServer: IVitePreviewServer): void {

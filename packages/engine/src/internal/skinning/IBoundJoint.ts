@@ -18,8 +18,11 @@ export interface IBoundJoint {
   /** Source humanoid bone index for a roll helper; `-1` for a humanoid bone. */
   sourceBone: number;
 
-  /** Roll helper specification when `bone === -1`; `null` otherwise. */
+  /** Roll helper specification for a roll helper; `null` otherwise. */
   helper: IAutoMovieSkinRollHelper | null;
+
+  /** Place of a skeleton helper in the helper chain; `-1` otherwise. */
+  link: number;
 
   /** Source bone's rest local rotation when `helper !== null`; `null` otherwise. */
   sourceRestLocal: IAutoMovieQuaternion | null;

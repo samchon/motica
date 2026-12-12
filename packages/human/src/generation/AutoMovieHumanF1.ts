@@ -17,6 +17,8 @@ import type {
   IAutoMovieHumanF1NativeLaw,
   IAutoMovieHumanF1NativeRoot,
   IAutoMovieHumanF1Placement,
+  IAutoMovieHumanFaceLandmarks,
+  IAutoMovieHumanMouthConstruction,
   IAutoMovieHumanSegmentFrame,
   IAutoMovieHumanSegmentJoint,
   IAutoMovieLoftSectionFrame,
@@ -25,6 +27,7 @@ import type {
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
+import { prepareHumanMouthParts } from "../internal/head/mouth-construction/prepareHumanMouthParts";
 import { applyHumanDigitTipDome } from "../internal/limbs/tip-dome/applyHumanDigitTipDome";
 import type { IHumanBodyConstructionParams } from "../internal/native-body/construction-params/IHumanBodyConstructionParams";
 import { HUMAN_F1_CONSTRUCTION_PARAMS } from "../internal/native-body/f1/HUMAN_F1_CONSTRUCTION_PARAMS";
@@ -40,6 +43,7 @@ import { buildHumanCrotchHostCut } from "../internal/trunk-connections/crotch-sp
 import { AutoMovieHumanConicLoft } from "./AutoMovieHumanConicLoft";
 import { AutoMovieHumanConicSection } from "./AutoMovieHumanConicSection";
 import { AutoMovieHumanF1Centres } from "./AutoMovieHumanF1Centres";
+import { AutoMovieHumanF1Landmarks } from "./AutoMovieHumanF1Landmarks";
 import { AutoMovieHumanF1Nails } from "./AutoMovieHumanF1Nails";
 import { AutoMovieHumanF1NativeCalibration } from "./AutoMovieHumanF1NativeCalibration";
 import { AutoMovieHumanF1NativeLaw } from "./AutoMovieHumanF1NativeLaw";
@@ -68,6 +72,7 @@ import { AutoMovieHumanF1FingerRing } from "./f1/AutoMovieHumanF1FingerRing";
 import { AutoMovieHumanF1FingerThumb } from "./f1/AutoMovieHumanF1FingerThumb";
 import { AutoMovieHumanF1Hand } from "./f1/AutoMovieHumanF1Hand";
 import { AutoMovieHumanF1Leg } from "./f1/AutoMovieHumanF1Leg";
+import { AutoMovieHumanF1MouthConstruction } from "./f1/AutoMovieHumanF1MouthConstruction";
 import { AutoMovieHumanF1Nose } from "./f1/AutoMovieHumanF1Nose";
 import { AutoMovieHumanF1Nostril } from "./f1/AutoMovieHumanF1Nostril";
 import { AutoMovieHumanF1RootControls } from "./f1/AutoMovieHumanF1RootControls";
@@ -1851,14 +1856,84 @@ export namespace AutoMovieHumanF1 {
         clamp: true,
       };
     }
-    root = AutoMovieHumanF1EyeConstruction.cut(placed, root, trunk, sources);
+    const mouth: {
+      node: IAutoMovieConstructionNode;
+      mouth: IAutoMovieHumanMouthConstruction.IOutput;
+    } = AutoMovieHumanF1MouthConstruction.cut(
+      placed,
+      trunkChart(placed),
+      root,
+      trunk,
+      sources,
+    );
+    root = AutoMovieHumanF1EyeConstruction.cut(placed, mouth.node, trunk, sources);
     const breastFan: [number, number, number] = placed.point("breastFan");
     const fills: IAutoMovieConstructionFill[] = buildHumanBreastFanFill(
       bands.breastFanFill,
       placed.nativePorts !== undefined,
       breastFan,
     );
-    return { root, sources, fills: [...fills, ...shoulderFills] };
+    return {
+      root,
+      sources,
+      fills: [...fills, ...shoulderFills],
+      mouth: mouth.mouth,
+    };
+  }
+
+  /**
+   * Generate both dental arches with shared cervical seams, then separate
+   * each material for skinning alongside the tongue.
+   *
+   * Positions are in rest metres in the construction frame. Both surfaces
+   * of a jaw carry the same seam positions. Inspect the gum's diagnostics
+   * for any rejected crown, seam or gum and the tongue's for its own loft.
+   *
+   * @param declared The skin's construction, whose mouth the parts follow.
+   * @returns The pieces `mouth.teeth.upper`, `mouth.teeth.lower`,
+   *   `mouth.gum.upper`, `mouth.gum.lower` and `mouth.tongue`, or none
+   *   without a mouth.
+   */
+  export function mouthPieces(
+    declared: IAutoMovieHumanF1.IConstruction,
+  ): IAutoMovieHumanF1.IPiece[] {
+    if (declared.mouth === undefined) return [];
+    return prepareHumanMouthParts(
+      declared.mouth.mouth,
+      AutoMovieHumanF1MouthConstruction.parts(declared.mouth.mouth),
+      AutoMovieHumanF1MouthConstruction.chord(),
+    ).assemble();
+  }
+
+  /**
+   * F1's face landmarks, which register MakeHuman's HM08 face targets onto
+   * the skin (#5089): the placing points read on the reference's skin by
+   * rule (`AutoMovieHumanF1Landmarks`) and the oral anatomy's menton.
+   *
+   * @param declared The skin's construction, whose mouth gives the menton.
+   * @returns The landmarks, millimetres; bilateral ones on the right (+Z).
+   */
+  export function faceLandmarks(
+    declared: IAutoMovieHumanF1.IConstruction,
+  ): IAutoMovieHumanFaceLandmarks {
+    if (declared.mouth === undefined)
+      throw new Error("F1's face landmarks need its mouth for the menton");
+    const [mentonX, mentonY] = declared.mouth.mouth.menton;
+    return {
+      nasion: AutoMovieHumanF1Landmarks.nasion,
+      pronasale: AutoMovieHumanF1Landmarks.pronasale,
+      subnasale: AutoMovieHumanF1Landmarks.subnasale,
+      stomion: AutoMovieHumanF1Landmarks.stomion,
+      labraleInferius: AutoMovieHumanF1Landmarks.labraleInferius,
+      sublabiale: AutoMovieHumanF1Landmarks.sublabiale,
+      pogonion: AutoMovieHumanF1Landmarks.pogonion,
+      menton: [mentonX, mentonY, 0],
+      globe: AutoMovieHumanF1Landmarks.globe,
+      endocanthion: AutoMovieHumanF1Landmarks.endocanthion,
+      exocanthion: AutoMovieHumanF1Landmarks.exocanthion,
+      cheilion: AutoMovieHumanF1Landmarks.cheilion,
+      tragion: AutoMovieHumanF1Landmarks.tragion,
+    };
   }
 
   /**
@@ -1908,7 +1983,8 @@ export namespace AutoMovieHumanF1 {
   }
 
   /**
-   * Generate the sewn skin, independent eye globes and loose families.
+   * Generate the sewn skin, independent eye globes, the mouth's parts and
+   * loose families.
    *
    * @param step Station spacing of a loose family's layers, mm.
    * @param phases Vertices round every layer of a loose family.
@@ -1938,6 +2014,7 @@ export namespace AutoMovieHumanF1 {
         ),
       },
       ...eyePieces(placed, real.chains, chord),
+      ...mouthPieces(declared),
     ];
     for (const { family, mirrored, reach } of LOOSE) {
       // Layers from the first knot to the last, widened by the member's reach, evenly spaced at most `step` apart.

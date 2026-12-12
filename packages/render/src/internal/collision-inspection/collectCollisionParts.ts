@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 import type { AutoMovieRenderCollisionSource } from "../../scene/AutoMovieRenderCollisionSource";
 import { segmentOf } from "../inspection-identity/segmentOf";
+import { isMorphRegionMesh } from "../scene-assembly/isMorphRegionMesh";
 import { isInstancedMesh } from "../three-kinds/isInstancedMesh";
 import { isMesh } from "../three-kinds/isMesh";
 import type { AddCollisionPart } from "./AddCollisionPart";
@@ -110,7 +111,8 @@ export function collectCollisionParts(
       );
       assembly = { groups };
     }
-    if (isMesh(object)) {
+    // A morph region piece is read with the part mesh it hangs under.
+    if (isMesh(object) && !isMorphRegionMesh(object)) {
       const group: IAutoMovieSceneCollision.IGroup | undefined = assembly?.groups.get(
         object,
       );

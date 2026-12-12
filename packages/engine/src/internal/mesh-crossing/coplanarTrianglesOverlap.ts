@@ -1,3 +1,4 @@
+import { COPLANAR_DISTANCE } from "./COPLANAR_DISTANCE";
 import { dominantAxis } from "./dominantAxis";
 import { dropAxis } from "./dropAxis";
 import { segmentsCrossProperly2D } from "./segmentsCrossProperly2D";
@@ -39,7 +40,7 @@ export function coplanarTrianglesOverlap(
           (point[1]! - f0[1]!) * ny +
           (point[2]! - f0[2]!) * nz) /
           length,
-      ) >= 1e-9
+      ) >= COPLANAR_DISTANCE
     )
       return false;
   const drop: number = dominantAxis([nx, ny, nz]);

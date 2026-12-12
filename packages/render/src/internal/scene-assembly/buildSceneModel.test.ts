@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, throwsError } from "@automovie/config";
-import { AutoMovieEngineGeometry, AutoMovieEngineMaterial } from "@automovie/engine";
+import {
+  AutoMovieEngineGeometry,
+  AutoMovieEngineKinematics,
+  AutoMovieEngineMaterial,
+  AutoMovieEngineSkinning,
+} from "@automovie/engine";
 import {
   AutoMovieHumanoidBone,
   type IAutoMovieMaterial,
@@ -10,6 +15,7 @@ import {
   type IAutoMovieMesh,
   type IAutoMovieModel,
   type IAutoMovieModelPart,
+  type IAutoMoviePose,
   type IAutoMovieSampleProceduralSurface,
   type IAutoMovieVector3,
 } from "@automovie/interface";
@@ -21,13 +27,18 @@ import {
   type IAutoMovieRenderMaterialShaderSource,
   type IAutoMovieRenderModelObject,
 } from "../../index";
+import type { PosedSkinnedMesh } from "../skeletal-pose/PosedSkinnedMesh";
+import { morphTargetDriversOf } from "../skeletal-pose/morphTargetDriversOf";
+import { prepareApplyPose } from "../skeletal-pose/prepareApplyPose";
 import { createModel } from "../test/engine/createModel";
 import { primitivePart } from "../test/engine/primitivePart";
 import { compileMaterialShaderSource } from "../test/render/compileMaterialShaderSource";
+import { createMorphRegionTubeModel } from "../test/render/createMorphRegionTubeModel";
 import { createSkinnedTubeModel } from "../test/render/createSkinnedTubeModel";
 import { singleMaterial } from "../test/render/singleMaterial";
 import { vertexColourMesh } from "../test/render/vertexColourMesh";
 import { vertexColourModel } from "../test/render/vertexColourModel";
+import { isMorphRegionMesh } from "./isMorphRegionMesh";
 
 describe("attached bones", (): void => {
   /**
@@ -587,5 +598,74 @@ describe("skinned wear", (): void => {
     material.dispose();
     assert.ok(released,
     );
+  });
+});
+
+describe("skinned morph regions", (): void => {
+  /**
+   * A skinned part draws its morph targets on regional pieces, the part's own
+   * mesh holding the static piece, and the pieces pose as the engine's CPU
+   * skin does.
+   *
+   * Scenarios:
+   *
+   * 1. A skinned tube with a sparse target on ring 3 and a dense one on ring 13
+   *    builds three skinned meshes: the part's, holding no targets, and two
+   *    unnamed children holding `lower` and `upper` alone, each with its own
+   *    driver record.
+   * 2. With the spine flexed 50 degrees, which drives both targets, every
+   *    vertex of every piece, the borders shared by two pieces included,
+   *    poses within 1e-6 m of the engine's morphed and skinned vertex.
+   */
+  test("draws two disjoint target regions on their own pieces, posed as the engine skins them", (): void => {
+    const model: IAutoMovieModel = createMorphRegionTubeModel();
+    const mesh: IAutoMovieMesh = (model.parts[0]!.geometry as { mesh: IAutoMovieMesh }).mesh;
+    const built: IAutoMovieRenderModelObject = AutoMovieRenderSceneLayout.buildModel(model);
+    const part: PosedSkinnedMesh = built.parts.get("tube") as PosedSkinnedMesh;
+    const pieces: PosedSkinnedMesh[] = [part, ...part.children.filter(isMorphRegionMesh)];
+    assert.deepEqual(
+      pieces.map((piece: PosedSkinnedMesh): [string, string[], number] => [
+        piece.name,
+        Object.keys(piece.morphTargetDictionary ?? {}),
+        morphTargetDriversOf(piece)?.length ?? 0,
+      ]),
+      [
+        ["tube", [], 0],
+        ["", ["lower"], 1],
+        ["", ["upper"], 1],
+      ],
+    );
+    for (const piece of pieces) assert.strictEqual(piece.skeleton, part.skeleton);
+
+    const pose: IAutoMoviePose = { skeleton: "tube-rig", root: null, joints: [{ bone: "spine", flexion: 50, abduction: null, twist: null }] };
+    prepareApplyPose(built, model.skeleton!)(pose);
+    built.object.updateMatrixWorld(true);
+    const resolve = AutoMovieEngineKinematics.prepareResolvePose(model.skeleton!);
+    const skinInto = AutoMovieEngineSkinning.prepareSkinMeshInto(mesh, resolve({ skeleton: "tube-rig", root: null, joints: [] }));
+    const expected: Float64Array = new Float64Array(mesh.positions.length);
+    skinInto(resolve(pose), expected, AutoMovieEngineSkinning.prepareMorphTargetWeights(mesh.targets!)(pose));
+    const sourceOf: Map<string, number> = new Map();
+    for (let v: number = 0; v < mesh.positions.length / 3; ++v)
+      sourceOf.set(mesh.positions.slice(3 * v, 3 * v + 3).map((x: number): string => Math.fround(x).toFixed(5)).join(), v);
+    const posed: THREE.Vector3 = new THREE.Vector3();
+    const seen: number[] = Array(mesh.positions.length / 3).fill(0);
+    for (const piece of pieces) {
+      const rest: THREE.BufferAttribute = piece.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let k: number = 0; k < rest.count; ++k) {
+        const v: number = sourceOf.get([rest.getX(k), rest.getY(k), rest.getZ(k)].map((x: number): string => x.toFixed(5)).join())!;
+        ++seen[v];
+        piece.getVertexPosition(k, posed);
+        assert.ok(
+          Math.hypot(posed.x - expected[3 * v]!, posed.y - expected[3 * v + 1]!, posed.z - expected[3 * v + 2]!) < 1e-6,
+          `vertex ${v} of a piece poses ${posed.toArray()} against ${[...expected.slice(3 * v, 3 * v + 3)]}`,
+        );
+      }
+    }
+    // Rings 2, 4, 12 and 14 border a region and the static piece.
+    assert.deepEqual(
+      [2, 3, 4, 12, 13, 14].map((r: number): number => seen[16 * r]!),
+      [2, 1, 2, 2, 1, 2],
+    );
+    assert.ok(Math.hypot(expected[3 * 48]! - mesh.positions[3 * 48]!, expected[3 * 48 + 1]! - mesh.positions[3 * 48 + 1]!) > 0.01);
   });
 });

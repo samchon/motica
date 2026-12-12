@@ -24,7 +24,7 @@ export namespace IAutoMovieHumanMouthArch {
    * @param edge The upper incisal edge `[x, y]`, mm.
    * @param cant Slope of the occlusal plane, rise per millimetre backward.
    * @param jaw Which jaw.
-   * @returns The jaw's teeth, left side first.
+   * @returns The jaw's teeth, the right (+Z) side first.
    */
   export type PlaceEdge = [number, number];
 }

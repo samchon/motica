@@ -1,4 +1,5 @@
 import type { IHumanEyeConstructionParams } from "./eye-construction/IHumanEyeConstructionParams";
+import { humanEyelidRule } from "./eyelid/humanEyelidRule";
 import { HUMAN_FACE_PRIORS_PUBLISHED } from "./face-priors/HUMAN_FACE_PRIORS_PUBLISHED";
 
 /**
@@ -9,7 +10,7 @@ import { HUMAN_FACE_PRIORS_PUBLISHED } from "./face-priors/HUMAN_FACE_PRIORS_PUB
  * Basis and provisional status:
  * - Globe seating offsets (`globeDiameterMm`, `apexRecessionMm`,
  *   `equatorRecessionMm`, `posteriorRecessionMm`, `visibleCapAdvanceMm`,
- *   `capBlendMm`, `conjunctivalGapMm`) and frontal ciliary arch table
+ *   `capBlendMm`) and frontal ciliary arch table
  *   (`hostArches`, `rimCentreMm`) are single-specimen F1-calibrated values
  *   (`Own` / `ESTIMATE` in `f1-rules.md`), isolated here as pure data injected
  *   into the general eye-construction and eyelid-port builders.
@@ -31,8 +32,8 @@ export const HUMAN_F1_EYE_PARAMS: IHumanEyeConstructionParams = {
   // Own / ESTIMATE: visible anterior cap advance over the buried globe and its ease-in blend span, mm.
   visibleCapAdvanceMm: 0.76,
   capBlendMm: 5,
-  // ESTIMATE: tear-film and conjunctival-sac radial clearance between globe and pocket wall, mm.
-  conjunctivalGapMm: 0.2,
+  // The posterior rail belongs to this pocket and shares the lid rule's gap in mm.
+  conjunctivalGapMm: humanEyelidRule.gap,
   eyelidPort: {
     referenceCanthalSpanMm: 33.00157785415647,
     rimCentreMm: [-2.2, 1.5],

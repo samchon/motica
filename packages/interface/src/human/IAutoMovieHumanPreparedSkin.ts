@@ -7,9 +7,13 @@ import type { IAutoMovieJointAxes } from "../skeleton/IAutoMovieJointAxes";
 import type { IAutoMovieSkeleton } from "../skeleton/IAutoMovieSkeleton";
 import type { IAutoMovieHumanMaterialCoordinate } from "./IAutoMovieHumanMaterialCoordinate";
 import type { IAutoMovieHumanPreparedSkinEye } from "./IAutoMovieHumanPreparedSkinEye";
+import type { IAutoMovieHumanPreparedSkinJaw } from "./IAutoMovieHumanPreparedSkinJaw";
+import type { IAutoMovieHumanPreparedSkinMouthPart } from "./IAutoMovieHumanPreparedSkinMouthPart";
 import type { IAutoMovieHumanSkinDiscardSummary } from "./IAutoMovieHumanSkinDiscardSummary";
 import type { IAutoMovieHumanSkinInstance } from "./IAutoMovieHumanSkinInstance";
-import type { IAutoMovieHumanSkinWeightBinding } from "./IAutoMovieHumanSkinWeightBinding";
+import type { IAutoMovieHumanSkinPoint } from "./IAutoMovieHumanSkinPoint";
+import type { IAutoMovieHumanSkinPreparationStage } from "./IAutoMovieHumanSkinPreparationStage";
+import type { IAutoMovieHumanTongueMotion } from "./IAutoMovieHumanTongueMotion";
 
 /**
  * Immutable prepared realistic Human shape ready for zero-regeneration posing
@@ -43,7 +47,7 @@ export interface IAutoMovieHumanPreparedSkin {
 
   /**
    * Complete consumer-ready model carrying the skinned body mesh, rigidly
-   * attached eye globes, skeleton and default skin material.
+   * attached eye globes and mouth parts, skeleton and materials.
    */
   readonly model: IAutoMovieModel;
 
@@ -53,21 +57,53 @@ export interface IAutoMovieHumanPreparedSkin {
   /** Independent eye globe meshes attached to `leftEye` and `rightEye`. */
   readonly eyeMeshes: readonly IAutoMovieHumanPreparedSkinEye[];
 
-  /** Normalized material coordinates aligned one-to-one with `bodyMesh` vertices. */
-  readonly coordinates: readonly IAutoMovieHumanMaterialCoordinate[];
+  /**
+   * The mouth's teeth, gums and tongue, each attached to `head` or `jaw`;
+   * empty without a mouth.
+   */
+  readonly mouthMeshes: readonly IAutoMovieHumanPreparedSkinMouthPart[];
+
+  /**
+   * Flat `[owner, station, phase]` per `bodyMesh` vertex: the index into
+   * `owners`, the station normalized to `[0, 1]` over that owner's vertices and
+   * the phase in radians, as the realization emits them.
+   */
+  readonly coordinates: Float64Array;
+
+  /** Surface owner names by owner index, as the realization emits them. */
+  readonly owners: readonly string[];
+
+  /** The jaw, as a jaw pose turns and moves it. */
+  readonly jaw: IAutoMovieHumanPreparedSkinJaw;
+
+  /**
+   * Each tongue pose field's motions on the skeleton's tongue helpers, as the
+   * MetaHuman tongue controls move its tongue joints; empty while the skin
+   * has no tongue.
+   */
+  readonly tongueMotions: readonly IAutoMovieHumanTongueMotion[];
+
+  /** Wall-clock time of each preparation stage, in the order they ran. */
+  readonly stages: readonly IAutoMovieHumanSkinPreparationStage[];
 
   /** Per-owner four-influence weight truncation summary recorded at bind time. */
   readonly discardedWeightStats: Readonly<
     Record<string, IAutoMovieHumanSkinDiscardSummary>
   >;
 
+  /** The material coordinate of one `bodyMesh` vertex, built on request. */
+  coordinate(vertex: number): IAutoMovieHumanMaterialCoordinate;
+
   /**
-   * Evaluate the shape-invariant skin weight binding at any normalized
-   * material coordinate (for overlays, attachments or retessellation).
+   * Locate a normalized material coordinate on the skin, for an overlay or an
+   * attachment: the triangle of the coordinate's owner whose chart, the
+   * corners' stations and phases, holds it, and its barycentric weights there,
+   * or the nearest point of the owner's nearest triangle in the chart when
+   * none holds it. A vertex's own coordinate locates that vertex.
+   *
+   * @throws For an owner the skin has no triangle of.
    */
-  evaluateWeight(
-    coord: IAutoMovieHumanMaterialCoordinate,
-  ): IAutoMovieHumanSkinWeightBinding;
+  locate(coord: IAutoMovieHumanMaterialCoordinate): IAutoMovieHumanSkinPoint;
 
   /** Create a new independent mutable pose instance sharing this prepared shape. */
   instantiate(): IAutoMovieHumanSkinInstance;

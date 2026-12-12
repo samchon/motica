@@ -11,9 +11,15 @@ export interface IAutoMovieDrawnMouth {
   /** The actor whose mouth was read. */
   actor: string;
 
-  /** The jaw opening read, in millimetres at the incisors; absent when unread. */
+  /**
+   * The jaw opening read, in millimetres at the incisors, as the polygon man
+   * reads it; absent when unread.
+   */
   jaw?: number;
 
-  /** The MPEG-4 viseme weights read; absent when unread. */
+  /**
+   * The MPEG-4 viseme weights read, as the skinned Human and a VRM or imported
+   * model read them; absent when unread.
+   */
   visemes?: IAutoMovieHumanVisemeWeights;
 }

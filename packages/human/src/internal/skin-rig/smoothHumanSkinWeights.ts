@@ -11,9 +11,10 @@ import type { ISmoothHumanSkinWeightsInput } from "./ISmoothHumanSkinWeightsInpu
  * Key invariants preserved by construction:
  * - Zero cross-air-gap bleed (no edges exist across the armpit cleft, between
  *   adjacent fingers, or between inner thighs).
- * - Rigid appendages (`eye.globe`, `auricle`, `nose`, `breast`) and the oral
- *   fissure lock zone are Dirichlet-pinned so upper lip stays 100% `head`
- *   (`0.000 mm` move on jaw open).
+ * - Rigid appendages (`eye.globe`, `auricle`, `nose`, `breast`) and the
+ *   `kept` owners are Dirichlet-pinned. The face's division between the head
+ *   and the jaw is set after smoothing (`splitHumanFaceUnitJaw`), and the
+ *   opened fissure leaves no edge between the lips.
  * - Synchronous Jacobi updates on symmetric edge weights preserve exact
  *   bilateral mirror symmetry to floating-point precision.
  * - Iteration count auto-scales from local active edge length so coarse
@@ -29,23 +30,21 @@ export function smoothHumanSkinWeights(
     indices,
     coordinates,
     owners,
+    coincident,
     jointCount,
     boneIndices,
     weights,
-    mouthOriginMetres,
-    jawOriginMetres,
     pelvisOriginMetres,
-    neckSpan,
+    kept,
   } = input;
   if (vertexCount === 0 || indices.length < 3) return;
 
-  const headScale: number = Math.max(0.5, neckSpan / 0.148);
-  const stomionY: number = mouthOriginMetres[1];
   const ownerPinned: Uint8Array = new Uint8Array(owners.length);
   const ownerFreeLeg: Uint8Array = new Uint8Array(owners.length);
   for (let i: number = 0; i < owners.length; ++i) {
     const low: string = owners[i]!.toLowerCase();
-    ownerPinned[i] = isPinnedRigidOwner(low) ? 1 : 0;
+    ownerPinned[i] =
+      isPinnedRigidOwner(low) || kept?.has(owners[i]!) === true ? 1 : 0;
     ownerFreeLeg[i] =
       (low.includes("leg") || low.includes("thigh")) &&
       !low.includes("band.") &&
@@ -56,48 +55,29 @@ export function smoothHumanSkinWeights(
   }
 
   // 1. Build 10 μm canonical welded node IDs so coincident seam duplicates share
-  // one topological node (excluding oral fissure vertices so upper/lower lips
-  // never fuse across the closed slit).
+  // one topological node, numbered in vertex order.
   const canon: Int32Array = new Int32Array(vertexCount);
   const pinnedVert: Uint8Array = new Uint8Array(vertexCount);
-  const keyToNode: Map<string, number> = new Map();
+  const nodeOfPoint: Int32Array = new Int32Array(vertexCount).fill(-1);
   let nodeCount: number = 0;
 
   for (let v: number = 0; v < vertexCount; ++v) {
     const oi: number = coordinates[3 * v]!;
-    const px: number = positions[3 * v]!;
     const py: number = positions[3 * v + 1]!;
     const pz: number = positions[3 * v + 2]!;
-    const inLipLock: boolean =
-      Math.abs(py - stomionY) < 0.011 * headScale &&
-      Math.abs(pz) < 0.028 * headScale &&
-      px > jawOriginMetres[0] + 0.025 * headScale;
     const inPerinealMidline: boolean =
       ownerFreeLeg[oi] === 0 &&
       Math.abs(pz) < 0.008 &&
       py < pelvisOriginMetres[1] + 0.02 &&
       py > pelvisOriginMetres[1] - 0.16;
     const isPinned: boolean =
-      ownerPinned[oi] === 1 || inLipLock || inPerinealMidline;
+      ownerPinned[oi] === 1 || inPerinealMidline;
     pinnedVert[v] = isPinned ? 1 : 0;
 
-    if (inLipLock) {
-      canon[v] = nodeCount++;
-      continue;
-    }
-    const qx: number = Math.round(px * 1e5);
-    const qy: number = Math.round(py * 1e5);
-    const qz: number = Math.round(pz * 1e5);
-    const key: string = `${qx},${qy},${qz}`;
-    const existing: number | undefined = keyToNode.get(key);
-    if (existing !== undefined) {
-      canon[v] = existing;
-    } else {
-      keyToNode.set(key, nodeCount);
-      canon[v] = nodeCount++;
-    }
+    const point: number = coincident[v]!;
+    if (nodeOfPoint[point] === -1) nodeOfPoint[point] = nodeCount++;
+    canon[v] = nodeOfPoint[point]!;
   }
-  keyToNode.clear();
 
   // Propagate pinned flag to canonical nodes (if any member is pinned, pin node).
   const nodePinned: Uint8Array = new Uint8Array(nodeCount);

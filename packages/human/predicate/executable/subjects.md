@@ -1,0 +1,19 @@
+# src/executable/subjects.ts#subjects
+
+## @evidence contracts/development/common.md#meaningful-documentation
+
+Each key from the Human capture catalog selects an asynchronous scene factory. The person's unqualified name selects its reference. The other keys select a pose sequence. The caller owns the returned scene and calls its disposal hook after the last draw.
+
+## @evidence contracts/development/implementation.md#principled-implementation
+
+The catalog and the resolver read the same ordered person and pose declarations. A factory resolves the key it was registered with. The reference uses the figure builder. Each matrix uses the same realized F1 mesh, construction and skeleton for the whole sequence. The contact baseline keeps the same poses and cameras with contact disabled. Both contact views receive the centre and distance from the subject’s neutral bounding box so the full figure can be framed without another geometry traversal. Speech goes through both the model's joint bindings and the renderer's expression weights, including the silence channel. Only shapes outside speech and ARKit get a direct weight.
+
+## @evidence contracts/development/implementation.md#efficient-algorithms
+
+Whole-body framing uses the neutral box centre in skeleton space. The pose sweep can extend the bounding radius beyond half the box diagonal. At a distance of 3.6 times this radius, the sphere subtends a half angle of 16.13 degrees, inside the square camera's 17.5 degree half field. All views share the resulting distance. Regional closeups use their declared bone and distance. The expression view follows the head. The two tongue cameras follow the blade with jawOpen at 0.8. The tongue fields have both signed extremes except press, which only increases from rest. Each seek reads its anchor from the posed instance and reports its name if absent so an unrelated point cannot substitute for it. Both framing paths leave the posed model unchanged.
+
+The input builder returns only a pending skin and the oral anatomy used for speech. The temporary construction, its chains and its surface records leave scope before the draw scene awaits the skin and allocates render geometry. Both cache paths use the same inputs and retain the same scene data.
+
+The subject reports elapsed milliseconds from its start at each phase boundary. During cold contact preparation the observer identifies region selection, field fitting, joint binding, baking and pair selection as each begins. A timeout can then identify the operation and joint before a completed stage is available. These observations stay out of the archived skin and do not split the single contact timing. Construction, realization and the separate pieces precede the cache lookup even for a hit. The geometry event preserves the body’s construction diagnostics and lists the independent parts with triangle counts and their own diagnostics. A rejected oral surface can otherwise leave a drawable host with missing anatomy. Template preparation, instance creation, bounding and matrix construction follow it. These boundaries distinguish a browser that stops before loading a skin from one that stops while preparing geometry for display.
+
+Listing the subjects allocates one factory per name. Only creating a scene realizes a person. The matrix loader keys its preparation by the person, geometry, frames and preparation options, so changing the camera or pose leaves it reusable. Only the body matrix and body closeups request registered body weights and helper redistribution while that rig is under inspection. A cold run reports one elapsed time per completed stage so a timeout can be located. Each draw scene retains one model instance and template across seeks and releases both on disposal. The specialized contact and speech builders receive the same disposal callback.

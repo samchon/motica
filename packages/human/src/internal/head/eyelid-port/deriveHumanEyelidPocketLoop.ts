@@ -20,6 +20,7 @@ import type { IHumanEyelidMarginShelfParams } from "./IHumanEyelidMarginShelfPar
 export function deriveHumanEyelidPocketLoop(
   hostLoop: readonly AutoMovieVector2Tuple[],
   shelf: IHumanEyelidMarginShelfParams,
+  tarsal: (z: number) => number,
 ): AutoMovieVector2Tuple[] {
   if (hostLoop.length < 4)
     throw new Error("eyelid pocket derivation requires a closed loop of at least four points");
@@ -30,15 +31,6 @@ export function deriveHumanEyelidPocketLoop(
   )
     throw new Error("eyelid margin shelf recesses must be non-negative");
   const n: number = hostLoop.length;
-  let zMin: number = Infinity;
-  let zMax: number = -Infinity;
-  for (const [z] of hostLoop) {
-    if (z < zMin) zMin = z;
-    if (z > zMax) zMax = z;
-  }
-  const zSpan: number = zMax - zMin;
-  if (!(zSpan > 0))
-    throw new Error("eyelid host loop requires positive lateral span");
 
   return hostLoop.map(
     (p: AutoMovieVector2Tuple, idx: number): AutoMovieVector2Tuple => {
@@ -51,8 +43,7 @@ export function deriveHumanEyelidPocketLoop(
       const norm: number = Math.hypot(nx, ny);
       const ux: number = norm > 1e-12 ? nx / norm : nPrev[0];
       const uy: number = norm > 1e-12 ? ny / norm : nPrev[1];
-      const u: number = Math.max(0, Math.min(1, (p[0] - zMin) / zSpan));
-      const lidWeight: number = Math.sin(Math.PI * u) ** 2;
+      const lidWeight: number = tarsal(p[0]);
       const midRecess: number =
         uy >= 0 ? shelf.upperRecessMm : shelf.lowerRecessMm;
       const recess: number =

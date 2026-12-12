@@ -72,6 +72,15 @@ export function validateMotion(
 
     validateKeyframePose ??= prepareValidatePose(skeleton);
     validateKeyframePose({ pose: kf.pose, path: `${kp}.pose`, collector });
+    // The sampler interpolates bones and root only, so a keyed helper would
+    // be dropped between keys.
+    if (kf.pose.helpers !== undefined && kf.pose.helpers.length !== 0)
+      collector.push(
+        "type",
+        `${kp}.pose.helpers`,
+        "a motion keyframe cannot articulate helpers: motion sampling carries humanoid bones only; move helpers by expression joints",
+        kf.pose.helpers.length,
+      );
     if (kf.expression !== null)
       validateExpression({
         expression: kf.expression,

@@ -14,6 +14,10 @@ export function constructionPortRadialRange(
   const p0: number = loop.centre.phase;
   const a: number = loop.semi.stationMetres * 1000;
   const b: number = loop.semi.phaseRadians;
+  if (loop.bend !== undefined)
+    throw new Error(
+      "Port radial range bounds a straight loop; a bent loop is ranged unbent on its sheared chart.",
+    );
   if (
     a <= 0 ||
     b <= 0 ||

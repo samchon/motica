@@ -8,6 +8,6 @@ export interface IAutoMovieHumanSkinInstanceSnapshot {
   /** Deep copy of the active pose. */
   pose: IAutoMoviePose;
 
-  /** Explicit morph-target weight overrides keyed by morph target name. */
+  /** Explicit expression weights keyed by ARKit channel or morph target name. */
   expressionWeights: Readonly<Record<string, number>>;
 }

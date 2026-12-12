@@ -31,6 +31,37 @@ describe("validateMeshTargets", (): void => {
     ]);
   });
 
+  test("a sparse target holds one triple per strictly increasing index", (): void => {
+    assert.deepEqual(check([target({ indices: [0, 2], positions: [1, 0, 0, 0, 1, 0], normals: [0, 0, 1, 0, 0, 1] })], 3), []);
+    assert.deepEqual(check([target({ indices: [], positions: [] })], 3), []);
+  });
+
+  test("refuses unsorted, repeated and out-of-range sparse indices and mismatched lengths, with a reason", (): void => {
+    const reasons: string[][] = [];
+    const out = { push: (kind: string, path: string, message: string): void => void reasons.push([kind, path, message]) };
+    validateMeshTargets(
+      [
+        target({ indices: [2, 1], positions: [0, 0, 0, 0, 0, 0] }),
+        target({ name: "b", indices: [1, 1], positions: [0, 0, 0, 0, 0, 0] }),
+        target({ name: "c", indices: [3, -1, 0.5], positions: [0, 0, 0, 0, 0, 0, 0, 0, 0] }),
+        target({ name: "d", indices: [0, 1], positions: [0, 0, 0], normals: [0, 0, 0, 0, 0, 0, 0, 0, 0] }),
+      ] as IAutoMovieMeshMorphTarget[],
+      3,
+      "$t",
+      new Set(["jaw"]),
+      out as unknown as IAutoMovieViolationAppendSink,
+    );
+    assert.deepEqual(reasons, [
+      ["range", "$t[0].indices[1]", "sparse morph indices must strictly increase, but 1 follows 2"],
+      ["range", "$t[1].indices[1]", "sparse morph indices must strictly increase, but 1 follows 1"],
+      ["range", "$t[2].indices[0]", "sparse morph index must be an integer vertex reference in [0, 2], but was 3"],
+      ["range", "$t[2].indices[1]", "sparse morph index must be an integer vertex reference in [0, 2], but was -1"],
+      ["range", "$t[2].indices[2]", "sparse morph index must be an integer vertex reference in [0, 2], but was 0.5"],
+      ["type", "$t[3].positions", "morph target positions must contain one delta triple per sparse index; expected length 6, but was 3"],
+      ["type", "$t[3].normals", "morph target normals must contain one delta triple per sparse index; expected length 6, but was 9"],
+    ]);
+  });
+
   test("a driven target is valid on a model bone with increasing sources", (): void => {
     assert.deepEqual(check([target({ driver: driver("jaw", [0, 1]) })]), []);
   });

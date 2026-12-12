@@ -217,9 +217,11 @@ export function solidBodyMergeMerge(
    * Body index reserved for the next blend face.
    */
   const blendFace: number = body.faces.length;
+  // The last station is the blend's length itself, where its end cycle stands; `(L rows) / rows` can fall an ulp short of it.
   const stations: number[] = Array.from(
     { length: rows + 1 },
-    (_: unknown, i: number): number => (blend.length * i) / rows,
+    (_: unknown, i: number): number =>
+      i === rows ? blend.length : (blend.length * i) / rows,
   );
   body.faces.push({
     surface: guidedSurface,

@@ -13,13 +13,14 @@ import type { IAutoMovieHumanVisemeWeights } from "../human/IAutoMovieHumanVisem
 export interface IAutoMovieDialogueMouths {
   /**
    * The actor's jaw opening in millimetres at the incisors at `seconds`, for
-   * the Human or the polygon man; 0 while the actor speaks no line.
+   * the polygon man; 0 while the actor speaks no line.
    */
   jaw(actor: string, seconds: number): number;
 
   /**
-   * The actor's MPEG-4 viseme weights at `seconds`, for a VRM or imported model
-   * through `applyExpression`; `{ sil: 1 }` while the actor speaks no line.
+   * The actor's MPEG-4 viseme weights at `seconds`, for the skinned Human
+   * through `AutoMovieRenderPlayer.update`, or a VRM or imported model through
+   * `applyExpression`; `{ sil: 1 }` while the actor speaks no line.
    */
   visemes(actor: string, seconds: number): IAutoMovieHumanVisemeWeights;
 }

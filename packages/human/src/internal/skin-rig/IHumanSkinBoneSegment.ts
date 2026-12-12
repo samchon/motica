@@ -3,7 +3,7 @@ import type {
   AutoMovieVector3Tuple,
 } from "@automovie/interface";
 
-/** Rest-space anatomical bone segment in body metres (+X forward, +Y up, +Z left). */
+/** Rest-space anatomical bone segment in body metres (+X forward, +Y up, +Z right). */
 export interface IHumanSkinBoneSegment {
   /** Joint identifier in the 61-joint skin palette (55 humanoid + 6 twist helpers). */
   joint: AutoMovieSkinJoint;

@@ -13,7 +13,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { HUMAN_EYE_TURN } from "../eye-rig/HUMAN_EYE_TURN";
 import type { IHumanDerivedSkinRig } from "./IHumanDerivedSkinRig";
+import type { IHumanJawRig } from "./IHumanJawRig";
 import type { IHumanSkinBoneSegment } from "./IHumanSkinBoneSegment";
 import { mirrorSegmentFrame } from "./mirrorSegmentFrame";
 import { segmentFrameToQuaternion } from "./segmentFrameToQuaternion";
@@ -42,9 +44,14 @@ const UNIT_SCALE: IAutoMovieVector3 = { x: 1, y: 1, z: 1 };
  * (`spine04` 15%, `spine03` 41%, `spine01` 68% of pelvis-to-neck-base span)
  * anchored along the internal vertebral column rather than the anterior
  * sternal notch.
+ *
+ * @param frames The segment frames, millimetres.
+ * @param jaw The jaw's joint and channels.
+ * @param skeletonId The skeleton's id.
  */
 export function deriveHumanSkinSkeleton(
   frames: ReadonlyMap<string, IAutoMovieHumanSegmentFrame>,
+  jaw: IHumanJawRig,
   skeletonId: string = "human-realistic",
 ): IHumanDerivedSkinRig {
   const pelvis: IAutoMovieHumanSegmentFrame = requireFrame(frames, "pelvis");
@@ -124,11 +131,17 @@ export function deriveHumanSkinSkeleton(
     origin: [...head.origin],
     axes: [[...IDENTITY_AXES[0]], [...IDENTITY_AXES[1]], [...IDENTITY_AXES[2]]],
   };
-  // TMJ pivot sits just anterior (+15 mm) and slightly inferior (-10 mm) to tragion level.
+  // The jaw turns about the centre of rotation of MetaHuman's opening.
   const jawFrame: IAutoMovieHumanSegmentFrame = {
-    origin: [head.origin[0] + 0.015, head.origin[1] - 0.01, 0],
+    origin: [...jaw.pivot],
     axes: [[...IDENTITY_AXES[0]], [...IDENTITY_AXES[1]], [...IDENTITY_AXES[2]]],
   };
+  let abduction: number = 0;
+  let twist: number = 0;
+  for (const channel of jaw.channels) {
+    abduction = Math.max(abduction, Math.abs(channel.abduction));
+    twist = Math.max(twist, Math.abs(channel.twist));
+  }
   // Sternoclavicular pivot on upperChest toward glenohumeral joint (MPFB2 clavicle proportions).
   const clavicleRight: IAutoMovieHumanSegmentFrame = {
     origin: [
@@ -177,10 +190,14 @@ export function deriveHumanSkinSkeleton(
     abduction: { x: 0, y: -1, z: 0 },
     twist: { x: 1, y: 0, z: 0 },
   };
+  // The eye turns down by flexion and toward the model's left by twist, as
+  // the engine's gaze channels turn it; its roll about the line of sight is
+  // closed, as Listing's law holds it (Source: von Helmholtz, Handbuch der
+  // physiologischen Optik, 1867, section 27).
   const eyeAxes: IAutoMovieJointAxes = {
     flexion: { x: 0, y: 0, z: -1 },
-    abduction: { x: 0, y: 1, z: 0 },
-    twist: { x: 1, y: 0, z: 0 },
+    abduction: { x: 1, y: 0, z: 0 },
+    twist: { x: 0, y: 1, z: 0 },
   };
   // latSign: +1 on right (+Z), -1 on left (-Z).
   function clavicleAxes(latSign: 1 | -1): IAutoMovieJointAxes {
@@ -322,10 +339,14 @@ export function deriveHumanSkinSkeleton(
       parent: "head",
       frame: jawFrame,
       axes: jawAxes,
+      // The jaw closes no further than rest, where the lips touch and the
+      // teeth stand in occlusion: past it the lower crowns and lip would pass
+      // through the upper ones. It opens to the maximal opening and turns
+      // aside as far as its channels turn it.
       constraint: {
-        flexion: range(-5, 40),
-        abduction: range(-10, 10),
-        twist: range(-5, 5),
+        flexion: range(0, jaw.flexionLimit),
+        abduction: range(-abduction, abduction),
+        twist: range(-twist, twist),
       },
     },
     {
@@ -340,10 +361,11 @@ export function deriveHumanSkinSkeleton(
         ],
       }),
       axes: eyeAxes,
+      // Positive twist turns the left eye out.
       constraint: {
-        flexion: range(-35, 35),
-        abduction: range(-45, 45),
-        twist: range(-10, 10),
+        flexion: range(-HUMAN_EYE_TURN.up, HUMAN_EYE_TURN.down),
+        abduction: null,
+        twist: range(-HUMAN_EYE_TURN.inner, HUMAN_EYE_TURN.outer),
       },
     },
     {
@@ -358,10 +380,11 @@ export function deriveHumanSkinSkeleton(
         ],
       },
       axes: eyeAxes,
+      // Positive twist turns the right eye in.
       constraint: {
-        flexion: range(-35, 35),
-        abduction: range(-45, 45),
-        twist: range(-10, 10),
+        flexion: range(-HUMAN_EYE_TURN.up, HUMAN_EYE_TURN.down),
+        abduction: null,
+        twist: range(-HUMAN_EYE_TURN.outer, HUMAN_EYE_TURN.inner),
       },
     },
   ];
@@ -536,7 +559,13 @@ export function deriveHumanSkinSkeleton(
         bone: upperLegBone,
         parent: "hips",
         frame: oriented(femurRight),
-        axes: limbDistalAxes(latSign),
+        // ISB hip JCS (https://www.isbweb.org/standards/hip.pdf, p. 3).
+        // Flexion stays on the pelvis. The abduction axis moves with
+        // flexion so a seated thigh can still swing toward the midline.
+        axes: {
+          ...limbDistalAxes(latSign),
+          rotationOrder: "flexion-abduction-twist",
+        },
         constraint: {
           flexion: range(-35, 135),
           abduction: range(-35, 70),
@@ -708,7 +737,7 @@ export function deriveHumanSkinSkeleton(
     {
       joint: "jaw",
       head: originOf("jaw"),
-      tail: [head.origin[0] + 0.085, head.origin[1] - 0.085, 0],
+      tail: [...jaw.incisor],
       radius: 0.045,
     },
     {

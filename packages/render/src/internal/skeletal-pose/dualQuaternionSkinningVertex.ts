@@ -20,6 +20,10 @@ import { DQ_SKINNING_REQUIRED_CHUNKS } from "./DQ_SKINNING_REQUIRED_CHUNKS";
  * by the blended rotation alone. The result is already in the part's frame, so
  * no `bindMatrixInverse` follows.
  *
+ * Each stretch slot already acts in the world at bind. Its weighted result
+ * returns to part coordinates through `inverse(bindMatrix)` before the rigid
+ * blend. Three's live attached inverse would apply the placement twice.
+ *
  * The blend is computed once after `skinbase_vertex` and read by the normal and
  * position chunks, so depth and distance shaders, which skip the normal chunk,
  * still skin their positions. A shader missing the skinning parameter, base or

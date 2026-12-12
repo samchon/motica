@@ -13,6 +13,7 @@ import { readRigidDisplayedGeometry } from "../displayed-geometry/readRigidDispl
 import { readSkinnedDisplayEnvelope } from "../displayed-geometry/readSkinnedDisplayEnvelope";
 import { supportsStockDisplayedMaterial } from "../displayed-geometry/supportsStockDisplayedMaterial";
 import { segmentOf } from "../inspection-identity/segmentOf";
+import { isMorphRegionMesh } from "../scene-assembly/isMorphRegionMesh";
 import { PosedSkinnedMesh } from "../skeletal-pose/PosedSkinnedMesh";
 import { isAutoMovieSkinnedMesh } from "../three-kinds/isAutoMovieSkinnedMesh";
 import { isInstancedMesh } from "../three-kinds/isInstancedMesh";
@@ -36,6 +37,7 @@ import type { IPersistentSceneNode } from "./IPersistentSceneNode";
 import { JOINTED } from "./JOINTED";
 import { RIGID_SURFACE_SNAPSHOTS } from "./RIGID_SURFACE_SNAPSHOTS";
 import { createDynamicAabbTree } from "./createDynamicAabbTree";
+import { drawsMorphTargets } from "./drawsMorphTargets";
 import { insertDynamicAabbLeaf } from "./insertDynamicAabbLeaf";
 import { prepareLazyCollisionSurface } from "./prepareLazyCollisionSurface";
 import { queryDynamicAabbTree } from "./queryDynamicAabbTree";
@@ -167,7 +169,8 @@ export function createPersistentCollisionWorld(
       });
     }
 
-    if (isMesh(object)) {
+    // A morph region piece is read with the part mesh it hangs under.
+    if (isMesh(object) && !isMorphRegionMesh(object)) {
       if (
         readBoundCollisionCord(object) !== undefined ||
         isInstancedMesh(object)
@@ -585,8 +588,7 @@ function populateProxyGeometry(
 
   if (!supportsStockDisplayedMaterial(mesh))
     return setUnbounded("custom-appearance");
-  if (mesh.geometry.morphAttributes.position?.length)
-    return setUnbounded("morph-targets");
+  if (drawsMorphTargets(mesh)) return setUnbounded("morph-targets");
   const skin: PosedSkinnedMesh | undefined = isAutoMovieSkinnedMesh(mesh)
     ? mesh
     : undefined;

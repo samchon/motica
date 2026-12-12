@@ -19,6 +19,7 @@ export function validateMesh(
   path: string,
   boneNames: ReadonlySet<string>,
   collector: IAutoMovieViolationAppendRangeSink,
+  helperNames: ReadonlySet<string> = new Set<string>(),
 ): void {
   validateTupleBuffer(mesh.positions, 3, `${path}.positions`, collector);
   // An empty buffer is a multiple of 3, so validateTupleBuffer accepts it; a
@@ -119,6 +120,7 @@ export function validateMesh(
       `${path}.skin`,
       boneNames,
       collector,
+      helperNames,
     );
 
   if (mesh.targets !== undefined)
@@ -128,6 +130,7 @@ export function validateMesh(
       `${path}.targets`,
       boneNames,
       collector,
+      helperNames,
     );
 
   // Tier-5 topology (#1183): 2-manifold + consistent winding over the welded

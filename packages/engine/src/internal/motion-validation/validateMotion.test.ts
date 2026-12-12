@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieJointPose, IAutoMovieKeyframe } from "@automovie/interface";
 
 import { createSkeleton } from "../test/archetypes/createSkeleton";
+import { HELPER_TEST_SKELETON } from "../test/helper-joints/HELPER_TEST_SKELETON";
 import { makeMotion } from "../test/engine/makeMotion";
 import { validateMotion } from "./validateMotion";
 
@@ -89,5 +90,24 @@ describe("validateMotion", (): void => {
       ).filter((p) => p.startsWith("temporal")),
       ["temporal $input.keyframes[1].pose"],
     );
+  });
+
+  test("a key articulating a declared helper is refused, since sampling carries humanoid bones only", (): void => {
+    const lidded = (time: number): IAutoMovieKeyframe => ({
+      ...key(time),
+      pose: {
+        ...key(time).pose,
+        skeleton: HELPER_TEST_SKELETON.id,
+        helpers: [{ bone: "leftUpperLid", flexion: 10, abduction: null, twist: null }],
+      },
+    });
+    const result = validateMotion({
+      motion: { ...makeMotion([lidded(0), lidded(1)], 1), skeleton: HELPER_TEST_SKELETON.id },
+      skeleton: HELPER_TEST_SKELETON,
+    });
+    assert.deepEqual(result.success ? [] : result.violations.map((v) => `${v.kind} ${v.path}`), [
+      "type $input.keyframes[0].pose.helpers",
+      "type $input.keyframes[1].pose.helpers",
+    ]);
   });
 });

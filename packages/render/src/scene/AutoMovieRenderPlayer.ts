@@ -1,6 +1,7 @@
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieExpression,
+  IAutoMovieHumanVisemeWeights,
   IAutoMovieJointAxes,
   IAutoMovieMotion,
   IAutoMovieRestFrame,
@@ -73,9 +74,18 @@ export class AutoMovieRenderPlayer {
     setPlayerMotion(this.player_, motion);
   }
 
-  /** Sample the clip at local seconds and apply pose and expression. */
-  public update(t: number): void {
-    updatePlayer(this.player_, t);
+  /**
+   * Sample the clip at local seconds and apply pose and expression.
+   *
+   * @param t Local seconds.
+   * @param visemes The model's dialogue visemes at `t`
+   *   (`IAutoMovieDialogueMouths.visemes`). While they speak they move the
+   *   model's viseme joints and weigh its viseme targets, or its mouth
+   *   presets on a model without them; omitted or `{ sil: 1 }`, the authored
+   *   expression shows alone.
+   */
+  public update(t: number, visemes?: IAutoMovieHumanVisemeWeights): void {
+    updatePlayer(this.player_, t, visemes);
   }
 
   /** The most recently sampled facial expression, or `null`. */

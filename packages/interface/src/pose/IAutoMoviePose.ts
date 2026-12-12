@@ -1,4 +1,5 @@
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
+import type { IAutoMovieHelperPose } from "./IAutoMovieHelperPose";
 import type { IAutoMovieJointPose } from "./IAutoMovieJointPose";
 
 /**
@@ -33,6 +34,13 @@ export interface IAutoMoviePose {
    * duplicates, while direct ungated resolvePose uses the last entry.
    */
   joints: IAutoMovieJointPose[];
+
+  /**
+   * Sparse articulation of the skeleton's helpers, such as tongue segments and
+   * eyelids; unlisted helpers rest. Each helper should appear at most once.
+   * Omitted, none.
+   */
+  helpers?: IAutoMovieHelperPose[];
 
   /**
    * The chest wall's compression, metres along the chest's inward normal, as

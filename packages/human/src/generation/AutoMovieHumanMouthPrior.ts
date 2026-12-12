@@ -10,7 +10,6 @@ import { HUMAN_MOUTH_PRIOR_MUCOSA } from "../internal/head/mouth-prior/HUMAN_MOU
 import { HUMAN_MOUTH_PRIOR_OCCLUSAL_CANT } from "../internal/head/mouth-prior/HUMAN_MOUTH_PRIOR_OCCLUSAL_CANT";
 import { HUMAN_MOUTH_PRIOR_OVERBITE } from "../internal/head/mouth-prior/HUMAN_MOUTH_PRIOR_OVERBITE";
 import { HUMAN_MOUTH_PRIOR_OVERJET } from "../internal/head/mouth-prior/HUMAN_MOUTH_PRIOR_OVERJET";
-import { HUMAN_MOUTH_PRIOR_PALATE } from "../internal/head/mouth-prior/HUMAN_MOUTH_PRIOR_PALATE";
 import { HUMAN_MOUTH_PRIOR_UPPER } from "../internal/head/mouth-prior/HUMAN_MOUTH_PRIOR_UPPER";
 
 /**
@@ -81,13 +80,6 @@ export namespace AutoMovieHumanMouthPrior {
 
   /** Soft tissue over the upper incisors' labial faces at the vermilion, mm (Holdaway 1983). */
   export const LIP_THICKNESS = HUMAN_MOUTH_PRIOR_LIP_THICKNESS;
-
-  /**
-   * Depth of the palatal vault over the first molars' cervical line, mm: a
-   * convention from the 17 to 20 mm adult range commonly quoted, no single
-   * study read here.
-   */
-  export const PALATE = HUMAN_MOUTH_PRIOR_PALATE;
 
   /**
    * Gum over a tooth's neck, mm: the free gingiva rises about 1 mm over the

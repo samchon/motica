@@ -1,5 +1,5 @@
 import type { IAutoMovieDrivenCurve } from "../core/IAutoMovieDrivenCurve";
-import type { AutoMovieHumanoidBone } from "../skeleton/AutoMovieHumanoidBone";
+import type { AutoMovieSkinJoint } from "../skeleton/AutoMovieSkinJoint";
 import type { IAutoMovieMorphTargetDriverFactor } from "./IAutoMovieMorphTargetDriverFactor";
 
 /**
@@ -7,16 +7,17 @@ import type { IAutoMovieMorphTargetDriverFactor } from "./IAutoMovieMorphTargetD
  * shape a bent or turned joint needs, such as a corrective, appears wherever
  * the pose is applied.
  *
- * The engine reads the pose's angle for `bone` on `axis` in degrees; a bone the
- * pose does not list, or a `null` axis, reads zero, and a bone listed twice
- * reads its last entry. The weight is `curve` at that angle multiplied by every
+ * The engine reads the pose's angle for `bone` on `axis` in degrees, from the
+ * pose's joints for a humanoid bone or its helpers for a skeleton helper; a
+ * joint the pose does not list, or a `null` axis, reads zero, and a joint
+ * listed twice reads its last entry. The weight is `curve` at that angle multiplied by every
  * factor in `factors` (when supplied): each curve is piecewise linear, holding
  * the first and last outputs outside its points, unclamped, so an output
  * outside `[0, 1]` under- or over-drives the target.
  */
 export interface IAutoMovieMorphTargetDriver {
-  /** Skeleton bone whose joint angle drives the weight. */
-  bone: AutoMovieHumanoidBone;
+  /** Humanoid bone or skeleton helper whose joint angle drives the weight. */
+  bone: AutoMovieSkinJoint;
 
   /** Clinical axis read from that bone's joint pose, in degrees. */
   axis: "flexion" | "abduction" | "twist";

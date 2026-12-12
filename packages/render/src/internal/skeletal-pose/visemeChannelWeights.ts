@@ -1,6 +1,6 @@
+import { AutoMovieEngineExpressionPresetChannels } from "@automovie/engine";
 import type { IAutoMovieHumanVisemeWeights } from "@automovie/interface";
 
-import { EXPRESSION_PRESET_CHANNELS } from "./EXPRESSION_PRESET_CHANNELS";
 import { VISEME_PRESETS } from "./VISEME_PRESETS";
 
 /**
@@ -29,7 +29,9 @@ export function visemeChannelWeights(
     if (preset === null || weight === undefined) continue;
     const w: number = Math.max(0, Math.min(1, weight));
     mouth.set(preset, (mouth.get(preset) ?? 0) + w);
-    for (const [channel, factor] of EXPRESSION_PRESET_CHANNELS[preset] ?? [])
+    for (const [channel, factor] of AutoMovieEngineExpressionPresetChannels[
+      preset
+    ] ?? [])
       mouth.set(channel, (mouth.get(channel) ?? 0) + w * factor);
   }
   return mouth;

@@ -4,6 +4,7 @@ import type { ISkinPose } from "./ISkinPose";
 import { SKIN_ENVELOPE_MINIMUM_ALIGNMENT } from "./SKIN_ENVELOPE_MINIMUM_ALIGNMENT";
 import { SKIN_GPU_RELATIVE_ERROR } from "./SKIN_GPU_RELATIVE_ERROR";
 import { SKIN_JOINT_STRIDE } from "./SKIN_JOINT_STRIDE";
+import { SKIN_STRETCH_STRIDE } from "./SKIN_STRETCH_STRIDE";
 import type { SkinPoseAttribute } from "./SkinPoseAttribute";
 
 /**
@@ -15,8 +16,9 @@ import type { SkinPoseAttribute } from "./SkinPoseAttribute";
  * before the anchor is solved, as is a skin without weighted joints. The rest
  * sphere is recomputed only when the position attribute or its version
  * changed. The anchor is the joint image whose farthest other image is
- * nearest, the lowest slot on a tie; the radius is the rest radius plus that
- * spread over the alignment, padded for GPU float32 rounding.
+ * nearest, the lowest slot on a tie; the radius is the rest radius, grown by
+ * the joints' scale or stretch, plus that spread over the alignment, padded
+ * for GPU float32 rounding.
  */
 export function computeSkinPoseEnvelope(
   pose: ISkinPose,
@@ -88,10 +90,71 @@ export function computeSkinPoseEnvelope(
     }
   }
   pose.envelope.center.copy(images[anchor]!);
-  const radius: number = pose.rest.radius + spread / least;
+  const radius: number = reachOf(pose, used) + spread / least;
   pose.envelope.radius =
     radius + (pose.envelope.center.length() + radius) * SKIN_GPU_RELATIVE_ERROR;
   return true;
+}
+
+/**
+ * How far a rest point within the rest sphere lands from its joint's image of
+ * the rest centre before the spread between joints.
+ *
+ * A rigid joint keeps the rest radius `r`. A linear joint's matrix `A` may
+ * scale (a helper's stretch bone): its spectral norm, the square root of the
+ * largest eigenvalue of `A^T A`, is at most `sqrt(1 + |A^T A - I|_F)` by
+ * Weyl's inequality. A dual blend first moves a point to the weighted mean of
+ * its stretched images `S_k p`, which lies within `r (1 + |S_k - I|_F) + |S_k c
+ * - c|` of the centre `c` for the worst weighted `S_k`, and then blends
+ * rigidly.
+ */
+function reachOf(pose: ISkinPose, used: Int32Array): number {
+  const r: number = pose.rest.radius;
+  const c: THREE.Vector3 = pose.rest.center;
+  if (pose.paletteMethod === "dual-quaternion") {
+    const s: Float64Array | null = pose.stretch;
+    if (s === null) return r;
+    let grow: number = 0;
+    let shift: number = 0;
+    for (const slot of used) {
+      const o: number = slot * SKIN_STRETCH_STRIDE;
+      let frobenius: number = 0;
+      for (let row: number = 0; row < 3; ++row)
+        for (let column: number = 0; column < 3; ++column) {
+          const departure: number =
+            s[o + row * 4 + column]! - (row === column ? 1 : 0);
+          frobenius += departure * departure;
+        }
+      grow = Math.max(grow, Math.sqrt(frobenius));
+      shift = Math.max(
+        shift,
+        Math.hypot(
+          s[o]! * c.x + s[o + 1]! * c.y + s[o + 2]! * c.z + s[o + 3]! - c.x,
+          s[o + 4]! * c.x + s[o + 5]! * c.y + s[o + 6]! * c.z + s[o + 7]! - c.y,
+          s[o + 8]! * c.x + s[o + 9]! * c.y + s[o + 10]! * c.z + s[o + 11]! - c.z,
+        ),
+      );
+    }
+    return r * (1 + grow) + shift;
+  }
+  const t: Float64Array = pose.palette;
+  let norm: number = 1;
+  for (const slot of used) {
+    const o: number = slot * SKIN_JOINT_STRIDE;
+    let frobenius: number = 0;
+    for (let i: number = 0; i < 3; ++i)
+      for (let j: number = 0; j < 3; ++j) {
+        // (A^T A)_ij: column i of A dotted with column j.
+        const gram: number =
+          t[o + i * 4]! * t[o + j * 4]! +
+          t[o + i * 4 + 1]! * t[o + j * 4 + 1]! +
+          t[o + i * 4 + 2]! * t[o + j * 4 + 2]!;
+        const departure: number = gram - (i === j ? 1 : 0);
+        frobenius += departure * departure;
+      }
+    norm = Math.max(norm, Math.sqrt(1 + Math.sqrt(frobenius)));
+  }
+  return r * norm;
 }
 
 const _matrix: THREE.Matrix4 = new THREE.Matrix4();

@@ -13,8 +13,8 @@ import { prepareApplyPose } from "./prepareApplyPose";
 import { prepareDeferredMotionSampler } from "./prepareDeferredMotionSampler";
 
 /**
- * Bind a clip to a built model and its rig, preparing the sampler, gaze, ROM
- * clamp and pose writer once.
+ * Bind a clip to a built model and its rig, preparing the sampler, expression
+ * joints, gaze, ROM clamp and pose writer once.
  *
  * The clamp is prepared only when `clampToRom` is true. Without `restFrames`,
  * sampled joint angles are raw rig-space; with them, they are read as clinical
@@ -32,6 +32,11 @@ export function createPlayer(
     target,
     sampleMotion: prepareDeferredMotionSampler(motion),
     cursor: { segment: 0 },
+    express: AutoMovieEngineKinematics.prepareResolveExpressionJoints(
+      skeleton,
+      target.expressionJoints ?? [],
+      target.visemeJoints ?? [],
+    ),
     look: AutoMovieEngineKinematics.prepareResolveLookAt(target.lookAt),
     clamp: clampToRom
       ? AutoMovieEngineKinematics.prepareClampPose(skeleton)

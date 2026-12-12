@@ -14,6 +14,8 @@ import type {
 } from "@automovie/interface";
 
 import { PosedSkinnedMesh } from "../skeletal-pose/PosedSkinnedMesh";
+import { createMorphRegionTubeModel } from "../test/render/createMorphRegionTubeModel";
+import { isMorphRegionMesh } from "./isMorphRegionMesh";
 import { prepareSceneModel } from "./prepareSceneModel";
 
 const IDENTITY: IAutoMovieTransform = {
@@ -144,5 +146,48 @@ describe("prepareSceneModel multi-instance sharing and lifecycle (#3183)", (): v
     template.dispose();
     assert.equal(template.disposed, true);
     assert.throws(() => template.instantiate(), /disposed/);
+  });
+
+  test("shares each morph region's geometry across instances, bound to each instance's skeleton", (): void => {
+    const model: IAutoMovieModel = createMorphRegionTubeModel();
+    const template = prepareSceneModel(model);
+    const pieces = (instance: ReturnType<typeof template.instantiate>): PosedSkinnedMesh[] => {
+      const part = instance.model.parts.get("tube") as PosedSkinnedMesh;
+      return [part, ...part.children.filter(isMorphRegionMesh)];
+    };
+    const a = template.instantiate();
+    const b = template.instantiate();
+    const [first, second] = [pieces(a), pieces(b)];
+    assert.deepEqual(
+      first.map((piece: PosedSkinnedMesh): string[] => Object.keys(piece.morphTargetDictionary ?? {})),
+      [[], ["lower"], ["upper"]],
+    );
+    first.forEach((piece: PosedSkinnedMesh, k: number): void => {
+      assert.strictEqual(piece.geometry, second[k]!.geometry);
+      assert.notStrictEqual(piece, second[k]);
+      assert.strictEqual(piece.skeleton, first[0]!.skeleton);
+      assert.strictEqual(second[k]!.skeleton, second[0]!.skeleton);
+      assert.equal(piece.userData.automovieDualQuaternionSkinning, true);
+    });
+    assert.notStrictEqual(first[0]!.skeleton, second[0]!.skeleton);
+
+    const pose: IAutoMoviePose = {
+      skeleton: "tube-rig",
+      root: null,
+      joints: [{ bone: "spine", flexion: 30, abduction: null, twist: null }],
+    };
+    a.applyPose(pose);
+    assert.deepEqual(
+      [first, second].map((meshes: PosedSkinnedMesh[]): number[] =>
+        meshes.slice(1).map((piece: PosedSkinnedMesh): number => piece.morphTargetInfluences![0]!),
+      ),
+      [
+        [0.5, 1 / 3],
+        [0, 0],
+      ],
+    );
+    a.dispose();
+    b.dispose();
+    template.dispose();
   });
 });

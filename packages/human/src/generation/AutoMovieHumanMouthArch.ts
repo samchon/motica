@@ -13,7 +13,7 @@ import { humanMouthArchPlace } from "../internal/head/mouth-arch/humanMouthArchP
  * along (Braun et al. 1998), sized so its half length is the quadrant's crown
  * widths and its first molars stand the adult intermolar width apart, and the
  * teeth of a jaw placed side by side on it in the mouth's frame (calibration
- * millimetres, forward +X, up +Y, left +Z).
+ * millimetres, forward +X, up +Y, right +Z).
  *
  * The arch is a plan curve: lateral place against depth forward of the line
  * through its ends. Its arc length has no closed form, so lengths along it are
@@ -49,7 +49,7 @@ export namespace AutoMovieHumanMouthArch {
    * @param edge The upper incisal edge `[x, y]`, mm.
    * @param cant Slope of the occlusal plane, rise per millimetre backward.
    * @param jaw Which jaw.
-   * @returns The jaw's teeth, left side first.
+   * @returns The jaw's teeth, the right (+Z) side first.
    */
   export function place(
     crowns: readonly IAutoMovieHumanMouthPrior.ITooth[],

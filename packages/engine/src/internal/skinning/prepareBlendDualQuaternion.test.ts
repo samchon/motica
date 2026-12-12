@@ -19,12 +19,15 @@ function rigid(rotation: IAutoMovieQuaternion, translation: IAutoMovieVector3): 
       z: (a * y - b * x + c * w) / 2,
       w: (-a * x - b * y - c * z) / 2,
     },
+    scaled: false,
+    stretch: new Float64Array(9),
+    offset: { x: 0, y: 0, z: 0 },
   };
 }
 
-function negated({ rotation, translation, dual }: IJointTransform): IJointTransform {
+function negated(joint: IJointTransform): IJointTransform {
   const flip = (q: IAutoMovieQuaternion): IAutoMovieQuaternion => ({ x: -q.x, y: -q.y, z: -q.z, w: -q.w });
-  return { rotation: flip(rotation), translation, dual: flip(dual) };
+  return { ...joint, rotation: flip(joint.rotation), dual: flip(joint.dual) };
 }
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {

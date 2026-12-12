@@ -97,6 +97,61 @@ describe("updatePlayer", (): void => {
     assert.equal(object.position.x, 0.5);
     assert.deepEqual(frames[2]?.expression, HAPPY);
   });
+
+  test("adds the target's expression joints to the sampled pose before placing it", (): void => {
+    const skeleton: IAutoMovieSkeleton = {
+      id: "rig",
+      bones: [
+        SKELETON.bones[0]!,
+        {
+          bone: "jaw",
+          parent: "hips",
+          constraint: { flexion: { min: 0, max: 30 }, abduction: null, twist: null },
+          rest: root(0),
+        },
+      ],
+    };
+    const speaking: IAutoMovieExpression = {
+      preset: "neutral",
+      intensity: 0,
+      blendshapes: [{ channel: "jawOpen", weight: 0.5 }],
+    };
+    const object: THREE.Group = new THREE.Group();
+    const hips: THREE.Bone = new THREE.Bone();
+    const jaw: THREE.Bone = new THREE.Bone();
+    object.add(hips);
+    hips.add(jaw);
+    const frames: IAutoMovieRenderViewerFrame[] = [];
+    const clip: IAutoMovieMotion = motion("speak", 0, 0);
+    const player: IPlayer = createPlayer(
+      {
+        object,
+        bones: new Map<AutoMovieHumanoidBone, THREE.Object3D>([
+          ["hips", hips],
+          ["jaw", jaw],
+        ]),
+        parts: new Map(),
+        expressionJoints: [{ channel: "jawOpen", joint: "jaw", flexion: 24, abduction: 0, twist: 0 }],
+        afterAutoMovieFrame: (frame: IAutoMovieRenderViewerFrame): void => {
+          frames.push(frame);
+        },
+      },
+      skeleton,
+      {
+        ...clip,
+        keyframes: clip.keyframes.map((key) => ({ ...key, expression: speaking })),
+      },
+      undefined,
+      true,
+      undefined,
+    );
+    updatePlayer(player, 1);
+    const opened = frames[0]!.pose.joints.find((joint) => joint.bone === "jaw");
+    assert.ok(Math.abs((opened?.flexion ?? 0) - 12) <= 1e-12);
+    // The jaw turns 12 degrees about its flexion axis, X.
+    assert.ok(Math.abs(2 * Math.atan2(Math.abs(jaw.quaternion.x), jaw.quaternion.w) - (12 * Math.PI) / 180) <= 1e-9);
+    assert.deepEqual(frames[0]!.expression, speaking);
+  });
 });
 
 describe("readPlayerExpression", (): void => {

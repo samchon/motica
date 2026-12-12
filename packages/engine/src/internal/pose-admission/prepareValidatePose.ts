@@ -11,6 +11,7 @@ import { validateTransformScalars } from "../model-validation/validateTransformS
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
 import type { IPreparedPoseInput } from "./IPreparedPoseInput";
 import type { IValidatePreparedPose } from "./IValidatePreparedPose";
+import { prepareValidateHelperPoses } from "./prepareValidateHelperPoses";
 
 /** Prepare a rig's per-bone rotation validators for repeated pose reads. */
 export function prepareValidatePose(
@@ -33,6 +34,7 @@ export function prepareValidatePose(
       });
     }
   }
+  const validateHelpers = prepareValidateHelperPoses(skeleton);
   function read<Sink extends IAutoMovieViolationAppendRotationSink>(
     props: IPreparedPoseInput & { collector: Sink },
   ): Sink;
@@ -87,6 +89,8 @@ export function prepareValidatePose(
       seen.add(joint.bone);
       validate?.(joint, jointPath, collector);
     });
+    if (props.pose.helpers !== undefined)
+      validateHelpers(props.pose.helpers, `${path}.helpers`, collector);
 
     return collector;
   }

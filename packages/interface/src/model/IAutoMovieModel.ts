@@ -7,9 +7,11 @@ import type { IAutoMovieSkeleton } from "../skeleton/IAutoMovieSkeleton";
 import type { AutoMovieAssetOrigin } from "./AutoMovieAssetOrigin";
 import type { IAutoMovieAffordance } from "./IAutoMovieAffordance";
 import type { IAutoMovieBody } from "./IAutoMovieBody";
+import type { IAutoMovieExpressionJoint } from "./IAutoMovieExpressionJoint";
 import type { IAutoMovieImportedModel } from "./IAutoMovieImportedModel";
 import type { IAutoMovieLookAt } from "./IAutoMovieLookAt";
 import type { IAutoMovieModelPart } from "./IAutoMovieModelPart";
+import type { IAutoMovieVisemeJoint } from "./IAutoMovieVisemeJoint";
 
 /**
  * A 3D model: the riggable subject that poses, motions and expressions drive.
@@ -128,4 +130,22 @@ export interface IAutoMovieModel {
    * the ranges it declares.
    */
   lookAt?: IAutoMovieLookAt;
+
+  /**
+   * ARKit channels that move the skeleton's joints, each a channel, a joint
+   * and its motion at weight 1, resolved before `lookAt`. A channel may move
+   * several joints and a joint may take several channels; their motions add.
+   * A gaze channel `lookAt` type `"bone"` owns is refused. Omitted, no channel
+   * moves a joint.
+   */
+  expressionJoints?: IAutoMovieExpressionJoint[];
+
+  /**
+   * Visemes that move the skeleton's joints while the model speaks, each a
+   * viseme, a joint and its motion at weight 1. During a line the visemes own
+   * every joint they move, in place of `expressionJoints` there. Omitted, no
+   * viseme moves a joint and speech reaches the model through its morph
+   * targets only.
+   */
+  visemeJoints?: IAutoMovieVisemeJoint[];
 }

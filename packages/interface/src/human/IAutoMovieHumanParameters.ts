@@ -1,6 +1,5 @@
 import type { IAutoMovieHumanAppearance } from "./IAutoMovieHumanAppearance";
 import type { IAutoMovieHumanBodyParameters } from "./IAutoMovieHumanBodyParameters";
-import type { IAutoMovieHumanExpression } from "./IAutoMovieHumanExpression";
 import type { IAutoMovieHumanExtremityDimensions } from "./IAutoMovieHumanExtremityDimensions";
 import type { IAutoMovieHumanHeadIdentity } from "./IAutoMovieHumanHeadIdentity";
 import type { IAutoMovieHumanPigmentation } from "./IAutoMovieHumanPigmentation";
@@ -31,7 +30,4 @@ export interface IAutoMovieHumanParameters {
    * omitted channels use the evaluator's neutral defaults.
    */
   pose?: IAutoMovieHumanPose;
-
-  /** Facial action-unit intensities. */
-  expression?: IAutoMovieHumanExpression;
 }

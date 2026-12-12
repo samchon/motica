@@ -1,5 +1,6 @@
 import { nclose, throwsError } from "@automovie/config";
 import {
+  AutoMovieEngineConstructionSplitBand,
   AutoMovieEngineViewAxis,
   AutoMovieEngineViewSection,
 } from "@automovie/engine";
@@ -321,8 +322,23 @@ describe("attachHumanEyelidPort and cutHumanEyeOrbit", () => {
 
     assert.strictEqual(positivePort.ribbons, "column");
     assert.strictEqual(negativePort.ribbons, "column");
-    assert.strictEqual(positivePort.profiles?.length, 2);
-    assert.strictEqual(negativePort.profiles?.length, 2);
+    assert.deepEqual(positivePort.profiles, negativePort.profiles);
+    function lift(clock: number): number {
+      let value: number = 0;
+      for (const profile of positivePort.profiles!)
+        value += profile.knots[0]![1] * AutoMovieEngineConstructionSplitBand.weight(clock, profile);
+      return value;
+    }
+    // The arch's recess narrows towards either commissure. A fixed-height
+    // platform right up to the angular window overhangs that narrow bevel.
+    for (const apex of [0, Math.PI]) {
+      const centre: number = lift(apex);
+      assert.ok(centre > 0);
+      for (const offset of [-Math.PI / 4, Math.PI / 4]) {
+        const flank: number = lift(apex + offset);
+        assert.ok(flank > 0 && flank < centre, `flank ${flank}, centre ${centre}`);
+      }
+    }
     // Outward ciliary shelf lift uses positive depth along the recessed port's outward
     // band normal at interior band shares (0 < t < 1), preserving globe clearance and
     // leaving host and pocket boundary 2-jets untouched.

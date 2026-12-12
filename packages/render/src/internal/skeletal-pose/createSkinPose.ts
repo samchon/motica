@@ -21,6 +21,8 @@ export function createSkinPose(mesh: ISkinPoseMesh): ISkinPose {
     paletteSkeleton: null,
     palettePending: true,
     palette: new Float64Array(0),
+    stretch: null,
+    stretchInverse: null,
     matrices: new Float64Array(0),
     posePosition: null,
     poseMorphs: [],

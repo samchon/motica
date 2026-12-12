@@ -7,10 +7,16 @@ import type {
  * Truncate nonnegative joint weights to glTF's four-influence limit, record the
  * discarded weight mass before renormalization, and normalize the kept weights
  * to sum to one.
+ *
+ * Given `mirror`, the joint's other side, a pair of sides tied at the cut, one
+ * kept and one dropped, is dropped together, so a point on the plane of
+ * symmetry keeps symmetric weights: kept alone, the side the name order
+ * prefers pulled the midline toward it (Own).
  */
 export function truncateAndNormalizeWeights(
-  accumulated: ReadonlyMap<AutoMovieSkinJoint, number>,
+  accumulated: Iterable<readonly [AutoMovieSkinJoint, number]>,
   fallback: AutoMovieSkinJoint = "hips",
+  mirror?: (joint: AutoMovieSkinJoint) => AutoMovieSkinJoint,
 ): IAutoMovieHumanSkinWeightBinding {
   const entries: [AutoMovieSkinJoint, number][] = [];
   let totalAll: number = 0;
@@ -32,6 +38,18 @@ export function truncateAndNormalizeWeights(
       b[1] - a[1] || a[0].localeCompare(b[0]),
   );
   const kept: [AutoMovieSkinJoint, number][] = entries.slice(0, 4);
+  if (mirror !== undefined)
+    while (kept.length > 1) {
+      const [joint, w] = kept.at(-1)!;
+      const other: AutoMovieSkinJoint = mirror(joint);
+      const tied: boolean =
+        other !== joint &&
+        entries
+          .slice(4)
+          .some(([j, v]): boolean => j === other && Math.abs(v - w) <= 1e-12 * w);
+      if (!tied) break;
+      kept.pop();
+    }
   let keptSum: number = 0;
   for (const [, w] of kept) keptSum += w;
   const discardedMass: number = Math.max(0, (totalAll - keptSum) / totalAll);

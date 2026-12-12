@@ -1,3 +1,4 @@
+import { AutoMovieEngineKinematics } from "@automovie/engine";
 import type {
   IAutoMovieExpression,
   IAutoMovieHumanVisemeWeights,
@@ -6,7 +7,6 @@ import type {
 import type { IAutoMovieRenderModelObject } from "../../scene/IAutoMovieRenderModelObject";
 import { EXPRESSION_SINK_CHANNELS } from "./EXPRESSION_SINK_CHANNELS";
 import { applyExpressionMorphTargets } from "./applyExpressionMorphTargets";
-import { expressionChannelWeights } from "./expressionChannelWeights";
 import { invalidateSkinnedPose } from "./invalidateSkinnedPose";
 import { layerVisemeWeights } from "./layerVisemeWeights";
 
@@ -24,14 +24,30 @@ import { layerVisemeWeights } from "./layerVisemeWeights";
  * ARKit channels are summed by weight, so `{ aa: 0.5, O: 0.5 }` opens
  * `jawOpen` to 0.5 × 1 + 0.5 × 0.6 = 0.8. The mouth layer's channels replace
  * the authored values of the same channels.
+ *
+ * A model that carries `viseme_<name>` targets (`visemeTargets`) takes its
+ * visemes' own shapes instead: each viseme weighs its target, 0 outside a
+ * line, and the channels of the joints its visemes own yield by the speaking
+ * share, so a held viseme alone sets the jaw and the tongue
+ * (`AutoMovieEngineKinematics.visemeExpressionWeights`). Every other channel
+ * keeps its authored weight.
  */
 export function applySceneExpression(
   target: IAutoMovieRenderModelObject,
   expression: IAutoMovieExpression | null,
   visemes?: IAutoMovieHumanVisemeWeights,
 ): void {
-  const weights: Map<string, number> = expressionChannelWeights(expression);
-  if (visemes !== undefined) layerVisemeWeights(weights, visemes);
+  const weights: Map<string, number> =
+    AutoMovieEngineKinematics.expressionChannelWeights(expression);
+  if (target.visemeTargets === true)
+    for (const [name, weight] of AutoMovieEngineKinematics.visemeExpressionWeights(
+      weights,
+      visemes,
+      target.expressionJoints ?? [],
+      target.visemeJoints ?? [],
+    ))
+      weights.set(name, weight);
+  else if (visemes !== undefined) layerVisemeWeights(weights, visemes);
   applyExpressionMorphTargets(target.object, weights);
 
   // Morphs precede skinning, so a skinned mesh's bounds follow the new weights.

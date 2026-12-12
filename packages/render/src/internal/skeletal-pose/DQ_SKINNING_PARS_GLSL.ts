@@ -1,4 +1,14 @@
-/** The dual quaternion skinning functions, added after the skinning parameters. */
+/**
+ * The dual quaternion skinning functions, added after the skinning parameters.
+ *
+ * Dual quaternion linear blending is invariant under a common rigid change
+ * of coordinates (Kavan et al. 2008, doi:10.1145/1409625.1409627). Use the
+ * input vertex p as origin. Each joint (R,t) then translates by R p + t - p.
+ * Near a half turn this avoids subtracting large rotated positions from
+ * large translations after the single-precision blend. The rotation and
+ * translation follow Algorithm 1, also implemented by libigl in
+ * https://github.com/libigl/libigl/blob/v2.5.0/include/igl/dqs.cpp.
+ */
 export const DQ_SKINNING_PARS_GLSL: string = /* glsl */ `
 #ifdef USE_SKINNING
 
@@ -24,10 +34,22 @@ export const DQ_SKINNING_PARS_GLSL: string = /* glsl */ `
 		return vec4( a.w * b.xyz + b.w * a.xyz + cross( a.xyz, b.xyz ), a.w * b.w - dot( a.xyz, b.xyz ) );
 	}
 
+	mat4 automovieRigidBone( const in mat4 bone ) {
+		mat4 rigid = bone;
+		rigid[ 0 ][ 3 ] = 0.0;
+		return rigid;
+	}
+
+	mat4 automovieStretch( const in float slot, const in mat4 bone ) {
+		if ( bone[ 0 ][ 3 ] == 0.0 ) return mat4( 1.0 );
+		return getBoneMatrix( slot + bone[ 0 ][ 3 ] );
+	}
+
 	void automovieJointDualQuaternion( const in mat4 bone, out vec4 rotation, out vec4 dual ) {
-		mat4 joint = bindMatrixInverse * bone * bindMatrix;
+		mat4 joint = bindMatrixInverse * automovieRigidBone( bone ) * bindMatrix;
 		rotation = automovieRotationQuaternion( mat3( joint ) );
-		dual = 0.5 * automovieQuaternionProduct( vec4( joint[ 3 ].xyz, 0.0 ), rotation );
+		vec3 displacement = ( joint * vec4( position, 1.0 ) ).xyz - position;
+		dual = 0.5 * automovieQuaternionProduct( vec4( displacement, 0.0 ), rotation );
 	}
 
 	void automovieBlendDualQuaternion( const in mat4 bx, const in mat4 by, const in mat4 bz, const in mat4 bw, const in vec4 weights, out vec4 blendRotation, out vec4 blendDual ) {

@@ -66,7 +66,7 @@ export function humanBindingInputsDerive(
             // stretched the skin round the commissure more than three times
             // under a 20 mm opening on every person.
             wide:
-              ((calibration.mouth.stomion - calibration.mouth.menton) / 2) *
+              ((calibration.mouth.stomion - calibration.mouth.menton[1]) / 2) *
               scale,
           },
   };

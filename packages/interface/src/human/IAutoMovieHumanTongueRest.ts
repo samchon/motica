@@ -4,7 +4,7 @@
  * half-extent rather than a coordinate or angle.
  */
 export interface IAutoMovieHumanTongueRest {
-  /** Forward place of the tip, behind the lower incisors. */
+  /** Forward place of the tip, behind the lower incisors' lingual faces. */
   tip: number;
 
   /** Forward place of the back, inside the pharynx. */
@@ -19,8 +19,12 @@ export interface IAutoMovieHumanTongueRest {
   /** Height of the floor it rests on. */
   floor: number;
 
-  /** Half width over the molars, inside the lower arch. */
-  width: number;
+  /**
+   * The margins' half width along the lower arch, `[forward place, half
+   * width]` by increasing forward place, from the last molar to the central
+   * incisors: the lower crowns' lingual faces, which the margins rest against.
+   */
+  margin: [number, number][];
 
   /** Forward place of the molars, where the dorsum is highest. */
   molars: number;

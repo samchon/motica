@@ -18,14 +18,20 @@ import {
   type IAutoMovieBone,
   type IAutoMovieClampPose,
   type IAutoMovieCombinePhysicalMassProperties,
+  type IAutoMovieExpression,
+  type IAutoMovieExpressionJoint,
   type IAutoMovieFitDigitDescent,
   type IAutoMovieFitDigitToTarget,
+  type IAutoMovieHelperBone,
+  type IAutoMovieHelperPose,
+  type IAutoMovieHumanVisemeWeights,
   type IAutoMovieHumanoidSurfaceExtents,
   type IAutoMovieHumanoidSurfaceReader,
   type IAutoMovieHumanoidSurfaces,
   type IAutoMovieJointAxes,
   type IAutoMovieJointAxesIssue,
   type IAutoMovieJointConstraint,
+  type IAutoMovieJointMotion,
   type IAutoMovieJointPose,
   type IAutoMovieJointRotationDomain,
   type IAutoMovieJointRotationFrame,
@@ -57,6 +63,7 @@ import {
   type IAutoMovieValidateJointRom,
   type IAutoMovieVector3,
   type IAutoMovieViolationAppendSink,
+  type IAutoMovieVisemeJoint,
   type IAutoMovieYawPitch,
 } from "@automovie/interface";
 
@@ -96,9 +103,15 @@ import { resolveCenterOfMassPendulum } from "../internal/center-of-mass/resolveC
 import type { IDigitFit as IDigitFitOwner } from "../internal/digit-reach/IDigitFit";
 import { prepareFitDigitDescent as prepareFitDigitDescentOwner } from "../internal/digit-reach/prepareFitDigitDescent";
 import { prepareFitDigitToTarget as prepareFitDigitToTargetOwner } from "../internal/digit-reach/prepareFitDigitToTarget";
+import { clampExpressionWeight as clampExpressionWeightOwner } from "../internal/expression-channels/clampExpressionWeight";
+import { expressionChannelWeights as expressionChannelWeightsOwner } from "../internal/expression-channels/expressionChannelWeights";
+import { prepareResolveExpressionJoints as prepareResolveExpressionJointsOwner } from "../internal/expression-joints/prepareResolveExpressionJoints";
+import { visemeExpressionWeights as visemeExpressionWeightsOwner } from "../internal/expression-joints/visemeExpressionWeights";
 import { aimYawPitch as aimYawPitchOwner } from "../internal/gaze-aim/aimYawPitch";
 import { prepareGazeChainJoints as prepareGazeChainJointsOwner } from "../internal/gaze-aim/prepareGazeChainJoints";
 import { prepareResolveLookAt as prepareResolveLookAtOwner } from "../internal/gaze-aim/prepareResolveLookAt";
+import { clampHelperPose as clampHelperPoseOwner } from "../internal/helper-joints/clampHelperPose";
+import { prepareResolveHelperFollow as prepareResolveHelperFollowOwner } from "../internal/helper-joints/prepareResolveHelperFollow";
 import { prepareHingedArmArticulation as prepareHingedArmArticulationOwner } from "../internal/hinged-arm-articulation/prepareHingedArmArticulation";
 import type { IHumanoidNeutralBounds as IHumanoidNeutralBoundsOwner } from "../internal/humanoid-body-measure/IHumanoidNeutralBounds";
 import type { IMeasuredBody as IMeasuredBodyOwner } from "../internal/humanoid-body-measure/IMeasuredBody";
@@ -120,6 +133,7 @@ import { resolveHumanoidSurfaceMirrored } from "../internal/humanoid-surfaces/re
 import { resolveHumanoidSurfaceRayed } from "../internal/humanoid-surfaces/resolveHumanoidSurfaceRayed";
 import { resolveHumanoidSurfaceTwin } from "../internal/humanoid-surfaces/resolveHumanoidSurfaceTwin";
 import { resolveHumanoidSurfaces } from "../internal/humanoid-surfaces/resolveHumanoidSurfaces";
+import { prepareAddJointMotions as prepareAddJointMotionsOwner } from "../internal/joint-motions/prepareAddJointMotions";
 import type { IClamp } from "../internal/joint-rom/IClamp";
 import type { IDistalEndSwivelArcsProps as IDistalEndSwivelArcsPropsOwner } from "../internal/joint-rom/IDistalEndSwivelArcsProps";
 import type { IImmobileAxisSwivelsProps as IImmobileAxisSwivelsPropsOwner } from "../internal/joint-rom/IImmobileAxisSwivelsProps";
@@ -331,6 +345,169 @@ export namespace AutoMovieEngineKinematics {
     lookAt: IAutoMovieLookAt | undefined,
   ): (sample: IAutoMovieMotionSample) => IAutoMovieMotionSample {
     return prepareResolveLookAtOwner(lookAt);
+  }
+
+  /**
+   * An expression's ARKit and preset channel weights: the preset's own channel
+   * at the intensity, each channel it expands to
+   * (AutoMovieEngineExpressionPresetChannels) at the intensity times its
+   * factor, the larger kept, and each listed blendshape replacing its
+   * channel's weight; every weight clamped to `[0, 1]`.
+   *
+   * Morph targets and the joints a model binds to channels read the same
+   * weights, so a channel means the same on both.
+   *
+   * @param expression The expression, or `null` for none.
+   * @returns A new map from channel or preset name to weight.
+   */
+  export function expressionChannelWeights(
+    expression: IAutoMovieExpression | null,
+  ): Map<string, number> {
+    return expressionChannelWeightsOwner(expression);
+  }
+
+  /**
+   * An expression or channel weight clamped to `[0, 1]`.
+   *
+   * @param value The weight.
+   * @returns The clamped weight.
+   */
+  export function clampExpressionWeight(value: number): number {
+    return clampExpressionWeightOwner(value);
+  }
+
+  /**
+   * Prepare the sum of weighted joint motions onto a pose, as RigLogic sums the
+   * deltas its controls give a joint.
+   *
+   * Motion `i` at weight `w[i]` adds `w[i]` times its angles to its joint's
+   * pose angles, a null angle read as zero, and a helper's slide `w[i]` times
+   * its translation. Each joint a nonzero weight moved is clamped to its
+   * constraint, a humanoid bone's ROM or a helper's ranges, and a joint the
+   * pose does not author joins it.
+   *
+   * @param skeleton The skeleton, with the bones' ROM and the helpers.
+   * @param motions Each motion at weight 1.
+   * @returns The sum onto a pose of one weight per motion; the pose itself when
+   *   no weight moves a joint.
+   */
+  export function prepareAddJointMotions(
+    skeleton: IAutoMovieSkeleton,
+    motions: readonly IAutoMovieJointMotion[],
+  ): (pose: IAutoMoviePose, weights: readonly number[]) => IAutoMoviePose {
+    return prepareAddJointMotionsOwner(skeleton, motions);
+  }
+
+  /**
+   * Prepare the joint motions a model binds to expression channels
+   * (`IAutoMovieModel.expressionJoints`), resolved on a sampled pose before
+   * {@link prepareResolveLookAt}.
+   *
+   * Each channel's weight is {@link expressionChannelWeights}'s. Each binding
+   * moves its joint by that weight times its motion through
+   * {@link prepareAddJointMotions}. The expression is kept, so the channel
+   * still drives the morph target of its name.
+   *
+   * While the model speaks, the visemes take over every joint a viseme
+   * binding (`IAutoMovieModel.visemeJoints`) moves by the speaking share `s`,
+   * the summed weight of every viseme but `sil`: each viseme binding moves
+   * its joint at its viseme's weight and the channel bindings there at
+   * `1 - s` of theirs. `{ sil: 1 }` or no visemes resolve the channels alone,
+   * and a line's onset blends without a jump.
+   *
+   * @param skeleton The model's skeleton.
+   * @param bindings The model's expression joints.
+   * @param visemeBindings The model's viseme joints.
+   * @returns The reader of a sample and the speaking visemes; the sample
+   *   itself when no binding carries weight.
+   */
+  export function prepareResolveExpressionJoints(
+    skeleton: IAutoMovieSkeleton,
+    bindings: readonly IAutoMovieExpressionJoint[],
+    visemeBindings: readonly IAutoMovieVisemeJoint[] = [],
+  ): (
+    sample: IAutoMovieMotionSample,
+    visemes?: IAutoMovieHumanVisemeWeights,
+  ) => IAutoMovieMotionSample {
+    return prepareResolveExpressionJointsOwner(
+      skeleton,
+      bindings,
+      visemeBindings,
+    );
+  }
+
+  /**
+   * The morph target weights a model's visemes set over its expression's
+   * channel weights, for a model that carries `viseme_<name>` targets: each
+   * viseme but `sil` weighs its target, 0 outside speech, and every channel
+   * whose expression joint moves a viseme-bound joint keeps `1 - s` of its
+   * weight, `s` the speaking share {@link prepareResolveExpressionJoints}
+   * yields the joint by.
+   *
+   * @param channels The expression's channel weights
+   *   ({@link expressionChannelWeights}).
+   * @param visemes The viseme weights, or `undefined` outside speech.
+   * @param bindings The model's expression joints.
+   * @param visemeBindings The model's viseme joints.
+   * @returns The weights to set over the expression's channel weights.
+   */
+  export function visemeExpressionWeights(
+    channels: ReadonlyMap<string, number>,
+    visemes: IAutoMovieHumanVisemeWeights | undefined,
+    bindings: readonly IAutoMovieExpressionJoint[],
+    visemeBindings: readonly IAutoMovieVisemeJoint[],
+  ): Map<string, number> {
+    return visemeExpressionWeightsOwner(
+      channels,
+      visemes,
+      bindings,
+      visemeBindings,
+    );
+  }
+
+  /**
+   * Prepare what following helpers (`IAutoMovieHelperBone.follow`) and
+   * pose-space drivers (`IAutoMovieSkeleton.drivers`) add to a pose's helper
+   * articulation, as an eyelid follows its eye and a corrective joint follows
+   * an arm's swing.
+   *
+   * Each follow term adds the share of its source angle that the angle's sign
+   * selects to the helper's angle on its axis. Each driver solves its radial
+   * basis kernel (Lewis et al. 2000) for the weights of its examples at its
+   * source's articulation and adds each example's helper articulation by its
+   * weight. Everything adds, and the sum with the helper's own pose is clamped
+   * to its constraint and slide range once. Read it on the pose about to be
+   * placed, after gaze and expression joints.
+   *
+   * @param skeleton The skeleton declaring the helpers and drivers.
+   * @param jointAxes Clinical axes for the driver sources that declare none.
+   * @param restFrames Clinical rest frames of the driver sources, where given.
+   * @returns The reader of a pose; the pose itself when nothing follows or
+   *   drives a helper, or nothing moves one.
+   * @throws When a driver's kernel matrix is singular.
+   */
+  export function prepareResolveHelperFollow(
+    skeleton: Pick<IAutoMovieSkeleton, "bones" | "helpers" | "drivers">,
+    jointAxes?: Partial<Record<AutoMovieHumanoidBone, IAutoMovieJointAxes>>,
+    restFrames?: Partial<Record<AutoMovieHumanoidBone, IAutoMovieRestFrame>>,
+  ): (pose: IAutoMoviePose) => IAutoMoviePose {
+    return prepareResolveHelperFollowOwner(skeleton, jointAxes, restFrames);
+  }
+
+  /**
+   * Clamp a helper's pose to its constraint and slide range, axis by axis. A
+   * closed angle axis holds zero and a helper without a slide range does not
+   * slide.
+   *
+   * @param helper The declared helper.
+   * @param pose The helper's pose.
+   * @returns `pose` itself when it lies in range, else a clamped copy.
+   */
+  export function clampHelperPose(
+    helper: Pick<IAutoMovieHelperBone, "constraint" | "slide">,
+    pose: IAutoMovieHelperPose,
+  ): IAutoMovieHelperPose {
+    return clampHelperPoseOwner(helper, pose);
   }
 
   /**

@@ -156,6 +156,141 @@ test("matches engine CPU skinning with roll helpers and multi-factor corrective 
   }
 });
 
+test("poses skeleton helpers, their follow and their correctives as engine CPU skinning does", () => {
+  const identity: IAutoMovieTransform = {
+    translation: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+  };
+  const at = (x: number, y: number, z: number): IAutoMovieTransform => ({
+    ...identity,
+    translation: { x, y, z },
+  });
+  const skeleton: IAutoMovieSkeleton = {
+    id: "face-rig",
+    bones: [
+      { bone: "hips", parent: null, constraint: null, rest: at(0, 1, 0) },
+      { bone: "head", parent: "hips", constraint: null, rest: at(0, 0.6, 0) },
+      { bone: "leftEye", parent: "head", constraint: null, rest: at(0.03, 0.1, 0.05) },
+    ],
+    helpers: [
+      {
+        bone: "leftUpperLid",
+        parent: "head",
+        rest: at(0.03, 0.1, 0.05),
+        constraint: { flexion: { min: -30, max: 50 }, abduction: null, twist: null },
+        follow: {
+          source: "leftEye",
+          terms: [{ from: "flexion", to: "flexion", positive: 0.5, negative: 0.25 }],
+        },
+      },
+      {
+        bone: "tongueRoot",
+        parent: "head",
+        rest: at(0, -0.04, 0.02),
+        constraint: { flexion: null, abduction: null, twist: null },
+        slide: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0.01 } },
+      },
+      {
+        bone: "tongueTip",
+        parent: "tongueRoot",
+        rest: at(0, 0, 0.05),
+        constraint: { flexion: { min: -60, max: 60 }, abduction: null, twist: null },
+      },
+    ],
+  };
+  const mesh: IAutoMovieMesh = {
+    positions: [0.03, 1.71, 0.062, 0, 1.56, 0.03, 0, 1.56, 0.09],
+    normals: null,
+    uvs: null,
+    indices: [0, 1, 2],
+    skin: {
+      joints: ["leftUpperLid", "tongueRoot", "tongueTip"],
+      boneIndices: [0, 0, 0, 0, 1, 0, 0, 0, 2, 1, 0, 0],
+      weights: [1, 0, 0, 0, 1, 0, 0, 0, 0.75, 0.25, 0, 0],
+    },
+    targets: [
+      {
+        name: "lidFold",
+        positions: [0, -0.002, 0.001, 0, 0, 0, 0, 0, 0],
+        normals: null,
+        driver: {
+          bone: "leftUpperLid",
+          axis: "flexion",
+          curve: { points: [{ source: 0, output: 0 }, { source: 40, output: 1 }] },
+        },
+      },
+    ],
+  };
+  const model: IAutoMovieModel = {
+    id: "face-actor",
+    name: "face-actor",
+    origin: "generated",
+    asset: null,
+    parts: [
+      {
+        id: "face",
+        name: "face",
+        geometry: { type: "mesh", mesh },
+        material: null,
+        attachedBone: null,
+        transform: null,
+      },
+    ],
+    skeleton,
+    body: null,
+    materials: [],
+  };
+  const built = buildSceneModel(model);
+  assert.deepEqual([...(built.helpers?.keys() ?? [])], ["leftUpperLid", "tongueRoot", "tongueTip"]);
+  assert.equal(built.helpers!.get("tongueTip")!.parent, built.helpers!.get("tongueRoot"));
+  const apply = prepareApplyPose(built, skeleton);
+  const resolve = AutoMovieEngineKinematics.prepareResolvePose(skeleton);
+  const follow = AutoMovieEngineKinematics.prepareResolveHelperFollow(skeleton);
+  const restBones = resolve({ skeleton: skeleton.id, root: null, joints: [] });
+  const skinInto = AutoMovieEngineSkinning.prepareSkinMeshInto(mesh, restBones, skeleton.helpers);
+  const readMorphs = AutoMovieEngineSkinning.prepareMorphTargetWeights(mesh.targets!);
+
+  // The eye's 40 degrees give the lid 20 by follow, half its fold's weight.
+  const pose: IAutoMoviePose = {
+    skeleton: skeleton.id,
+    root: null,
+    joints: [{ bone: "leftEye", flexion: 40, abduction: null, twist: null }],
+    helpers: [
+      { bone: "tongueRoot", flexion: null, abduction: null, twist: null, translation: { x: 0, y: 0, z: 0.006 } },
+      { bone: "tongueTip", flexion: 35, abduction: null, twist: null },
+    ],
+  };
+  apply(pose);
+  built.object.updateMatrixWorld(true);
+  const placed: IAutoMoviePose = follow(pose);
+  assert.equal(readMorphs(placed)[0], 0.5);
+
+  const skinnedMesh = built.parts.get("face") as PosedSkinnedMesh;
+  const cpuOut = new Float64Array(mesh.positions.length);
+  skinInto(resolve(placed), cpuOut, readMorphs(placed), placed.helpers);
+  const rendered = new Vector3();
+  for (let v = 0; v < 3; ++v) {
+    skinnedMesh.getVertexPosition(v, rendered);
+    assert.ok(
+      Math.hypot(
+        rendered.x - cpuOut[v * 3]!,
+        rendered.y - cpuOut[v * 3 + 1]!,
+        rendered.z - cpuOut[v * 3 + 2]!,
+      ) < 1e-5,
+      `vertex ${v} parity mismatch`,
+    );
+    assert.ok(
+      Math.hypot(
+        rendered.x - mesh.positions[v * 3]!,
+        rendered.y - mesh.positions[v * 3 + 1]!,
+        rendered.z - mesh.positions[v * 3 + 2]!,
+      ) > 1e-3,
+      `vertex ${v} stayed at rest`,
+    );
+  }
+});
+
 function assertVector(vector: Vector3, expected: readonly [number, number, number]): void {
   const [x, y, z] = expected;
   const pairs: [actual: number, expected: number][] = [

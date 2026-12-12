@@ -3,6 +3,7 @@ import { type IAutoMovieShot } from "@automovie/interface";
 import * as THREE from "three";
 
 import type { IAutoMovieRenderModelObject } from "../../scene/IAutoMovieRenderModelObject";
+import { isMorphRegionMesh } from "../scene-assembly/isMorphRegionMesh";
 import { isMaterial } from "../three-kinds/isMaterial";
 import { isMesh } from "../three-kinds/isMesh";
 
@@ -71,5 +72,8 @@ export function applyPracticalSurfaceMaterials(
     assignments.set(target, material);
   }
 
-  for (const [target, material] of assignments) target.material = material;
+  // A skinned part's morph region pieces draw the same surface.
+  for (const [target, material] of assignments)
+    for (const drawn of [target, ...target.children.filter(isMorphRegionMesh)])
+      drawn.material = material;
 }

@@ -6,11 +6,12 @@ import type { IJointTransform } from "./IJointTransform";
 import { prepareBlendLinear } from "./prepareBlendLinear";
 
 const UNUSED = { x: 0, y: 0, z: 0, w: 0 };
+const UNSCALED = { scaled: false, stretch: new Float64Array(9), offset: { x: 0, y: 0, z: 0 } };
 const H: number = Math.SQRT1_2;
 // A shift by +x, and a quarter turn about +z.
 const JOINTS: IJointTransform[] = [
-  { rotation: { x: 0, y: 0, z: 0, w: 1 }, translation: { x: 1, y: 0, z: 0 }, dual: UNUSED },
-  { rotation: { x: 0, y: 0, z: H, w: H }, translation: { x: 0, y: 0, z: 0 }, dual: UNUSED },
+  { rotation: { x: 0, y: 0, z: 0, w: 1 }, translation: { x: 1, y: 0, z: 0 }, dual: UNUSED, ...UNSCALED },
+  { rotation: { x: 0, y: 0, z: H, w: H }, translation: { x: 0, y: 0, z: 0 }, dual: UNUSED, ...UNSCALED },
 ];
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {

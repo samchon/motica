@@ -92,6 +92,10 @@ export function admitConstruction(root: IAutoMovieConstructionNode): void {
           throw new Error(
             `realizeAutoMovieConstruction: ${name}'s loop needs a centre, positive semi-axes with the phase one under pi, a sense of 1 or -1 and, when shaped, ${node.count} positive shares`,
           );
+        if (loop?.bend !== undefined)
+          throw new Error(
+            `realizeAutoMovieConstruction: ${name}'s loop is bent, which only a port admits`,
+          );
         for (const width of [node.partWidth, node.hostWidth])
           if (
             width.type === "fold" &&
@@ -318,6 +322,17 @@ export function admitConstruction(root: IAutoMovieConstructionNode): void {
           throw new Error(
             `realizeAutoMovieConstruction: ${name}'s rails are not at least 3 positive distances`,
           );
+        if (
+          node.collar !== undefined &&
+          (node.collar.length === 0 ||
+            node.collar.some(
+              (x: number, k: number): boolean =>
+                x <= 0 || (k !== 0 && x <= node.collar![k - 1]!),
+            ))
+        )
+          throw new Error(
+            `realizeAutoMovieConstruction: ${name}'s collar is not at least one increasing positive distance`,
+          );
         for (const profile of node.profiles ?? []) {
           const disordered: boolean =
             profile.knots.length === 0 ||
@@ -346,6 +361,24 @@ export function admitConstruction(root: IAutoMovieConstructionNode): void {
         )
           throw new Error(
             `realizeAutoMovieConstruction: ${name}'s loop shape is not ${node.count} positive shares, one per column`,
+          );
+        const bend: number[] | undefined = node.loop.bend;
+        if (
+          bend !== undefined &&
+          (bend.length < 2 ||
+            bend.some((x: number): boolean => !Number.isFinite(x)))
+        )
+          throw new Error(
+            `realizeAutoMovieConstruction: ${name}'s loop bend is not at least 2 finite station offsets`,
+          );
+        const crease: readonly number[] | undefined = node.crease;
+        if (
+          crease !== undefined &&
+          (crease.some((x: number): boolean => !Number.isFinite(x)) ||
+            !(Math.hypot(crease[0]!, crease[1]!, crease[2]!) > 0))
+        )
+          throw new Error(
+            `realizeAutoMovieConstruction: ${name}'s crease is not a finite direction of positive length`,
           );
         if (seen.has(node.band))
           throw new Error(

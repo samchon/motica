@@ -28,14 +28,26 @@ export namespace IAutoMovieHumanMouthConstruction {
     /** Height of the subnasale. */
     subnasale: number;
 
-    /** Height of the menton. */
-    menton: number;
+    /** The menton, the lowest point under the chin, `[x, y]` in the midsagittal plane. */
+    menton: [number, number];
+
+    /**
+     * The soft-tissue cervical point, the corner between the floor under the
+     * jaw and the neck's front, `[x, y]` in the midsagittal plane.
+     */
+    cervical: [number, number];
 
     /** Masculine (-1) to feminine (1). */
     sex: number;
 
     /** Forward place of the mandible's angles, the gonia. */
     gonion: number;
+
+    /**
+     * The jaw's centre of rotation as it opens, `[x, y]` in the midsagittal
+     * plane.
+     */
+    jaw: [number, number];
 
     /**
      * Height of the lips' contact line at a share of the half width from the

@@ -1,11 +1,14 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 
 import type { ISkinPose } from "./ISkinPose";
 import type { ISkinPoseMesh } from "./ISkinPoseMesh";
 import { SKIN_IDENTITY_MATRIX } from "./SKIN_IDENTITY_MATRIX";
 import { SKIN_JOINT_STRIDE } from "./SKIN_JOINT_STRIDE";
+import { SKIN_STRETCH_STRIDE } from "./SKIN_STRETCH_STRIDE";
+import { isHelperStretchSkeleton } from "./isHelperStretchSkeleton";
 import { rememberSkinPoseMatrix } from "./rememberSkinPoseMatrix";
 import { writeSkinJoint } from "./writeSkinJoint";
+import { writeSkinStretch } from "./writeSkinStretch";
 
 /**
  * Bring the joint table of the weighted slots up to the mesh's current bind
@@ -49,6 +52,29 @@ export function refreshSkinPosePalette(pose: ISkinPose, used: Int32Array): void 
       changed =
         writeSkinJoint(mesh, slot, pose.palette, slot * SKIN_JOINT_STRIDE) ||
         changed;
+  }
+  // A helper's stretch follows its stretch bone's scale, which no matrix
+  // above records, so the weighted slots' stretches are compared whole.
+  if (isHelperStretchSkeleton(skeleton)) {
+    if (bind || reset || pose.stretchInverse === null)
+      (pose.stretchInverse ??= new THREE.Matrix4()).copy(mesh.bindMatrix).invert();
+    const stretchSize: number = skeleton.bones.length * SKIN_STRETCH_STRIDE;
+    if (pose.stretch?.length !== stretchSize) {
+      pose.stretch = new Float64Array(stretchSize);
+      changed = true;
+    }
+    for (const slot of used)
+      changed =
+        writeSkinStretch(
+          mesh,
+          pose.stretchInverse,
+          slot,
+          pose.stretch,
+          slot * SKIN_STRETCH_STRIDE,
+        ) || changed;
+  } else if (pose.stretch !== null) {
+    pose.stretch = null;
+    changed = true;
   }
   if (changed) {
     pose.posePosition = null;

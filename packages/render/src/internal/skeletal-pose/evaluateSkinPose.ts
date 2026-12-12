@@ -120,7 +120,7 @@ export function evaluateSkinPose(
     const wc: number = w !== null ? w[v * 4 + 2]! : weights.getZ(v);
     const wd: number = w !== null ? w[v * 4 + 3]! : weights.getW(v);
     if (dual)
-      blendDualSkinVertex(t, a, b, c, d, wa, wb, wc, wd, px, py, pz, true, posed, v * 3);
+      blendDualSkinVertex(t, a, b, c, d, wa, wb, wc, wd, px, py, pz, true, posed, v * 3, pose.stretch);
     else
       blendLinearSkinVertex(t, a, b, c, d, wa, wb, wc, wd, px, py, pz, posed, v * 3);
     const x: number = posed[v * 3]!;

@@ -27,6 +27,7 @@ import type { IPersistentCollisionWorld } from "./IPersistentCollisionWorld";
 import type { IPersistentSceneNode } from "./IPersistentSceneNode";
 import { JOINTED } from "./JOINTED";
 import { RIGID_SURFACE_SNAPSHOTS } from "./RIGID_SURFACE_SNAPSHOTS";
+import { drawsMorphTargets } from "./drawsMorphTargets";
 import { insertDynamicAabbLeaf } from "./insertDynamicAabbLeaf";
 import { prepareLazyCollisionSurface } from "./prepareLazyCollisionSurface";
 import { queryDynamicAabbTree } from "./queryDynamicAabbTree";
@@ -445,8 +446,7 @@ function updateProxyGeometry(
 
   if (!supportsStockDisplayedMaterial(mesh))
     return setUnbounded("custom-appearance");
-  if (mesh.geometry.morphAttributes.position?.length)
-    return setUnbounded("morph-targets");
+  if (drawsMorphTargets(mesh)) return setUnbounded("morph-targets");
   const skin: PosedSkinnedMesh | undefined = isAutoMovieSkinnedMesh(mesh)
     ? mesh
     : undefined;

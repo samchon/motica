@@ -9,8 +9,8 @@ import type { prepareApplyPose } from "./prepareApplyPose";
 import type { prepareDeferredMotionSampler } from "./prepareDeferredMotionSampler";
 
 /**
- * A clip bound to a built model: the prepared sampler, gaze, ROM clamp and
- * pose writer, and the last sample written.
+ * A clip bound to a built model: the prepared sampler, expression joints,
+ * gaze, ROM clamp and pose writer, and the last sample written.
  *
  * {@link createPlayer} binds one, {@link setPlayerMotion} swaps its clip,
  * {@link updatePlayer} samples and applies it, and
@@ -25,6 +25,11 @@ export interface IPlayer {
 
   /** The clip's read position, carried between frame-ordered samples. */
   readonly cursor: AutoMovieEngineMotionSampling.ISegmentCursor;
+
+  /** Adds the joint motions the target binds to expression channels. */
+  readonly express: ReturnType<
+    typeof AutoMovieEngineKinematics.prepareResolveExpressionJoints
+  >;
 
   /** Moves the gaze channels onto the eye bones when the target asks. */
   readonly look: ReturnType<typeof AutoMovieEngineKinematics.prepareResolveLookAt>;

@@ -1,3 +1,4 @@
+import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieConstructionPortCurve } from "./IAutoMovieConstructionPortCurve";
 import type { IAutoMovieConstructionPortField } from "./IAutoMovieConstructionPortField";
 import type { IAutoMovieSolidSurface } from "./IAutoMovieSolidSurface";
@@ -123,5 +124,14 @@ export namespace IAutoMovieConstructionPortBand {
      * the column strip.
      */
     orientation: 1 | -1;
+
+    /**
+     * Unit direction in world millimetres along which the band leaves the port
+     * curve as a crease (`IAutoMovieConstructionPort.crease`). The host side is
+     * then `A(t, c) = H(x(c)) + t g(c) D`, read on the curve only, `g` the
+     * column ribbons' cross speed along `D`. Omission reads the host inside the
+     * curve, G2 to it.
+     */
+    crease?: AutoMovieVector3Tuple;
   }
 }

@@ -1,3 +1,4 @@
+import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieConstructionBandProfile } from "./IAutoMovieConstructionBandProfile";
 import type { IAutoMovieConstructionNode } from "./IAutoMovieConstructionNode";
 import type { IAutoMovieConstructionPortLoop } from "./IAutoMovieConstructionPortLoop";
@@ -40,6 +41,17 @@ export interface IAutoMovieConstructionPort {
   recess?: true;
 
   /**
+   * Leave the loop as a crease rather than continue the host across it: the
+   * band starts from the loop along this direction in the tree frame, with no
+   * second cross derivative, and meets the host C0 all round. A slit whose two
+   * rims meet, as the lips' contact line, has no host across it to continue:
+   * read across the slit, each rim's band would run along the other rim's
+   * skin. Any positive length; only the direction is read. Omission keeps the
+   * band G2 to the host.
+   */
+  crease?: AutoMovieVector3Tuple;
+
+  /**
    * End of the part facing the host. The band replaces the portion from this
    * end to its selected rail.
    */
@@ -78,6 +90,21 @@ export interface IAutoMovieConstructionPort {
    * owners.
    */
   profiles?: IAutoMovieConstructionBandProfile[];
+
+  /**
+   * Distances in metres out from the loop, increasing and positive, at which
+   * the port lays a ring of the host's own vertices, one per column.
+   *
+   * The port meshes the host from the loop to its last ring by its columns,
+   * and the host's hole stands on the last ring. Each ring point lies on the
+   * host its distance from its column, along the host's chart line that
+   * leaves the column square to the loop in the tangent plane, away from the
+   * loop. A host that bends sharply across the loop, as the lips roll into
+   * their contact line, keeps that bend along the loop: the host's own grid,
+   * trimmed across the bend, cut it by chords whose depth changed with each
+   * grid line the loop crossed. Omission meshes the host up to the loop.
+   */
+  collar?: number[];
 
   /**
    * Port band columns around the loop. Use a multiple of four of at least

@@ -29,4 +29,18 @@ describe("prepareMorphedPositions", () => {
     assert.deepEqual(plain, [1, 2, 3]);
     assert.notEqual(plain, MESH.positions);
   });
+
+  test("a sparse target moves only its listed vertices, as its dense form does", () => {
+    const dense: IAutoMovieMesh = {
+      ...MESH,
+      positions: [0, 0, 0, 1, 1, 1, 2, 2, 2],
+      targets: [{ name: "lift", positions: [0, 0, 0, 0, 3, 0, 0, 0, -1], normals: null }],
+    };
+    const sparse: IAutoMovieMesh = {
+      ...dense,
+      targets: [{ name: "lift", indices: [1, 2], positions: [0, 3, 0, 0, 0, -1], normals: null }],
+    };
+    assert.deepEqual(prepareMorphedPositions(sparse)([0.5]), [0, 0, 0, 1, 2.5, 1, 2, 2, 1.5]);
+    assert.deepEqual(prepareMorphedPositions(sparse)([0.5]), prepareMorphedPositions(dense)([0.5]));
+  });
 });

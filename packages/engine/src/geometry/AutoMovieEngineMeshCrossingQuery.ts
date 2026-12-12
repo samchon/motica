@@ -2,12 +2,15 @@ import type {
   IAutoMovieMesh,
   IAutoMovieMeshCrossing,
   IAutoMovieMeshCrossingOptions,
+  IAutoMovieMeshSelfContact,
+  IAutoMovieMeshSelfCrossingOptions,
 } from "@automovie/interface";
 
 import type { IMeshCrossingSnapshot } from "../internal/mesh-crossing/IMeshCrossingSnapshot";
 import type { IMeshCrossingTriangle } from "../internal/mesh-crossing/IMeshCrossingTriangle";
 import { measureMeshCrossings } from "../internal/mesh-crossing/measureMeshCrossings";
 import { prepareMeshCrossingGeometry } from "../internal/mesh-crossing/prepareMeshCrossingGeometry";
+import { prepareMeshSelfContact } from "../internal/mesh-crossing/prepareMeshSelfContact";
 import { replaceMeshCrossingPositions } from "../internal/mesh-crossing/replaceMeshCrossingPositions";
 
 /**
@@ -35,6 +38,36 @@ export class AutoMovieEngineMeshCrossingQuery {
     return new AutoMovieEngineMeshCrossingQuery(
       prepareMeshCrossingGeometry(second),
     );
+  }
+
+  /**
+   * Bind one mesh to measurements of itself in poses of the same topology,
+   * the query's self mode.
+   *
+   * The search hierarchy is built once over the mesh's own positions, and each
+   * measurement refits it to the posed positions instead of building it again.
+   * Triangle pairs sharing a vertex, or a physical vertex as
+   * `physicalVertices` declares or position welding identifies it, are
+   * neighbours by construction and never reported. Every other pair is tested
+   * by the strict crossing predicate `measure` uses; within `margin`, a pair
+   * whose faces point against each other is reported as facing with its least
+   * distance.
+   *
+   * @param mesh Mesh whose topology, physical vertices and positions build the
+   *   hierarchy.
+   * @returns The measurement of posed positions, with as many scalars as the
+   *   mesh's positions.
+   * @throws Error when triangle buffers or physical vertices are malformed, and
+   *   from the measurement for a different scalar count, an interior tolerance
+   *   outside [0, 0.5) or a negative margin.
+   */
+  public static prepareSelf(
+    mesh: IAutoMovieMesh,
+  ): (
+    positions: ArrayLike<number>,
+    options?: IAutoMovieMeshSelfCrossingOptions,
+  ) => IAutoMovieMeshSelfContact {
+    return prepareMeshSelfContact(mesh);
   }
 
   /**

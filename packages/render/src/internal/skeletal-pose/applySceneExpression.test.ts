@@ -62,6 +62,38 @@ describe("applySceneExpression", (): void => {
     close(values.get("browInnerUp"), 1, "brows");
   });
 
+  test("weighs a model's own viseme targets and yields the channels of the joints its visemes own", (): void => {
+    const mesh: THREE.Mesh = new THREE.Mesh();
+    mesh.morphTargetDictionary = { viseme_aa: 0, viseme_PP: 1, jawLeft: 2, mouthSmileLeft: 3 };
+    mesh.morphTargetInfluences = [0, 0, 0, 0];
+    const model: IAutoMovieRenderModelObject = {
+      object: new THREE.Group().add(mesh),
+      bones: new Map(),
+      parts: new Map(),
+      expressionJoints: [{ channel: "jawLeft", joint: "jaw", flexion: 0, abduction: 0, twist: 4 }],
+      visemeJoints: [{ viseme: "aa", joint: "jaw", flexion: 20, abduction: 0, twist: 0 }],
+      visemeTargets: true,
+    };
+    const authored: IAutoMovieExpression = {
+      preset: "neutral",
+      intensity: 1,
+      blendshapes: [
+        { channel: "jawLeft", weight: 1 },
+        { channel: "mouthSmileLeft", weight: 0.5 },
+      ],
+    };
+    applySceneExpression(model, authored, { aa: 0.75, sil: 0.25 });
+    // The viseme's own target, never a preset; the jaw's channel yields by
+    // the speaking share 0.75 and the smile stays.
+    assert.deepEqual(mesh.morphTargetInfluences, [0.75, 0, 0.25, 0.5]);
+    applySceneExpression(model, authored, { aa: 1 });
+    // A held viseme owns the jaw alone.
+    assert.deepEqual(mesh.morphTargetInfluences, [1, 0, 0, 0.5]);
+    applySceneExpression(model, authored, { sil: 1 });
+    // Outside a line the viseme targets clear and the authored jaw returns.
+    assert.deepEqual(mesh.morphTargetInfluences, [0, 0, 1, 0.5]);
+  });
+
   test("drives imported morph targets by exact or case-folded name within the influences", (): void => {
     const mesh: THREE.Mesh = new THREE.Mesh();
     mesh.morphTargetDictionary = { JawOpen: 0, browInnerUp: 1, custom: 2, mouthFunnel: 3 };

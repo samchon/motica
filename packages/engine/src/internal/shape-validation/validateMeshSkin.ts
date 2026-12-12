@@ -9,7 +9,7 @@ import { validateBufferLength } from "./validateBufferLength";
 
 /**
  * Require four references/weights per vertex, declared unique joints (humanoid
- * bones or declared roll helpers), dense bounded weights/references and weight
+ * bones, declared roll helpers or skeleton helpers), dense bounded weights/references and weight
  * sums within 1e-6 of one.
  *
  * Shared length/range owners supply scalar diagnostics while this helper owns
@@ -35,8 +35,22 @@ export function validateMeshSkin(
   path: string,
   boneNames: ReadonlySet<string>,
   collector: IAutoMovieViolationAppendRangeSink,
+  skeletonHelperNames: ReadonlySet<string> = new Set<string>(),
 ): void {
   const expectedInfluences: number = vertexCount * 4;
+  if (skin.strain !== undefined) {
+    const { maximum, radii }: IAutoMovieMeshSkin.IStrain = skin.strain;
+    collector.range(`${path}.strain.maximum`, maximum, 1, Number.MAX_VALUE, "stretch ratio");
+    validateBufferLength(
+      radii,
+      skin.joints.length,
+      `${path}.strain.radii`,
+      "strain needs one radius per joint",
+      collector,
+    );
+    for (let i: number = 0; i < radii.length; ++i)
+      collector.range(`${path}.strain.radii[${i}]`, radii[i]!, 0, Number.MAX_VALUE, "radius");
+  }
   validateBufferLength(
     skin.boneIndices,
     expectedInfluences,
@@ -62,6 +76,13 @@ export function validateMeshSkin(
         "type",
         `${hp}.name`,
         `roll helper "${helper.name}" collides with a skeleton bone`,
+        helper.name,
+      );
+    if (skeletonHelperNames.has(helper.name))
+      collector.push(
+        "type",
+        `${hp}.name`,
+        `roll helper "${helper.name}" collides with a skeleton helper`,
         helper.name,
       );
     if (helperNames.has(helper.name))
@@ -92,7 +113,11 @@ export function validateMeshSkin(
   const seen: Set<string> = new Set<string>();
   for (let i: number = 0; i < skin.joints.length; ++i) {
     const joint: AutoMovieSkinJoint = skin.joints[i]!;
-    if (!boneNames.has(joint) && !helperNames.has(joint))
+    if (
+      !boneNames.has(joint) &&
+      !helperNames.has(joint) &&
+      !skeletonHelperNames.has(joint)
+    )
       collector.push(
         "type",
         `${path}.joints[${i}]`,

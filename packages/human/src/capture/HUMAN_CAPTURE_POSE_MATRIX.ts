@@ -210,8 +210,8 @@ export const HUMAN_CAPTURE_POSE_MATRIX: readonly IHumanCapturePoseEntry[] = [
       j("neck", -4, 0, 8),
       j("head", -4, 0, 12),
       j("jaw", 18, 0, 0),
-      j("leftEye", -10, 25, 0),
-      j("rightEye", -10, 25, 0),
+      j("leftEye", -10, 0, 25),
+      j("rightEye", -10, 0, 25),
     ],
   },
   {

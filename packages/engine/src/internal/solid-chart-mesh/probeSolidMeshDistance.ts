@@ -17,9 +17,8 @@ export function probeSolidMeshDistance(
   // A periodic image whose shifted endpoints round to the same binary64 point
   // has zero length; its distance to `point` is point-to-point rather than 0/0.
   if (length === 0) return Math.hypot(x, y);
-  const at: number = Math.max(
-    0,
-    Math.min(length, x * (dx / length) + y * (dy / length)),
-  );
-  return Math.hypot(x - at * (dx / length), y - at * (dy / length));
+  const u: number = dx / length;
+  const v: number = dy / length;
+  const at: number = Math.max(0, Math.min(length, x * u + y * v));
+  return Math.hypot(x - at * u, y - at * v);
 }

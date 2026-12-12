@@ -35,8 +35,11 @@ export namespace IAutoMovieCliChromium {
     on?: IAutoMovieCliChromium.IPageEvents;
   }
 
-  /** Subscribe to uncaught page errors or console messages. */
+  /** Subscribe to renderer crashes, uncaught page errors or console messages. */
   export interface IPageEvents {
+    /** A crashed renderer cannot deliver a JavaScript error. */
+    (event: "crash", listener: () => void): unknown;
+
     /** Subscribe to uncaught page errors. */
     (event: "pageerror", listener: (error: Error) => void): unknown;
 

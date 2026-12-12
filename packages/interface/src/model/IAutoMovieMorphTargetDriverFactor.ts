@@ -1,5 +1,5 @@
 import type { IAutoMovieDrivenCurve } from "../core/IAutoMovieDrivenCurve";
-import type { AutoMovieHumanoidBone } from "../skeleton/AutoMovieHumanoidBone";
+import type { AutoMovieSkinJoint } from "../skeleton/AutoMovieSkinJoint";
 
 /**
  * One pose-angle factor multiplied into a multi-axis morph target driver.
@@ -9,8 +9,8 @@ import type { AutoMovieHumanoidBone } from "../skeleton/AutoMovieHumanoidBone";
  * participating joint axis enters its supported region.
  */
 export interface IAutoMovieMorphTargetDriverFactor {
-  /** Skeleton bone whose clinical joint angle supplies this factor. */
-  bone: AutoMovieHumanoidBone;
+  /** Humanoid bone or skeleton helper whose clinical angle supplies this factor. */
+  bone: AutoMovieSkinJoint;
 
   /** Clinical axis read from that bone's joint pose, in degrees. */
   axis: "flexion" | "abduction" | "twist";

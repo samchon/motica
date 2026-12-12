@@ -1,5 +1,3 @@
-export * from "./AutoMovieHumanActionUnit";
-export * from "./AutoMovieHumanExpressionSide";
 export * from "./AutoMovieHumanHairColor";
 export * from "./AutoMovieHumanHairCurl";
 export * from "./AutoMovieHumanHairStyle";

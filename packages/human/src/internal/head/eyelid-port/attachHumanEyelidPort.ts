@@ -23,6 +23,7 @@ import type { IHumanEyelidPortParams } from "./IHumanEyelidPortParams";
 import { deriveHumanEyelidPocketLoop } from "./deriveHumanEyelidPocketLoop";
 import { humanEyelidMarginShelfProfiles } from "./humanEyelidMarginShelfProfiles";
 import { humanEyelidPortBand } from "./humanEyelidPortBand";
+import { prepareHumanTarsalFraction } from "./prepareHumanTarsalFraction";
 import { sampleHumanEyelidArches } from "./sampleHumanEyelidArches";
 
 /**
@@ -102,10 +103,12 @@ export function attachHumanEyelidPort(
     params.hostArches,
     samplesPerArch,
   );
+  const tarsal: ((z: number) => number) | undefined =
+    params.marginShelf === undefined ? undefined : prepareHumanTarsalFraction(hostPoly);
   const pocketPoly: AutoMovieVector2Tuple[] =
     params.pocketArches !== undefined
       ? sampleHumanEyelidArches(params.pocketArches, samplesPerArch)
-      : deriveHumanEyelidPocketLoop(hostPoly, params.marginShelf!);
+      : deriveHumanEyelidPocketLoop(hostPoly, params.marginShelf!, tarsal!);
   const located: AutoMovieVector2Tuple[] = hostPoly.map(
     ([dZ, dY]: AutoMovieVector2Tuple): AutoMovieVector2Tuple =>
       project(surface, frontal, [dY * scale, dZ * scale], seed).chart,
@@ -146,6 +149,25 @@ export function attachHumanEyelidPort(
     ellipse[samplesPerArch]![1],
     ellipse[samplesPerArch]![0],
   );
+  const clocks: number[] = Array.from(
+    { length: params.columns },
+    (_: unknown, k: number): number => (2 * Math.PI * k) / params.columns,
+  );
+  const shelf: [number, number][] = [];
+  const shape: number[] = clocks.map((angle: number): number => {
+    const { radius, from, share } = radial(ellipse, [
+      Math.cos(angle),
+      Math.sin(angle),
+    ]);
+    if (tarsal !== undefined) {
+      const a: number = hostPoly[from]![0];
+      const b: number = hostPoly[(from + 1) % hostPoly.length]![0];
+      // Use the same frontal taper as the tarsal recess. Chart clocks do
+      // not measure the material available on a narrow canthal fillet.
+      shelf.push([angle, tarsal(a + share * (b - a))]);
+    }
+    return radius;
+  });
   const shelfProfiles: IAutoMovieConstructionBandProfile[] =
     params.marginShelf === undefined
       ? []
@@ -154,18 +176,8 @@ export function attachHumanEyelidPort(
           lateralClockRad,
           medialClockRad,
           scale,
+          shelf,
         );
-  function around(readFn: (angle: number, column: number) => number): number[] {
-    return Array.from(
-      { length: params.columns },
-      (_: unknown, k: number): number =>
-        readFn((2 * Math.PI * k) / params.columns, k),
-    );
-  }
-  const shape: number[] = around(
-    (angle: number): number =>
-      radial(ellipse, [Math.cos(angle), Math.sin(angle)]).radius,
-  );
   const middle: AutoMovieVector2Tuple = [
     params.rimCentreMm[0] * scale,
     params.rimCentreMm[1] * scale,
@@ -206,8 +218,7 @@ export function attachHumanEyelidPort(
       const dir: AutoMovieVector2Tuple = r > 1e-12 ? [y / r, z / r] : [1, 0];
       return [r, radial(pocketCentred, dir).radius];
     }
-    const rails: number[] = around((_: number, column: number): number => {
-      const phase: number = (2 * Math.PI * column) / params.columns;
+    const rails: number[] = clocks.map((phase: number): number => {
       const scan: number[] = [];
       for (
         let s: number = end - params.railScanMm / 10;

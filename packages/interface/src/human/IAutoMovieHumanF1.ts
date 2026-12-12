@@ -6,6 +6,7 @@ import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
 import type { IAutoMovieHumanConicLoft } from "./IAutoMovieHumanConicLoft";
 import type { IAutoMovieHumanF1NativeRoot } from "./IAutoMovieHumanF1NativeRoot";
 import type { IAutoMovieHumanF1Placement } from "./IAutoMovieHumanF1Placement";
+import type { IAutoMovieHumanMouthConstruction } from "./IAutoMovieHumanMouthConstruction";
 
 /**
  * Reference-family assembly, cutters and digit connection seams in the figure's
@@ -175,6 +176,12 @@ export namespace IAutoMovieHumanF1 {
      * (`IAutoMovieConstruction.fills`), metres.
      */
     fills: IAutoMovieConstructionFill[];
+
+    /**
+     * The mouth placed from the head, whose fissure the tree opens, when the
+     * construction has one.
+     */
+    mouth?: IAutoMovieHumanMouthConstruction.IOutput;
   }
 
   /** The families the sewn body is built from. */
