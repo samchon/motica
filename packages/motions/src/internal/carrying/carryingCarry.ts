@@ -41,17 +41,19 @@ export function carryingCarry(
   });
   if (planned.value === null) return noHumanMotionValue(planned);
   const walk: NonNullable<typeof planned.value> = planned.value;
-  const phases: IAutoMovieMotionHumanPhases<Instant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<Instant>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "travel", length: walk.end, fixed: true, event: false }],
       names: { end: "arrive" },
     });
+  if (!clock.success) return { ...clock, errors: [...(planned.success ? [] : planned.errors), ...clock.errors], warnings: [...(planned.warnings ?? []), ...(clock.warnings ?? [])] };
+  const phases: IAutoMovieMotionHumanPhases<Instant> = clock.value;
   const placed: ReturnType<typeof walk.place> = walk.place({
     phases,
     start: "start",
     end: "end",
   });
-  const warnings: readonly IAutoMovieMotionError[] = [...(planned.warnings ?? []), ...(placed.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(planned.warnings ?? []), ...(clock.warnings ?? []), ...(placed.warnings ?? [])];
   const support: typeof placed = planned.success
     ? { ...placed, warnings }
     : { ...planned, warnings, value: placed.value, errors: [

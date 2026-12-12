@@ -1,4 +1,7 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanPhases,
@@ -46,7 +49,7 @@ export function pushPull(
     },
   };
   if (params.moves === false) {
-    const direction = params.way;
+    const direction: typeof params.way = params.way;
     if (direction !== "push" && direction !== "pull") return refuseHumanMotion({
       kind: "parameter", axis: "way", value: direction,
       feasible: { kind: "alternatives", values: ["push", "pull"] },
@@ -58,21 +61,23 @@ export function pushPull(
     });
     if (!timed.success) return timed;
     const duration: typeof timed.value = timed.value;
-    const planned = AutoMovieMotionHumanCustody.press(context, { ...placement, direction });
-    if (!planned.success) return planned;
+    const planned: ReturnType<typeof AutoMovieMotionHumanCustody.press> = AutoMovieMotionHumanCustody.press(context, { ...placement, direction });
+    if (!planned.success) return withContactWarnings(planned, timed);
     const press: IAutoMovieMotionHumanCustody.IPreparedPress = planned.value;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const stationary: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "press" | "release">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: press.aim },
         { name: "press", length: duration, fixed: true },
         { name: "release", length: press.aim },
       ],
     });
+    if (!stationary.success) return withContactWarnings(stationary, timed, planned);
+    const phases: typeof stationary.value = stationary.value;
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases, standing: true });
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: { ...planned, value: base },
+      base: withContactWarnings({ ...stationary, value: base }, timed, planned),
       parts: [press.place({ phases, base, start: "press", end: "release" })],
       decisive: "press",
       family: "pushCarrier",
@@ -122,19 +127,21 @@ export function pushPull(
         ? { facing: { type: "yaw", yaw: context.entry.posture.yaw } }
         : {}),
   });
-  if (planned.value === null) return noHumanMotionValue(planned);
+  if (planned.value === null) return withContactWarnings(noHumanMotionValue(planned), effort);
   const walk: typeof planned.value = planned.value;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "roll" | "release" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "roll" | "release" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "roll", length: walk.end, fixed: true }],
       names: { end: "release" },
     });
+  if (!clock.success) return { ...clock, errors: [...(planned.success ? [] : planned.errors), ...clock.errors], warnings: [...(effort.warnings ?? []), ...(planned.warnings ?? []), ...(clock.warnings ?? [])] };
+  const phases: IAutoMovieMotionHumanPhases<"start" | "roll" | "release" | "end"> = clock.value;
   const placed = walk.place({
     phases,
     start: "roll",
     end: "release",
   });
-  const warnings = [...(effort.warnings ?? []), ...(planned.warnings ?? []), ...(placed.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(effort.warnings ?? []), ...(planned.warnings ?? []), ...(clock.warnings ?? []), ...(placed.warnings ?? [])];
   const metadata = warnings.length === 0 ? {} : { warnings };
   const support = planned.success
     ? { ...placed, ...metadata }

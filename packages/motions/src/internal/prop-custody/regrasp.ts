@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -83,8 +84,10 @@ export function regrasp(
     }, context.offset);
   const duration: number =
     move.type === "twist" ? (QUARTER * Math.abs(move.angle)) / 90 : QUARTER;
-  const phases: ReturnType<typeof clock> = clock(context, duration);
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  const timed: ReturnType<typeof clock> = clock(context, duration);
+  if (!timed.success) return timed;
+  const phases: typeof timed.value = timed.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -97,14 +100,14 @@ export function regrasp(
         end: "end",
       }),
     ],
-  });
+  }), timed);
 }
 
 function clock(
   context: IAutoMovieMotionHumanActionContext,
   duration: number,
-): IAutoMovieMotionHumanPhases<"start" | "end" | "move" | "done"> {
-  return AutoMovieMotionHumanPhases.sequence(context, {
+): IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "end" | "move" | "done">, IAutoMovieMotionError, null> {
+  return AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "move", length: duration, fixed: true, event: false }],
     names: { end: "done" },
   });

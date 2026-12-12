@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionEvent,
@@ -26,15 +27,17 @@ export function custodyPrepareSelectivePlacement(
     planned.value,
     context,
   );
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "setDown", length: motion.end, fixed: true, event: false },
       ],
     });
+  if (!clock.success) return withContactWarnings(clock, planned);
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
   const value: Pick<IAutoMovieMotionHumanAuthoring.IPrepare, "phases" | "base"> = {
     phases: { ...phases, events: (): IAutoMovieMotionEvent[] => [] },
     base: prepareHumanPlan(motion),
   };
-  return { ...planned, value };
+  return withContactWarnings({ ...clock, value }, planned);
 }

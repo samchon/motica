@@ -1,5 +1,8 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
 } from "@automovie/interface";
@@ -26,9 +29,10 @@ export function prepareHeldToolWorkAction(
       kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
     });
   if (approach?.success === false) return approach;
-  const phases: IAutoMovieMotionHumanPhases<
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "approach" | "squeeze" | "actuated" | "release" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "approach",
@@ -41,6 +45,10 @@ export function prepareHeldToolWorkAction(
       { name: "release", length: release, fixed: true },
     ],
   });
+  if (!clock.success) return withContactWarnings(clock, approach);
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "squeeze" | "actuated" | "release" | "end"
+  > = clock.value;
   const custody: ReturnType<typeof AutoMovieMotionHumanCustody.move> =
     position === undefined
       ? AutoMovieMotionHumanCustody.prepareCarry(context, {
@@ -59,7 +67,7 @@ export function prepareHeldToolWorkAction(
           ...(position.recourse === undefined ? {} : { recourse: position.recourse }),
           ...(position.upright === undefined ? {} : { upright: position.upright }),
         });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -86,5 +94,5 @@ export function prepareHeldToolWorkAction(
         },
       ],
     }),
-  });
+  }), approach, clock);
 }

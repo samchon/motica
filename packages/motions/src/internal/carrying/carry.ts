@@ -3,6 +3,8 @@ import type {
   AutoMovieHumanSide,
   AutoMovieMotionHumanChannelClaim,
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanBalance,
@@ -119,18 +121,20 @@ export function carry(
   const ramped: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "carry.ramp" });
   const ramp: number = Math.min(ramped.value, routed.lastFootfall / 2);
-  const phases: IAutoMovieMotionHumanPhases<CarryInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<CarryInstant>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lift", length: ramp, fixed: true, event: false },
         { name: "held", length: routed.duration - ramp, fixed: true },
       ],
     });
+  if (!clock.success) return { ...clock, errors: [...(measured.success ? [] : measured.errors), ...clock.errors], warnings: [...(measured.warnings ?? []), ...(clock.warnings ?? [])] };
+  const phases: IAutoMovieMotionHumanPhases<CarryInstant> = clock.value;
 
   const travelled: ReturnType<typeof AutoMovieMotionHumanBase.travel> = AutoMovieMotionHumanBase.travel(context, {
     ...route, phases, start: "start", end: "end",
   });
-  const warnings = [...(measured.warnings ?? []), ...(travelled.warnings ?? [])];
+  const warnings: readonly IAutoMovieMotionError[] = [...(measured.warnings ?? []), ...(clock.warnings ?? []), ...(travelled.warnings ?? [])];
   const metadata = warnings.length === 0 ? {} : { warnings };
   const support = measured.success
     ? { ...travelled, ...metadata }

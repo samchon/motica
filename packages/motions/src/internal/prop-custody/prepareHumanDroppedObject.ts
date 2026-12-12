@@ -1,4 +1,7 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
 } from "@automovie/interface";
@@ -24,14 +27,16 @@ export function prepareHumanDroppedObject(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHousehold.IDropObject>,
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { prop, side, holdSeconds, openSeconds }: AutoMovieMotionHumanHousehold.IDropObject = context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "dropped" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "hold" | "dropped" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "hold", length: holdSeconds, fixed: true, event: false },
         { name: "dropped", length: openSeconds, fixed: true },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "dropped" | "end"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -51,5 +56,5 @@ export function prepareHumanDroppedObject(
     ],
     decisive: "dropped",
     interrupts: HOUSEHOLD_END_CUT,
-  });
+  }), clock);
 }

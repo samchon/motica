@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanAuthoring,
@@ -17,14 +19,17 @@ export function custodyPutDownPlan(
   context: IAutoMovieMotionHumanActionContext,
   action: IAutoMovieMotionHumanActionPlan,
   side: AutoMovieHumanSide,
-): IAutoMovieMotionHumanAuthoring.IPrepare {
-  const motion = planHumanAction(action, context);
-  return {
-    phases: AutoMovieMotionHumanPhases.sequence(context, {
+): IAutoMovieResult<IAutoMovieMotionHumanAuthoring.IPrepare, IAutoMovieMotionError, null> {
+  const motion: ReturnType<typeof planHumanAction> = planHumanAction(action, context);
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"placement">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "placement", length: motion.end, fixed: true, event: false },
       ],
-    }),
+    });
+  if (!clock.success) return clock;
+  const value: IAutoMovieMotionHumanAuthoring.IPrepare = {
+    phases: clock.value,
     base: prepareHumanPlan(
       motion,
       context.carrier === undefined
@@ -39,4 +44,5 @@ export function custodyPutDownPlan(
     parts: [],
     decisive: "placed",
   };
+  return { ...clock, value };
 }

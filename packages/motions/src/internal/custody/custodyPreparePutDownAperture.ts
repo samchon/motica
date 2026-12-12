@@ -60,8 +60,8 @@ export function custodyPreparePutDownAperture(
       },
     ), { warnings });
   if (!staged.success) return staged;
-  const value: IAutoMovieMotionHumanAuthoring.IPrepare = custodyPutDownPlan(
+  const prepared: ReturnType<typeof custodyPutDownPlan> = custodyPutDownPlan(
     context, staged.value, hand,
   );
-  return { ...staged, value };
+  return withContactWarnings(prepared, staged);
 }

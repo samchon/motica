@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
@@ -98,20 +99,22 @@ export function preparePickUp(
     const findings: readonly IAutoMovieMotionError[] = [...warnings, ...(placed.warnings ?? [])];
     if (!placed.success) return findings.length === 0 ? placed : { ...placed, warnings: findings };
     const plan: ReturnType<typeof planHumanAction> = placed.value;
-    return {
-      success: true,
-      value: {
-        phases: AutoMovieMotionHumanPhases.sequence(context, {
+    const pickup: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"pickup">> =
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [
             { name: "pickup", length: plan.end, fixed: true, event: false },
           ],
-        }),
+        });
+    if (!pickup.success) return withContactWarnings(pickup, { warnings: findings });
+    return withContactWarnings({
+      ...pickup,
+      value: {
+        phases: pickup.value,
         base: prepareHumanPlan(plan),
         parts: [],
         decisive: "gripClosed",
       },
-      ...(findings.length === 0 ? {} : { warnings: findings }),
-    };
+    }, { warnings: findings });
   }
   const lift: number = liftPlan.height;
   const loading: IAutoMovieMotionHumanDefault.INumbered =
@@ -162,8 +165,8 @@ export function preparePickUp(
   const carried: number = AutoMovieEngineVector3.length(
     AutoMovieEngineVector3.subtract(carrying.position, raised),
   );
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "reach",
@@ -199,6 +202,8 @@ export function preparePickUp(
         ? { end: "upright" }
         : { gripClosed: "lifted", end: "upright" },
     });
+  if (!clock.success) return withContactWarnings(clock, { warnings: findings });
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
   const stages: IAutoMovieMotionHumanReach.IStage<string>[] = !lifting
     ? []
     : [
@@ -283,5 +288,5 @@ export function preparePickUp(
     ],
     decisive: "gripClosed",
   };
-  return findings.length === 0 ? { success: true, value } : { success: true, value, warnings: findings };
+  return withContactWarnings({ ...clock, value }, { warnings: findings });
 }

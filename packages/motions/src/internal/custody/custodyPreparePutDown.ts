@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -18,10 +19,10 @@ export function custodyPreparePutDown(
 ): IAutoMovieResult<IAutoMovieMotionHumanAuthoring.IPrepare, IAutoMovieMotionError, null> {
   const planned: ReturnType<typeof preparePutDownPlan> = preparePutDownPlan(context);
   if (!planned.success) return planned;
-  const value: IAutoMovieMotionHumanAuthoring.IPrepare = custodyPutDownPlan(
+  const prepared: ReturnType<typeof custodyPutDownPlan> = custodyPutDownPlan(
     context,
     planned.value,
     AutoMovieMotionHumanDominance.hand(context, context.params.hand),
   );
-  return { ...planned, value };
+  return withContactWarnings(prepared, planned);
 }

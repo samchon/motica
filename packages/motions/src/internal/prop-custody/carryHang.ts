@@ -1,5 +1,8 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanAuthoring,
@@ -45,17 +48,19 @@ export function carryHang(
   if (!admitted.success) return admitted;
   // The loads settle over `SETTLE`, or half a shorter carry, and hang the rest.
   const settle: number = Math.min(SETTLE, duration / 2);
-  const phases: IAutoMovieMotionHumanPhases<CarryInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<CarryInstant>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "settle", length: settle, fixed: true, event: false },
         { name: "settled", length: duration - settle, fixed: true },
       ],
     });
+  if (!clock.success) return withContactWarnings(clock, admitted);
+  const phases: IAutoMovieMotionHumanPhases<CarryInstant> = clock.value;
   const sides: AutoMovieHumanSide[] = (["left", "right"] as const).filter(
     (side: AutoMovieHumanSide): boolean => p[side] !== undefined,
   );
-  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: sides.flatMap(
@@ -100,7 +105,7 @@ export function carryHang(
     interrupts: INTERRUPTS,
     overlay: true,
     decisive: "settled",
-  });
+  }), admitted, clock);
 }
 
 /** The arms may be taken over at any time. */
